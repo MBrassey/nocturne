@@ -29,7 +29,7 @@ void ui_rec_header(const char *title, int rec_dot_on);
 void ui_hints(const char *left, const char *right);
 void ui_line(int y, const struct font *f, const char *s, uint16_t c); /* centered */
 void ui_body_clear(void);
-void ui_row(int slot, char icon, const char *label, const char *meta, int selected);
+void ui_row(int slot, const struct icon *icon, const char *label, const char *meta, int selected);
 void ui_text_fit(int x, int y, const char *s, int maxch, uint16_t fg, uint16_t bg);
 void num_str(char *s, uint32_t v);
 uint32_t battery_raw(void);   /* averaged PMU+0x3c battery ADC */

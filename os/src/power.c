@@ -4,6 +4,8 @@
  *  - power off:    config.ap bank vaddr 0x1804134c (file 0x4350), shows end.sty first
  * The stock delays between power-off writes are sys_udelay(500) (syscall 0x1e = UDELAY). */
 #include "power.h"
+#include "crash.h"
+#include "hold.h"
 #include "hw.h"
 
 #define PMU(o)       REG(0xc0010000 + (o))
@@ -18,34 +20,67 @@ static void udelay_approx(uint32_t us)
 		;
 }
 
-static void quiesce(void)
+/* The boot loader counts starts here (os/boot/stub.c). After three that did not last a minute it
+ * starts the original system instead. */
+#define TRIES ((volatile uint32_t *)0x137ff0)
+#define GOOD_S 60
+
+static void start_was_good(void)
+{
+	static uint32_t mark, secs;
+	if (secs >= GOOD_S)
+		return;
+	uint32_t now = cycles();
+	if (now - mark < 96000000u)
+		return;
+	mark = now;
+	if (++secs == GOOD_S)
+		TRIES[0] = TRIES[1] = 0;
+}
+
+static void quiesce(int how)
 {
 	__asm__ volatile("cpsid i");
-	REG(0xc0070300 + 4) &= ~1u; /* DAC DMA channel 2 off (0xc0070100 + 2 * 0x100) */
+	REC->how = (uint32_t)how;
 	PAD_CFG(23) |= 0x40;        /* speaker gate low (GPIO23) */
 	REG(0xc01c0200) &= ~(1u << 23);
+	REG(0xc0070300 + 4) &= ~1u; /* DAC DMA channel 2 off (0xc0070100 + 2 * 0x100) */
+}
+
+static void __attribute__((noreturn)) reset(uint32_t wd)
+{
+	__asm__ volatile("dsb");
+	WD_CTL = wd;
+	for (;;)
+		;
 }
 
 void power_reboot_adfu(void)
 {
-	quiesce();
+	quiesce(RECOVERY);
 	ADFU_MAGIC = 0xadf0adf0u;
-	WD_CTL = 0x5f;
-	for (;;)
-		;
+	reset(0x5f);
 }
 
+void power_restart(void)
+{
+	quiesce((int)REC->how);
+	reset((WD_CTL & ~0x2eu) | 0x11);
+}
+
+/* The note asks the boot loader (os/boot/stub.c) for the original system, once. */
 void power_reboot_stock(void)
 {
-	quiesce();
-	WD_CTL = (WD_CTL & ~0x2eu) | 0x11;
-	for (;;)
-		;
+	quiesce(ORIGINAL);
+	REG(0x137ff8) = 0x57c0b007u;
+	REG(0x137ffc) = ~0x57c0b007u;
+	reset((WD_CTL & ~0x2eu) | 0x11);
 }
 
 void power_off(void)
 {
-	quiesce();
+	quiesce(OFF);
+	TRIES[0] = TRIES[1] = 0;
 	PMU(0x2c) = (PMU(0x2c) & 0xfffffe3fu) | 0x80;
 	udelay_approx(500);
 	uint32_t v = PAD_MISC & 0xff1fffffu;
@@ -68,39 +103,36 @@ void power_off(void)
 }
 
 /* ---- emergency escape ----
- * Polled from wdt_feed(), which every wait loop calls, so these work in most freezes:
- *   Back held ~6 s  or  Play/Pause held ~10 s  ->  reboot into USB recovery (ADFU).
- * A short Play press still toggles pause as usual. */
-
-#define PMU_KEY REG(0xc001002c) /* bit1 = Play/Pause (power) key */
-
-struct hold { uint32_t since, count; };
-static struct hold back_h, play_h;
-static int dwt_ok = -1;
-
-/* 1 once `down` has been continuously true for `secs` (cycle counter; ~1 feed/ms fallback) */
-static int held_for(struct hold *h, int down, uint32_t secs)
+ * Polled from wdt_feed(), which every wait loop calls, so it works in most freezes; the watchdog
+ * covers the rest. Back held ~8 s: the screen goes dark, and letting go restarts the player. (Back
+ * still down while it starts would select the original system.) USB recovery is never entered from
+ * here: it is a blank screen. It stays in the power menu and on Play held while switching on. */
+static int back_down(void)
 {
-	if (!down) {
-		h->since = h->count = 0;
-		return 0;
+	uint32_t v = LADDER & 0x3ff;
+	return v >= 512 && v < 624;
+}
+
+static void __attribute__((noreturn)) escape(void)
+{
+	uint32_t t0 = cycles(), up = t0;
+	quiesce(HELD_BACK);
+	PWM_DUTY &= 0xffff0000u;
+	while (cycles() - up < 100 * CYCLES_PER_MS && cycles() - t0 < 20000 * CYCLES_PER_MS) {
+		WD_CTL |= 1;
+		if (back_down())
+			up = cycles();
 	}
-	uint32_t now = cycles();
-	if (now)
-		dwt_ok = 1;
-	if (dwt_ok) {
-		if (!h->since)
-			h->since = now | 1;
-		return now - h->since > secs * 96000000u; /* at 96 MHz (double at 48) */
-	}
-	return ++h->count > secs * 1700u;
+	power_restart();
 }
 
 void wdt_poll(void)
 {
-	if (dwt_ok < 0)
-		dwt_ok = 0;
-	uint32_t v = LADDER & 0x3ff;
-	if (held_for(&back_h, v >= 512 && v < 624, 6) || held_for(&play_h, (PMU_KEY & 2) != 0, 10))
-		power_reboot_adfu();
+	static struct hold back;
+	uint32_t now = cycles();
+	start_was_good();
+	REC->fed_by = (uint32_t)__builtin_return_address(0);
+	record_sample(now, LADDER & 0x3ff, PMU(0x3c) & 0x3ff);
+	if (held_for(&back, back_down(), now, 8000 * CYCLES_PER_MS))
+		escape();
 }

@@ -12,7 +12,7 @@
 
 enum { PM_OFF, PM_STOCK, PM_RELOAD, PM_CANCEL, PM_N };
 static const char *const pm_label[PM_N] = { "Power off", "Original system", "USB recovery", "Cancel" };
-static const char pm_icon[PM_N] = { '-', '-', '-', ' ' };
+static const struct icon *const pm_icon[PM_N] = { &s_moon, &s_orbit, &s_usb, &s_back };
 
 static void message(const char *big, const char *l1, const char *l2)
 {
@@ -44,6 +44,10 @@ static void safe_stop(void)
 static void goodbye(void)
 {
 	message("Goodbye", "", "");
+	gfx_open(28, 12);
+	g_rect(0, 28, LCD_W, 12, T->bg);
+	g_icon(&s_moon, 58, 28, T->accent);
+	gfx_close();
 	for (int w = LCD_W - 24; w >= 0; w -= 8) {
 		lcd_rect(12, 76, LCD_W - 24, 3, T->bg);
 		lcd_rect((LCD_W - w) / 2, 76, w, 3, T->accent);
@@ -73,6 +77,8 @@ static void do_power_off(void)
 		delay(5);
 	}
 }
+
+void power_sleep(void) { do_power_off(); }
 
 int powermenu(void)
 {

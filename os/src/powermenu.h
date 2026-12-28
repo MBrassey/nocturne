@@ -4,5 +4,6 @@
 /* Modal POWER screen (hold Back ~2 s). Returns 0 on cancel: the caller must redraw.
  * Power off / restart / reload do not return (except power off on USB power, which waits). */
 int powermenu(void);
+void power_sleep(void); /* switch off without asking */
 
 #endif

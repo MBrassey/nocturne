@@ -1,47 +1,31 @@
-/* Crash recorder. A fault or an interrupt nobody handles would otherwise freeze the player with USB
- * dead. This notes what happened in crash[], then feeds the watchdog for a while so the host can
- * read it over USB; after that the watchdog restarts the player into its own system. */
+/* Health record and crash handling. A fault or an interrupt nobody handles is written to the record,
+ * the speaker goes off and the player restarts at once. A hang leaves the record as it was, and the
+ * watchdog restarts the player. */
 #include "crash.h"
 #include "hw.h"
+#include "power.h"
 
 #define NVEC    0x3a
 #define VEC_USB 0x1c /* the loader's own interrupt */
+#define MAGIC   0x4e4f4352u
+#define DIP     (15 * CYCLES_PER_MS)
+#define STACK_MARK 0x57ac57acu
 
-volatile uint32_t *crash; /* exception, r0-r3, r12, lr, pc, psr, CFSR, HFSR, fault address, irq enables, sp */
+extern uint32_t __stack_bottom[], __stack_top[];
 
-static void crash_loop(void)
-{
-	uint32_t start = cycles(), secs = 0;
-	__asm__ volatile("cpsie i");
-	while (secs < 25) {
-		WD_CTL |= 1;
-		if (cycles() - start > 96000000u) {
-			start = cycles();
-			secs++;
-		}
-	}
-	for (;;)
-		;
-}
-
-__attribute__((used)) static void crash_note(uint32_t *f)
+__attribute__((used, noreturn)) static void crash_note(uint32_t *f)
 {
 	uint32_t ipsr;
 	__asm__ volatile("mrs %0, ipsr" : "=r"(ipsr));
-	ipsr &= 0x1ff;
-	for (int i = 0; i < 8; i++)
-		crash[1 + i] = f[i];
-	crash[9] = REG(0xe000ed28);
-	crash[10] = REG(0xe000ed2c);
-	crash[11] = REG(0xe000ed38);
-	crash[12] = REG(0xe000e100);
-	crash[13] = (uint32_t)f;
-	crash[0] = ipsr | 0x100;
-	REG(0xe000ed28) = REG(0xe000ed28);
-	if (ipsr >= 16)
-		REG(0xe000e180 + (ipsr - 16) / 32 * 4) = 1u << ((ipsr - 16) & 31);
-	f[6] = (uint32_t)crash_loop & ~1u;
-	f[7] = 0x01000000;
+	REC->fault[0] = (ipsr & 0x1ff) | 0x100;
+	REC->fault[9] = REG(0xe000ed28);
+	REC->fault[10] = REG(0xe000ed2c);
+	REC->fault[11] = REG(0xe000ed38);
+	REC->how = FAULT;
+	if ((uint32_t)f >= 0x100000 && (uint32_t)f <= 0x138000 - 32 && !((uint32_t)f & 3))
+		for (int i = 0; i < 8; i++)
+			REC->fault[1 + i] = f[i];
+	power_restart();
 }
 
 __attribute__((naked)) static void crash_entry(void)
@@ -49,11 +33,74 @@ __attribute__((naked)) static void crash_entry(void)
 	__asm__ volatile("tst lr, #4\n ite eq\n mrseq r0, msp\n mrsne r0, psp\n b crash_note");
 }
 
+/* Called with every watchdog feed. */
+void record_sample(uint32_t now, uint32_t ladder, uint32_t battery)
+{
+	static uint32_t last, rest, dip_t, low, low_battery, scan;
+	static int begun, down;
+	uint32_t gap = begun ? now - last : 0;
+	begun = 1;
+	last = now;
+	if (gap > REC->gap)
+		REC->gap = gap;
+	rest += gap;
+	REC->up_ms += rest / CYCLES_PER_MS;
+	rest %= CYCLES_PER_MS;
+	if (battery < REC->battery_min)
+		REC->battery_min = battery;
+	if (ladder >= 640) { /* no button (headphones read lower than an empty jack) */
+		if (ladder < REC->ladder_min)
+			REC->ladder_min = ladder;
+		if (down && now - dip_t < DIP) {
+			REC->dips++;
+			if (low < REC->dip_low) {
+				REC->dip_low = low;
+				REC->dip_battery = low_battery;
+			}
+		}
+		down = 0;
+	} else if (!down || ladder < low) {
+		if (!down)
+			dip_t = now;
+		down = 1;
+		low = ladder;
+		low_battery = battery;
+	}
+	if (REC->up_ms - scan >= 1000) {
+		uint32_t *p = __stack_bottom;
+		scan = REC->up_ms;
+		while (p < __stack_top && *p == STACK_MARK)
+			p++;
+		REC->stack_free = (uint32_t)(p - __stack_bottom) * 4;
+	}
+}
+
+static void record_begin(volatile uint32_t *where)
+{
+	volatile uint32_t *r = (volatile uint32_t *)REC, *l = (volatile uint32_t *)LAST;
+	LAST->magic = 0;
+	if (REC->magic == MAGIC) {
+		for (unsigned i = 0; i < sizeof(struct record) / 4; i++)
+			l[i] = r[i];
+		if (LAST->how == FAULT || LAST->how == RAN) {
+			for (int i = 0; i < 12; i++)
+				where[i] = LAST->fault[i];
+			if (LAST->how == RAN) { /* no fault: the last sign of life instead */
+				where[0] = 0x200;
+				where[7] = LAST->fed_by;
+			}
+		}
+	}
+	for (unsigned i = 0; i < sizeof(struct record) / 4; i++)
+		r[i] = 0;
+	REC->ladder_min = REC->battery_min = REC->dip_low = 0x3ff;
+	REC->magic = MAGIC;
+}
+
 void crash_init(volatile uint32_t *where)
 {
 	static uint32_t own[64] __attribute__((aligned(256)));
 	uint32_t *vec = (uint32_t *)REG(0xe000ed08);
-	crash = where;
 	if ((uint32_t)vec < 0x100000) { /* started straight from the boot ROM: its table is read-only */
 		for (int i = 0; i < 64; i++)
 			own[i] = vec[i];
@@ -64,4 +111,5 @@ void crash_init(volatile uint32_t *where)
 		if (i != VEC_USB)
 			vec[i] = (uint32_t)crash_entry | 1;
 	__asm__ volatile("dsb\n isb");
+	record_begin(where);
 }

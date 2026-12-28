@@ -8,14 +8,16 @@ extern int jack_guard; /* Settings "JACK GUARD": 1 (default) = pause on insert A
 void guard_init(void);       /* gate off; call before audio_init() */
 int guard_poll(void);        /* one ladder sample; drives the gate; returns ROUTE_EV_* */
 int guard_settle(void);      /* poll until the jack settles (bounded); returns JACK_* */
-int guard_user_play(void);   /* explicit user Play: arm the speaker if the jack is empty */
+int guard_user_play(void);   /* explicit user Play: arm the speaker if the jack is empty and no lost
+                              * Bluetooth headphones are awaited (bt_away); see bt_stop() */
 int guard_audible(void);     /* output may be heard now (phones in, or armed speaker) */
 int guard_take_event(void);  /* latched ROUTE_EV_* since the last call (cleared) */
 /* Guard ON: 1 = halt now (no audible route, or a jack event is pending). Guard OFF: always 0
  * (the speaker interlock still holds via the gate). */
 int guard_must_pause(void);
 void guard_quiet(void);      /* gate off, keep the arm (between auto-advanced tracks) */
-void guard_bt(int on);       /* sound goes to Bluetooth headphones */
+int guard_lost(void);        /* 1 = silent because the Bluetooth headphones went away, until the next allowed Play */
+extern int guard_free;       /* 1 = an explicit Play may use the speaker even while headphones are awaited (recorder) */
 void guard_off(void);        /* gate off and disarm (playback ended) */
 int guard_jack(void);
 

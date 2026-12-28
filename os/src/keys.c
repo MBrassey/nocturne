@@ -92,9 +92,12 @@ static int vol_key(void)
 	return KEY_NONE;
 }
 
+int keys_seek;
+
 int keys_poll(void)
 {
 	static uint32_t rep;
+	static int tap; /* Next / Prev waiting for its release */
 	if (key_inject) {
 		int j = (int)key_inject;
 		key_inject = 0;
@@ -108,6 +111,10 @@ int keys_poll(void)
 		delay(1); /* other keys sweep through the Back band on the way down: confirm */
 		k = ladder_key(LADDER & 0x3ff);
 	}
+	if (k != KEY_BACK && back_down) {
+		delay(1); /* one odd reading is not a release */
+		k = ladder_key(LADDER & 0x3ff);
+	}
 	if ((k == KEY_BACK && !held) || back_down) {
 		int r = back_key(k == KEY_BACK);
 		if (r != KEY_NONE || k == KEY_BACK)
@@ -116,6 +123,11 @@ int keys_poll(void)
 	}
 	if (k != KEY_NONE) {
 		if (held) { /* hold M / Down to scroll */
+			if ((k == KEY_NEXT || k == KEY_PREV) && k == held && keys_seek && (int32_t)(clock_ms() - rep) >= 0) {
+				tap = 0;
+				rep = clock_ms() + 250;
+				return k == KEY_NEXT ? KEY_FWD : KEY_RWD;
+			}
 			if ((k == KEY_MENU || k == KEY_DOWN) && k == held && (int32_t)(clock_ms() - rep) >= 0) {
 				rep = clock_ms() + 90;
 				return k;
@@ -128,11 +140,21 @@ int keys_poll(void)
 			return KEY_NONE;
 		held = k;
 		rep = clock_ms() + 450;
-		return k;
+		tap = keys_seek && (k == KEY_NEXT || k == KEY_PREV) ? k : KEY_NONE;
+		return tap ? KEY_NONE : k;
+	}
+	if (held) {
+		delay(1); /* here too */
+		if (ladder_key(LADDER & 0x3ff) != KEY_NONE)
+			return KEY_NONE;
 	}
 	held = 0;
-	/* Play fires on release of a short press: holding it (10 s = reboot into USB recovery,
-	 * power.c) must not also pause/select on the way. */
+	if (tap) {
+		k = tap;
+		tap = KEY_NONE;
+		return k;
+	}
+	/* Play fires on release of a short press. */
 	int p = (PMU_KEY & 2) != 0;
 	if (p && !play_prev) {
 		play_t0 = clock_ms();

@@ -5,14 +5,15 @@
 /* Reboot into the boot ROM's USB recovery mode (ADFU, 10d6:10d6), ready for `make run`.
  * Stock udisk.ap adfu_reboot: RAM[0x130000] = 0xADF0ADF0, then WD_CTL = 0x5F. */
 void power_reboot_adfu(void) __attribute__((noreturn));
-/* Plain watchdog reboot: boots the stock firmware from flash (stock setting/fwupdate). */
+/* Restarts into whatever the player starts by itself. */
+void power_restart(void) __attribute__((noreturn));
+/* The same, with a note asking for the original system. */
 void power_reboot_stock(void) __attribute__((noreturn));
 /* Stock config.ap power-off: cuts the PMU enable. Returns only if the board is still
  * running afterwards, i.e. on USB power: it then goes off when USB is unplugged. */
 void power_off(void);
 
-/* Emergency escape, polled from wdt_feed(): Back held ~6 s or Play held ~10 s anywhere ->
- * power_reboot_adfu(). */
+/* Run by wdt_feed(): keeps the health record; Back held ~8 s, then let go -> power_restart(). */
 void wdt_poll(void);
 
 #endif

@@ -1,6 +1,7 @@
 /* microSD driver for the A02 (ATJ2157 SD controller 0 @ 0xc0160000), derived from stock card.drv.
  * Block reads via DMA channel 4. Register usage documented in docs/HARDWARE.md. */
 #include "sd.h"
+#include "crash.h"
 
 #define SDC(o)      REG(0xc0160000 + (o))
 #define SD_CTL      SDC(0x00) /* bit7 enable, bit6 data, [1:0] bus width (1 = 4-bit) */
@@ -42,15 +43,23 @@ static int sd_status(void)
 	return 2;
 }
 
-static int sd_wait_go(void)
+/* Longest waits. A card may take 100 ms to find data and 250 to 500 ms to write it. */
+#define CMD_MS   500
+#define READ_MS  1000
+#define WRITE_MS 3000
+
+/* The controller or its DMA is done with a command or transfer; -1 = not within `ms`. */
+static int wait_clear(volatile uint32_t *reg, uint32_t bit, uint32_t ms)
 {
-	for (uint32_t i = 0; i < 2000000; i++) {
-		if (!(SD_CMDCTL & 0x80))
-			return 0;
-		if ((i & 0xfff) == 0)
+	uint32_t t0 = cycles();
+	for (uint32_t i = 0; *reg & bit; i++) {
+		if ((i & 0xff) == 0) {
 			wdt_feed();
+			if (cycles() - t0 > ms * CYCLES_PER_MS)
+				return -1;
+		}
 	}
-	return -1;
+	return 0;
 }
 
 /* FUN_0011e308 */
@@ -63,7 +72,7 @@ static int sd_cmd(uint32_t cmd, uint32_t arg, uint32_t type)
 	SD_ARG = arg;
 	SD_CMD = cmd;
 	SD_CMDCTL = type | (uint32_t)timing << 16 | 0x80;
-	if (sd_wait_go())
+	if (wait_clear(&SD_CMDCTL, 0x80, CMD_MS))
 		return 9;
 	return sd_status();
 }
@@ -72,7 +81,7 @@ static int sd_cmd(uint32_t cmd, uint32_t arg, uint32_t type)
 static void sd_init_clocks(void)
 {
 	SD_CMDCTL = 0x00af00e8;
-	for (int i = 0; i < 3000 && (SD_CMDCTL & 0x80); i++) {
+	for (int i = 0; i < 200 && (SD_CMDCTL & 0x80); i++) {
 		wdt_feed();
 		delay(1);
 	}
@@ -141,18 +150,30 @@ static void dma_setup_write(const void *buf, uint32_t len)
 }
 
 /* R1 card status: bit16 = READY_FOR_DATA, [20:17] = CURRENT_STATE */
-int sd_wait_ready(void)
+static int wait_ready(uint32_t ms)
 {
-	for (int i = 0; i < 200000; i++) {
+	uint32_t t0 = cycles();
+	do {
 		if (sd_cmd(13, (uint32_t)rca << 16, 1))
 			return -1;
 		if ((SD_RSP0 & (1u << 16)) && ((SD_RSP0 & 0x1fffff) >> 17) == 4)
 			return 0;
-		if ((i & 0xff) == 0)
-			wdt_feed();
 		delay(1);
-	}
+	} while (cycles() - t0 < ms * CYCLES_PER_MS);
 	return -1;
+}
+
+/* Waits for a started transfer. The channel is always left off: late data must not reach memory
+ * that is used for something else by then. */
+static int finish(uint32_t ms)
+{
+	int err = 0;
+	if (wait_clear(&SD_CMDCTL, 0x80, ms))
+		err = 9;
+	else if (!(SD_STAT & 0x8017) && wait_clear(&DMA4(4), 1, ms))
+		err = 11; /* the card stopped */
+	DMA4(4) &= ~1u;
+	return err ? err : sd_status();
 }
 
 static int sd_read_once(uint32_t lba, uint32_t count, void *buf)
@@ -170,21 +191,7 @@ static int sd_read_once(uint32_t lba, uint32_t count, void *buf)
 	SD_CMDCTL = 4 | (uint32_t)timing << 16 | 0xbf000000;
 	DMA4(4) |= 1;
 	SD_CMDCTL |= 0x80;
-	if (sd_wait_go())
-		return 9;
-	if (!(SD_STAT & 0x8017)) {
-		uint32_t i;
-		for (i = 0; (DMA4(4) & 1) && i < 20000000u; i++)
-			if ((i & 0xfff) == 0)
-				wdt_feed();
-		if (DMA4(4) & 1) {
-			DMA4(4) &= ~1u;
-			return 11; /* card stopped sending */
-		}
-	} else {
-		DMA4(4) &= ~1u;
-	}
-	err = sd_status();
+	err = finish(READ_MS);
 	if (count > 1)
 		sd_cmd(12, 0, 3);
 	return err;
@@ -195,19 +202,21 @@ uint32_t sd_retries, sd_errors;
 /* A marginal card or contact gives the odd CRC error: retry before reporting a failure. */
 int sd_read(uint32_t lba, uint32_t count, void *buf)
 {
+	uint32_t t0 = cycles();
 	int err = 0;
-	for (int i = 0; i < 4; i++) {
+	PHASE(PH_CARD);
+	for (int i = 0; i < 4 && cycles() - t0 < 2000 * CYCLES_PER_MS; i++) {
 		if (!(err = sd_read_once(lba, count, buf)))
 			return 0;
 		sd_retries++;
 		sd_cmd(12, 0, 3);
-		sd_wait_ready();
+		wait_ready(CMD_MS);
 	}
-	sd_errors++;
+	REC->card_errors = ++sd_errors;
 	return err;
 }
 
-int sd_write(uint32_t lba, uint32_t count, const void *buf)
+static int sd_write_once(uint32_t lba, uint32_t count, const void *buf)
 {
 	uint32_t addr = sdhc ? lba : lba << 9;
 	uint32_t cmd = count == 1 ? 24 : 25;
@@ -226,28 +235,31 @@ int sd_write(uint32_t lba, uint32_t count, const void *buf)
 	SD_CMDCTL = 5 | (uint32_t)timing << 16 | 0xbf000000;
 	DMA4(4) |= 1;
 	SD_CMDCTL |= 0x80;
-	if (sd_wait_go())
-		return 9;
-	if (!(SD_STAT & 0x8017)) {
-		uint32_t i;
-		for (i = 0; (DMA4(4) & 1) && i < 400000000u; i++)
-			if ((i & 0xfff) == 0)
-				wdt_feed();
-		if (DMA4(4) & 1) {
-			DMA4(4) &= ~1u;
-			return 11; /* DMA never drained: card stopped taking data */
-		}
-	} else {
-		DMA4(4) &= ~1u;
-	}
-	err = sd_status();
+	err = finish(WRITE_MS);
 	if (err)
 		sd_last_stat = SD_STAT;
 	if (count > 1)
 		sd_cmd(12, 0, 3);
 	if (err)
 		return err;
-	return sd_wait_ready() ? 12 : 0; /* wait out internal programming */
+	return wait_ready(WRITE_MS) ? 12 : 0; /* wait out internal programming */
+}
+
+/* Writing the same blocks again is harmless. */
+int sd_write(uint32_t lba, uint32_t count, const void *buf)
+{
+	uint32_t t0 = cycles();
+	int err = 0;
+	PHASE(PH_CARD);
+	for (int i = 0; i < 3 && cycles() - t0 < 3000 * CYCLES_PER_MS; i++) {
+		if (!(err = sd_write_once(lba, count, buf)))
+			return 0;
+		sd_retries++;
+		sd_cmd(12, 0, 3);
+		wait_ready(CMD_MS);
+	}
+	REC->card_errors = ++sd_errors;
+	return err;
 }
 
 int sd_init(uint32_t *dbg)

@@ -2,7 +2,7 @@
 #ifdef SIM
 static uint16_t strip[STRIP_H * LCD_W];
 #else
-static uint16_t strip[STRIP_H * LCD_W] __attribute__((section(".hibss"), aligned(4)));
+static uint16_t strip[STRIP_H * LCD_W] __attribute__((section(".lowbss"), aligned(4)));
 #endif
 static int sy, sh, cx0, cx1 = LCD_W;
 

@@ -5,7 +5,7 @@ SECTIONS {
 	.text 0x108000 : { *(.text.entry) *(.text .text.*) *(.rodata .rodata.*) }
 	ASSERT(. <= 0x108800, "stub code overlaps the original KER_INIT copy")
 	.orig 0x108800 : { *(.orig) }
-	ASSERT(SIZEOF(.orig) == 0xa00, "original KER_INIT must be 0xa00 bytes")
+	ASSERT(SIZEOF(.orig) == 0xa00, "the original KER_INIT is 0xa00 bytes")
 	.tramp 0x109200 : { *(.tramp) }
 	.data : { *(.data .data.*) }
 	.bss : { *(.bss .bss.* COMMON) }

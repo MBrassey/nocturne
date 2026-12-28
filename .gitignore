@@ -5,6 +5,8 @@ os/*.bin
 os/*.elf
 os/*.map
 os/host/route_test
+os/host/logic_test
+os/host/audio_test
 sim/sim
 sim/*.o
 tools/actions_flash/
@@ -13,3 +15,6 @@ docs/device-listing-photo.jpg
 docs/picture-guide.html
 docs/screens-*.png
 __pycache__/
+os/boot/*.bin
+os/boot/*.elf
+*.lfi

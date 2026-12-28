@@ -6,7 +6,7 @@ SIZE = arm-none-eabi-size
 
 ARCH = -mthumb -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard
 VERSION := $(shell cat ../VERSION)
-CFLAGS = -DVERSION=\"$(VERSION)\" $(ARCH) -Os -g -Wall -Wextra -std=gnu99 -ffreestanding -fno-builtin-printf \
+CFLAGS = -DVERSION=\"$(VERSION)\" $(ARCH) -Os -fno-ipa-vrp -g -Wall -Wextra -std=gnu99 -ffreestanding -fno-builtin-printf \
 	-ffunction-sections -fdata-sections -Isrc -Ilib/fatfs -Ilib/minimp3
 LDFLAGS = $(ARCH) -nostartfiles -nostdlib -Wl,-T,link.ld -Wl,--gc-sections \
 	-Wl,--no-warn-rwx-segments -Wl,-Map,a02os.map
@@ -14,9 +14,13 @@ LDFLAGS = $(ARCH) -nostartfiles -nostdlib -Wl,-T,link.ld -Wl,--gc-sections \
 SRCS = src/start.s src/main.c src/lcd.c src/font.c src/sd.c src/diskio.c lib/fatfs/ff.c lib/fatfs/ffunicode.c \
 	src/libc.c src/audio.c src/keys.c src/player.c src/ui.c src/adc.c src/recorder.c src/recapp.c \
 	src/route.c src/guard.c src/power.c src/powermenu.c src/bt.c src/bt_hw.c src/crash.c \
-	src/clock.c src/gfx.c src/assets.c
+	src/clock.c src/gfx.c src/assets.c src/viz.c
 
-all: a02os.bin
+build/src/viz.o: CFLAGS += -O2
+# variables of one file side by side: shorter code to reach them
+build/src/bt.o build/src/main.o: CFLAGS += -fno-data-sections
+
+all: a02os.bin boot/stub.bin
 
 OBJS = $(addprefix build/,$(addsuffix .o,$(basename $(SRCS))))
 build/%.o: %.c src/*.h lib/fatfs/*.h Makefile ../VERSION
@@ -42,8 +46,8 @@ run: a02os.bin
 
 # Reboot the player back into USB recovery mode without a power cycle (after A02-OS exited or a
 # payload returned). Inside A02-OS use the POWER menu (hold Back 2 s) -> RELOAD VIA USB instead.
-reboot.bin: src/start.s src/reboot.c src/power.c src/clock.c src/*.h link.ld
-	$(CC) $(CFLAGS) $(LDFLAGS) src/start.s src/reboot.c src/power.c src/clock.c -lgcc -o reboot.elf
+reboot.bin: src/start.s src/reboot.c src/power.c src/clock.c src/crash.c src/*.h link.ld
+	$(CC) $(CFLAGS) $(LDFLAGS) src/start.s src/reboot.c src/power.c src/clock.c src/crash.c -lgcc -o reboot.elf
 	$(OBJCOPY) -O binary -R .bss reboot.elf $@
 
 wdtest.bin: src/start.s src/wdtest.c src/hw.h link.ld
@@ -53,35 +57,36 @@ wdtest.bin: src/start.s src/wdtest.c src/hw.h link.ld
 reload: reboot.bin
 	@ACTIONS_FLASH="$(abspath $(ACTIONS_FLASH))" BIN="$(CURDIR)/reboot.bin" sh host/reload.sh
 
-# Host test of the speaker/headphone route state machine (scenarios + fuzzed privacy invariants)
+# Host tests: speaker/headphone route state machine (scenarios + fuzzed privacy invariants); button
+# holds and shuffle order; the sound queue on a model of its DMA channel
 route-test:
 	cc -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -Isrc -o host/route_test host/route_test.c src/route.c
 	host/route_test
+	cc -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -Isrc -o host/logic_test host/logic_test.c
+	host/logic_test
+	cc -O1 -g -Wall -Wextra -Werror -Wno-pointer-to-int-cast -DSIM -fsanitize=address,undefined -Isrc -o host/audio_test host/audio_test.c src/audio.c
+	host/audio_test
 
 clean:
-	rm -f a02os.elf a02os.bin a02os.map reboot.elf reboot.bin wdtest.elf wdtest.bin host/route_test
+	rm -f a02os.elf a02os.bin a02os.map reboot.elf reboot.bin wdtest.elf wdtest.bin host/route_test host/logic_test host/audio_test
 	rm -rf host/route_test.dSYM build
 
 .PHONY: all run reload route-test clean
 
-# ---- flash boot stub (replaces KER_INIT.BIN in the firmware image; see boot/stub.c and
-# docs/FLASH-INSTALL.md). Needs the original KER_INIT.BIN from the official firmware, which
-# tools/flash/fetch_firmware.py puts in the local vendor cache (never in this repository).
-A02_VENDOR_DIR ?= $(HOME)/Library/Caches/a02-os/vendor
-STUB_ORIG_DIR ?= $(A02_VENDOR_DIR)/files
+# ---- boot loader (replaces KER_INIT.BIN in the firmware image; see boot/stub.c). The original
+# KER_INIT is not part of it: tools/image.py takes that from the player's own firmware.
 STUB_CFLAGS = -mthumb -mcpu=cortex-m4 -Os -Wall -Wextra -std=gnu99 -ffreestanding -nostdlib -nostartfiles \
-	-fno-builtin -Wa,-I$(STUB_ORIG_DIR) -Wl,-T,boot/stub.ld -Wl,--no-warn-rwx-segments
-boot/stub.elf: boot/stub.c boot/stub_entry.s boot/stub.ld $(STUB_ORIG_DIR)/KER_INIT.BIN
+	-fno-builtin -Wl,-T,boot/stub.ld -Wl,--no-warn-rwx-segments
+boot/stub.elf: boot/stub.c boot/stub_entry.s boot/stub.ld Makefile
 	$(CC) $(STUB_CFLAGS) boot/stub_entry.s boot/stub.c -o $@
+	arm-none-eabi-objdump -d $@ | grep -qE 'b(l|\.w|\.n)?\s.*<enter_a02os>' || { rm -f $@; echo 'the loader would never start the system'; exit 1; }
 boot/stub.bin: boot/stub.elf
 	$(OBJCOPY) -O binary $< $@
 # Diagnostic variant: writes a report at 0x130100 and goes to USB recovery instead of stock.
-boot/stub-debug.elf: boot/stub.c boot/stub_entry.s boot/stub.ld $(STUB_ORIG_DIR)/KER_INIT.BIN
+boot/stub-debug.elf: boot/stub.c boot/stub_entry.s boot/stub.ld Makefile
 	$(CC) $(STUB_CFLAGS) -DSTUB_DEBUG boot/stub_entry.s boot/stub.c -o $@
 boot/stub-debug.bin: boot/stub-debug.elf
 	$(OBJCOPY) -O binary $< $@
-$(STUB_ORIG_DIR)/KER_INIT.BIN:
-	@echo "missing $@ - run: python3 ../tools/flash/fetch_firmware.py"; exit 1
 
 # RAM test of the stub's decision logic (reports, never acts). Result: stubtest_result.bin
 boot/stubtest.bin: boot/stub.c boot/stubtest.c boot/stubtest.h src/start.s link.ld
@@ -93,7 +98,4 @@ run-stubtest: boot/stubtest.bin
 		simple_exec 0x120001 $(CURDIR)/boot/stubtest.bin -1 \
 		read_mem 0x102000 0x58 $(CURDIR)/stubtest_result.bin
 
-# Firmware image with A02-OS: stock + boot stub + a02os.bin, exactly the stock size
-image: a02os.bin boot/stub.bin
-	python3 ../tools/flash/mk_a02os_lfi.py -o a02os-boot.lfi
-.PHONY: run-stubtest image
+.PHONY: run-stubtest

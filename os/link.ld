@@ -13,13 +13,14 @@ MEMORY {
 	CODE (rwx) : ORIGIN = 0x120000, LENGTH = 96K
 	BSS  (rw)  : ORIGIN = 0x102000, LENGTH = 64K
 	STK  (rw)  : ORIGIN = 0x112000, LENGTH = 24K
-	HI   (rwx) : ORIGIN = 0x130010, LENGTH = 0x7ff0 /* above the magic word, to the end of RAM */
+	LOW  (rw)  : ORIGIN = 0x119000, LENGTH = 0x6e00 /* free once running; the boot loader's last lines are above */
+	HI   (rwx) : ORIGIN = 0x130010, LENGTH = 0x7df0 /* above the magic word, to the health record (crash.h) and the note for the boot loader (power.c) */
 }
 
 SECTIONS {
 	.text : {
 		*(.text._start)
-		*(EXCLUDE_FILE(*recapp.o *recorder.o) .text EXCLUDE_FILE(*recapp.o *recorder.o) .text.*)
+		*(EXCLUDE_FILE(*recapp.o *recorder.o *viz.o *crash.o *power.o *powermenu.o) .text EXCLUDE_FILE(*recapp.o *recorder.o *viz.o *crash.o *power.o *powermenu.o) .text.*)
 		*(.rodata .rodata.*)
 		. = ALIGN(4);
 		*(.data .data.*)
@@ -27,9 +28,10 @@ SECTIONS {
 	} > CODE
 	/* 0x130000 holds the ADFU-reboot magic (power.c, boot ROM): the image must end below it. */
 	ASSERT(ADDR(.text) + SIZEOF(.text) <= 0x130000, "image overlaps the ADFU magic word at 0x130000")
-	.hitext : { *recapp.o(.text .text.*) *recorder.o(.text .text.*) . = ALIGN(4); } > HI
+	.hitext : { *recapp.o(.text .text.*) *recorder.o(.text .text.*) *viz.o(.text .text.*)
+		*crash.o(.text .text.*) *power.o(.text .text.*) *powermenu.o(.text .text.*) . = ALIGN(4); } > HI
 	.hirodata : { *(.hirodata*) . = ALIGN(4); } > HI
-	.hibss (NOLOAD) : { *(.hibss*) . = ALIGN(4); } > HI
+	.lowbss (NOLOAD) : { *(.lowbss*) . = ALIGN(4); } > LOW
 	.bss (NOLOAD) : {
 		__bss_start = .;
 		/* Any payload's USB result block lands at a fixed 0x102000, so the host
@@ -44,7 +46,8 @@ SECTIONS {
 	art_boot = 0x10a000;
 	art_wall = 0x10f600;
 	.noinit 0x10a000 (NOLOAD) : { *(.noinit*) } > BSS
-	ASSERT(SIZEOF(.noinit) <= 0x5600 && SIZEOF(.noinit) >= 21512, "startup picture does not match the music buffers")
+	ASSERT(SIZEOF(.noinit) <= 0x5600 && (SIZEOF(.noinit) == 0 || SIZEOF(.noinit) >= 21512), "startup picture does not match the music buffers")
+	__stack_bottom = ORIGIN(STK);
 	__stack_top = ORIGIN(STK) + LENGTH(STK);
 	/DISCARD/ : { *(.ARM.exidx*) *(.ARM.extab*) *(.comment) *(.note*) }
 }

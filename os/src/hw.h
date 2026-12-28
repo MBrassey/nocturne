@@ -42,11 +42,13 @@ volatile uint32_t *sim_reg(uint32_t a);
 #define RTC_BASE        0xc0030000
 #define WD_CTL          REG(RTC_BASE + 0x1c) /* bit0 CLR (feed), bit4 WDEN */
 
-/* wdt_poll(): optional emergency-escape hook (power.c, hold Back ~6 s). Weak, so payloads
- * that do not link power.c get a null symbol and skip it. */
+/* Run by every wait loop through wdt_feed(): the emergency escape and health record (power.c), and
+ * the sound queue (audio.c). Weak, so payloads without them get a null symbol and skip it. */
 void wdt_poll(void) __attribute__((weak));
+void audio_pump(void) __attribute__((weak));
 /* CPU cycles from SysTick, extended to 32 bits (clock.c). The DWT counter is not usable: it does not
- * run on this chip without a debugger. Must be called at least every ~170 ms to not lose time. */
+ * run on this chip without a debugger. Must be called at least every ~170 ms to not lose time;
+ * wdt_feed() does. */
 uint32_t cycles(void);
 #define CYCLES_PER_MS 96000u
 
@@ -56,6 +58,8 @@ static inline void wdt_arm(void) { WD_CTL = (WD_CTL & ~0x2eu) | 0x1b; }
 static inline void wdt_feed(void)
 {
 	WD_CTL |= 1;
+	if (audio_pump)
+		audio_pump();
 	if (wdt_poll)
 		wdt_poll();
 }

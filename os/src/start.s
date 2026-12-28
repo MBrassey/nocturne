@@ -22,7 +22,15 @@ _start:
 	str	r1, [r0]
 	dsb
 	isb
-	@ zero .bss
+	@ mark the unused stack, to see later how deep it went (crash.c)
+	ldr	r0, =__stack_bottom
+	ldr	r1, =0x57ac57ac
+	mov	r2, sp
+0:	cmp	r0, r2
+	bhs	1f
+	str	r1, [r0], #4
+	b	0b
+1:	@ zero .bss
 	ldr	r0, =__bss_start
 	ldr	r1, =__bss_end
 	movs	r2, #0

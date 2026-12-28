@@ -60,10 +60,15 @@ enter_a02os:
 3:	str	r1, [r0], #4
 	subs	r2, r2, #1
 	bne	3b
-	ldr	r0, =0xe000e010		@ SysTick off
+	ldr	r0, =0xe000ed08		@ vector table back to the boot ROM's (BREC's is gone)
 	movs	r1, #0
 	str	r1, [r0]
-	ldr	r0, =0xc003001c		@ watchdog off (as nandhwsc / USB recovery leave it)
+	ldr	r0, =0xe000e010		@ SysTick off
+	str	r1, [r0]
+	ldr	r0, =0xc003001c		@ watchdog on, about 5 s (as wdt_arm in hw.h): a failed start restarts
+	ldr	r1, [r0]
+	bic	r1, r1, #0x2e
+	orr	r1, r1, #0x1b
 	str	r1, [r0]
 	ldr	r0, =fallback_start	@ copy the fallback to 0x11fe00 (A02-OS never touches 0x118000-0x11ffff)
 	ldr	r1, =0x11fe00
@@ -103,8 +108,7 @@ saved_sp:
 	.word	0
 	.word	0
 
-	.section .orig, "a", %progbits	@ 0x108800: original KER_INIT, padded to its LFI size
+	.section .orig, "a", %progbits	@ 0x108800: tools/image.py puts the player's own KER_INIT here
 	.global orig_ker_init
 orig_ker_init:
-	.incbin	"KER_INIT.BIN"
-	.fill	0xa00 - (. - orig_ker_init), 1, 0
+	.fill	0xa00, 1, 0

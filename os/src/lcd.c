@@ -38,6 +38,29 @@ uint32_t clock_ms(void)
 void lcd_lock(void)   { LCDC_CTL &= ~0x10000000u; }
 void lcd_unlock(void) { LCDC_CTL |= 0x10000000u; }
 
+/* Pixels are sent on the 24 MHz crystal. Interrupts stay off meanwhile: a USB transfer that began
+ * under one clock and went on under the other never ended, and the whole player with it. */
+static uint32_t slow_cmu, slow_t0, slow_mask;
+static void slow_begin(void)
+{
+#ifndef SIM
+	__asm__ volatile("mrs %0, primask\n cpsid i" : "=r"(slow_mask) : : "memory");
+#endif
+	slow_cmu = CMU_CTL;
+	slow_t0 = cycles();
+	CMU_CTL = (slow_cmu & 0xfffffeccu) | 1;
+	LCDC_CTL = (LCDC_CTL & 0xe7cfff37u) | 0x40;
+}
+
+static void slow_end(void)
+{
+	CMU_CTL = slow_cmu;
+	lcd_slow_account(slow_cmu, slow_t0);
+#ifndef SIM
+	__asm__ volatile("msr primask, %0" : : "r"(slow_mask) : "memory");
+#endif
+}
+
 /* The LCD FIFO has no flow control we know of: a read-back after each write paces the CPU so
  * back-to-back pixels are never dropped (an unrolled -O2 fill loop overran it: striped screens). */
 static inline void fifo_write(uint32_t v)
@@ -148,15 +171,13 @@ uint32_t px(uint16_t c)
 /* Send a block of RGB565 pixels. */
 void lcd_blit(int x, int y, int w, int h, const uint16_t *p)
 {
+	wdt_feed(); /* keeps the sound going through long pictures */
 	lcd_lock();
 	lcd_window(x, y, x + w - 1, y + h - 1);
-	uint32_t saved = CMU_CTL, t0 = cycles();
-	CMU_CTL = (saved & 0xfffffeccu) | 1;
-	LCDC_CTL = (LCDC_CTL & 0xe7cfff37u) | 0x40;
+	slow_begin();
 	for (int i = w * h; i; i--)
 		fifo_write(px(*p++));
-	CMU_CTL = saved;
-	lcd_slow_account(saved, t0);
+	slow_end();
 	lcd_unlock();
 }
 
@@ -186,16 +207,12 @@ void lcd_init(void)
 /* fill rectangle; caller must not hold lcd_lock */
 void lcd_rect(int x, int y, int w, int h, uint16_t c)
 {
-	uint32_t saved, v = px(c);
+	uint32_t v = px(c);
 	lcd_lock();
 	lcd_window(x, y, x + w - 1, y + h - 1);
-	saved = CMU_CTL;
-	uint32_t t0 = cycles();
-	CMU_CTL = (saved & 0xfffffeccu) | 1;
-	LCDC_CTL = (LCDC_CTL & 0xe7cfff37u) | 0x40;
+	slow_begin();
 	for (int i = 0; i < w * h; i++)
 		fifo_write(v);
-	CMU_CTL = saved;
-	lcd_slow_account(saved, t0);
+	slow_end();
 	lcd_unlock();
 }

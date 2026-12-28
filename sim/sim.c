@@ -1,20 +1,30 @@
 /* PC simulator: the real UI, player, FatFs and key code on a fake panel, card image and clock.
- *   sim IMAGE "key,key,wait:MS,shot:FILE.ppm,..."     sim IMAGE put HOSTFILE /card/path ... */
+ *   sim IMAGE "key,key,wait:MS,shot:FILE.ppm,..."     sim IMAGE put HOSTFILE /card/path ...
+ * Stress: rand:N = N random keys and card events (SEED=n; CARD=0: keys only; KEYS=1,2: only these;
+ * switching off starts it again), cardout, cardin,
+ * err:N = every Nth card transfer fails (0 = none), cmd:HEX = command over USB (50a1 = endurance test). UPTIME=MS starts the clock there. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
 #include <sys/stat.h>
+#include <unistd.h>
 #include "lcd.h"
 #include "keys.h"
 #include "sd.h"
 #include "ff.h"
+#include "audio.h"
+#include "crash.h"
+#include "player.h"
 static uint16_t fb[LCD_H][LCD_W];
 static uint64_t now_us;
 static char *script;
 static FILE *img;
+static char *img_name;
 static uint32_t wait_until;
-uint32_t sd_sectors, sd_last_stat, sd_retries, sd_errors, audio_underruns, audio_timeouts;
+struct record sim_record;
+static int card_in = 1, err_every, rand_n;
+uint32_t sd_sectors, sd_last_stat, sd_retries, sd_errors, audio_underruns, audio_timeouts, audio_idle = 1000000;
 static unsigned long blits, queued;
 static int bl = -1;
 
@@ -30,8 +40,49 @@ volatile uint32_t *sim_reg(uint32_t a)
 	}
 	return &r[i].v;
 }
-void sim_bt_drop(void);
+int sim_bt(char *t);
 void sim_bt_key(int c);
+/* where the music is heard: the speaker needs its amplifier pin, the headphones a live connection */
+extern int bt_state, bt_away, bt_retry;
+extern volatile uint32_t tele[];
+static uint32_t heard_spk, heard_bt, heard;
+static int spk_ok, linked, tests, stress_n;
+static uint32_t stress_end;
+static int speaker(void) { return *sim_reg(0xc01c0200) >> 23 & 1; }
+static void fail(const char *what)
+{
+	printf("FAILED at %u ms: %s (screen %u, bt state %d away %d retry %d, linked %d, speaker %d, sound %u ms ago)\n", clock_ms(), what,
+		tele[6], bt_state, bt_away, bt_retry, linked, speaker(), clock_ms() - heard);
+	exit(3);
+}
+static int recent(uint32_t t) { return t && clock_ms() - t < 150; }
+/* expect:WHAT stops with an error unless it is so now */
+static void expect(const char *w)
+{
+	int n = atoi(strchr(w, '=') ? strchr(w, '=') + 1 : "0"), ok = !strcmp(w, "quiet") ? !recent(heard) : !strcmp(w, "speaker") ? recent(heard_spk)
+		: !strcmp(w, "headphones") ? recent(heard_bt) : !strcmp(w, "dark") ? bl == 0 : !strcmp(w, "light") ? bl > 0
+		: !strncmp(w, "bt=", 3) ? bt_state == n : !strncmp(w, "away=", 5) ? bt_away == n : !strncmp(w, "retry=", 6) ? bt_retry == n
+		: !strncmp(w, "screen=", 7) ? (int)tele[6] == n : !strncmp(w, "sel=", 4) ? (int)tele[7] == n : -1;
+	if (ok < 0) { fprintf(stderr, "bad check %s\n", w); exit(2); }
+	if (!ok) fail(w);
+	tests++;
+}
+/* A Play or Next pressed by the user may start the speaker, except while headphones are awaited, where only the choice screen (7) may. */
+static void press(unsigned k)
+{
+	if ((k == 6 || k == 1) && (!bt_away || tele[6] == 7 || tele[6] == 4)) spk_ok = 1;
+	key_inject = k;
+}
+static void sounded(void)
+{
+	heard = clock_ms();
+	if (speaker()) {
+		heard_spk = heard;
+		if (!spk_ok) fail("music from the speaker without being asked");
+		if (bt_state == 5) fail("speaker on while connected");
+	} else if (linked) heard_bt = heard;
+}
+static void stress(void);
 static void shot(const char *f)
 {
 	FILE *o = fopen(f, "wb");
@@ -45,21 +96,53 @@ static void shot(const char *f)
 }
 static void step(void)
 {
-	static const char *const kn[] = { "", "next", "prev", "m", "down", "back", "play", "power", "volup", "voldn" };
+	static const char *const kn[] = { "", "next", "prev", "m", "down", "back", "play", "power", "volup", "voldn", "fwd", "rwd" };
 	if (key_inject || (int32_t)(clock_ms() - wait_until) < 0)
 		return;
+	if (rand_n) {
+		static uint32_t beat;
+		int r = rand() % 1000, card = !getenv("CARD");
+		if (!--rand_n)
+			card_in = 1, err_every = 0;
+		else if (card && r < 4)
+			card_in = 0;
+		else if (r < 12)
+			card_in = 1;
+		else if (card && r < 16)
+			err_every = rand() % 3 ? 0 : 2 + rand() % 60;
+		else if (r < 20)
+			sim_bt("drop");
+		else {
+			const char *ks = getenv("KEYS");
+			int k = 1 + rand() % 11, n = 1 + rand() % 16;
+			for (; ks && n--; ks = strchr(ks, ',') ? strchr(ks, ',') + 1 : getenv("KEYS")) k = atoi(ks);
+			press((unsigned)k);
+		}
+		if (clock_ms() - beat > 600000) { beat = clock_ms(); fprintf(stderr, "."); }
+		wait_until = clock_ms() + (rand() % 8 ? (uint32_t)rand() % 80 : (uint32_t)rand() % 6000);
+		return;
+	}
+	if (stress_end) { stress(); return; }
 	char *t = strsep(&script, ",");
 	if (!t) {
-		printf("done: %u ms simulated, %lu blits, %lu audio buffers, backlight %d\n", clock_ms(), blits, queued, bl);
+		printf("done: %u ms simulated, %lu blits, %lu audio buffers, backlight %d, %d checks\n", clock_ms(), blits, queued, bl, tests);
 		exit(0);
 	}
 	wait_until = clock_ms() + 60;
 	if (!strncmp(t, "wait:", 5)) { wait_until = clock_ms() + (uint32_t)atoi(t + 5); return; }
 	if (!strncmp(t, "shot:", 5)) { shot(t + 5); return; }
-	if (!strcmp(t, "btdrop")) { sim_bt_drop(); return; }
+	if (!strncmp(t, "rand:", 5)) { rand_n = atoi(t + 5) + 1; return; }
+	if (!strncmp(t, "err:", 4)) { err_every = atoi(t + 4); return; }
+	if (!strncmp(t, "cmd:", 4)) { extern volatile uint32_t tele[]; tele[2] = (uint32_t)strtoul(t + 4, 0, 16); return; }
+	if (!strcmp(t, "cardout")) { card_in = 0; return; }
+	if (!strcmp(t, "cardin")) { card_in = 1; return; }
+	if (!strcmp(t, "state")) { printf("%u ms: %s %u of %u s, %s, %s\n", clock_ms(), player_title, player_secs, player_total_secs, card_in ? "card in" : "card out", sim_record.phase == PH_UI ? "stopped" : "playing"); return; }
+	if (!strncmp(t, "expect:", 7)) { wait_until = clock_ms(); expect(t + 7); return; }
+	if (!strncmp(t, "stress:", 7)) { stress_end = clock_ms() + (uint32_t)atoi(t + 7) * 1000; srand(strchr(t + 7, ':') ? (unsigned)atoi(strchr(t + 7, ':') + 1) : 1); return; }
 	if (!strncmp(t, "btkey:", 6)) { sim_bt_key((int)strtol(t + 6, 0, 16)); return; }
-	for (unsigned i = 1; i < 10; i++)
-		if (!strcmp(t, kn[i])) { key_inject = i; return; }
+	if (!strncmp(t, "bt", 2) && sim_bt(t + 2)) return;
+	for (unsigned i = 1; i < 12; i++)
+		if (!strcmp(t, kn[i])) { press(i); return; }
 	fprintf(stderr, "bad step %s\n", t);
 	exit(2);
 }
@@ -83,36 +166,76 @@ void lcd_rect(int x, int y, int w, int h, uint16_t c)
 int sd_init(uint32_t *d)
 {
 	(void)d;
-	if (!img) return 6;
+	now_us += 60000;
+	if (!img || !card_in) return 6;
 	fseeko(img, 0, SEEK_END);
 	uint64_t s = (uint64_t)ftello(img) / 512;
 	sd_sectors = s > 0xffffffff ? 0xffffffff : (uint32_t)s;
 	return 0;
 }
-int sd_read(uint32_t l, uint32_t n, void *b) { fseeko(img, (off_t)l * 512, SEEK_SET); return fread(b, 512, n, img) != n; }
-int sd_write(uint32_t l, uint32_t n, const void *b) { fseeko(img, (off_t)l * 512, SEEK_SET); return fwrite(b, 512, n, img) != n; }
+static int card_ok(uint32_t n)
+{
+	static int c;
+	now_us += 300 + n * 60;
+	if (card_in && !(err_every && ++c % err_every == 0)) return 1;
+	now_us += 200000;
+	sd_errors++;
+	return 0;
+}
+int sd_read(uint32_t l, uint32_t n, void *b) { if (!card_ok(n)) return 1; fseeko(img, (off_t)l * 512, SEEK_SET); return fread(b, 512, n, img) != n; }
+int sd_write(uint32_t l, uint32_t n, const void *b) { if (!card_ok(n)) return 1; fseeko(img, (off_t)l * 512, SEEK_SET); return fwrite(b, 512, n, img) != n; }
 static uint32_t rate = 44100;
 static int (*hook)(void);
 void audio_init(void) {}
-void audio_start(uint32_t hz) { rate = hz; }
+static const void *last_pcm;
+static uint32_t last_n;
+void audio_start(uint32_t hz) { if (!audio_divider(hz)) abort(); rate = hz; last_n = 0; }
+void audio_resume(uint32_t hz) { (void)hz; }
 void audio_volume(uint32_t v) { (void)v; }
-int audio_queue(const void *p, uint32_t n) { (void)p; queued++; now_us += (uint64_t)n / 4 * 1000000 / rate; step(); return hook && hook() ? -1 : 0; }
+int audio_queue(const void *p, uint32_t n)
+{
+	if (n > AUDIO_BYTES || !n || n & 3) abort();
+	if (hook && hook()) return -1;
+	last_pcm = p; last_n = n; queued++; sounded();
+	now_us += (uint64_t)n / 4 * 1000000 / rate;
+	step();
+	return 0;
+}
+const void *audio_playing(uint32_t *n) { *n = last_n; return last_pcm; }
 void audio_halt(void) {}
+void audio_drop(void) {}
 void audio_stop(void) {}
 void audio_set_wait_hook(int (*h)(void)) { hook = h; }
 int adc_open(uint32_t a, uint32_t b, uint32_t c) { (void)a; (void)b; (void)c; return 0; }
 int adc_queue(void *b, uint32_t n) { for (uint32_t i = 0; i < n / 4; i++) ((uint32_t *)b)[i] = (uint32_t)((rand() % 9000) - 4500) << 16; now_us += n / 4 * 1000000ull / 24000; step(); return 0; }
 int adc_wait_one(void) { return 0; }
 void adc_close(void) {}
-void power_off(void) { printf("POWER OFF\n"); exit(0); }
-void power_reboot_adfu(void) { printf("REBOOT ADFU\n"); exit(0); }
-void power_reboot_stock(void) { printf("REBOOT STOCK\n"); exit(0); }
+static void ended(const char *how);
+void power_restart(void) { ended("RESTART"); exit(0); }
+static void ended(const char *how)
+{
+	if (rand_n > 1) { /* go on as a new start */
+		fprintf(stderr, "[%s at %u ms, %lu buffers]\n", how, clock_ms(), queued);
+		static char a[99], seed[20];
+		snprintf(a, sizeof a, "wait:3500,rand:%d,%s", rand_n - 1, script ? script : "state");
+		snprintf(seed, sizeof seed, "%d", rand());
+		setenv("SEED", seed, 1);
+		if (img) fclose(img);
+		execl("/proc/self/exe", "sim", img_name, a, (char *)0);
+	}
+	printf("%s\n", how);
+	exit(stress_end ? 4 : 0);
+}
+void power_off(void) { ended("POWER OFF"); }
+void power_reboot_adfu(void) { ended("REBOOT ADFU"); exit(0); }
+void power_reboot_stock(void) { ended("REBOOT STOCK"); exit(0); }
 /* libc.c helpers without its mem/str functions */
 const char *strrchr_last(const char *path) { const char *l = path; for (const char *p = path; *p; p++) if (*p == '/' && p[1]) l = p + 1; return l == path ? "SD CARD" : l; }
 char *strrchr_last_slash(char *p) { return strrchr(p, '/'); }
 void *os_main(void);
 int main(int c, char **v)
 {
+	img_name = v[1];
 	img = strcmp(v[1], "none") ? fopen(v[1], "r+b") : 0;
 	if (c > 3 && !strcmp(v[2], "put")) {
 		static FATFS fs; static FIL f; static char b[65536]; UINT w; size_t n;
@@ -131,21 +254,26 @@ int main(int c, char **v)
 		return 0;
 	}
 	script = strdup(v[2]);
+	if (getenv("UPTIME")) { now_us = strtoull(getenv("UPTIME"), 0, 10) * 1000; wait_until = clock_ms(); }
+	srand(getenv("SEED") ? (unsigned)atoi(getenv("SEED")) : 1);
 	os_main();
 }
 /* ---- stand-in Bluetooth module: answers the real driver byte for byte ---- */
-#include "bt.h"
 static uint8_t rq[4096];
 static unsigned rh, rt_;
 static struct { uint64_t at; uint8_t op, n, d[48]; } ev[64];
-static int bt_on, linked;
 static const uint8_t A1[6] = { 0x11, 0x22, 0x33, 0x44, 0x55, 0x66 }, A2[6] = { 0xaa, 0xaa, 1, 2, 3, 4 }, A3[6] = { 9, 8, 7, 6, 5, 4 };
+static const uint8_t *const all[3] = { A1, A2, A3 };
+static const char *const all_name[3] = { "WH-1000XM5", "JBL Flip 6 Kitchen Speaker", "Someone's phone" };
+static int bt_on, searching, joining, known[3], known_set;
+static int away, mute, loss, noise, cur; /* headphones out of reach; module silent; messages lost / damaged in percent */
 static void later(int ms, int op, const void *d, int n)
 {
 	for (int i = 0; i < 64; i++)
 		if (!ev[i].at) { ev[i].at = now_us + (uint64_t)ms * 1000 + 1; ev[i].op = (uint8_t)op; ev[i].n = (uint8_t)n; memcpy(ev[i].d, d, (size_t)n); return; }
-	abort();
+	if (!stress_end) abort();
 }
+static void forget_op(int op) { for (int i = 0; i < 64; i++) if (ev[i].at && ev[i].op == op) ev[i].at = 0; }
 static void found(int ms, const uint8_t *a, int major, const char *name)
 {
 	uint8_t d[48] = { 0 };
@@ -154,29 +282,49 @@ static void found(int ms, const uint8_t *a, int major, const char *name)
 	later(ms, 3, d, 10 + (int)strlen(name));
 }
 static void lnk(int ms, int s, const uint8_t *a) { uint8_t d[8] = { (uint8_t)s, 0 }; memcpy(d + 2, a, 6); later(ms, 2, d, 8); }
-void bt_hw_on(void) { bt_on = 1; if (!getenv("BTDEAD")) later(300, 0x23, "", 0); }
-void bt_hw_off(void) { bt_on = 0; linked = 0; memset(ev, 0, sizeof ev); rh = rt_; }
+static void ready(void) { linked = searching = joining = 0; memset(ev, 0, sizeof ev); if (!mute) later(300, 0x23, "", 0); }
+void bt_hw_on(void) { bt_on = 1; if (getenv("BTDEAD")) mute = 1; ready(); }
+void bt_hw_off(void) { bt_on = 0; linked = 0; memset(ev, 0, sizeof ev); rh = rt_; now_us += 40000; }
+static int which(const uint8_t *a) { for (int i = 0; i < 3; i++) if (!memcmp(a, all[i], 6)) return i; return 0; }
+static void up(int ms, int i) { cur = i; joining = 1; lnk(ms, 0, all[i]); lnk(ms + 200, 2, all[i]); }
+static void down(int asked)
+{
+	if (!linked) return;
+	if (bt_state == 5) spk_ok = 0; /* the player knew of the connection */
+	linked = 0;
+	forget_op(2);
+	lnk(asked ? 100 : 1, 1, all[cur]); lnk(asked ? 113 : 14, 3, all[cur]);
+}
 void bt_hw_tx(const uint8_t *p, int n)
 {
 	uint8_t s = 0, op = p[3];
 	for (int i = 1; i < n; i++) s = (uint8_t)(s + p[i]);
 	if (p[0] != 0xaa || (p[1] << 8 | p[2]) + 4 != n || s) { fprintf(stderr, "bad bt frame\n"); abort(); }
 	if (getenv("BTLOG")) { fprintf(stderr, "%u bt cmd %02x:", clock_ms(), op); for (int i = 4; i < n - 1; i++) fprintf(stderr, " %02x", p[i]); fprintf(stderr, "\n"); }
-	if (!bt_on || getenv("BTDEAD")) return;
+	if (!bt_on || mute || rand() % 100 < loss) return;
+	if (!known_set) { known_set = 1; if (getenv("BTPAIRED")) { known[0] = 1; known[1] = atoi(getenv("BTPAIRED")) > 1; } }
 	later(5, 0, &op, 1);
 	switch (op) {
 	case 0x00:
-		found(400, A3, 2, "Someone's phone"); found(700, A1, 4, "WH-1000XM5"); found(1100, A2, 4, "JBL Flip 6 Kitchen Speaker");
+		if (linked || joining) { if (!stress_end) fail("search while the module is busy"); break; }
+		searching = 1;
+		found(400, A3, 2, all_name[2]);
+		if (!away) { found(700, A1, 4, all_name[0]); found(1100, A2, 4, all_name[1]); }
 		later(9000, 4, "", 0); break;
+	case 0x01: if (searching) { searching = 0; forget_op(3); forget_op(4); later(30, 4, "", 0); later(31, 4, "", 0); } break;
 	case 0x03:
+		if (linked || joining || searching) { if (!stress_end) fail("connect while the module is busy"); break; }
 		lnk(100, 5, p + 4);
-		if (getenv("BTFAIL")) lnk(2000, 4, p + 4);
-		else { lnk(1500, 0, p + 4); lnk(1700, 2, p + 4); linked = 1; }
+		if (away || getenv("BTFAIL")) { joining = 1; lnk(5000, 4, p + 4); }
+		else up(1500, which(p + 4));
 		break;
-	case 0x04: lnk(100, 1, A1); linked = 0; break;
-	case 0x25: later(5, 0x25, getenv("BTNOABS") ? "\x81" : "\x40", 1); break;
-	case 0x29: later(50, 0x29, "\0", 1); break;
-	case 0x2a: if (getenv("BTPAIRED")) { uint8_t d[8 + 10] = { 1, 0 }; memcpy(d + 2, A1, 6); memcpy(d + 8, "WH-1000XM5", 10); later(20, 0x2a, d, 18); } break;
+	case 0x04: down(1); break;
+	case 0x25: later(5, 0x25, getenv("BTNOABS") || !linked ? "\x81" : "\x40", 1); break;
+	case 0x29: if (joining) { joining = 0; forget_op(2); later(50, 0x29, "\0", 1); } break;
+	case 0x2b: known[which(p + 4)] = 0; break;
+	case 0x2a:
+		for (int i = 0; i < 2; i++) if (known[i]) { uint8_t d[48] = { 1, 0 }; memcpy(d + 2, all[i], 6); memcpy(d + 8, all_name[i], strlen(all_name[i])); later(20 + i, 0x2a, d, 8 + (int)strlen(all_name[i])); }
+		break;
 	}
 }
 int bt_hw_rx(void)
@@ -188,16 +336,81 @@ int bt_hw_rx(void)
 		uint8_t s = 0, f[64] = { 0xaa, 0, (uint8_t)(ev[b].n + 1), ev[b].op };
 		int n = 4 + ev[b].n;
 		memcpy(f + 4, ev[b].d, ev[b].n);
+		ev[b].at = 0;
+		if (f[3] == 2 && f[4] == 0) { linked = 1; joining = 0; known[cur] = 1; }
+		if (f[3] == 2 && f[4] == 4) joining = 0;
+		if (f[3] == 4) searching = 0;
+		if (mute || rand() % 100 < loss) continue;
+		if (getenv("BTLOG")) fprintf(stderr, "%u bt says %02x %02x\n", clock_ms(), f[3], f[4]);
 		for (int i = 1; i < n; i++) s = (uint8_t)(s + f[i]);
 		f[n++] = (uint8_t)-s;
+		if (rand() % 100 < noise) f[rand() % n] ^= (uint8_t)(1 << rand() % 8);
 		if (rand() % 3 == 0) rq[rh++ % sizeof rq] = 0xaa; /* line noise */
+		if (rand() % 100 < noise) { static const uint8_t junk[3] = { 0xaa, 0, 0x40 }; for (int i = 0; i < 3; i++) rq[rh++ % sizeof rq] = junk[i]; } /* looks like a long message */
 		for (int i = 0; i < n; i++) rq[rh++ % sizeof rq] = f[i];
-		ev[b].at = 0;
 	}
 	return rt_ == rh ? -1 : rq[rt_++ % sizeof rq];
 }
-void sim_bt_drop(void) { lnk(1, 1, A1); }
-void sim_bt_key(int c) { uint8_t b = (uint8_t)c; later(1, 1, &b, 1); }
+void sim_bt_key(int c) { uint8_t b = (uint8_t)c; if (linked) later(1, 1, &b, 1); }
+/* btdrop, btkeydrop, btaway:0/1 (out of reach), btcall (headphones connect by themselves), btreset, btmute:0/1, btloss:PERCENT, btnoise:PERCENT, btvol:N */
+int sim_bt(char *t)
+{
+	int n = strchr(t, ':') ? atoi(strchr(t, ':') + 1) : 0;
+	if (!strcmp(t, "drop")) down(0);
+	else if (!strcmp(t, "keydrop")) { uint8_t b = 0x46; down(0); later(0, 1, &b, 1); } /* pause key and loss in the same moment */
+	else if (!strncmp(t, "away:", 5)) { away = n; if (n) down(0); }
+	else if (!strcmp(t, "call")) { if (bt_on && !linked && !joining && !searching) { lnk(1, 5, A1); up(400, 0); } }
+	else if (!strcmp(t, "reset")) { if (bt_state == 5) spk_ok = 0; if (bt_on) ready(); }
+	else if (!strncmp(t, "mute:", 5)) mute = n;
+	else if (!strncmp(t, "loss:", 5)) loss = n;
+	else if (!strncmp(t, "noise:", 6)) noise = n;
+	else if (!strncmp(t, "vol:", 4)) { uint8_t v = (uint8_t)n; later(1, 0x26, &v, 1); }
+	else return 0;
+	return 1;
+}
+/* Random keys and faults. Afterwards everything works again, and so must the player. */
+#include "bt.h"
+static void stress(void)
+{
+	static char s[24];
+	static const uint8_t codes[] = { 0x44, 0x45, 0x46, 0x4b, 0x4c, 0x99 };
+	static uint32_t healed;
+	int k = rand() % 100;
+	wait_until = clock_ms() + 60 + (uint32_t)(rand() % 8 ? rand() % 400 : rand() % 9000);
+	stress_n++;
+	if (healed) {
+		if (bt_state == BT_CONNECTED && linked) { printf("stress: %d actions survived, connected again after %u ms\n", stress_n, clock_ms() - healed); stress_end = 0; wait_until = clock_ms() + 60; }
+		else if (clock_ms() - healed > 15000) fail("no connection after the faults ended");
+		return;
+	}
+	if ((int32_t)(clock_ms() - stress_end) >= 0) {
+		away = mute = loss = noise = 0;
+		memcpy(bt_last, A1, 6); known[0] = 1;
+		if (bt_state != BT_OFF && bt_state != BT_ERROR) bt_power(0);
+		bt_power(1);
+		healed = clock_ms();
+		return;
+	}
+	if (k < 62) { /* nothing that would switch off and end the run */
+		static const uint8_t keys[] = { 1, 2, 3, 4, 5, 6, 6, 6, 8, 9, 5 };
+		unsigned key = keys[rand() % sizeof keys];
+		if (getenv("BTLOG")) fprintf(stderr, "%u key %u on screen %u, bt %d away %d linked %d\n", clock_ms(), key, tele[6], bt_state, bt_away, linked);
+		if ((key == 6 || key == 1) && ((tele[6] == 0 && tele[7] == 6) || (tele[6] == 6 && tele[7] == 1))) return; /* power off, sleep timer */
+		press(key);
+		return;
+	}
+	if (k < 72) { sim_bt_key(codes[rand() % sizeof codes]); return; }
+	if (k < 80) strcpy(s, "drop");
+	else if (k < 84) sprintf(s, "away:%d", rand() % 2);
+	else if (k < 88) strcpy(s, "call");
+	else if (k < 90) strcpy(s, "reset");
+	else if (k < 92) sprintf(s, "mute:%d", rand() % 3 == 0);
+	else if (k < 95) sprintf(s, "loss:%d", rand() % 2 * (rand() % 60));
+	else if (k < 98) sprintf(s, "noise:%d", rand() % 2 * (rand() % 60));
+	else sprintf(s, "vol:%d", rand() % 256);
+	if (getenv("BTLOG")) fprintf(stderr, "%u bt%s\n", clock_ms(), s);
+	sim_bt(s);
+}
 
 struct { uint8_t b[8 + 1024 + 128 * 160]; } art_boot __attribute__((aligned(4)));
 struct { uint8_t b[8 + 64 + 64 * 160]; } art_wall __attribute__((aligned(4)));

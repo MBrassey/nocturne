@@ -25,7 +25,7 @@ struct player_ui {
 #define SHARED_BUF 13824
 extern uint8_t shared_buf[SHARED_BUF];
 
-#define NBANDS 12
+#define NBANDS 24
 extern char player_title[64], player_artist[40];
 extern uint32_t player_resume_pos, player_resume_secs; /* start the next track here (file offset) */
 extern uint32_t player_pos;  /* file offset being played */
@@ -34,6 +34,7 @@ extern uint32_t player_frame_ms; /* duration of the last queued buffer (UI timer
 
 void player_gap(void); /* call before card work that may outlast the queued audio */
 int player_supported(const char *name);
+void player_seek(int secs); /* forward or back from here; from any player callback */
 int player_play(const char *path, struct player_ui *ui); /* returns PLAYER_* */
 
 #endif

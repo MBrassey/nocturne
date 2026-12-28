@@ -2,13 +2,14 @@
  * GPIO23 = speaker amp enable (stock music.ap timer handler; validated on device by spktest):
  * PAD_CFG(23) |= 0x40 (output enable), bit 23 of 0xc01c0200 (bank-0 output data) 1 = on. */
 #include "guard.h"
+#include "bt.h"
 #include "hw.h"
 
 #define LADDER    REG(0xc0010064)
 #define SPK_PIN   23
 #define GPIO_OUT0 REG(0xc01c0200)
 
-int jack_guard = 1;
+int jack_guard = 1, guard_free;
 static struct route rt;
 static int gate = -1, latched, bt, bt_lost;
 
@@ -32,8 +33,24 @@ void guard_init(void)
 	latched = ROUTE_EV_NONE;
 }
 
+/* Bluetooth connected: speaker stays off and the jack is ignored. Losing it pauses, as unplugging does.
+ * Reads the link itself so that no missed message and no busy screen can leave the route behind. */
+static void follow_bt(void)
+{
+	bt_poll();
+	int on = bt_state == BT_CONNECTED;
+	if (on == bt)
+		return;
+	spk_gate(0);
+	rt.armed = 0;
+	latched = ROUTE_EV_NONE;
+	bt = on;
+	bt_lost = !on;
+}
+
 int guard_poll(void)
 {
+	follow_bt();
 	int e = route_sample(&rt, LADDER);
 	spk_gate(!bt && route_gate(&rt));
 	if (e != ROUTE_EV_NONE && !bt)
@@ -53,7 +70,17 @@ int guard_settle(void)
 
 int guard_user_play(void)
 {
+	follow_bt();
 	guard_settle();
+	if (bt_away && !guard_free) {
+		if (rt.jack != JACK_PHONES) {
+			bt_lost = 1; /* a Play must not end up on the speaker while the headphones are awaited */
+			rt.armed = 0;
+			spk_gate(0);
+			return 0;
+		}
+		bt_stop(); /* plugged-in headphones take over */
+	}
 	bt_lost = 0;
 	latched = ROUTE_EV_NONE; /* jack changes before this Play are already reflected in the state */
 	if (!bt)
@@ -106,14 +133,4 @@ int guard_jack(void)
 	return rt.jack;
 }
 
-/* Bluetooth connected: speaker stays off and the jack is ignored. Losing it pauses, as unplugging does. */
-void guard_bt(int on)
-{
-	if (on == bt)
-		return;
-	bt = on;
-	bt_lost = !on;
-	rt.armed = 0;
-	latched = ROUTE_EV_NONE;
-	spk_gate(0);
-}
+int guard_lost(void) { return bt_lost; }

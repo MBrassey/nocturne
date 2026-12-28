@@ -510,7 +510,8 @@ static void fail_to_error(int e)
 
 /* ---------- playback of the file you just made ---------- */
 
-static int sv_bar[NBANDS], sv_last, sv_sec = -1, sv_tick;
+#define SVB 12 /* every second pitch */
+static int sv_bar[SVB], sv_last, sv_sec = -1, sv_tick;
 
 static void sv_times(void)
 {
@@ -529,7 +530,7 @@ static void sv_start(uint32_t hz, uint32_t ch, uint32_t kbps)
 	ui_body_clear();
 	ui_line(22, &f_body, fname, T->text);
 	lcd_rect(6, 44, LCD_W_ - 12, 40, T->surface);
-	for (int i = 0; i < NBANDS; i++)
+	for (int i = 0; i < SVB; i++)
 		sv_bar[i] = 0;
 	sv_last = 0;
 	sv_sec = -1;
@@ -562,8 +563,8 @@ static void sv_levels(const uint8_t *lv, int n)
 	int x0 = 12, base = 80;
 	if (++sv_tick & 1)
 		return; /* every other frame, like the now-playing visualiser */
-	for (int i = 0; i < n && i < NBANDS; i++) {
-		int h = lv[i] * 32 / 255;
+	for (int i = 0; 2 * i < n && i < SVB; i++) {
+		int h = lv[2 * i] * 32 / 255;
 		if (h < sv_bar[i] - 3)
 			h = sv_bar[i] - 3;
 		if (h == sv_bar[i])

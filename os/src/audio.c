@@ -1,6 +1,8 @@
 /* Audio output for A02-OS: stock-equivalent power-up + anti-pop ramp, then DMA streaming of
  * 16-bit interleaved stereo PCM to the DAC FIFO (settings from stock aud_dev.drv). */
+#include <string.h>
 #include "audio.h"
+#include "crash.h"
 
 #define DAC_BASE   0xc0180000
 #define DAC(o)     REG(DAC_BASE + (o))
@@ -11,28 +13,21 @@
 
 static void fifo_put(int32_t s)
 {
-	while (!(DAC(0x08) & 0x80))
+	for (int i = 0; i < 20000 && !(DAC(0x08) & 0x80); i++) /* a sample takes 20 us */
 		;
 	DAC(0x0c) = (uint32_t)s;
 	DAC(0x08) = 0x80;
 }
 
-int audio_rate(uint32_t hz)
+static void audio_rate(uint32_t hz)
 {
-	static const uint8_t divs[8] = { 1, 2, 3, 4, 6, 8, 12, 0 };
-	uint32_t khz = hz / 1000;
-	uint32_t fam44 = (hz % 11025) == 0;
-	uint32_t d = (fam44 ? 176 : 192) / (fam44 ? hz / 11025 * 11 : khz), half = 0, i;
-	if (d == 16 || d == 24) {
-		d >>= 1;
-		half = 1;
-	}
-	for (i = 0; i < 8 && divs[i] != d; i++)
-		;
-	if (i == 8)
-		return -1;
+	static const uint8_t divs[7] = { 1, 2, 3, 4, 6, 8, 12 };
+	uint32_t fam44 = (hz % 11025) == 0, d = audio_divider(hz), half = d >= 16, i = 0;
+	if (!d)
+		return;
+	while (divs[i] != d >> half)
+		i++;
 	REG(CMU_BASE + 0x88) = (REG(CMU_BASE + 0x88) & 0xffffffa8u) | fam44 << 6 | half << 4 | i;
-	return 0;
 }
 
 static void audio_power(void)
@@ -112,11 +107,101 @@ void audio_init(void)
 	audio_volume(0xa0);
 }
 
-/* FUN_0d8007f2(0, rate, ch=2, 1, 0): DAC in DMA mode */
-void audio_start(uint32_t hz)
+/* The sound queue. In reload mode the channel restarts from its registers as soon as a transfer
+ * completes (flag 0xc0070000 bit ch), so whatever comes next must be in the registers before then.
+ * q[0] is playing, q[1] is in the registers, the rest wait; audio_pump(), run by every wait loop,
+ * moves them up. When nothing waits, silence goes in the registers: running late is a short gap,
+ * not the last piece over and over.
+ * Writing the registers can, very rarely, race with a completion and leave this list one step ahead
+ * of the channel; so the piece just finished is left alone for one more turn (AUDIO_BUFS - 2). */
+static struct { const void *pcm; uint32_t bytes; } q[AUDIO_BUFS];
+static int qn, running, quiet, draining;
+static int due; /* the registers still hold the first piece */
+static uint32_t started, pumped, per_frame; /* cycles */
+static uint8_t silence[AUDIO_BYTES] LOWBSS __attribute__((aligned(4)));
+static int (*wait_hook)(void);
+
+uint32_t audio_underruns, audio_timeouts, audio_idle;
+
+#define DONE() (DMA_PEND & (1u << ADMA))
+
+static void dma_set(const void *pcm, uint32_t bytes)
 {
+	DMAC(0x08) = (uint32_t)pcm;
+	DMAC(0x0c) = 0;
+	DMAC(0x18) = bytes;
+}
+
+static void set_next(void)
+{
+	static uint32_t len = AUDIO_BYTES; /* silence as long as the pieces around it */
+	int i = !quiet;
+	due = 0;
+	if (qn > i)
+		dma_set(q[i].pcm, len = q[i].bytes);
+	else
+		dma_set(silence, len);
+}
+
+void audio_pump(void)
+{
+	if (!running)
+		return;
+	uint32_t late = cycles() - pumped;
+	pumped += late;
+	if (DONE()) {
+		DMA_PEND = 1u << ADMA;
+		if (!quiet && late > q[0].bytes / 4 * per_frame) /* what was next may have played twice */
+			REC->underruns = ++audio_underruns;
+		if (due) { /* it started again before anything followed */
+			REC->underruns = ++audio_underruns;
+		} else {
+			if (!quiet) {
+				qn--;
+				for (int i = 0; i < qn; i++)
+					q[i] = q[i + 1];
+				if (!qn && !draining)
+					REC->underruns = ++audio_underruns;
+			}
+			quiet = !qn;
+		}
+		set_next();
+	} else if (due && cycles() - started > CYCLES_PER_MS) {
+		set_next();
+	}
+}
+
+static void begin(void)
+{
+	DMA_PEND = 1u << ADMA;
+	dma_set(q[0].pcm, q[0].bytes);
+	DMAC(4) |= 1;
+	started = pumped = cycles();
+	running = due = 1;
+	quiet = 0;
+}
+
+/* Immediate. What was queued is kept for audio_resume(). */
+void audio_halt(void)
+{
+	DMAC(4) &= ~1u;
+	DMA_PEND = 1u << ADMA;
+	running = 0;
+}
+
+void audio_drop(void)
+{
+	audio_halt();
+	qn = 0;
+}
+
+/* FUN_0d8007f2(0, rate, ch=2, 1, 0): DAC in DMA mode */
+static void setup(uint32_t hz)
+{
+	audio_halt();
 	REG(CMU_BASE + 0x0c) |= 4;
 	audio_rate(hz);
+	per_frame = CYCLES_PER_MS * 1000 / (hz ? hz : 48000);
 	REG(CMU_BASE + 0x88) |= 0x400;
 	DAC(0x00) = (DAC(0x00) & ~0xcu) | 0x100 | 2u << 2 | 3;
 	DAC(0x30) = (DAC(0x30) & 0xf8ff8fffu) | 0x6004000;
@@ -128,97 +213,96 @@ void audio_start(uint32_t hz)
 	DAC(0x04) |= 0x12;
 	DAC(0x04) |= 1u << 7;
 	/* FUN_0d80059c(ch, 1, 0) */
-	DMAC(4) &= ~1u;
 	DMAC(0x00) = 1u << 20 | 0x40000 | 0x8b00;
 	DMAC(0x10) = DAC_BASE + 0x0c;
 	DMAC(0x08) = 0;
 	DMAC(0x0c) = 0;
 }
 
-/* Reload-mode streaming. In reload mode the channel restarts from its registers as soon as a
- * transfer completes (flag 0xc0070000 bit ch), so the NEXT buffer must already be programmed
- * before the current one ends (queue-ahead). audio_queue() programs the new buffer as "next";
- * if one is already pending it first waits for the playing buffer to complete (the pending one
- * then becomes the playing one). Callers rotate 3 buffers: when audio_queue() returns, the buffer
- * queued two calls earlier has finished playing and may be reused. */
-static int running, pending;
-uint32_t audio_underruns;
-
-int audio_busy(void)
+void audio_start(uint32_t hz)
 {
-	return running;
+	audio_drop();
+	memset(silence, 0, sizeof(silence));
+	setup(hz);
 }
 
-static void dma_set(const void *pcm, uint32_t bytes)
+/* Full set-up, as for a new track: a channel halted mid-buffer is not guaranteed to restart from
+ * just a new source address (it froze the player). */
+void audio_resume(uint32_t hz)
 {
-	DMAC(0x08) = (uint32_t)pcm;
-	DMAC(0x0c) = 0;
-	DMAC(0x18) = bytes;
+	setup(hz);
+	if (qn)
+		begin();
 }
-
-static int (*wait_hook)(void);
 
 void audio_set_wait_hook(int (*hook)(void))
 {
 	wait_hook = hook;
 }
 
-uint32_t audio_timeouts;
-
-/* Waits for the playing buffer to finish, polling ~1 ms apart (the spin also sets the
- * jack-guard sample spacing). A nonzero hook return halts output at once. A buffer is at most
- * ~50 ms, so 500 polls without completion means the channel is stuck: halt instead of hanging. */
-static int wait_complete(void)
+const void *audio_playing(uint32_t *bytes)
 {
-	for (int n = 0; !(DMA_PEND & (1u << ADMA)); n++) {
+	int i = running && !quiet ? 0 : qn - 1;
+	*bytes = qn ? q[i].bytes : 0;
+	return qn ? q[i].pcm : silence;
+}
+
+/* Waits until at most `left` pieces are queued, polling ~1 ms apart (the spin also sets the
+ * jack-guard sample spacing). -1: the hook halted the output. -2: the channel is stuck, a piece
+ * lasts 144 ms at most. */
+static int wait_for(int left)
+{
+	uint32_t t0 = cycles(), t = t0;
+	int was = qn;
+	for (;;) {
 		wdt_feed();
-		if ((wait_hook && wait_hook()) || n >= 500) {
-			if (n >= 500)
-				audio_timeouts++;
+		if (qn <= left)
+			break;
+		if (wait_hook && wait_hook()) {
 			audio_halt();
 			return -1;
 		}
-		for (volatile int i = 0; i < 0x2000 && !(DMA_PEND & (1u << ADMA)); i++)
+		if (qn != was) {
+			was = qn;
+			t = cycles();
+		} else if (cycles() - t > 500 * CYCLES_PER_MS) {
+			REC->stalls = ++audio_timeouts;
+			audio_halt();
+			return -2;
+		}
+		for (volatile int i = 0; i < 0x2000 && !DONE(); i++)
 			;
 	}
-	DMA_PEND = 1u << ADMA;
+	audio_idle = cycles() - t0;
 	return 0;
 }
 
 int audio_queue(const void *pcm, uint32_t bytes)
 {
+	int e = running ? wait_for(AUDIO_BUFS - 3) : 0;
+	if (e)
+		return e;
+	audio_pump(); /* a completion now, not between the next lines */
+	q[qn].pcm = pcm;
+	q[qn].bytes = bytes;
+	qn++;
 	if (!running) {
-		DMA_PEND = 1u << ADMA;
-		dma_set(pcm, bytes);
-		DMAC(4) |= 1;
-		running = 1;
-		pending = 0;
-		return 0;
+		if (qn >= 2) /* a head start before the sound begins */
+			begin();
+	} else if (!due && qn - 1 == !quiet) {
+		set_next();
 	}
-	if (pending) {
-		/* already complete when we got here = the pending buffer started late or replayed */
-		if (DMA_PEND & (1u << ADMA))
-			audio_underruns++;
-		if (wait_complete())
-			return -1; /* halted by the hook: buffer dropped */
-	}
-	dma_set(pcm, bytes);
-	pending = 1;
 	return 0;
-}
-
-/* Immediate: the reload-mode channel would otherwise replay the queued buffers forever. */
-void audio_halt(void)
-{
-	DMAC(4) &= ~1u;
-	DMA_PEND = 1u << ADMA;
-	running = pending = 0;
 }
 
 /* Lets the queued audio finish (end of track), then stops the channel. */
 void audio_stop(void)
 {
-	if (running && (!pending || wait_complete() == 0))
-		wait_complete();
-	audio_halt();
+	if (qn && !running)
+		begin();
+	draining = 1;
+	if (running)
+		wait_for(0);
+	draining = 0;
+	audio_drop();
 }

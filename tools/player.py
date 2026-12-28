@@ -12,6 +12,8 @@
   player.py watch [SECS]    print the state whenever keys, screen or Bluetooth change
   player.py key NAME...     press keys: next prev m down back play power volup voldn
   player.py stock           restart into the original system
+  player.py soak on|off     endurance test: play on and on (choose a song first)
+  player.py report          health record of this run and of the one before the last restart
 """
 import os
 import struct
@@ -67,6 +69,28 @@ def show(s):
         print("CRASHED: " + "  ".join(f"{k[6:]}={s[k]:#x}" for k in CRASH), flush=True)
 
 
+RECORD = 0x137E00  # struct record, os/src/crash.h; it survives a restart, so it can also be read in USB recovery
+HOW = ["still running, or ended without notice (watchdog, power loss)", "switched off", "original system chosen",
+       "USB recovery chosen", "Back held for 8 s", "crashed"]
+PHASE = "starting|menus|reading a file|decoding|waiting for the sound|drawing|buttons|card transfer".split("|")
+
+
+def report(title, raw):
+    v = struct.unpack("<30I", raw[:120])
+    if v[0] != 0x4E4F4352:
+        print(f"{title}: no record")
+        return
+    name = lambda t, i: t[i] if i < len(t) else hex(i)
+    print(f"{title}: {name(HOW, v[1])}, after {v[4] / 1000:.0f} s")
+    print(f"  last doing: {name(PHASE, v[2])}; last watchdog feed from {v[3]:#x} (arm-none-eabi-addr2line -fe os/a02os.elf)")
+    print(f"  longest time between feeds {v[5] / 96000:.1f} ms; stack never used {v[11]} bytes; endurance test {'on' if v[15] else 'off'}")
+    print(f"  lowest readings: buttons at rest {v[6]}, battery {v[7]}")
+    print(f"  button readings too short for a finger: {v[8]}" + (f", lowest {v[9]} with battery {v[10]}" if v[8] else ""))
+    print(f"  sound gaps {v[12]}, sound stalls {v[13]}, card errors {v[14]}")
+    if v[1] == 5:
+        print("  " + "  ".join(f"{n}={x:#x}" for n, x in zip("exception r0 r1 r2 r3 r12 lr pc psr cfsr hfsr addr".split(), v[18:30])))
+
+
 def main():
     a = sys.argv[1:]
     if not a or a[0] in ("-h", "--help"):
@@ -115,8 +139,15 @@ def main():
         show(state())
     elif c == "stock":
         poke(STATE + 8, struct.pack("<I", 0x5706))
+    elif c == "soak" and a in (["on"], ["off"]):
+        poke(STATE + 8, struct.pack("<I", 0x50A1 if a == ["on"] else 0x50A0))
+    elif c == "report":
+        data = peek(RECORD, 0x100)
+        for title, at in (("this run", 0), ("run before the restart", 0x80)):
+            report(title, data[at:at + 0x80])
     else:
         sys.exit(__doc__)
 
 
-main()
+if __name__ == "__main__":
+    main()
