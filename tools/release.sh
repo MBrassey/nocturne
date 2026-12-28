@@ -1,0 +1,22 @@
+#!/bin/sh
+# Build, test, tag and publish the version in VERSION. Usage: tools/release.sh [--dry-run]
+set -eu
+cd "$(dirname "$0")/.."
+v=$(cat VERSION); tag=v$v
+grep -q "^## $v" CHANGELOG.md || { echo "CHANGELOG.md has no section for $v" >&2; exit 1; }
+make -C os all route-test >/dev/null
+make -C sim >/dev/null
+strings os/a02os.bin | grep -qx "$v" || { echo "the system was not built as $v" >&2; exit 1; }
+rm -rf dist; d=dist/nocturne-$v; mkdir -p "$d/os/art" "$d/tools"
+cp VERSION LICENSE NOTICE.md README.md CHANGELOG.md "$d/"
+cp os/a02os.bin "$d/os/"; cp os/art/*.art "$d/os/art/"
+cp tools/nocturne.py tools/70-mp3-recovery.rules tools/mkstyle.py "$d/tools/"
+cp -r os/licenses "$d/licenses"
+tar -C dist --sort=name --owner=0 --group=0 --numeric-owner -czf "dist/nocturne-$v.tar.gz" "nocturne-$v"
+(cd dist && sha256sum "nocturne-$v.tar.gz" > SHA256SUMS && cat SHA256SUMS)
+[ "${1:-}" = --dry-run ] && exit 0
+[ -z "$(git status --porcelain)" ] || { echo "commit your changes first" >&2; exit 1; }
+git tag -a "$tag" -m "Nocturne $v"
+git push origin HEAD "$tag"
+awk -v v="## $v" 'index($0, v) == 1 {p = 1; next} /^## / {p = 0} p' CHANGELOG.md |
+	gh release create "$tag" "dist/nocturne-$v.tar.gz" dist/SHA256SUMS --title "Nocturne $v" --notes-file - --verify-tag

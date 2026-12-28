@@ -1,0 +1,15 @@
+toolchain/
+dist/
+os/build/
+os/*.bin
+os/*.elf
+os/*.map
+os/host/route_test
+sim/sim
+sim/*.o
+tools/actions_flash/
+assets/source/nocturne-sheet.png
+docs/device-listing-photo.jpg
+docs/picture-guide.html
+docs/screens-*.png
+__pycache__/

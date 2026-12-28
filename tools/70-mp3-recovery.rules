@@ -1,0 +1,2 @@
+# Lets the logged-in user talk to the player while it is in USB recovery mode
+SUBSYSTEM=="usb", ATTR{idVendor}=="10d6", ATTR{idProduct}=="10d6", TAG+="uaccess"
