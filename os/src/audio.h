@@ -2,13 +2,6 @@
 #define A02_AUDIO_H
 #include "hw.h"
 
-/* Memory that is free once the system runs (link.ld); not cleared at startup. */
-#ifdef SIM
-#define LOWBSS
-#else
-#define LOWBSS __attribute__((section(".lowbss")))
-#endif
-
 #define AUDIO_BUFS  6    /* buffers the caller must rotate */
 #define AUDIO_BYTES 4608 /* largest buffer */
 
@@ -20,6 +13,7 @@ static inline uint32_t audio_divider(uint32_t hz)
 }
 
 void delay(uint32_t units);
+void player_pump(void) __attribute__((weak)); /* player.c: fills the queue during other work */
 void audio_init(void);
 void audio_start(uint32_t hz);  /* new track: empties the queue */
 void audio_resume(uint32_t hz); /* after audio_halt(): goes on with what was queued */

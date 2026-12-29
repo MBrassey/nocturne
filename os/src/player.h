@@ -22,7 +22,7 @@ struct player_ui {
 #else
 #define NOINIT __attribute__((section(".noinit")))
 #endif
-#define SHARED_BUF 13824
+#define SHARED_BUF 18432
 extern uint8_t shared_buf[SHARED_BUF];
 
 #define NBANDS 24
@@ -30,9 +30,11 @@ extern char player_title[64], player_artist[40];
 extern uint32_t player_resume_pos, player_resume_secs; /* start the next track here (file offset) */
 extern uint32_t player_pos;  /* file offset being played */
 extern uint32_t player_secs, player_total_secs;
-extern uint32_t player_frame_ms; /* duration of the last queued buffer (UI timers) */
 
-void player_gap(void); /* call before card work that may outlast the queued audio */
+/* The music goes on during any other work that calls wdt_feed() at least every 20 ms (the DMA
+ * knows only one piece ahead, 24 ms at 48 kHz, and repeats it otherwise): player_pump() (audio.h)
+ * decodes what is in memory. Card work calls player_fill() too, between file operations. */
+void player_fill(void);
 int player_supported(const char *name);
 void player_seek(int secs); /* forward or back from here; from any player callback */
 int player_play(const char *path, struct player_ui *ui); /* returns PLAYER_* */

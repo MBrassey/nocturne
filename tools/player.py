@@ -82,9 +82,11 @@ def report(title, raw):
         return
     name = lambda t, i: t[i] if i < len(t) else hex(i)
     print(f"{title}: {name(HOW, v[1])}, after {v[4] / 1000:.0f} s")
+    if v[17]:
+        print("  the power was lost; this is what was last saved on the card")
     print(f"  last doing: {name(PHASE, v[2])}; last watchdog feed from {v[3]:#x} (arm-none-eabi-addr2line -fe os/a02os.elf)")
     print(f"  longest time between feeds {v[5] / 96000:.1f} ms; stack never used {v[11]} bytes; endurance test {'on' if v[15] else 'off'}")
-    print(f"  lowest readings: buttons at rest {v[6]}, battery {v[7]}")
+    print(f"  lowest readings: buttons at rest {v[6]}, battery {v[7]}; battery at the end {v[16]}")
     print(f"  button readings too short for a finger: {v[8]}" + (f", lowest {v[9]} with battery {v[10]}" if v[8] else ""))
     print(f"  sound gaps {v[12]}, sound stalls {v[13]}, card errors {v[14]}")
     if v[1] == 5:

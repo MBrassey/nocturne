@@ -2,9 +2,12 @@
 #ifndef ASSETS_H
 #define ASSETS_H
 #include <stdint.h>
-struct glyph { uint16_t off; uint8_t w, h; int8_t xo, yo; uint8_t adv; };
-struct font { const uint8_t *bits; const struct glyph *gl; uint16_t n; uint8_t height; };
-struct icon { const uint8_t *bits; uint8_t w, h; };
+/* off: start of the picture in art_bits, for a glyph counted from the font's base */
+struct glyph { unsigned off : 13, w : 4, h : 4; signed xo : 3; unsigned yo : 4, adv : 4; };
+struct font { const struct glyph *gl; uint16_t base; uint8_t n, height; };
+struct icon { uint16_t off; uint8_t w, h; };
+extern const uint8_t art_len[9][8]; /* code lengths of the 16 values, for each kind of surroundings */
+extern const uint8_t art_bits[];
 #define OS_NAME "Nocturne"
 extern const struct font f_body;
 extern const struct font f_bold;
@@ -24,16 +27,20 @@ extern const struct icon s_play;
 extern const struct icon s_prev;
 extern const struct icon s_next;
 extern const struct icon s_vol;
+extern const struct icon s_order;
 extern const struct icon s_shuffle;
+extern const struct icon s_once;
 extern const struct icon s_repeat;
+extern const struct icon s_repeat1;
 extern const struct icon s_bt;
 extern const struct icon s_find;
 extern const struct icon s_moon;
+extern const struct icon s_screen;
+extern const struct icon s_power;
 extern const struct icon s_sun;
 extern const struct icon s_bolt;
 extern const struct icon s_card;
-extern const struct icon s_star;
-extern const struct icon s_orbit;
+extern const struct icon s_info;
 extern const struct icon s_usb;
 extern const struct icon s_back;
 extern const struct icon logo;

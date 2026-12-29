@@ -4,6 +4,8 @@
 #include "guard.h"
 #include "bt.h"
 #include "hw.h"
+#include "lcd.h" /* delay() */
+#include "player.h"
 
 #define LADDER    REG(0xc0010064)
 #define SPK_PIN   23
@@ -62,8 +64,8 @@ int guard_settle(void)
 {
 	for (int i = 0; i < 400 && (rt.jack == JACK_UNKNOWN || rt.cls == RC_OTHER || rt.run < ROUTE_CONFIRM); i++) {
 		guard_poll();
-		for (volatile int k = 0; k < 0x2000; k++) /* ~1 ms at 96 MHz */
-			;
+		player_fill(); /* another song may be playing, and a held key takes all of 0.4 s */
+		delay(2);      /* ~1 ms at 96 MHz */
 	}
 	return rt.jack;
 }

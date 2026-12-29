@@ -87,4 +87,11 @@ static inline void cpu_clock_mhz(uint32_t mhz)
 #define LCD_W 128
 #define LCD_H 160
 
+/* Memory that is free once the system runs (link.ld); not cleared at startup. */
+#ifdef SIM
+#define LOWBSS
+#else
+#define LOWBSS __attribute__((section(".lowbss"), aligned(4)))
+#endif
+
 #endif

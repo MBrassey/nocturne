@@ -16,8 +16,8 @@ from PIL import Image, ImageDraw, ImageFilter
 ROOT = Path(__file__).resolve().parent.parent
 SIM, OUT = ROOT / "sim/sim", ROOT / "docs/screens"
 CARD = {
-    "Night Drive": ["Neon Harbor", "Afterglow", "Slow Motion City", "Last Exit", "Ultraviolet", "Home by Dawn"],
-    "Deep Space": ["Event Horizon", "Pale Moons", "Signal Lost"],
+    "Neon": ["Neon Harbor", "Afterglow", "Slow Motion City", "Last Exit", "Ultraviolet", "Home by Dawn"],
+    "Drift": ["Event Horizon", "Pale Moons", "Signal Lost"],
     "Rain": ["Window Seat", "Paper Boats"],
     "Focus": ["One Thing", "Quiet Engine"],
 }
@@ -26,10 +26,8 @@ PLAY = "wait:3500,play,wait:300,play,wait:300,play"
 SCREENS = {  # name: steps before the picture, settings
     "boot": ("wait:900", {}),
     "home": ("wait:3500", {}),
-    "folders": ("wait:3500,play,wait:600", {}),
-    "folder": ("wait:3500,play,wait:300,play,wait:600", {}),
+    "folders": ("wait:3500,play,wait:4000", {}),
     "playing": (PLAY + ",wait:9400", {}),
-    "paused": (PLAY + ",wait:21000,play,wait:900", {}),
     "homeplay": (PLAY + ",wait:5000,back,wait:200,back,wait:200,back,wait:900", {}),
     "btfind": ("wait:3500,next,play,wait:3000", {}),
     "btok": (BT + ",wait:3000", PAIRED),

@@ -26,25 +26,32 @@
 #define RESULT __attribute__((section(".bss.result"), aligned(4)))
 #endif
 
-enum { S_HOME, S_MUSIC, S_BT, S_DEV, S_REC, S_STYLE, S_SETTINGS, S_OUT };
+enum { S_HOME, S_MUSIC, S_BT, S_DEV, S_REC, S_STYLE, S_SETTINGS, S_OUT, S_SONG, S_ASK };
 enum { H_MUSIC, H_BT, H_NOW, H_REC, H_STYLE, H_SETTINGS, H_POWER, NHOME };
-enum { M_ORDER, M_REPEAT, M_ONE, M_SHUFFLE, NMODES };
 #define NSCROFF 4
 #define VOLMAX 30
 
 void disk_forget(void);
 
-static FATFS fs;
+FATFS card_fs;
 static int mounted;
 static char cwd[256] = "/";
-static int nent, sel, top, screen = S_HOME, home_sel, truncated, dev;
-static int vol = 12, wired_vol = 12, backlight = 7, mode, scr_off = 2, bt_auto;
+static int nent, sel, top, screen = S_HOME, home_sel, dev;
+static int vol = 12, wired_vol = 12, backlight = 7, shuffle, repeat, scr_off = 2, bt_auto;
 static int playing;  /* a track is loaded (it may be paused) */
 static int np_open;  /* ..and its screen is showing */
+static int live;     /* the player holds an open song.. */
+static int np_paused; /* ..which is paused */
 static int dark;     /* screen switched off by the timer */
 static int soak;     /* endurance test, started over USB */
 
+static int sounding(void) { return live && !np_paused; }
+
+#ifdef SIM
+void sim_settled(void (*redraw)(void)); /* sim.c: what is on show must be what a full redraw gives */
+#endif
 static void draw_screen(void);
+static void show_toast(const char *s);
 static void ui_key(int k);
 
 /* Live state at a fixed address (0x102000): the computer can read it over USB while the player runs,
@@ -55,7 +62,6 @@ struct tele {
 	uint32_t raw[2], poke_addr, poke_val, bt_state, bt_ndev, bt_cur, bt_abs, bt[8], playing, secs, crash[14], step, pictures;
 };
 volatile struct tele tele RESULT;
-
 
 static void tele_update(void)
 {
@@ -102,14 +108,16 @@ static void tele_update(void)
 
 /* ---------- volume: headphones with their own control get it, otherwise the DAC ---------- */
 
+static int fade = 20; /* 20 = full; lower while the sleep timer runs out */
+
 static void apply_volume(void)
 {
+	int dac = vol ? 0x40 + vol * (0xff - 0x40) / VOLMAX : 0;
 	if (bt_state == BT_CONNECTED && bt_abs) {
-		audio_volume(0xbe);
+		dac = 0xbe;
 		bt_set_volume(vol * 127 / VOLMAX);
-	} else {
-		audio_volume(vol ? (uint32_t)(0x40 + vol * (0xff - 0x40) / VOLMAX) : 0);
 	}
+	audio_volume((uint32_t)(fade < 20 && dac ? 0x40 + (dac - 0x40) * fade / 20 : dac));
 }
 
 /* ---------- saved settings: /A02OS.CFG on the card ---------- */
@@ -119,12 +127,14 @@ static void apply_volume(void)
 #define CFG_VER 4
 struct cfg {
 	uint32_t magic;
-	uint8_t version, theme, vol, backlight, jack_guard, mode, scr_off, bt_auto, bt_last[6], turn, pad;
+	uint8_t version, theme, vol, backlight, jack_guard, order, scr_off, bt_auto, bt_last[6], turn, pad;
 	uint32_t pos, secs; /* where the last track stopped */
 	char dir[256], name[256];
 	uint32_t sum;
 };
 static struct cfg cfg_saved, cfg_now;
+static char np_name[64];
+static void pretty_name(char *out, int cap, const char *name);
 
 static char play_dir[256], play_name[256];
 static uint32_t play_pos, play_secs;
@@ -147,7 +157,7 @@ static void cfg_current(struct cfg *c)
 	c->vol = (uint8_t)wired_vol;
 	c->backlight = (uint8_t)backlight;
 	c->jack_guard = (uint8_t)jack_guard;
-	c->mode = (uint8_t)mode;
+	c->order = order_pack(shuffle, repeat);
 	c->scr_off = (uint8_t)scr_off;
 	c->bt_auto = (uint8_t)bt_auto;
 	memcpy(c->bt_last, bt_last, 6);
@@ -159,8 +169,11 @@ static void cfg_current(struct cfg *c)
 	c->sum = cfg_sum(c);
 }
 
-/* The file holds two copies, written in turn: losing power while writing one leaves the other. */
+/* The file holds two copies, written in turn: losing power while writing one leaves the other.
+ * After the settings comes the health record of this run and of the one before (crash.h). */
 #define CFG_SLOT 1024u
+static struct { struct cfg cfg; struct record run, before; } slot_now;
+_Static_assert(sizeof(slot_now) <= CFG_SLOT, "settings slot size");
 
 static int cfg_read(FIL *f, struct cfg *c, uint32_t slot)
 {
@@ -169,30 +182,43 @@ static int cfg_read(FIL *f, struct cfg *c, uint32_t slot)
 		c->magic == CFG_MAGIC && c->version == CFG_VER && c->sum == cfg_sum(c);
 }
 
-/* Missing, short or corrupt file: keep the defaults. Values are range-checked. */
+/* Read once, from the first card seen: later the player's own state is the newer one. Missing, short
+ * or corrupt file: keep the defaults. Values are range-checked. */
 static void settings_load(void)
 {
+	static int done;
 	FIL f;
 	struct cfg *c = &cfg_now;
-	if (f_open(&f, CFG_PATH, FA_READ) != FR_OK)
+	if (done || f_open(&f, CFG_PATH, FA_READ) != FR_OK)
 		return;
+	done = 1;
 	int a = cfg_read(&f, &cfg_now, 0), b = cfg_read(&f, &cfg_saved, 1);
+	int newer = b && (!a || (int8_t)(cfg_saved.turn - cfg_now.turn) > 0);
+	UINT br;
+	if (LAST->magic != REC_MAGIC && (a || b) && f_lseek(&f, (uint32_t)newer * CFG_SLOT) == FR_OK
+		&& f_read(&f, &slot_now, sizeof(slot_now), &br) == FR_OK && br == sizeof(slot_now) && slot_now.run.magic == REC_MAGIC) {
+		*LAST = slot_now.run;
+		LAST->from_card = 1;
+	}
 	f_close(&f);
 	if (!a && !b) {
 		cfg_saved.magic = 0;
 		return;
 	}
-	if (b && (!a || (int8_t)(cfg_saved.turn - cfg_now.turn) > 0))
+	if (newer)
 		cfg_now = cfg_saved;
 	if (c->theme < ui_nthemes())
 		ui_set_theme(c->theme);
-	if (c->vol <= VOLMAX)
-		vol = wired_vol = c->vol;
+	if (c->vol <= VOLMAX) {
+		wired_vol = c->vol;
+		if (bt_state != BT_CONNECTED)
+			vol = wired_vol;
+	}
 	if (c->backlight >= 2 && c->backlight <= 10)
 		backlight = c->backlight;
 	jack_guard = c->jack_guard != 0;
-	if (c->mode < NMODES)
-		mode = c->mode;
+	if (c->order < NORDERS)
+		order_unpack(c->order, &shuffle, &repeat);
 	if (c->scr_off < NSCROFF)
 		scr_off = c->scr_off;
 	bt_auto = c->bt_auto != 0;
@@ -205,75 +231,117 @@ static void settings_load(void)
 		play_secs = c->secs;
 	}
 	cfg_saved = *c;
+	pretty_name(np_name, sizeof(np_name), play_name);
+	apply_volume();
 }
 
 /* Writes only when something changed since the last load/save. */
 static uint32_t save_t;
+static int save_all; /* write in any case: the health record matters */
 static void settings_save(void)
 {
 	FIL f;
 	UINT bw;
-	if (playing) {
+	if (live) {
 		play_pos = player_pos;
 		play_secs = player_secs;
 	}
 	cfg_current(&cfg_now);
-	if (!mounted || !memcmp(&cfg_now, &cfg_saved, sizeof(cfg_now)))
+	if (!mounted || (!save_all && !memcmp(&cfg_now, &cfg_saved, sizeof(cfg_now))))
 		return;
+	save_all = 0;
 	cfg_now.turn++;
 	cfg_now.sum = cfg_sum(&cfg_now);
+	slot_now.cfg = cfg_now;
+	slot_now.run = *REC;
+	slot_now.before = *LAST;
 	if (f_open(&f, CFG_PATH, FA_WRITE | FA_OPEN_ALWAYS) != FR_OK)
 		return;
+	player_fill();
 	FRESULT fr = f_lseek(&f, (cfg_now.turn & 1) * CFG_SLOT);
 	if (fr == FR_OK)
-		fr = f_write(&f, &cfg_now, sizeof(cfg_now), &bw);
-	if (f_close(&f) == FR_OK && fr == FR_OK && bw == sizeof(cfg_now))
+		fr = f_write(&f, &slot_now, sizeof(slot_now), &bw);
+	player_fill();
+	if (f_close(&f) == FR_OK && fr == FR_OK && bw == sizeof(slot_now))
 		cfg_saved = cfg_now;
+}
+
+/* Switching off or leaving on purpose: the saved record says so. */
+void last_save(int how)
+{
+	REC->how = (uint32_t)how;
+	save_all = 1;
+	settings_save();
 }
 
 /* ---------- names and folders ---------- */
 
 static int up(int c) { return c >= 'a' && c <= 'z' ? c - 32 : c & 0xff; }
+static int digit(int c) { return c >= '0' && c <= '9'; }
 
-/* case-insensitive, numbers in numeric order (2 before 10) */
+/* case-insensitive, numbers in numeric order (2 before 10); 0 only for the same name */
 static int name_cmp(const char *x, const char *y)
 {
+	const char *x0 = x, *y0 = y;
 	for (;; x++, y++) {
-		if (*x >= '0' && *x <= '9' && *y >= '0' && *y <= '9') {
-			uint32_t m = 0, n = 0;
-			while (*x >= '0' && *x <= '9')
-				m = m * 10 + (uint32_t)(*x++ - '0');
-			while (*y >= '0' && *y <= '9')
-				n = n * 10 + (uint32_t)(*y++ - '0');
+		if (digit(*x) && digit(*y)) {
+			int m = 0, n = 0;
+			while (*x == '0')
+				x++;
+			while (*y == '0')
+				y++;
+			while (digit(x[m]))
+				m++;
+			while (digit(y[n]))
+				n++;
 			if (m != n)
-				return m < n ? -1 : 1;
+				return m - n;
+			for (; m && *x == *y; m--, x++, y++)
+				;
 		}
 		int d = up(*x) - up(*y);
-		if (d || !*x)
+		if (d)
 			return d;
+		if (!*x)
+			return strcmp(x0, y0);
 	}
 }
 
-/* Listing for browsing: names packed in a pool, sorted index. */
+/* Listing for browsing: names packed in a pool, sorted index. A folder with more names than fit is
+ * shown in windows; moving past either end reads the next one. */
 #define MAXENT 512
-#define POOL 9000
+#define POOL 7200
 static char pool[POOL];
-static uint16_t ent[MAXENT]; /* pool offset; the first byte there is 'd' (folder), 'f' (song) or 'l' (loose songs) */
+static uint16_t ent[MAXENT]; /* pool offset; the first byte there is the kind */
+/* kinds, in the order shown: folder, song, tile for the songs beside the folders, the recordings */
+enum { K_DIR = 'd', K_SONG = 'f', K_LOOSE = 'l', K_REC = 'r' };
+static uint32_t used;
+static int win_at, win_all; /* names before this window; in the whole folder */
 static int grid, loose; /* showing folder tiles; showing the songs that lie outside any folder */
-#define ISDIR(i) (pool[ent[i]] == 'd')
+#define KIND(i) (pool[ent[i]])
+#define ISDIR(i) (KIND(i) == K_DIR)
 #define NAME(i) (&pool[ent[i] + 1])
 
 static DIR dir;
 static FILINFO fno;
+static char scratch[300];         /* a path or name on its way into the next call */
+static char name_a[258], name_b[258]; /* while a folder is being read */
 
-/* next folder or playable file; 0 = end. The card is busy for long stretches in big folders, so
- * the sound is stopped cleanly instead of running out. */
-static int next_entry(int *n)
+/* A card that no longer answers has been pulled out: say so instead of showing an empty folder. */
+static int dir_open(const char *path)
+{
+	FRESULT fr = f_opendir(&dir, path);
+	if (fr == FR_DISK_ERR || fr == FR_NOT_READY || fr == FR_INVALID_OBJECT || fr == FR_NOT_ENABLED || fr == FR_NO_FILESYSTEM)
+		mounted = 0;
+	return fr == FR_OK;
+}
+
+/* next folder or playable file; 0 = end */
+static int next_entry(void)
 {
 	while (f_readdir(&dir, &fno) == FR_OK && fno.fname[0]) {
 		wdt_feed();
-		if (playing && ++*n == 60)
-			player_gap();
+		player_fill();
 		if (fno.fname[0] == '.' || (fno.fattrib & (AM_HID | AM_SYS)))
 			continue;
 		if ((fno.fattrib & AM_DIR) || player_supported(fno.fname))
@@ -283,50 +351,133 @@ static int next_entry(int *n)
 }
 
 static void covers_forget(void);
+static int cov_half; /* kept covers are of the half size; -1 = keep none */
 static int at_top(void) { return !strcmp(cwd, "/Music") || !strcmp(cwd, "/"); }
 
-/* The top level shows folders only; songs lying beside them get a tile of their own. */
-static void load_dir(void)
+static int ent_cmp(const char *a, const char *b) { return *a != *b ? *a - *b : name_cmp(a + 1, b + 1); }
+
+static void ent_drop(int i)
 {
-	uint32_t used = 0;
-	int seen = 0, files = 0, first = at_top() && !loose;
-	grid = 0;
-	nent = sel = top = truncated = 0;
-	if (!mounted || f_opendir(&dir, cwd) != FR_OK)
+	uint32_t at = ent[i], n = strlen(&pool[at]) + 1;
+	memmove(&pool[at], &pool[at + n], used - at - n);
+	used -= n;
+	nent--;
+	for (int j = 0; j < nent; j++) {
+		if (j >= i)
+			ent[j] = ent[j + 1];
+		if (ent[j] > at)
+			ent[j] = (uint16_t)(ent[j] - n);
+	}
+}
+
+/* Files the name in fno under its place; when space runs out the names furthest from the start of the
+ * window (its end when reading backwards) make room. */
+static void ent_add(int back)
+{
+	char *e = name_a, *limit = name_b; /* limit: nothing from here on fits any more */
+	int n = (int)strlen(fno.fname) + 2;
+	e[0] = (fno.fattrib & AM_DIR) ? K_DIR : K_SONG;
+	memcpy(e + 1, fno.fname, (size_t)n - 1);
+	if (!nent)
+		limit[0] = 0;
+	if (limit[0] && (ent_cmp(e, limit) < 0) == back)
 		return;
-	while (next_entry(&seen)) {
-		uint32_t n = strlen(fno.fname) + 2;
+	while (nent == MAXENT - 2 || used + (uint32_t)n > POOL - 40) { /* room for the two extra tiles */
+		int far = back ? 0 : nent - 1;
+		if ((ent_cmp(e, &pool[ent[far]]) < 0) == back) {
+			strcpy(limit, e);
+			return;
+		}
+		strcpy(limit, &pool[ent[far]]);
+		ent_drop(far);
+	}
+	memcpy(&pool[used], e, (size_t)n);
+	int lo = 0, hi = nent++;
+	while (lo < hi) {
+		int m = (lo + hi) / 2;
+		if (ent_cmp(e, &pool[ent[m]]) < 0)
+			hi = m;
+		else
+			lo = m + 1;
+	}
+	memmove(&ent[lo + 1], &ent[lo], (size_t)(nent - 1 - lo) * sizeof(ent[0]));
+	ent[lo] = (uint16_t)used;
+	used += (uint32_t)n;
+}
+
+static void ent_tile(const char *s)
+{
+	strcpy(&pool[used], s);
+	ent[nent++] = (uint16_t)used;
+	used += strlen(s) + 1;
+}
+
+/* Reads the folder: the names from `from` on (0 = the first), or with back those before it (0 = the
+ * last). The top level shows folders only; songs lying beside them get a tile of their own. */
+static void load_window(const char *from, int back)
+{
+	int files = 0, before = 0, first = at_top() && !loose;
+	used = 0;
+	grid = nent = sel = top = win_at = win_all = 0;
+	covers_forget();
+	if (!mounted || !dir_open(cwd))
+		return;
+	while (next_entry()) {
 		if (fno.fattrib & AM_DIR) {
-			if (loose || (first && !strcmp(cwd, "/") && !name_cmp(fno.fname, "Style")))
+			if (loose || (first && !strcmp(cwd, "/") && (!strcmp(fno.fname, "Style") || !strcmp(fno.fname, REC_DIR + 1))))
 				continue;
 		} else {
 			files++;
 			if (first)
 				continue;
 		}
-		if (nent == MAXENT || used + n > POOL - 16) {
-			truncated = 1;
-			break;
+		win_all++;
+		if (from) {
+			int d = *from != ((fno.fattrib & AM_DIR) ? K_DIR : K_SONG) ? *from == K_SONG ? -1 : 1 : name_cmp(fno.fname, from + 1);
+			before += d < 0;
+			if ((d < 0) != back)
+				continue;
 		}
-		pool[used] = (fno.fattrib & AM_DIR) ? 'd' : 'f';
-		memcpy(&pool[used + 1], fno.fname, n - 1);
-		int j = nent++;
-		for (; j > 0; j--) { /* folders first */
-			const char *a = &pool[used], *b = &pool[ent[j - 1]];
-			if ((*a != *b ? *a - *b : name_cmp(a + 1, b + 1)) >= 0)
-				break;
-			ent[j] = ent[j - 1];
-		}
-		ent[j] = (uint16_t)used;
-		used += n;
+		ent_add(back);
 	}
 	f_closedir(&dir);
-	if (first && files && nent < MAXENT) {
-		strcpy(&pool[used], nent ? "lOther songs" : "lAll songs");
-		ent[nent++] = (uint16_t)used;
+	win_at = !back ? before : (from ? before : win_all) - nent;
+	if (first && win_at + nent == win_all) {
+		if (files)
+			ent_tile(nent ? "lOther songs" : "lAll songs");
+		if (mounted && dir_open(REC_DIR)) {
+			while (next_entry())
+				if (!(fno.fattrib & AM_DIR)) {
+					ent_tile("rRecordings");
+					break;
+				}
+			f_closedir(&dir);
+		}
 	}
 	grid = nent && (first || !files);
-	covers_forget();
+}
+
+static void load_dir(void) { load_window(0, 0); }
+
+/* one step past the end of a window; 0 = there is no other */
+static int window_step(int d)
+{
+	int last = nent - 1;
+	while (last > 0 && KIND(last) > K_SONG)
+		last--;
+	if (win_all <= last + 1 || !nent)
+		return 0;
+	if (d > 0 ? win_at + last + 1 >= win_all : !win_at) { /* around to the other end */
+		load_window(0, d < 0);
+	} else {
+		strcpy(scratch, &pool[ent[d > 0 ? last : 0]]);
+		load_window(scratch, d < 0);
+		if (d > 0 && nent > 1)
+			sel = 1; /* the window starts with the row we came from */
+	}
+	if (d < 0 && nent)
+		sel = nent - 1;
+	return 1;
 }
 
 static uint32_t rnd(void)
@@ -342,17 +493,17 @@ static uint32_t rnd(void)
  * any number of songs works and browsing elsewhere does not disturb playback. */
 enum { PICK_NEXT, PICK_PREV, PICK_SHUFFLE, PICK_UNSHUFFLE, PICK_NONE };
 static int np_idx, np_total;
+static int np_bar[NBANDS]; /* the measured pitches, falling slowly */
+
+static struct round round_now;
 
 /* The shuffled order counts the songs as the folder lists them: read it again up to the chosen one. */
-static int pick_shuffled(int cur, int step)
+static int pick_shuffled(int cur, int step, int wrap)
 {
-	static uint32_t seed;
-	int seen = 0, n = 0, want;
-	seed = seed ? seed : rnd();
-	want = (int)shuffle_step(seed, (uint32_t)np_total, (uint32_t)cur, step);
-	if (f_opendir(&dir, play_dir) != FR_OK)
+	int n = 0, want = (int)round_step(&round_now, rnd(), (uint32_t)np_total, (uint32_t)cur, step, wrap);
+	if (want < 0 || !dir_open(play_dir))
 		return 0;
-	while (next_entry(&seen))
+	while (next_entry())
 		if (!(fno.fattrib & AM_DIR) && n++ == want) {
 			strcpy(play_name, fno.fname);
 			f_closedir(&dir);
@@ -364,12 +515,12 @@ static int pick_shuffled(int cur, int step)
 
 static int pick(int how, int wrap)
 {
-	static char best[256], edge[256];
-	int seen = 0, cur = 0, have = 0, have_edge = 0;
+	char *best = name_a, *edge = name_b;
+	int cur = 0, have = 0, have_edge = 0;
 	np_idx = np_total = 0;
-	if (f_opendir(&dir, play_dir) != FR_OK)
+	if (!dir_open(play_dir))
 		return 0;
-	while (next_entry(&seen)) {
+	while (next_entry()) {
 		if (fno.fattrib & AM_DIR)
 			continue;
 		const char *s = fno.fname;
@@ -392,7 +543,7 @@ static int pick(int how, int wrap)
 	}
 	f_closedir(&dir);
 	if (how == PICK_SHUFFLE || how == PICK_UNSHUFFLE)
-		return pick_shuffled(cur, how == PICK_SHUFFLE ? 1 : -1);
+		return pick_shuffled(cur, how == PICK_SHUFFLE ? 1 : -1, wrap);
 	if (have)
 		strcpy(play_name, best);
 	else if (wrap && have_edge)
@@ -409,30 +560,34 @@ static void path_join(char *out, const char *dir, const char *name)
 	strcpy(out + n, name);
 }
 
-/* strip a leading "001 - " and the extension for display */
+/* for display: no leading "001 - ", no extension, "Memo 7" for a recording */
 static void pretty_name(char *out, int cap, const char *name)
 {
-	const char *s = name;
-	int i = 0;
-	while (s[i] >= '0' && s[i] <= '9')
+	const char *s = name, *dot = 0;
+	int i = 0, n;
+	if ((!memcmp(s, "MEMO", 4) || !memcmp(s, "LECT", 4)) && digit(s[4]) && digit(s[7]) && s[8] == '.') {
+		for (s += 4; *s == '0'; s++)
+			;
+		strcpy(out, "Memo ");
+		out += 5;
+		cap -= 5;
+	}
+	while (digit(s[i]))
 		i++;
 	if (i && s[i] == ' ' && s[i + 1] == '-' && s[i + 2] == ' ')
 		s += i + 3;
 	else if (i == 3 && s[i] == ' ' && s[i + 1])
 		s += i + 1;
-	int n = 0;
-	for (; s[n] && n < cap - 1; n++)
-		out[n] = s[n];
+	for (const char *p = s; *p; p++)
+		if (*p == '.')
+			dot = p;
+	n = (int)(dot && dot > s ? (size_t)(dot - s) : strlen(s));
+	if (n > cap - 1) /* never cut a character in half */
+		for (n = cap - 1; n && (s[n] & 0xc0) == 0x80; n--)
+			;
+	memcpy(out, s, (size_t)n);
 	out[n] = 0;
-	char *dot = 0;
-	for (int k = 0; out[k]; k++)
-		if (out[k] == '.')
-			dot = &out[k];
-	if (dot)
-		*dot = 0;
 }
-
-
 
 /* ---------- your own look: /Style on the card ---------- */
 
@@ -503,16 +658,21 @@ static void art_strip(int home)
 	uint16_t *p, pal[16];
 	for (int i = 0; home && i < 16; i++)
 		pal[i] = RGB(art_wall.pal[i][0], art_wall.pal[i][1], art_wall.pal[i][2]);
-	for (int y = 0; y < LCD_H; y++)
-		if ((p = g_line(y)))
-			for (int x = 0; x < LCD_W; x++) {
-				if (home) {
-					p[x] = pal[art_wall.px[y][x / 2] >> (x & 1) * 4 & 15];
-					continue;
-				}
-				const uint8_t *c = art_boot.pal[art_boot.px[y][x]];
-				p[x] = RGB(c[0], c[1], c[2]);
+	for (int y = g_y0; y < g_y1; y++) {
+		p = g_line(y);
+		if (home) {
+			for (int x = g_x0 / 2; x < (g_x1 + 1) / 2; x++) {
+				uint32_t b = art_wall.px[y][x];
+				p[2 * x] = pal[b & 15];
+				p[2 * x + 1] = pal[b >> 4];
 			}
+			continue;
+		}
+		for (int x = 0; x < LCD_W; x++) {
+			const uint8_t *c = art_boot.pal[art_boot.px[y][x]];
+			p[x] = RGB(c[0], c[1], c[2]);
+		}
+	}
 }
 
 static int hex(int c) { return c >= '0' && c <= '9' ? c - '0' : up(c) >= 'A' && up(c) <= 'F' ? up(c) - 'A' + 10 : -1; }
@@ -526,6 +686,7 @@ static void style_load(void)
 	FIL f;
 	UINT br;
 	char *ln = pool, *nl; /* free at this point: the folder is read again after mounting */
+	nent = 0;
 	have_wall = bmp_open(&wall, "/Style/wallpaper.bmp", LCD_W, LCD_H);
 	ui_custom(0);
 	strcpy(os_name, OS_NAME);
@@ -536,7 +697,6 @@ static void style_load(void)
 	if (fr != FR_OK)
 		return;
 	pool[br] = 0;
-	nent = 0;
 	for (; *ln; ln = nl) {
 		for (nl = ln; *nl && *nl != '\n'; nl++)
 			;
@@ -554,7 +714,11 @@ static void style_load(void)
 		for (e = v + strlen(v); e > v && (uint8_t)e[-1] <= ' ';)
 			*--e = 0;
 		if (!strcmp(ln, "title") && *v) {
+			int n = sizeof(os_name) - 1;
 			strncpy(os_name, v, sizeof(os_name) - 1);
+			while (strlen(v) > (size_t)n && (v[n] & 0xc0) == 0x80) /* no half character at the end */
+				n--;
+			os_name[n] = 0;
 			continue;
 		}
 		if (*v == '#')
@@ -576,57 +740,44 @@ static int try_mount(void)
 {
 	mounted = 0;
 	have_wall = 0;
+	cov_half = -1;
 	disk_forget();
-	FRESULT fr = f_mount(&fs, "", 1);
+	FRESULT fr = f_mount(&card_fs, "", 1);
 	tele.mount = fr;
 	mounted = fr == FR_OK;
-	if (mounted)
+	if (mounted) {
 		style_load();
+		settings_load();
+	}
+	ui_custom_done();
 	return mounted;
 }
 
 /* ---------- shared drawing ---------- */
 
 static char toast[40];
-static uint32_t toast_t, vol_t, scroll_t;
-static int vol_on, scroll_px;
-
-/* Text that scrolls when it does not fit: scroll_px runs while the screen is idle. */
-static int marquee(const struct font *f, int x, int y, int w, const char *s, uint16_t c, int moving)
-{
-	int tw = g_width(f, s), off = 0;
-	if (tw > w && moving) {
-		int span = tw + 24;
-		off = scroll_px < 20 ? 0 : (scroll_px - 20) % (span + 20);
-		if (off > span)
-			off = 0;
-		g_clipx(x, x + w);
-		g_text(f, x - off + span, y, s, c);
-	}
-	g_clipx(x, x + w);
-	g_text(f, x - off, y, s, c);
-	g_clipx(0, LCD_W);
-	return tw > w;
-}
+static uint32_t toast_t, vol_t, scroll_t, jump_t;
+static int vol_on, jump_on; /* jump_on: the position is shown while scrolling fast */
 
 static void overlay(void)
 {
+	char b[24];
 	if (vol_on) {
-		char b[4];
 		num_str(b, (uint32_t)vol);
-		g_rrect(8, 130, 112, 24, 8, g_mix(T->surface, T->text, 2));
-		g_icon(&s_vol, 14, 136, T->accent);
-		g_rrect(31, 139, 64, 6, 3, T->bg);
-		g_rrect(31, 139, 64 * vol / VOLMAX, 6, 3, T->accent);
-		g_text(&f_body, 115 - g_width(&f_body, b), 134, b, T->text);
+		g_rect(0, 0, LCD_W, HDR_H, T->surface);
+		g_icon(&s_vol, 6, 3, T->accent);
+		g_rrect(24, 6, 76, 6, 3, T->bg);
+		g_rrect(24, 6, 76 * vol / VOLMAX, 6, 3, T->accent);
+		g_text(&f_body, 122 - g_width(&f_body, b), 2, b, T->text);
 	} else if (toast[0]) {
-		int w = g_width(&f_body, toast);
-		if (w > 106)
-			w = 106;
-		g_rrect(64 - w / 2 - 8, 132, w + 16, 21, 8, T->accent);
-		g_clipx(64 - w / 2, 64 + w / 2 + 1);
-		g_text(&f_body, 64 - w / 2, 135, toast, T->sel_text);
-		g_clipx(0, LCD_W);
+		ui_message(toast);
+	}
+	if (jump_on) {
+		num_str(b, (uint32_t)(win_at + sel + 1));
+		strcpy(b + strlen(b), " / ");
+		num_str(b + strlen(b), (uint32_t)(screen == S_MUSIC ? win_all : nent));
+		g_rrect(14, 64, 100, 32, 10, T->surface);
+		ui_center(70, &f_bold, b, T->text);
 	}
 }
 
@@ -642,69 +793,72 @@ static void dots(int x, int y, uint16_t on, uint16_t off)
 		g_rrect(x + i * 6, y, 4, 4, 2, i == k ? on : off);
 }
 
+#define NP_COUNT 36 /* Now playing: the song's number begins here, after the two signs */
+
 /* stays in the header until the headphones are back or the user has decided */
 static void away_banner(void)
 {
 	int busy = bt_retry || bt_state == BT_CONNECTING || bt_state == BT_STARTING;
 	if (!bt_away || (!busy && bt_away != BTA_LOST))
 		return;
-	g_rrect(1, 1, 102, 16, 7, T->accent);
-	g_text(&f_body, busy ? 5 : 52 - g_width(&f_body, "Headphones lost") / 2, 1, busy ? "Reconnecting" : "Headphones lost", T->sel_text);
+	int x = np_open ? NP_COUNT : 0; /* the order of play and the battery stay in sight */
+	g_rect(x, 0, 102 - x, HDR_H, T->surface);
+	g_text(&f_body, x + 4, 2, x ? busy ? "Waiting" : "Signal lost" : busy ? "Reconnecting" : "Headphones lost", T->text);
 	if (busy)
-		dots(84, 7, T->sel_text, g_mix(T->accent, T->sel_text, 6));
+		dots(84, 8, T->accent, g_mix(T->surface, T->accent, 6));
 }
 
 /* ---------- home ---------- */
 
-static char np_name[64];
-static int np_paused, np_bar[NBANDS], np_sec, np_fill;
+static int np_sec, np_fill;
 static const char *np_title(void) { return playing && player_title[0] ? player_title : np_name; }
 
-static const struct { const struct icon *i; const char *name; uint16_t c; } tiles[NHOME] = {
-	{ &i_music, "Music", RGB(0xff, 0x6b, 0x8b) },    { &i_bt, "Bluetooth", RGB(0x5a, 0xb8, 0xff) },
-	{ &i_now, "Now playing", RGB(0x5b, 0xd6, 0x9a) }, { &i_mic, "Recorder", RGB(0xff, 0xa9, 0x4d) },
-	{ &i_theme, "Style", RGB(0xc0, 0x8b, 0xff) },    { &i_gear, "Settings", RGB(0x9f, 0xb4, 0xd8) },
-	{ &i_power, "Power", RGB(0xff, 0x7a, 0x66) },
+static const struct { const struct icon *i; const char *name; uint8_t x, y, w, h; } tiles[NHOME] = {
+	{ &i_music, "Music", 2, 20, 56, 60 },  { &i_bt, "Bluetooth", 61, 20, 65, 60 }, { &i_now, "Now playing", 3, 83, 122, 35 },
+	{ &i_mic, "Recorder", 3, 121, 29, 26 }, { &i_theme, "Style", 34, 121, 29, 26 },
+	{ &i_gear, "Settings", 65, 121, 29, 26 }, { &i_power, "Power", 96, 121, 29, 26 },
 };
 
-static uint16_t tile_color(int i, int s)
+static void tile(int i, int icon_x, int icon_y)
 {
-	return s ? T->sel_text : theme_idx == 4 ? T->text : !theme_idx || theme_idx == 5 || theme_idx == NTHEMES ? T->accent : tiles[i].c;
-}
-
-static void tile(int i, int x, int y, int w, int h, int r)
-{
-	g_alpha = (have_wall || (have_wall_art && !theme_idx)) && i != sel ? 10 : 16;
-	g_rrect(x, y, w, h, r, i == sel ? T->accent : T->surface);
+	int s = i == sel;
+	g_alpha = !s && (have_wall || (have_wall_art && !theme_idx)) ? 10 : 16;
+	g_rrect(tiles[i].x, tiles[i].y, tiles[i].w, tiles[i].h, i < H_REC ? 10 : 8, s ? T->accent : T->surface);
 	g_alpha = 16;
+	if (i == H_NOW && sounding()) { /* small bars that follow the sound */
+		for (int k = 0; k < 4; k++) {
+			int h = 4 + (np_bar[k * 5 + 1] + np_bar[k * 5 + 3]) * 9 / 255;
+			g_rrect(12 + k * 5, 100 - h / 2, 3, h, 1, s ? T->sel_text : T->accent);
+		}
+		return;
+	}
+	g_floor = s ? 5 : 0; /* the icon's glow would look like dirt on the highlight */
+	g_icon(tiles[i].i, tiles[i].x + icon_x, tiles[i].y + icon_y, s ? T->sel_text : T->accent);
+	g_floor = 0;
 }
 
 static void scene_home(void)
 {
-	ui_status(os_name);
+	ui_status(os_name, T->dim);
 	for (int i = 0; i < 2; i++) {
-		int x = 3 + i * 62, s = i == sel;
+		int x = tiles[i].x, w = tiles[i].w, s = i == sel, sw;
 		const char *sub = i == H_MUSIC ? (mounted ? "SD card" : "No card")
 			: bt_state == BT_CONNECTED ? bt_devs[bt_cur].name : bt_retry ? "Waiting" : bt_state == BT_CONNECTING ? "Connecting" : bt_state == BT_OFF ? "Off" : "On";
-		tile(i, x, 20, 60, 60, 10);
-		g_icon(tiles[i].i, x + 14, 18, tile_color(i, s));
-		g_text(&f_body, x + 30 - g_width(&f_body, tiles[i].name) / 2, 48, tiles[i].name, s ? T->sel_text : T->text);
-		int w = g_width(&f_body, sub);
-		marquee(&f_body, w > 52 ? x + 4 : x + 30 - w / 2, 62, 52, sub, s ? T->sel_text : T->dim, s);
+		tile(i, w / 2 - 16, 1);
+		g_text(&f_body, x + (w - g_width(&f_body, tiles[i].name)) / 2, 49, tiles[i].name, s ? T->sel_text : T->text);
+		sw = g_width(&f_body, sub);
+		ui_text(&f_body, sw > w - 8 ? x + 4 : x + (w - sw) / 2, 63, w - 8, sub, s ? T->sel_text : T->dim, s);
 	}
 	int s = sel == H_NOW, has = playing || play_name[0];
-	tile(H_NOW, 3, 83, 122, 35, 10);
-	g_icon(&i_now, 8, 88, tile_color(H_NOW, s));
-	marquee(&f_body, 39, 85, 80, has ? np_title() : "Nothing yet", s ? T->sel_text : T->text, s);
-	marquee(&f_body, 39, 100, 80, !has ? "Pick a song" : !playing ? "Continue" : np_paused ? "Paused" : player_artist[0] ? player_artist : "Playing",
-	        s ? T->sel_text : T->dim, 0);
-	for (int i = H_REC; i <= H_POWER; i++) {
-		int x = 3 + (i - H_REC) * 31;
-		tile(i, x, 121, 29, 26, 8);
-		g_icon(tiles[i].i, x + 3, 122, tile_color(i, i == sel));
+	tile(H_NOW, 5, 5);
+	ui_text(&f_body, 39, 85, 81, has ? np_title() : "Nothing yet", s ? T->sel_text : T->text, s);
+	ui_text(&f_body, 39, 100, 81, !has ? "Pick a song" : !playing ? "Continue" : np_paused ? "Paused" : "Now playing", s ? T->sel_text : T->dim, 0);
+	for (int i = H_REC; i <= H_POWER; i++)
+		tile(i, 3, 1);
+	if (sel >= H_REC) {
+		int w = g_width(&f_body, tiles[sel].name), x = tiles[sel].x + 14 - w / 2;
+		g_text(&f_body, x < 4 ? 4 : x > LCD_W - 4 - w ? LCD_W - 4 - w : x, 145, tiles[sel].name, T->text);
 	}
-	if (sel >= H_REC)
-		g_text(&f_body, 64 - g_width(&f_body, tiles[sel].name) / 2, 145, tiles[sel].name, T->text);
 }
 
 static void home_key(int k)
@@ -723,16 +877,22 @@ static void home_key(int k)
 /* ---------- lists ---------- */
 
 struct item { const struct icon *icon; const char *label, *meta; int busy; const struct theme *swatch; };
-#define NSETTINGS 9
-static const char *const sleep_name[] = { "Off", "15 m", "30 m", "60 m" };
+#define NSETTINGS 12
 static int sleep_i; /* minutes / 15, 3 = 60 */
 static uint32_t sleep_t;
-static int glide; /* the highlight is this many pixels short of its row */
-static const char *const mode_name[NMODES] = { "In order", "Repeat", "One", "Shuffle" };
-static const char *const off_name[NSCROFF] = { "Never", "15 s", "30 s", "60 s" };
+static int ask_usb; /* what S_ASK asks about: 1 = USB recovery, 0 = the original system */
+static const char *const repeat_name[NREPEAT] = { "Off", "All", "One" };
+static const struct icon *const repeat_icon[NREPEAT] = { &s_once, &s_repeat, &s_repeat1 };
+static const char *const off_name[NSCROFF] = { "No", "15 s", "30 s", "60 s" };
 static const uint8_t off_secs[NSCROFF] = { 0, 15, 30, 60 };
 
 static int bt_ready(void) { return bt_state >= BT_IDLE && bt_state <= BT_CONNECTED; }
+
+static uint32_t sleep_left(void) /* ms */
+{
+	uint32_t all = (sleep_i == 3 ? 60u : (uint32_t)sleep_i * 15u) * 60000u, gone = clock_ms() - sleep_t;
+	return gone < all ? all - gone : 0;
+}
 
 static int list_count(void)
 {
@@ -740,7 +900,9 @@ static int list_count(void)
 	case S_MUSIC: return nent;
 	case S_BT: return bt_ready() ? bt_ndev + 2 : 1; /* switch, devices, search */
 	case S_DEV:
+	case S_ASK:
 	case S_OUT: return 2;
+	case S_SONG: return 4;
 	case S_STYLE: return ui_nthemes();
 	default: return NSETTINGS;
 	}
@@ -756,8 +918,8 @@ static void list_item(int i, struct item *it, char *buf)
 	it->busy = 0;
 	switch (screen) {
 	case S_MUSIC:
-		it->icon = ISDIR(i) ? &s_folder : &s_note;
 		if (ISDIR(i)) {
+			it->icon = &s_folder;
 			strncpy(buf, NAME(i), 63);
 			buf[63] = 0;
 		} else {
@@ -794,21 +956,40 @@ static void list_item(int i, struct item *it, char *buf)
 		it->swatch = ui_theme(i);
 		it->label = ui_theme(i)->name;
 		break;
+	case S_ASK:
+		it->icon = i ? &s_check : &s_back;
+		it->label = i ? "Yes, go there" : "Cancel";
+		break;
+	case S_SONG:
+		if (i == 3) {
+			it->icon = &s_folder;
+			it->label = "Show in folder";
+			break;
+		}
+		__attribute__((fallthrough)); /* the first three settings */
 	default: {
-		static const char *const lbl[NSETTINGS] = { "Mode", "Sleep in", "Brightness", "Screen", "Autopause", "BT at start",
-			"Battery", "SD card", "Version" };
-		static const struct icon *const ic[NSETTINGS] = { &s_repeat, &s_star, &s_sun, &s_moon, &s_pause, &s_bt, &s_bolt, &s_card, &s_orbit };
-		it->icon = i == 0 && mode == M_SHUFFLE ? &s_shuffle : ic[i];
+		static const char *const lbl[NSETTINGS] = { "Shuffle", "Repeat", "Sleep", "Brightness", "Screen off", "Pause when unplugged", "Bluetooth at start",
+			"Battery", "SD card", "Version", "Original system", "USB recovery" };
+		static const struct icon *const ic[NSETTINGS] = { &s_order, &s_once, &s_moon, &s_sun, &s_screen, &s_pause, &s_bt, &s_bolt, &s_card, &s_info,
+			&s_info, &s_usb };
+		it->icon = i == 0 && shuffle ? &s_shuffle : i == 1 ? repeat_icon[repeat] : ic[i];
 		it->label = lbl[i];
 		it->meta = buf;
 		switch (i) {
-		case 0: it->meta = mode_name[mode]; break;
-		case 1: it->meta = sleep_name[sleep_i]; break;
-		case 2: num_str(buf, (uint32_t)backlight); break;
-		case 3: it->meta = off_name[scr_off]; break;
-		case 4: it->meta = jack_guard ? "On" : "Off"; break;
-		case 5: it->meta = bt_auto ? "On" : "Off"; break;
-		case 6:
+		case 0: it->meta = shuffle ? "On" : "Off"; break;
+		case 1: it->meta = repeat_name[repeat]; break;
+		case 2:
+			strcpy(buf, "Off");
+			if (sleep_i) {
+				num_str(buf, (sleep_left() + 59999) / 60000);
+				strcpy(buf + strlen(buf), " min");
+			}
+			break;
+		case 3: num_str(buf, (uint32_t)backlight); break;
+		case 4: it->meta = off_name[scr_off]; break;
+		case 5: it->meta = jack_guard ? "On" : "Off"; break;
+		case 6: it->meta = bt_auto ? "On" : "Off"; break;
+		case 7:
 			if (usb_powered()) {
 				it->meta = "USB";
 			} else {
@@ -816,7 +997,7 @@ static void list_item(int i, struct item *it, char *buf)
 				strcpy(buf + strlen(buf), "%");
 			}
 			break;
-		case 7:
+		case 8:
 			if (!mounted) {
 				it->meta = "None";
 			} else {
@@ -824,18 +1005,44 @@ static void list_item(int i, struct item *it, char *buf)
 				strcpy(buf + strlen(buf), " GB");
 			}
 			break;
-		default: it->meta = VERSION;
+		case 9: it->meta = VERSION; break;
+		default: it->meta = "";
 		}
 	}
 	}
 }
 
-/* room for the label: the row minus icon and value */
-static int label_x(const struct item *it) { return it->icon || screen == S_STYLE ? 27 : 11; }
+/* where the label of row i ends: value, dots or colors follow */
 static int label_w(const struct item *it)
 {
 	int mw = it->busy ? (it->icon ? 0 : 16) : it->swatch ? 22 : g_width(&f_body, it->meta);
-	return 111 - label_x(it) - (mw ? mw + 5 : 0);
+	return (mw ? 111 - mw : 116) - (it->icon || screen == S_STYLE ? 27 : 11);
+}
+
+/* Songs that start alike would look the same: returns where the part that tells this one from its
+ * neighbours begins (at a word), or 0 when the difference is in sight anyway. */
+static int differs_at(int i, const char *s, int w)
+{
+	char o[64];
+	int most = 0;
+	for (int d = -1; d <= 1; d += 2) {
+		int n = 0, word = 0;
+		if (i + d < 0 || i + d >= nent || KIND(i + d) != K_SONG)
+			continue;
+		pretty_name(o, sizeof(o), NAME(i + d));
+		for (; s[n] && s[n] == o[n]; n++)
+			if (s[n] == ' ')
+				word = n + 1;
+		if (s[n] && word > most)
+			most = word;
+	}
+	if (most) {
+		memcpy(o, s, (size_t)most);
+		o[most] = 0;
+		if (g_width(&f_body, o) < w - 24)
+			most = 0;
+	}
+	return most;
 }
 
 /* what to do next, below a short list */
@@ -848,50 +1055,68 @@ static void bt_help(int n)
 	} else if (bt_ready() && n <= 4 && bt_state != BT_CONNECTED && bt_state != BT_CONNECTING && (bt_failed || bt_state == BT_SCANNING || !bt_ndev)) {
 		a = bt_failed ? "Set pairing mode," : "Put headphones in";
 		b = bt_failed ? "then press Play" : "pairing mode";
+	} else if (n <= 4 && bt_state == BT_CONNECTED) {
+		a = "To disconnect,";
+		b = "press Play on it";
 	} else {
 		return;
 	}
-	g_text(&f_body, 64 - g_width(&f_body, a) / 2, 118, a, T->dim);
-	g_text(&f_body, 64 - g_width(&f_body, b) / 2, 134, b, T->dim);
+	ui_center(118, &f_body, a, T->dim);
+	ui_center(134, &f_body, b, T->dim);
 }
+
+static int glide;
 
 static void scene_list(void)
 {
 	static const char *const none[] = { "No microSD card", "Insert one, then", "press Play" };
 	int n = list_count();
 	const char *t = screen == S_STYLE ? "Style" : screen == S_SETTINGS ? "Settings" : screen == S_BT ? "Bluetooth"
-		: screen == S_DEV ? "Device" : screen == S_OUT ? "Play on" : loose ? "Other songs" : strcmp(cwd, "/") ? strrchr_last(cwd) : "Music";
-	ui_status(t);
+		: screen == S_DEV ? "Device" : screen == S_OUT ? "Play on" : screen == S_SONG ? "This song" : screen == S_ASK ? "Are you sure?" : loose ? "Other songs"
+		: !strcmp(cwd, REC_DIR) ? "Recordings" : strcmp(cwd, "/") ? strrchr_last(cwd) : "Music";
+	ui_status(t, T->dim);
+	if (screen == S_ASK) {
+		ui_center(90, &f_body, ask_usb ? "For a computer with" : "Leaves Nocturne", T->text);
+		ui_center(106, &f_body, ask_usb ? "the repair program" : "until it is restarted", T->text);
+	}
 	if (screen == S_MUSIC && !n) {
 		g_icon(&i_music, 48, 44, T->accent);
-		for (int i = 0; i < (mounted ? 1 : 3); i++) {
-			const char *s = mounted ? "No songs here" : none[i];
-			g_text(&f_body, 64 - g_width(&f_body, s) / 2, 80 + i * 16, s, i ? T->dim : T->text);
-		}
+		for (int i = 0; i < (mounted ? 1 : 3); i++)
+			ui_center(80 + i * 16, &f_body, mounted ? "No songs here" : none[i], i ? T->dim : T->text);
 	}
 	if (screen == S_BT && (bt_state == BT_OFF || bt_state == BT_ERROR)) {
 		const char *a = bt_state == BT_OFF ? "Press Play to" : "No answer", *b = bt_state == BT_OFF ? "switch it on" : "Play: try again";
 		g_icon(&i_bt, 48, 62, T->accent);
-		g_text(&f_body, 64 - g_width(&f_body, a) / 2, 98, a, T->dim);
-		g_text(&f_body, 64 - g_width(&f_body, b) / 2, 113, b, T->dim);
+		ui_center(98, &f_body, a, T->dim);
+		ui_center(113, &f_body, b, T->dim);
 	}
 	if (screen == S_BT || screen == S_OUT)
 		bt_help(n);
-	if (n && !(screen == S_MUSIC && !nent))
-		g_rrect(4, 21 + (sel - top) * 23 - glide, LCD_W - 12, 21, 7, T->sel);
-	for (int i = top; i < n && i <= top + ROWS; i++) {
+	if (n)
+		ui_mark(ROW_Y0 + (sel - top) * ROW_H - glide);
+	for (int i = top; i < n && i < top + ROWS; i++) {
 		char buf[64];
 		struct item it;
-		int y = 21 + (i - top) * 23, s = i == sel;
-		if (y >= LCD_H)
-			break;
+		int y = ROW_Y0 + (i - top) * ROW_H, s = i == sel, w, cut = 0;
+		if (!g_hit(y, 21))
+			continue;
 		list_item(i, &it, buf);
 		uint16_t c = s ? T->sel_text : T->dim;
-		if (it.icon && it.busy) /* in place of the icon, so that the name keeps its room */
-			dots(9, y + 8, s ? T->sel_text : T->accent, g_mix(s ? T->sel : T->bg, c, 6));
-		else if (it.icon)
-			g_icon(it.icon, 11, y + 4, s ? T->sel_text : T->accent);
-		marquee(&f_body, label_x(&it), y + 2, label_w(&it), it.label, s ? T->sel_text : T->text, s);
+		w = label_w(&it);
+		if (screen == S_MUSIC && !s && KIND(i) == K_SONG && g_width(&f_body, it.label) > w)
+			cut = differs_at(i, it.label, w);
+		if (it.busy || it.swatch || cut) {
+			int x = it.icon || screen == S_STYLE ? 27 : 11;
+			if (it.icon && it.busy) /* in place of the icon, so that the name keeps its room */
+				dots(7, y + 8, s ? T->sel_text : T->accent, g_mix(s ? T->sel : T->bg, c, 6));
+			else if (it.icon)
+				g_icon(it.icon, 11, y + 4, s ? T->sel_text : T->accent);
+			ui_text(&f_body, x, y + 2, cut ? w / 2 - 6 : w, it.label, s ? T->sel_text : T->text, s);
+			if (cut)
+				ui_text(&f_body, x + w / 2 - 2, y + 2, w - w / 2 + 2, it.label + cut, T->text, 0);
+		} else {
+			ui_row(y, it.icon, it.label, it.meta, s);
+		}
 		if (it.busy && !it.icon)
 			dots(95, y + 8, c, g_mix(s ? T->sel : T->bg, c, 6));
 		else if (it.swatch) { /* the theme's own colors: background, highlight, second color */
@@ -899,27 +1124,38 @@ static void scene_list(void)
 			g_rrect(89, y + 6, 22, 9, 4, it.swatch->bg);
 			g_rrect(92, y + 8, 7, 5, 2, it.swatch->accent);
 			g_rrect(101, y + 8, 7, 5, 2, it.swatch->glow);
-		} else
-			g_text(&f_body, 111 - g_width(&f_body, it.meta), y + 2, it.meta, c);
+		}
 	}
-	if (n > ROWS) { /* scrollbar */
-		int h = 136 * ROWS / n < 14 ? 14 : 136 * ROWS / n;
+	if (screen == S_MUSIC ? win_all > ROWS : n > ROWS) { /* scrollbar */
+		int all = screen == S_MUSIC ? win_all : n, at = screen == S_MUSIC ? win_at + top : top;
+		int h = 136 * ROWS / all < 14 ? 14 : 136 * ROWS / all;
 		g_rrect(LCD_W - 5, 21, 3, 136, 1, T->surface);
-		g_rrect(LCD_W - 5, 21 + (136 - h) * top / (n - ROWS), 3, h, 1, T->dim);
+		g_rrect(LCD_W - 5, 21 + (136 - h) * at / (all - ROWS), 3, h, 1, T->dim);
 	}
 }
 
 /* ---------- folder tiles ---------- */
 
-/* cover.bmp in a folder (96x96, 24-bit) is its picture; without one the tile shows a folder. */
+/* cover.bmp in a folder (96x96, 24-bit) is its picture; without one the tile shows a folder. The
+ * pictures on show are kept in memory: four at half size, or a single one at full size, as blocks of 4x4
+ * pixels with two colours and two bits a pixel for the mix of them. They are read a row of blocks at a
+ * time between other work, so neither keys nor sound wait for the card. */
 #define COVER 96
 #define CSLOTS 4
-static struct { FIL f; uint32_t off; int idx; } cov[CSLOTS]; /* idx: entry + 1, negative = no picture */
+#define BLOCKS (COVER / 8) /* across a tile's picture */
+static struct block { uint16_t a, b; uint32_t mix; } cov_px[CSLOTS * BLOCKS * BLOCKS];
+static int16_t cov_idx[CSLOTS]; /* entry + 1, negative = it has no picture */
+/* The folder each slot was last read for, and whether it had no picture: finding one in a big folder takes
+ * long, so it is not looked for again on the way back. */
+static uint32_t cov_key[CSLOTS], cov_want;
+static uint8_t cov_none[CSLOTS];
+static FIL cov_f;
+static int cov_now, cov_row; /* entry + 1 being read; its rows of blocks still missing */
 
 static void covers_forget(void)
 {
-	for (int i = 0; i < CSLOTS; i++)
-		cov[i].idx = 0;
+	memset(cov_idx, 0, sizeof(cov_idx));
+	cov_now = 0;
 }
 
 static void tile_box(int i, int *x, int *y, int *w, int *h)
@@ -931,66 +1167,168 @@ static void tile_box(int i, int *x, int *y, int *w, int *h)
 	*h = big ? 133 : 68;
 }
 
-/* the picture at full size, or half size with neighbouring pixels averaged */
-static int cover_draw(int i, int x, int y, int half)
+/* px: the block's first of four rows, COVER pixels each, blue green red */
+static struct block squeeze(const uint8_t (*px)[3])
 {
-	static char path[300];
-	int k = i % CSLOTS, size = COVER >> half;
-	uint16_t *p, any = 0;
-	UINT br;
-	for (int l = 0; l < size; l++)
-		any |= g_line(y + l) != 0;
-	if (!any)
-		return 1;
-	if (cov[k].idx != i + 1 && cov[k].idx != -(i + 1)) {
-		cov[k].idx = -(i + 1);
-		if (!ISDIR(i) || strlen(cwd) + strlen(NAME(i)) + 12 > sizeof(path))
-			return 0;
-		path_join(path, cwd, NAME(i));
-		strcpy(path + strlen(path), "/cover.bmp");
-		if (bmp_open(&cov[k].f, path, COVER, COVER)) {
-			cov[k].idx = i + 1;
-			cov[k].off = bmp_off;
+	int most = -1, at[2] = { 0, 0 }, d[3], all = 0;
+	struct block k = { 0, 0, 0 };
+	for (int c = 0; c < 3; c++) { /* the colours furthest apart are the two ends */
+		int lo = 0, hi = 0;
+		for (int i = 0; i < 16; i++) {
+			int p = i / 4 * COVER + i % 4;
+			lo = px[p][c] < px[lo][c] ? p : lo;
+			hi = px[p][c] > px[hi][c] ? p : hi;
+		}
+		if (px[hi][c] - px[lo][c] > most) {
+			most = px[hi][c] - px[lo][c];
+			at[0] = lo;
+			at[1] = hi;
 		}
 	}
-	if (cov[k].idx < 0)
+	const uint8_t *a = px[at[0]], *b = px[at[1]];
+	k.a = RGB(a[2], a[1], a[0]);
+	k.b = RGB(b[2], b[1], b[0]);
+	for (int c = 0; c < 3; c++) {
+		d[c] = b[c] - a[c];
+		all += d[c] * d[c];
+	}
+	for (int i = 0; i < 16 && all; i++) {
+		int t = all / 2;
+		for (int c = 0; c < 3; c++)
+			t += 3 * d[c] * (px[i / 4 * COVER + i % 4][c] - a[c]);
+		t = t < 0 ? 0 : t / all;
+		k.mix |= (uint32_t)(t > 3 ? 3 : t) << 2 * i;
+	}
+	return k;
+}
+
+/* Is there a cover.bmp in the folder `scratch`? FatFs looks for a file in one go, which in a folder of
+ * thousands lasts longer than the sound in memory. So the names are gone through one by one first.
+ * 1 = yes, 0 = no, -1 = too far down to be opened while a song plays. */
+static int cover_near(void)
+{
+	uint32_t t0 = clock_ms();
+	if (f_opendir(&dir, scratch) != FR_OK)
 		return 0;
-	for (int l = size - 1; l >= 0; l--) { /* stored bottom row first */
-		uint16_t sum[COVER / 2][3];
-		if (!(p = g_line(y + l)))
-			continue;
-		memset(sum, 0, sizeof(sum));
-		for (int n = half; n >= 0; n--) {
-			uint32_t at = cov[k].off + (uint32_t)(COVER - 1 - (l << half) - n) * COVER * 3;
-			if ((f_tell(&cov[k].f) != at && f_lseek(&cov[k].f, at) != FR_OK) ||
-			    f_read(&cov[k].f, bmp_row, COVER * 3, &br) != FR_OK || br != COVER * 3) {
-				cov[k].idx = -(i + 1);
-				return 0;
-			}
-			for (int b = 0; half && b < COVER * 3; b++)
-				sum[b / 6][b % 3] = (uint16_t)(sum[b / 6][b % 3] + bmp_row[b]);
-		}
-		for (int c = 0; c < size; c++)
-			p[x + c] = half ? RGB(sum[c][2] >> 2, sum[c][1] >> 2, sum[c][0] >> 2)
-				: RGB(bmp_row[3 * c + 2], bmp_row[3 * c + 1], bmp_row[3 * c]);
+	int r = 0;
+	while (!r && f_readdir(&dir, &fno) == FR_OK && fno.fname[0]) {
+		const char *a = fno.fname, *b = "COVER.BMP";
+		wdt_feed();
+		player_fill();
+		while (*b && up(*a) == *b)
+			a++, b++;
+		if (!*a && !*b)
+			r = 1;
+		else if (sounding() && clock_ms() - t0 > 250)
+			r = -1;
 	}
-	return 1;
+	f_closedir(&dir);
+	return r;
+}
+
+/* reads the next rows of a missing picture; returns the entry whose tile is to be drawn again, or -1 */
+static int cover_step(void)
+{
+	int half = nent > 1, across = COVER / 4 >> half, i = cov_now - 1;
+	UINT br;
+	if (cov_now && (i < top || i >= top + CSLOTS || i >= nent))
+		cov_now = 0; /* scrolled away */
+	if (!cov_now) {
+		for (i = top; i < nent && i < top + CSLOTS; i++)
+			if (cov_idx[i % CSLOTS] != i + 1 && cov_idx[i % CSLOTS] != -(i + 1))
+				break;
+		if (i >= nent || i >= top + CSLOTS)
+			return -1;
+		cov_idx[i % CSLOTS] = (int16_t)-(i + 1);
+		if (KIND(i) != K_DIR || strlen(cwd) + strlen(NAME(i)) + 12 > sizeof(scratch))
+			return i;
+		path_join(scratch, cwd, NAME(i));
+		int k = i % CSLOTS;
+		if (cov_half != half) { /* the slots lie differently */
+			memset(cov_key, 0, sizeof(cov_key));
+			cov_half = half;
+		}
+		cov_want = 2166136261u;
+		for (const char *c = scratch; *c; c++)
+			cov_want = (cov_want ^ (uint8_t)*c) * 16777619u;
+		if (cov_key[k] == cov_want) {
+			cov_idx[k] = (int16_t)(cov_none[k] ? -(i + 1) : i + 1);
+			return i;
+		}
+		uint32_t errors = sd_errors;
+		cov_key[k] = 0;
+		int near = cover_near();
+		if (near > 0) {
+			strcpy(scratch + strlen(scratch), "/cover.bmp");
+			player_fill();
+		}
+		if (near <= 0 || !bmp_open(&cov_f, scratch, COVER, COVER) || f_lseek(&cov_f, bmp_off) != FR_OK) {
+			cov_none[k] = 1;
+			cov_key[k] = near >= 0 && sd_errors == errors ? cov_want : 0;
+			return i;
+		}
+		cov_idx[k] = cov_none[k] = 0;
+		cov_now = i + 1;
+		cov_row = across;
+	}
+	/* worked out in the drawing buffer, which is free between drawings: the stack is needed for decoding */
+	uint8_t (*px)[3] = (void *)strip;
+	uint16_t (*sum)[3] = (void *)(px + 4 * COVER);
+	_Static_assert(sizeof(strip) >= 4 * COVER * 3 + COVER * 6, "drawing buffer");
+	for (int l = 3; l >= 0; l--) { /* stored bottom row first */
+		memset(sum, 0, COVER * sizeof(*sum));
+		for (int n = half; n >= 0; n--) {
+			player_fill();
+			if (f_read(&cov_f, bmp_row, COVER * 3, &br) != FR_OK || br != COVER * 3) {
+				cov_idx[i % CSLOTS] = (int16_t)-(i + 1);
+				cov_now = 0;
+				return i;
+			}
+			for (int b = 0; b < COVER * 3; b++)
+				sum[b / 3 >> half][b % 3] = (uint16_t)(sum[b / 3 >> half][b % 3] + bmp_row[b]);
+		}
+		for (int b = 0; b < across * 4 * 3; b++)
+			px[l * COVER + b / 3][b % 3] = (uint8_t)(sum[b / 3][b % 3] >> 2 * half);
+	}
+	cov_row--;
+	for (int c = 0; c < across; c++)
+		cov_px[(i % CSLOTS) * BLOCKS * BLOCKS + cov_row * across + c] = squeeze((const uint8_t (*)[3])px + c * 4);
+	if (cov_row)
+		return -1;
+	cov_idx[i % CSLOTS] = (int16_t)cov_now;
+	cov_key[i % CSLOTS] = cov_want;
+	cov_now = 0;
+	return i;
 }
 
 static void scene_grid(void)
 {
-	ui_status(at_top() ? "Music" : strrchr_last(cwd));
+	ui_status(at_top() && (nent == 1 || g_width(&f_body, NAME(sel)) <= 52) ? "Music" : nent == 1 ? strrchr_last(cwd) : NAME(sel), T->dim);
 	for (int i = top; i < nent && i < top + CSLOTS; i++) {
-		int x, y, w, h, s = i == sel, half = nent > 1, size = COVER >> half;
+		int x, y, w, h, s = i == sel, half = nent > 1, size = COVER >> half, k = i % CSLOTS;
 		tile_box(i, &x, &y, &w, &h);
+		if (!g_hit(y, h))
+			continue;
 		g_rrect(x, y, w, h, 10, s ? T->sel : T->surface);
 		int px = x + 6, py = y + (half ? 4 : 6);
-		if (!cover_draw(i, px, py, half)) {
+		if (cov_idx[k] == i + 1) {
+			for (int l = 0; l < size; l++) {
+				uint16_t *p = g_line(py + l);
+				const struct block *b = &cov_px[k * BLOCKS * BLOCKS + (l >> 2) * (size >> 2)];
+				for (int c = 0; p && c < size; c += 4, b++) {
+					uint16_t mix[4] = { b->a, g_mix(b->a, b->b, 5), g_mix(b->a, b->b, 11), b->b };
+					for (int n = 0; n < 4; n++)
+						p[px + c + n] = mix[b->mix >> 2 * ((l & 3) * 4 + n) & 3];
+				}
+			}
+		} else {
 			g_rrect(px, py, size, size, 7, g_mix(T->surface, T->accent, s ? 2 : 4));
-			g_icon(ISDIR(i) ? &i_folder : &i_music, px + size / 2 - 16, py + size / 2 - 16, s ? T->text : T->accent);
+			if (cov_idx[k]) /* there is no picture; while it is being read the space stays plain */
+				g_icon(KIND(i) == K_REC ? &i_mic : ISDIR(i) ? &i_folder : &i_music, px + size / 2 - (KIND(i) == K_REC ? 12 : 16),
+				       py + size / 2 - (KIND(i) == K_REC ? 12 : 16), s ? T->text : T->accent);
 		}
 		int tw = g_width(&f_body, NAME(i)), room = w - 8;
-		marquee(&f_body, tw > room ? x + 4 : x + w / 2 - tw / 2, y + h - (half ? 16 : 24), room, NAME(i), s ? T->sel_text : T->text, s);
+		ui_text(&f_body, tw > room ? x + 4 : x + w / 2 - tw / 2, y + h - (half ? 16 : 24), room, NAME(i), s ? T->sel_text : T->text, s);
 	}
 	if (nent > CSLOTS) {
 		int rows = (nent + 1) / 2, h = 136 * 2 / rows < 14 ? 14 : 136 * 2 / rows;
@@ -1006,22 +1344,35 @@ static void scene_playing(void)
 {
 	char a[24], b[16];
 	uint16_t *p;
-	for (int y = VIZ_TOP; y < VIZ_END; y++)
-		if ((p = g_line(y)))
-			viz_row(y, p);
-	num_str(a, (uint32_t)np_idx + 1);
-	strcpy(a + strlen(a), " / ");
-	num_str(b, (uint32_t)np_total);
-	strcpy(a + strlen(a), b);
-	ui_status(a);
-	if (mode)
-		g_icon(mode == M_SHUFFLE ? &s_shuffle : &s_repeat, 12 + g_width(&f_body, a), 4, T->accent);
+	for (int y = g_y0 > VIZ_TOP ? g_y0 : VIZ_TOP; y < VIZ_END && (p = g_line(y)); y++)
+		viz_row(y, p);
+	if (g_hit(0, HDR_H)) {
+		int end = ui_status("", T->dim);
+		g_icon(shuffle ? &s_shuffle : &s_order, 5, 4, shuffle ? T->accent : T->dim);
+		g_icon(repeat_icon[repeat], 19, 4, repeat ? T->accent : T->dim);
+		num_str(b, (uint32_t)np_total);
+		for (int form = 0; form < 3; form++) { /* "1 / 9", or closer, or the number alone: what there is room for */
+			num_str(a, (uint32_t)np_idx + 1);
+			if (form < 2) {
+				strcpy(a + strlen(a), form ? "/" : " / ");
+				strcpy(a + strlen(a), b);
+			}
+			if (g_width(&f_body, a) <= end - NP_COUNT)
+				break;
+		}
+		ui_text(&f_body, NP_COUNT, 2, end - NP_COUNT, a, T->dim, 0);
+	}
+	if (!g_hit(126, LCD_H - 126))
+		return;
 	int tw = g_width(&f_bold, np_title());
-	marquee(&f_bold, tw > LCD_W - 12 ? 6 : 64 - tw / 2, 126, LCD_W - 12, np_title(), T->text, !np_paused);
+	ui_text(&f_bold, tw > LCD_W - 12 ? 6 : 64 - tw / 2, 126, LCD_W - 12, np_title(), T->text, !np_paused);
+	if (!g_hit(144, 16))
+		return;
 	time_str(a, player_secs);
 	time_str(b, player_total_secs);
 	g_text(&f_body, 5, 144, a, T->dim);
-	g_text(&f_body, LCD_W - 5 - g_width(&f_body, b), 144, b, T->dim);
+	if (player_total_secs) /* only once it is known */
+		g_text(&f_body, LCD_W - 5 - g_width(&f_body, b), 144, b, T->dim);
 	g_icon(&s_prev, 40, 146, T->accent);
 	g_icon(np_paused ? &s_play : &s_pause, 58, 146, T->text);
 	g_icon(&s_next, 76, 146, T->accent);
@@ -1049,13 +1400,17 @@ static void scene(void)
 	overlay();
 }
 
-static void draw(int y, int h)
+static void draw_box(int x, int y, int w, int h)
 {
 	if (!dark && screen != S_REC)
-		gfx_paint(scene, y, h);
+		gfx_box(scene, x, y, w, h);
 }
+
+static void draw(int y, int h) { draw_box(0, y, LCD_W, h); }
+static int glide; /* the highlight is this many pixels short of its row; a full redraw ends that */
 static void draw_screen(void)
 {
+	glide = 0;
 	if (np_open)
 		viz_begin();
 	draw(0, LCD_H);
@@ -1066,7 +1421,7 @@ static void show_toast(const char *s)
 	strncpy(toast, s, sizeof(toast) - 1);
 	toast_t = clock_ms();
 	vol_on = 0;
-	draw(125, 35);
+	draw(0, HDR_H);
 }
 
 static void show_volume(void)
@@ -1074,7 +1429,7 @@ static void show_volume(void)
 	toast[0] = 0;
 	vol_on = 1;
 	vol_t = clock_ms();
-	draw(125, 35);
+	draw(0, HDR_H);
 }
 
 static void volume_step(int d)
@@ -1087,10 +1442,18 @@ static void volume_step(int d)
 	show_volume();
 }
 
+int recapp_volume(int step)
+{
+	volume_step(step);
+	vol_on = 0;
+	return vol;
+}
+
 /* ---------- Bluetooth events ---------- */
 
-static uint32_t wake_t;
-static int req, stop_req, open_rec; /* what to do once the player returns */
+static uint32_t wake_t, hand_t; /* the screen was last needed; a button was last pressed */
+static int dim_to = -1; /* the backlight is on its way down to off */
+static int req, stop_req, open_rec, cut_song; /* what to do once the player returns */
 static int bt_auto_scan; /* looking for a first device */
 static int bt_auto_sel;  /* move the highlight to: 1 = a known device, 2 = the first new one */
 static int bt_resume;    /* the pause came from losing the headphones: go on when they are back */
@@ -1107,7 +1470,7 @@ static void out_open(void)
 	out_sel = sel;
 	out_top = top;
 	screen = S_OUT;
-	sel = top = np_open = scroll_px = 0;
+	sel = top = np_open = ui_scroll = 0;
 	draw_screen();
 }
 
@@ -1117,7 +1480,7 @@ static void out_close(void)
 	sel = out_sel;
 	top = out_top;
 	np_open = playing;
-	scroll_px = 0;
+	ui_scroll = 0;
 	draw_screen();
 }
 
@@ -1132,11 +1495,13 @@ static int known_row(void)
 static void light_up(void)
 {
 	wake_t = clock_ms();
-	if (dark) {
-		dark = 0;
+	int was = dark;
+	dark = 0;
+	if (was)
 		draw_screen();
+	if (was || dim_to >= 0)
 		backlight_on((uint8_t)backlight);
-	}
+	dim_to = -1;
 }
 
 static void bt_events(void)
@@ -1210,6 +1575,8 @@ static void bt_tick(void)
 				vol = wired_vol;
 				apply_volume();
 			}
+			if (vol_on)
+				draw(0, HDR_H);
 		}
 	}
 	if (k)
@@ -1252,86 +1619,184 @@ static void bt_tick(void)
 			top = sel;
 		if (np_open)
 			draw(0, HDR_H);
-		else if (screen == S_BT || (list && (screen == S_HOME || screen == S_OUT)))
+		else if (screen == S_BT || (list && (screen == S_HOME || screen == S_OUT || screen == S_DEV)))
 			draw_screen();
 		else if (list || waiting)
 			draw(0, HDR_H);
 	}
 }
 
-/* overlay expiry; screen timeout; scrolling titles; Bluetooth. Draws what changed. */
-
-static int req;
-static void play_request(const char *d, const char *name, uint32_t pos, uint32_t secs);
-
 /* Endurance test: the player's screen stays on and the last chosen song and what follows it play on
- * and on, through whatever is connected; a pause (the jack was used) ends by itself. */
+ * and on, through whatever is connected; a pause (the jack was used) ends by itself.
+ * It keeps out of the way for a minute after a button, so that the menus can be used. */
 static void soak_tick(uint32_t now)
 {
 	static uint32_t t;
 	wake_t = now;
 	sleep_i = 0;
-	if (now - t < 2000)
+	if (now - t < 2000 || (hand_t && now - hand_t < 60000))
 		return;
 	t = now;
 	if (!playing && !req && play_name[0]) {
 		play_request(play_dir, play_name, 0, 0);
 	} else if (playing && (!np_open || dark)) {
 		np_open = 1;
-		dark = 0;
-		draw_screen();
-		backlight_on((uint8_t)backlight);
+		if (dark)
+			light_up();
+		else
+			draw_screen();
 	} else if (playing && np_paused) {
 		key_inject = KEY_PLAY;
 	}
 }
 
+/* The highlighted text scrolls when it does not fit. */
+static void scroll_tick(void)
+{
+	int x, y, w, h;
+	ui_scroll++;
+	if (np_open) {
+		if (!np_paused && g_width(&f_bold, np_title()) > LCD_W - 12)
+			draw(126, 18);
+	} else if (screen == S_HOME) {
+		if (sel == H_NOW && g_width(&f_body, np_title()) > 81 && (playing || play_name[0]))
+			draw_box(39, 85, 81, 16);
+		else if (sel == H_BT && bt_state == BT_CONNECTED && g_width(&f_body, bt_devs[bt_cur].name) > tiles[H_BT].w - 8)
+			draw_box(tiles[H_BT].x, 63, tiles[H_BT].w, 16);
+		if (sounding() && (ui_scroll & 1))
+			draw_box(12, 91, 18, 20);
+	} else if (grid_on()) {
+		tile_box(sel, &x, &y, &w, &h);
+		if (nent && g_width(&f_body, NAME(sel)) > w - 8)
+			draw_box(x, y + h - (nent > 1 ? 16 : 24), w, 16);
+	} else if (sel < list_count()) {
+		char buf[64];
+		struct item it;
+		list_item(sel, &it, buf);
+		if (g_width(&f_body, it.label) > label_w(&it))
+			draw_box(8, ROW_Y0 + (sel - top) * ROW_H, 108, 21);
+	}
+}
+
+
+/* An empty battery cuts the power without notice. So a playing song's place is saved every five minutes, and
+ * a battery that reads low for ten seconds on end is announced once. */
+static void battery_tick(uint32_t now)
+{
+	static uint32_t t;
+	static int low, shown = -1;
+	if (now - t < 1000)
+		return;
+	t = now;
+	if (live && now - save_t > 300000) {
+		save_t = now;
+		settings_save();
+	}
+	int l = battery_level() * 2 + usb_powered();
+	if (l != shown) {
+		shown = l;
+		if (!dark)
+			draw(0, HDR_H);
+	}
+	if (l > 3 || (l & 1)) {
+		low = 0;
+	} else if (low < 10 && ++low == 10) {
+		save_all = 1;
+		settings_save();
+		show_toast("Battery low");
+	}
+}
+
+/* Counts the sleep timer down; the last 20 seconds fade the sound out. */
+static void sleep_tick(void)
+{
+	uint32_t left = sleep_left(), mins = (left + 59999) / 60000;
+	static uint32_t shown;
+	int f = left >= 20000 ? 20 : (int)(left / 1000);
+	if (!sleep_i)
+		mins = 0;
+	else if (!left) {
+		sleep_i = 0;
+		settings_save();
+		power_sleep();
+	}
+	if (mins != shown) {
+		shown = mins;
+		ui_note[0] = 0;
+		if (mins) {
+			num_str(ui_note, mins);
+			strcpy(ui_note + strlen(ui_note), "m");
+		}
+		if (!np_open && (screen == S_SONG || screen == S_SETTINGS)) /* the minutes are in the list too */
+			draw_screen();
+		else
+			draw(0, HDR_H);
+	}
+	if (sleep_i && f != fade) {
+		fade = f;
+		apply_volume();
+		if (f == 19)
+			show_toast("Sleep: any key stops");
+	}
+}
+
+/* sleep timer; messages; screen timeout; scrolling; pictures; Bluetooth. Draws what changed. */
 static void ticks(void)
 {
+	static uint32_t dim_t, glide_t;
 	tele_update();
 	bt_tick();
 	uint32_t now = clock_ms(); /* not earlier: a message shown by bt_tick() would lie in the future */
 	keys_seek = playing && np_open; /* there, holding Next / Prev winds */
 	if (soak)
 		soak_tick(now);
-	if (sleep_i && now - sleep_t > (sleep_i == 3 ? 60u : sleep_i * 15u) * 60000u) {
-		sleep_i = 0;
-		settings_save();
-		power_sleep();
-	}
+	sleep_tick();
+	battery_tick(now);
+	now = clock_ms();
 	if ((vol_on && now - vol_t > 1500) || (toast[0] && now - toast_t > 2000)) {
 		vol_on = 0;
 		toast[0] = 0;
-		draw(125, 35);
+		draw(0, HDR_H);
+	}
+	if (jump_on && now - jump_t > 700) {
+		jump_on = 0;
+		draw(64, 32);
 	}
 	if (busy_bt())
 		wake_t = now;
-	if (!dark && off_secs[scr_off] && now - wake_t > off_secs[scr_off] * 1000u) {
-		dark = 1;
-		backlight_on(0);
+	if (dark)
+		return;
+	if (dim_to < 0 && off_secs[scr_off] && now - wake_t > off_secs[scr_off] * 1000u)
+		dim_to = backlight;
+	if (dim_to >= 0) {
+		if (now - dim_t < 40)
+			return;
+		dim_t = now;
+		backlight_on((uint8_t)(dim_to = dim_to > 0 ? dim_to - 1 : 0));
+		if (!dim_to) {
+			dim_to = -1;
+			dark = 1;
+		}
+		return;
 	}
-	if (!dark && now - scroll_t > 45) {
+	if (glide && now - glide_t >= 10) { /* the highlight slides over */
+		glide_t = now;
+		glide /= 2;
+		draw(ROW_Y0 + (sel - top - 1) * ROW_H, 3 * ROW_H);
+	}
+	if (now - scroll_t > 45) {
 		scroll_t = now;
-		scroll_px++;
-		if (np_open) {
-			if (!np_paused && g_width(&f_bold, np_title()) > LCD_W - 12)
-				draw(126, 18);
-		} else if (screen == S_HOME) {
-			if (sel == H_NOW && g_width(&f_body, np_title()) > 80 && (playing || play_name[0]))
-				draw(85, 16);
-			else if (sel == H_BT && bt_state == BT_CONNECTED && g_width(&f_body, bt_devs[bt_cur].name) > 52)
-				draw(62, 16);
-		} else if (screen == S_MUSIC && grid) {
-			int x, y, w, h;
-			tile_box(sel, &x, &y, &w, &h);
-			if (g_width(&f_body, NAME(sel)) > w - 8 && !vol_on && !toast[0])
-				draw(y + h - (nent > 1 ? 16 : 24), 16);
-		} else if (sel < list_count() && !vol_on && !toast[0] && screen != S_REC) {
-			char buf[64];
-			struct item it;
-			list_item(sel, &it, buf);
-			if (g_width(&f_body, it.label) > label_w(&it))
-				draw(21 + (sel - top) * 23, 21);
+		scroll_tick();
+	}
+#ifdef SIM
+	if (!np_open && !glide)
+		sim_settled(draw_screen);
+#endif
+	if (grid_on() && !np_open) {
+		int x, y, w, h, i = cover_step();
+		if (i >= 0) {
+			tile_box(i, &x, &y, &w, &h);
+			draw_box(x, y, w, h);
 		}
 	}
 }
@@ -1339,17 +1804,31 @@ static void ticks(void)
 /* 1 = this press only woke the screen */
 static int wake(int k)
 {
+	int cancel = 0;
 	if (k == KEY_NONE)
 		return 0;
-	wake_t = clock_ms();
+	hand_t = clock_ms();
 	tele.last_key = (uint32_t)k;
 	tele.keys++;
-	if (!dark)
-		return 0;
-	dark = 0;
-	draw_screen();
-	backlight_on((uint8_t)backlight);
-	return k != KEY_VOLUP && k != KEY_VOLDN;
+	if (fade < 20) { /* any key stops the sleep timer in its last seconds */
+		sleep_i = 0;
+		fade = 20;
+		apply_volume();
+		show_toast("Staying awake");
+		cancel = 1;
+	}
+	int was = dark;
+	light_up();
+	if (!was)
+		return cancel;
+	/* volume always works, the player's keys on its own screen */
+	return cancel || (k != KEY_VOLUP && k != KEY_VOLDN && !(np_open && (k == KEY_PLAY || k == KEY_NEXT || k == KEY_PREV || k >= KEY_FWD)));
+}
+
+void recapp_background(void)
+{
+	tele_update();
+	bt_poll();
 }
 
 /* ---------- playing ---------- */
@@ -1373,10 +1852,11 @@ static void np_start(uint32_t hz, uint32_t ch, uint32_t kbps)
 	(void)hz;
 	(void)ch;
 	(void)kbps;
-	memset(np_bar, 0, sizeof(np_bar));
 	np_paused = 0;
+	memset(np_bar, 0, sizeof(np_bar));
 	np_sec = -1;
-	scroll_px = 0;
+	ui_scroll = 0;
+	live = 1; /* first: Home shows it */
 	draw_screen();
 }
 
@@ -1392,8 +1872,6 @@ static void np_progress(uint32_t pos, uint32_t total)
 	}
 }
 
-/* Called for every piece of sound (26 ms). Draws the visualizer in slices for as long as the sound
- * can spare: the picture rate gives way, never the music. */
 static void np_levels(const uint8_t *lv, int n)
 {
 	static int row = VIZ_END;
@@ -1418,7 +1896,7 @@ static void np_levels(const uint8_t *lv, int n)
 			tele.pictures++;
 		}
 		int h = VIZ_END - row > STRIP_H ? STRIP_H : VIZ_END - row;
-		draw(row, h);
+		gfx_paint(scene, row, h);
 		row += h;
 	} while (++slices < 6 && cycles() - t0 < budget * CYCLES_PER_MS); /* one picture at most */
 }
@@ -1434,7 +1912,34 @@ static void np_pause(int paused)
 		out_open();
 }
 
+/* This board has volume buttons (their pins rest high): M is free for the song's options. */
+static int have_vol(void) { return keys_have_vol || (REG(0xc01c0234) >> 23 & 3) == 3; }
+
 static void np_key(int k) { volume_step(k == KEY_MENU || k == KEY_VOLUP ? 1 : -1); }
+
+static int from_screen, from_sel, from_top; /* where the song's options were opened from */
+
+static void open_song(void)
+{
+	from_screen = screen;
+	from_sel = sel;
+	from_top = top;
+	np_open = 0;
+	screen = S_SONG;
+	sel = top = ui_scroll = 0;
+	draw_screen();
+}
+
+static void close_song(void)
+{
+	screen = from_screen;
+	sel = from_sel;
+	top = from_top;
+	if (screen != S_HOME && sel >= list_count()) /* the list may have become shorter */
+		sel = top = 0;
+	np_open = playing;
+	draw_screen();
+}
 
 /* Every poll of the running player: its own screen lets the player have the keys, any other screen
  * is worked by the normal interface while the music goes on. */
@@ -1449,13 +1954,19 @@ static int np_wake(int k)
 		return 0;
 	if (wake(k))
 		return 1;
-	if (k == KEY_POWER)
+	if (k == KEY_POWER) { /* the player opens the menu: save first, as it may switch off */
+		settings_save();
 		return 0;
+	}
 	if (np_open) {
+		if (k == KEY_MENU && have_vol()) {
+			open_song();
+			return 1;
+		}
 		if (k != KEY_BACK)
 			return k == KEY_PLAY && np_paused && bt_away && guard_jack() != JACK_PHONES ? out_open(), 1 : 0;
 		np_open = 0;
-		scroll_px = 0;
+		ui_scroll = 0;
 		draw_screen();
 		return 1;
 	}
@@ -1468,7 +1979,7 @@ static struct player_ui np_ui = { np_start, np_progress, np_pause, np_key, np_le
 static void run_player(void)
 {
 	static char path[520];
-	int bad = 0;
+	int bad = 0, known = 0;
 	playing = np_open = 1;
 	for (;;) {
 		if (req) {
@@ -1476,20 +1987,24 @@ static void run_player(void)
 			strcpy(play_name, req_name);
 			player_resume_pos = req_pos;
 			player_resume_secs = req_secs;
+			play_pos = req_pos;
+			play_secs = req_secs;
 			req = stop_req = 0;
+			round_now.n = 0;
 			np_open = 1;
 		}
-		pick(PICK_NONE, 0);
+		if (clock_ms() - save_t > 10000) { /* a sudden power loss comes back to this song; not for quick skips */
+			save_t = clock_ms();
+			settings_save();
+		}
+		if (!known)
+			pick(PICK_NONE, 0);
+		known = 0;
 		path_join(path, play_dir, play_name);
 		pretty_name(np_name, sizeof(np_name), play_name);
 		np_fill = 0;
-		if (clock_ms() - save_t > 10000) { /* a sudden power loss comes back to this song; not for quick skips */
-			save_t = clock_ms();
-			player_pos = player_resume_pos;
-			player_secs = player_resume_secs;
-			settings_save();
-		}
 		int r = player_play(path, &np_ui);
+		live = np_paused = 0;
 		player_resume_pos = player_resume_secs = 0;
 		if (stop_req) {
 			stop_req = 0;
@@ -1500,87 +2015,138 @@ static void run_player(void)
 			break;
 		}
 		play_pos = play_secs = 0;
-		if (r == PLAYER_ERROR) { /* unreadable file: say so and move on, but never loop forever */
+		if (r == PLAYER_ERROR) { /* unreadable: say so and move on, but never loop forever */
 			show_toast("Can't play file");
-			if (++bad > np_total)
+			ticks();
+			int k = keys_poll(); /* any key ends a row of unreadable files */
+			wake(k);
+			if (++bad > np_total || k != KEY_NONE)
 				break;
 		} else {
 			bad = 0;
 		}
-		if (r == PLAYER_DONE && mode == M_ONE)
+		if (r == PLAYER_DONE && repeat == REPEAT_ONE)
 			continue;
 		if (r == PLAYER_PREV && player_secs > 3) /* first press restarts the song, second goes back */
 			continue;
-		int ok = mode == M_SHUFFLE ? pick(r == PLAYER_PREV ? PICK_UNSHUFFLE : PICK_SHUFFLE, 1)
-			: r == PLAYER_PREV ? pick(PICK_PREV, 1)
-			: pick(PICK_NEXT, mode == M_REPEAT || soak || r == PLAYER_NEXT);
+		int at = np_idx, mixed = shuffle, wrap = repeat == REPEAT_ALL || soak || r == PLAYER_NEXT;
+		int ok = r == PLAYER_PREV ? pick(mixed ? PICK_UNSHUFFLE : PICK_PREV, 1) : pick(mixed ? PICK_SHUFFLE : PICK_NEXT, wrap);
 		if (!ok)
 			break;
+		if (!mixed && np_total) { /* the number is known without reading the folder again */
+			np_idx = (at + (r == PLAYER_PREV ? np_total - 1 : 1)) % np_total;
+			known = 1;
+		}
 	}
 	if (screen == S_OUT)
 		out_close();
-	playing = np_open = bt_resume = 0;
+	playing = np_open = live = np_paused = bt_resume = 0;
 	if (bt_away && !bt_retry && bt_state != BT_CONNECTING && screen != S_BT)
 		bt_stop();
 	guard_off();
 	settings_save();
-	draw_screen();
+	if (screen == S_SONG)
+		close_song();
+	else
+		draw_screen();
 }
 
 /* ---------- navigation ---------- */
+
+/* scrolls just far enough to have the selected entry in sight */
+static void follow(void)
+{
+	if (grid_on()) {
+		if (sel < top || sel >= top + CSLOTS)
+			top = sel < top ? sel / 2 * 2 : sel / 2 * 2 - 2;
+	} else if (sel < top) {
+		top = sel;
+	} else if (sel >= top + ROWS) {
+		top = sel - ROWS + 1;
+	}
+}
 
 static void go(int s, int row)
 {
 	screen = s;
 	sel = row;
-	top = 0;
-	scroll_px = 0;
-	if (sel >= ROWS)
-		top = sel - ROWS + 1;
+	top = ui_scroll = 0;
+	if (s != S_HOME)
+		follow();
 	draw_screen();
 }
 
 static void go_home(void) { go(S_HOME, home_sel); }
 
+/* highlights a name of the folder on show */
+static int land(int kind, const char *name)
+{
+	for (int i = 0; i < nent; i++)
+		if (KIND(i) == kind && (kind > K_SONG || !strcmp(NAME(i), name))) {
+			sel = i;
+			follow();
+			return 1;
+		}
+	return 0;
+}
+
+/* reads cwd and highlights a name in it, wherever in the folder it is */
+static void load_at(int kind, const char *name)
+{
+	scratch[0] = (char)kind;
+	strcpy(scratch + 1, name);
+	load_dir();
+	if (!land(kind, scratch + 1) && nent < win_all)
+		load_window(scratch, 0);
+}
+
+/* opens cwd; in the folder of the current song on that song */
+static void show_dir(void)
+{
+	if (!strcmp(cwd, play_dir) && play_name[0] && !(at_top() && !loose))
+		load_at(K_SONG, play_name);
+	else
+		load_dir();
+	draw_screen();
+}
+
+static void to_top(void)
+{
+	loose = 0;
+	strcpy(cwd, mounted && f_stat("/Music", &fno) == FR_OK ? "/Music" : "/");
+	load_dir();
+}
+
 static void open_music(void)
 {
 	screen = S_MUSIC;
-	scroll_px = 0;
-	if (!playing && (mounted || try_mount())) {
-		settings_load();
-	}
-	FILINFO *fi = &fno;
-	loose = 0;
-	strcpy(cwd, mounted && f_stat("/Music", fi) == FR_OK ? "/Music" : "/");
-	load_dir();
+	ui_scroll = 0;
+	if (!mounted && !playing)
+		try_mount();
+	to_top();
 	if (!nent && !playing) { /* card pulled or swapped since the last mount */
 		try_mount();
-		strcpy(cwd, mounted && f_stat("/Music", fi) == FR_OK ? "/Music" : "/");
-		load_dir();
+		to_top();
 	}
 	draw_screen();
-	if (truncated)
-		show_toast("Folder too big");
 }
 
 static void go_parent(void)
 {
-	static char was[256];
-	strcpy(was, strrchr_last(cwd));
-	char *p = strrchr_last_slash(cwd);
-	if (p == cwd)
-		p[1] = 0;
-	else if (p)
-		*p = 0;
-	load_dir();
-	for (int i = 0; i < nent; i++) /* land on the folder we came from */
-		if (!strcmp(NAME(i), was)) {
-			sel = i;
-			top = grid ? i / 2 * 2 : i > 2 ? i - 2 : 0;
-		}
+	if (!strcmp(cwd, REC_DIR)) {
+		to_top();
+		land(K_REC, 0);
+		draw_screen();
+		return;
+	}
+	char *p = strrchr_last_slash(cwd), *to = name_a;
+	strcpy(to, p + 1);
+	p[p == cwd] = 0;
+	load_at(K_DIR, to);
 	draw_screen();
 }
 
+static void back(void);
 static void open_bt(void)
 {
 	bt_auto_scan = bt_state != BT_CONNECTED;
@@ -1600,9 +2166,18 @@ static void do_power(void)
 		draw_screen();
 }
 
+/* the card may have been pulled since it was last used */
+static int card_there(void)
+{
+	FILINFO *f = &fno;
+	if (mounted && f_stat(play_dir[0] ? play_dir : "/Music", f) == FR_DISK_ERR)
+		mounted = 0;
+	return mounted;
+}
+
 static void activate(void)
 {
-	scroll_px = 0;
+	ui_scroll = 0;
 	switch (screen) {
 	case S_HOME:
 		home_sel = sel;
@@ -1613,18 +2188,19 @@ static void activate(void)
 			if (playing) {
 				np_open = 1;
 				draw_screen();
-			} else if (play_name[0] && (mounted || try_mount())) {
+			} else if (play_name[0] && (card_there() || try_mount())) {
 				play_request(play_dir, play_name, play_pos, play_secs);
 			} else {
 				open_music();
 			}
 			break;
 		case H_REC:
-			if (!mounted && !try_mount()) {
+			if (!playing && !card_there() && !try_mount()) {
 				show_toast("Insert a card");
 				break;
 			}
 			open_rec = 1;
+			cut_song = playing;
 			stop_req = playing;
 			break;
 		case H_STYLE: go(S_STYLE, theme_idx); break;
@@ -1636,22 +2212,18 @@ static void activate(void)
 		if (!nent) {
 			if (!playing)
 				open_music();
-		} else if (pool[ent[sel]] == 'l') {
+		} else if (KIND(sel) == K_LOOSE) {
 			loose = 1;
-			load_dir();
-			draw_screen();
-			if (truncated)
-				show_toast("Folder too big");
+			show_dir();
+		} else if (KIND(sel) == K_REC) {
+			strcpy(cwd, REC_DIR);
+			show_dir();
 		} else if (ISDIR(sel)) {
-			static char np[256];
-			if (strlen(cwd) + strlen(NAME(sel)) + 2 > sizeof(np))
+			if (strlen(cwd) + strlen(NAME(sel)) + 2 > sizeof(cwd))
 				break;
-			path_join(np, cwd, NAME(sel));
-			strcpy(cwd, np);
-			load_dir();
-			draw_screen();
-			if (truncated)
-				show_toast("Folder too big");
+			path_join(scratch, cwd, NAME(sel));
+			strcpy(cwd, scratch);
+			show_dir();
 		} else if (playing && !strcmp(NAME(sel), play_name) && !strcmp(cwd, play_dir)) {
 			np_open = 1;
 			draw_screen();
@@ -1701,24 +2273,56 @@ static void activate(void)
 		ui_set_theme(sel);
 		draw_screen();
 		break;
+	case S_ASK:
+		if (!sel) {
+			back();
+			break;
+		}
+		settings_save();
+		power_leave(ask_usb);
+		break;
+	case S_SONG:
+		if (sel == 3) { /* its folder, highlighted */
+			strcpy(cwd, play_dir);
+			loose = at_top();
+			screen = S_MUSIC;
+			show_dir();
+			break;
+		}
+		__attribute__((fallthrough)); /* the first three settings */
 	case S_SETTINGS:
 		switch (sel) {
-		case 0: mode = (mode + 1) % NMODES; break;
+		case 0:
+			shuffle = !shuffle;
+			round_now.n = 0;
+			draw_screen();
+			show_toast(shuffle ? "Shuffle on" : "Shuffle off");
+			return;
 		case 1:
+			repeat = (repeat + 1) % NREPEAT;
+			draw_screen();
+			show_toast(repeat == REPEAT_ALL ? "Repeat all" : repeat ? "Repeat one" : "Repeat off");
+			return;
+		case 2:
 			sleep_i = (sleep_i + 1) % 4;
 			sleep_t = clock_ms();
 			break;
-		case 2:
+		case 3:
 			backlight = backlight >= 10 ? 2 : backlight + 1;
 			backlight_on((uint8_t)backlight);
 			break;
-		case 3: scr_off = (scr_off + 1) % NSCROFF; break;
-		case 4: jack_guard = !jack_guard; break;
-		case 5: bt_auto = !bt_auto; break;
-		case 7:
+		case 4: scr_off = (scr_off + 1) % NSCROFF; break;
+		case 5: jack_guard = !jack_guard; break;
+		case 6: bt_auto = !bt_auto; break;
+		case 8:
 			if (!playing)
 				show_toast(try_mount() ? "Card ready" : "No card found");
 			break;
+		case 10:
+		case 11:
+			ask_usb = sel == 11;
+			go(S_ASK, 0);
+			return;
 		}
 		draw_screen();
 		break;
@@ -1727,17 +2331,20 @@ static void activate(void)
 
 static void back(void)
 {
-	scroll_px = 0;
+	ui_scroll = 0;
 	if (screen == S_HOME) {
 		if (playing) {
 			np_open = 1;
 			draw_screen();
 		}
+	} else if (screen == S_SONG) {
+		settings_save();
+		close_song();
+	} else if (screen == S_ASK) {
+		go(S_SETTINGS, 10 + ask_usb);
 	} else if (screen == S_MUSIC && loose) {
-		loose = 0;
-		load_dir();
-		sel = nent ? nent - 1 : 0;
-		top = sel / 2 * 2;
+		to_top();
+		land(K_LOOSE, 0);
 		draw_screen();
 	} else if (screen == S_MUSIC && !at_top()) {
 		go_parent();
@@ -1748,44 +2355,72 @@ static void back(void)
 	} else {
 		if (screen == S_BT && bt_away == BTA_MOVED && !bt_retry && bt_state != BT_CONNECTING)
 			bt_reconnect(); /* searched and chose nothing: back to the ones from before */
-		if (screen != S_MUSIC)
-			settings_save();
+		settings_save();
 		go_home();
 	}
+}
+
+/* M or Down held for 1.5 s: larger steps */
+static int fast(int k)
+{
+	static uint32_t last;
+	static int key, n;
+	uint32_t now = clock_ms();
+	n = k == key && now - last < 160 ? n + 1 : 0;
+	key = k;
+	last = now;
+	return n > 12;
 }
 
 /* one key press on any screen except the player's own and the recorder */
 static void ui_key(int k)
 {
-	int n, old = sel, was = top;
+	int n, old = sel, was = top, quick = fast(k), d = k == KEY_MENU ? -1 : 1, sliding = glide;
 	bt_auto_sel = 0; /* the user is choosing now */
 	switch (k) {
 	case KEY_VOLUP: volume_step(1); return;
 	case KEY_VOLDN: volume_step(-1); return;
 	case KEY_PLAY: activate(); return;
 	case KEY_BACK: back(); return;
+	case KEY_POWER:
+	case KEY_FWD:
+	case KEY_RWD: return;
 	}
 	if (screen == S_HOME) {
 		home_key(k);
-	} else if (screen == S_MUSIC && grid) {
+		if (sel == old)
+			return;
+		ui_scroll = 0;
+		draw(tiles[old].y, old < H_REC ? tiles[old].h : 39);
+		draw(tiles[sel].y, sel < H_REC ? tiles[sel].h : 39);
+		return;
+	}
+	if (grid_on()) {
+		int rows = (nent + 1) / 2;
 		if (k == KEY_NEXT && nent == 1) {
 			activate();
 			return;
 		}
-		if (k == KEY_PREV && !sel) {
+		if (k == KEY_PREV && !sel && !win_at) {
 			back();
 			return;
 		}
 		if (k == KEY_NEXT)
-			sel = (sel + 1) % nent;
+			sel++;
 		else if (k == KEY_PREV)
 			sel--;
-		else if (k == KEY_DOWN)
-			sel = sel + 2 < nent ? sel + 2 : sel / 2 < (nent - 1) / 2 ? nent - 1 : sel & 1 && nent > 1;
-		else if (k == KEY_MENU)
-			sel = sel > 1 ? sel - 2 : (nent - 1) / 2 * 2 + (sel & 1) < nent ? (nent - 1) / 2 * 2 + (sel & 1) : nent - 1;
-		if (sel < top || sel >= top + CSLOTS)
-			top = sel < top ? sel / 2 * 2 : sel / 2 * 2 - 2;
+		else
+			sel += 2 * d;
+		if (k == KEY_DOWN && sel >= nent && old / 2 < rows - 1)
+			sel = nent - 1; /* the last row is half full */
+		if (sel < 0 || sel >= nent) {
+			if (window_step(sel < 0 ? -1 : 1))
+				old = -1;
+			else if (k == KEY_NEXT)
+				sel = 0;
+			else
+				sel = k == KEY_DOWN ? old & 1 && nent > 1 : (rows - 1) * 2 + (old & 1) < nent ? (rows - 1) * 2 + (old & 1) : nent - 1;
+		}
 	} else {
 		n = list_count();
 		if (k == KEY_NEXT) {
@@ -1803,24 +2438,32 @@ static void ui_key(int k)
 		}
 		if (!n)
 			return;
-		sel = k == KEY_MENU ? (sel ? sel - 1 : n - 1) : (sel + 1) % n;
-		if (sel < top)
-			top = sel;
-		if (sel >= top + ROWS)
-			top = sel - ROWS + 1;
-	}
-	if (sel != old && top == was && screen != S_HOME && !grid_on() && (sel - old == 1 || old - sel == 1)) {
-		int d = sel - old, y = 21 + ((d > 0 ? old : sel) - top) * 23; /* the highlight slides over */
-		scroll_px = 0;
-		for (int i = 0; i < 4; i++) {
-			static const uint8_t left[4] = { 15, 7, 2, 0 };
-			glide = d * left[i];
-			draw(y, 44);
-			if (left[i])
-				delay(9);
+		if (quick && n > 2 * ROWS) {
+			sel += 6 * d;
+			if (d < 0 ? sel < 0 && old : sel >= n && old < n - 1)
+				sel = d < 0 ? 0 : n - 1; /* stop at the end before going around */
+			jump_on = 1;
+			jump_t = clock_ms();
+			old = -1;
+		} else {
+			sel += d;
 		}
-	} else if (sel != old) {
-		scroll_px = 0;
+		if (sel < 0 || sel >= n) {
+			if (screen == S_MUSIC && window_step(d))
+				old = -1;
+			else
+				sel = d < 0 ? n - 1 : 0;
+		}
+	}
+	follow();
+	if (sel == old)
+		return;
+	ui_scroll = 0;
+	if (old >= 0 && top == was && !grid_on() && (sel - old == 1 || old - sel == 1)) {
+		glide = (sel - old) * 15;
+		int first = (sel > old ? old - !!sliding : sel) - top; /* still sliding: also in the row before */
+		draw(ROW_Y0 + first * ROW_H, (2 + !!sliding) * ROW_H);
+	} else {
 		draw_screen();
 	}
 }
@@ -1862,6 +2505,7 @@ void *main(void)
 	RMU_CTL |= 1;
 	cpu_clock_mhz(96);
 	lcd_init();
+	gfx_init();
 	ui_set_theme(0);
 	have_boot_art = art_ok(&art_boot, sizeof(art_boot));
 	have_wall_art = art_ok(&art_wall, sizeof(art_wall));
@@ -1880,8 +2524,8 @@ void *main(void)
 	guard_init(); /* speaker gate closed before the DAC/PA power-up */
 	audio_init();
 	if (try_mount()) {
-		settings_load();
-		pretty_name(np_name, sizeof(np_name), play_name);
+		if (play_name[0])
+			home_sel = H_NOW; /* Play goes on where it stopped */
 	}
 	apply_volume();
 	if (mounted && bmp_open(&boot_img, "/Style/boot.bmp", LCD_W, LCD_H)) {
@@ -1910,7 +2554,7 @@ void *main(void)
 			open_rec = 0;
 			screen = S_REC;
 			guard_free = 1; /* recordings are played back here without the choice of the music screen */
-			recapp_open();
+			recapp_open(cut_song);
 		}
 		int k = keys_poll();
 		if (screen == S_REC) { /* the recorder animates on its own, keys or not */
@@ -1923,9 +2567,13 @@ void *main(void)
 				;
 			else if (k != KEY_NONE && !recapp_key(k)) {
 				guard_free = 0;
+				if (cut_song)
+					home_sel = H_NOW;
 				go_home();
-			}
-			else {
+				if (cut_song)
+					show_toast("Continue your song?");
+				cut_song = 0;
+			} else {
 				recapp_pump();
 				if (k == KEY_NONE)
 					delay(1);

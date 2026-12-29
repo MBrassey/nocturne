@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 """Generate os/src/assets.{c,h}: anti-aliased fonts, icons and the boot logo (4-bit alpha).
 
+The pictures are packed: every value is written with a Huffman code chosen by the values to its left and
+above it (none, partly, solid). gfx.c unpacks them while drawing; "make -C os route-test" compares the
+result with os/host/assets_raw.h.
+
 Boot logo: put your own image at assets/logo.png (any size; transparent PNG works best, otherwise
 its brightness is used) and rebuild. OS name: assets/name.txt.
 """
+import heapq
 import math
 import sys
 from pathlib import Path
@@ -12,41 +17,84 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 ROOT = Path(__file__).resolve().parent.parent
 FONT = "/usr/share/fonts/noto/NotoSans-%s.ttf"
 SS = 8
-out, hdr, ICONS = [], [], []
+out, hdr, ICONS, FONTS = [], [], [], []
 
 
-def pack(im):
-    px = [min(15, (p + 8) // 17) for p in im.convert("L").tobytes()]
-    if len(px) & 1:
-        px.append(0)
-    return bytes(px[i] | px[i + 1] << 4 for i in range(0, len(px), 2))
+PICS = []  # (width, height, values 0..15)
 
 
-def arr(name, data):
-    body = ",".join(str(b) for b in data)
-    out.append(f"static const uint8_t {name}[] HI = {{{body}}};")
+def add(im):  # gfx.c keeps one row of up to 64
+    """Queues a picture for packing and returns its number."""
+    PICS.append((im.width, im.height, [min(15, (p + 8) // 17) for p in im.convert("L").tobytes()]))
+    return len(PICS) - 1
+
+
+def coded(pic):
+    w, _, px = pic
+    kind = [0 if v == 0 else 2 if v == 15 else 1 for v in px]
+    for i, v in enumerate(px):
+        yield (kind[i - 1] * 3 if i % w else 0) + (kind[i - w] if i >= w else 0), v
+
+
+def lengths(count, limit=7):
+    """Huffman code lengths; rare values are counted higher until no code is longer than the limit."""
+    count = [c or 1 for c in count]
+    while True:
+        heap = [(c, v, (v,)) for v, c in enumerate(count)]
+        heapq.heapify(heap)
+        n = [0] * 16
+        while len(heap) > 1:
+            a, b = heapq.heappop(heap), heapq.heappop(heap)
+            for v in a[2] + b[2]:
+                n[v] += 1
+            heapq.heappush(heap, (a[0] + b[0], a[1], a[2] + b[2]))
+        if max(n) <= limit:
+            return n
+        count = [(c + 1) // 2 for c in count]
+
+
+def pack():
+    """Returns the packed bytes, where each picture starts, and the code lengths."""
+    count = [[0] * 16 for _ in range(9)]
+    for pic in PICS:
+        for c, v in coded(pic):
+            count[c][v] += 1
+    lens, code = [lengths(c) for c in count], []
+    for n in lens:
+        at, codes = 0, {}
+        for v in sorted(range(16), key=lambda v: (n[v], v)):
+            codes[v] = format(at >> (7 - n[v]), f"0{n[v]}b")
+            at += 128 >> n[v]
+        code.append(codes)
+    data, start = b"", []
+    for pic in PICS:
+        start.append(len(data))
+        bits = "".join(code[c][v] for c, v in coded(pic))
+        bits += "0" * (-len(bits) % 8)
+        data += int("1" + bits, 2).to_bytes(len(bits) // 8 + 1, "big")[1:]
+    return data, start, lens
 
 
 def font(name, style, size, chars):
     f = ImageFont.truetype(FONT % style, size)
-    asc, desc = f.getmetrics()
     top = f.getbbox("Ål")[1]
-    blob, gl = b"", []
+    gl = []
     for c in chars:
         x0, y0, x1, y1 = f.getbbox(chr(c))
         w, h = max(0, x1 - x0), max(0, y1 - y0)
-        off = len(blob)
+        n = -1
         if w and h:
             im = Image.new("L", (w, h))
             ImageDraw.Draw(im).text((-x0, -y0), chr(c), font=f, fill=255)
-            blob += pack(im)
-        gl.append(f"{{{off},{w},{h},{x0},{y0 - top},{round(f.getlength(chr(c)))}}}")
-    arr(name + "_bits", blob)
-    out.append(f"static const struct glyph {name}_gl[] HI = {{{','.join(gl)}}};")
+            n = add(im)
+        else:
+            w = h = 0
+        adv = round(f.getlength(chr(c)))
+        assert w < 16 and h < 16 and -4 <= x0 < 4 and 0 <= y0 - top < 16 and 0 <= adv < 16, chr(c)
+        gl.append((n, w, h, x0, y0 - top, adv))
     height = f.getbbox("g")[3] - top + 1
-    out.append(f"const struct font {name} HI = {{{name}_bits, {name}_gl, {len(gl)}, {height}}};")
+    FONTS.append((name, gl, height))
     hdr.append(f"extern const struct font {name};")
-    return len(blob) + 8 * len(gl)
 
 
 def icon(name, size, fn):
@@ -55,9 +103,7 @@ def icon(name, size, fn):
     im = im.resize((size, size), Image.LANCZOS)
     if size > 12:  # the neon glow of the artwork
         im = ImageChops.lighter(im, im.filter(ImageFilter.GaussianBlur(size / 13)).point(lambda p: int(p * .62)))
-    ICONS.append((name, im))
-    arr(name + "_bits", pack(im))
-    out.append(f"const struct icon {name} HI = {{{name}_bits, {size}, {size}}};")
+    ICONS.append((name, im, add(im)))
     hdr.append(f"extern const struct icon {name};")
 
 
@@ -65,8 +111,7 @@ def S(k, *v):
     return [x * k for x in v]
 
 
-# The Nocturne icon set, drawn on a 24 unit grid from the shapes of the startup picture: the eclipse,
-# orbit rings with their dots, triangles, the waveform and the dotted axis. All strokes are round.
+# The Nocturne icon set: familiar signs on a 24 unit grid, with round strokes and a soft glow.
 
 def line(d, k, w, *p):
     q = S(k, *p)
@@ -99,19 +144,35 @@ def spark(d, k, x, y, r):
     d.polygon(S(k, x, y - r, x + q, y - q, x + r, y, x + q, y + q, x, y + r, x - q, y + q, x - r, y, x - q, y - q), fill=255)
 
 
-def i_music(d, k):  # the eclipse with the waveform through it
-    ring(d, k, 12, 12, 10, 1.5, -62, 62); ring(d, k, 12, 12, 10, 1.5, 118, 242)
-    bars(d, k, 1.5, 12, 1.2, 4, 8, 11, 6.5, 3, 1.2)
+def turned(x, y, a, b, deg, tilt=-.35):
+    """A point of a tilted ellipse: the head of a note."""
+    p, q = a * math.cos(math.radians(deg)), b * math.sin(math.radians(deg))
+    return x + p * math.cos(tilt) - q * math.sin(tilt), y + p * math.sin(tilt) + q * math.cos(tilt)
 
 
-def i_bt(d, k):  # the rune between two orbits
-    line(d, k, 1.7, 8, 8, 16, 16, 12, 20.5, 12, 3.5, 16, 8, 8, 16)
-    ring(d, k, 12, 12, 10.6, 1.3, -38, 38); ring(d, k, 12, 12, 10.6, 1.3, 142, 218)
+def cog(d, k, n, outer, inner, hole):
+    step, p = 2 * math.pi / n, []
+    for i in range(n):
+        for r, off in ((inner, -.31), (outer, -.19), (outer, .19), (inner, .31)):
+            a = i * step + off * step
+            p += [12 + r * math.cos(a), 12 + r * math.sin(a)]
+    d.polygon(S(k, *p), fill=255); dot(d, k, 12, 12, inner); dot(d, k, 12, 12, hole, 0)
 
 
-def i_now(d, k):  # triangle in orbit
-    ring(d, k, 12, 12, 10, 1.6, -60, 240); dot(d, k, 12, 2.1, 1.9)
-    d.polygon(S(k, 9, 7.2, 17.4, 12, 9, 16.8), fill=255)
+def i_music(d, k):  # two notes under one beam
+    for x, y in ((6.6, 18.6), (17.6, 16.4)):
+        d.polygon(S(k, *[v for a in range(0, 360, 10) for v in turned(x, y, 3.9, 2.9, a)]), fill=255)
+    line(d, k, 1.8, 9.5, 18, 9.5, 5.4); line(d, k, 1.8, 20.5, 15.8, 20.5, 3.2)
+    d.polygon(S(k, 8.6, 4.6, 21.4, 2, 21.4, 6.8, 8.6, 9.4), fill=255)
+
+
+def i_bt(d, k):  # the Bluetooth sign
+    line(d, k, 2.1, 6, 7, 18, 17, 12, 22, 12, 2, 18, 7, 6, 17)
+
+
+def i_now(d, k):  # play, in a circle
+    ring(d, k, 12, 12, 10.6, 1.9)
+    d.polygon(S(k, 9, 6.8, 17.8, 12, 9, 17.2), fill=255)
 
 
 def i_mic(d, k):
@@ -121,38 +182,35 @@ def i_mic(d, k):
     ring(d, k, 12, 11, 7.6, 1.6, 12, 168); line(d, k, 1.5, 12, 18.6, 12, 20); dot(d, k, 12, 21.8, 1.3)
 
 
-def i_theme(d, k):  # moon and star
-    moon(d, k, 11, 13, 9.4); spark(d, k, 18, 6.5, 5.2); dot(d, k, 21.2, 14.5, 1.1)
+def i_theme(d, k):  # a palette
+    dot(d, k, 11.5, 12, 10.2); dot(d, k, 17.6, 18.6, 4.4, 0); dot(d, k, 13.6, 17, 2.2, 0)
+    for x, y in ((6, 13.5), (8.2, 7.6), (14, 6), (18.4, 10.4)):
+        dot(d, k, x, y, 1.7, 0)
 
 
-def i_gear(d, k):  # sun with diamond rays
-    ring(d, k, 12, 12, 6.6, 1.8); dot(d, k, 12, 12, 2.4)
-    for i in range(8):
-        a, r = i * math.pi / 4, 9.9
-        x, y, q = 12 + r * math.cos(a), 12 + r * math.sin(a), 1.7 if i % 2 == 0 else 1.1
-        d.polygon(S(k, x, y - q, x + q, y, x, y + q, x - q, y), fill=255)
+def i_gear(d, k):  # a cogwheel
+    cog(d, k, 8, 11.4, 8.3, 3.7)
 
 
-def i_power(d, k):  # orbit cut by the axis
-    ring(d, k, 12, 13, 9, 1.9, -52, 232); line(d, k, 1.9, 12, 4.4, 12, 12.4); dot(d, k, 12, 1.5, 1.2)
+def i_power(d, k):
+    ring(d, k, 12, 13, 9.4, 2.1, -55, 235); line(d, k, 2.1, 12, 2.2, 12, 12)
 
 
-def i_folder(d, k):  # a crate with the moon on it
+def i_folder(d, k):  # a folder with a note on it
     d.rounded_rectangle(S(k, 1.5, 3.5, 11, 12), 2 * k, fill=255)
-    d.rounded_rectangle(S(k, 1.5, 6, 22.5, 21), 3 * k, fill=255)
-    d.rounded_rectangle(S(k, 3.1, 7.6, 20.9, 19.4), 1.8 * k, fill=0)
-    moon(d, k, 12, 13.6, 4.4)
+    d.rounded_rectangle(S(k, 1.5, 6, 22.5, 21), 2.4 * k, fill=255)
+    d.rounded_rectangle(S(k, 3.1, 7.6, 20.9, 19.4), 1.2 * k, fill=0)
+    d.polygon(S(k, *[v for a in range(0, 360, 10) for v in turned(10.4, 16.2, 2.4, 1.8, a)]), fill=255)
+    line(d, k, 1.2, 12.3, 15.9, 12.3, 9.8); line(d, k, 1.8, 12.5, 10, 15.2, 11.6)
 
 
 # small ones, for rows and the status line
 def s_note(d, k):
-    for x, h in ((2, 3), (6, 8), (10, 11), (14, 6), (18, 3)):  # on whole pixels
-        d.rectangle(S(k, x, 12 - h, x + 2, 12 + h) if h != 11 else S(k, x, 0, x + 2, 24), fill=255)
+    dot(d, k, 7.5, 18.5, 4.3); line(d, k, 2.6, 10.6, 18, 10.6, 3); line(d, k, 3.4, 11, 3.6, 18, 8)
 
 
 def s_folder(d, k):
-    d.rounded_rectangle(S(k, 1, 3, 12, 12), 2 * k, fill=255); d.rounded_rectangle(S(k, 1, 6, 23, 21), 3 * k, fill=255)
-    dot(d, k, 12, 13.5, 4.6, 0); dot(d, k, 14.2, 11.9, 3.2)
+    d.rounded_rectangle(S(k, 1, 3, 11, 12), 2 * k, fill=255); d.rounded_rectangle(S(k, 1, 6, 23, 21), 2.4 * k, fill=255)
 
 
 def s_check(d, k):
@@ -185,8 +243,26 @@ def s_shuffle(d, k):
         d.polygon(S(k, 17.5, y - 4, 23, y, 17.5, y + 4), fill=255)
 
 
+def s_order(d, k):  # one after the other
+    for y in (6, 18):
+        line(d, k, 2.4, 2, y, 18, y); d.polygon(S(k, 16, y - 5, 23.5, y, 16, y + 5), fill=255)
+
+
 def s_repeat(d, k):
     ring(d, k, 12, 12, 8.8, 2.4, -40, 262); d.polygon(S(k, 10, -.5, 18, 3.4, 11.5, 9), fill=255)
+
+
+def loop_with(d, k):  # a corner is left for a sign
+    ring(d, k, 10, 12, 8.8, 2.4, -40, 262); d.polygon(S(k, 8, -.5, 16, 3.4, 9.5, 9), fill=255)
+
+
+def s_repeat1(d, k):
+    loop_with(d, k); d.rectangle(S(k, 13, 9, 24, 24), fill=0)
+    d.rectangle(S(k, 18, 10, 22, 24), fill=255); d.rectangle(S(k, 16, 12, 18, 14), fill=255)
+
+
+def s_once(d, k):  # no repeat
+    loop_with(d, k); d.rectangle(S(k, 13, 12, 24, 24), fill=0); line(d, k, 2.2, 15.5, 15.5, 22, 22); line(d, k, 2.2, 22, 15.5, 15.5, 22)
 
 
 def s_bt(d, k):
@@ -199,6 +275,15 @@ def s_find(d, k):
 
 def s_moon(d, k):
     moon(d, k, 11, 13, 10)
+
+
+def s_screen(d, k):  # a dark display
+    d.rounded_rectangle(S(k, 1, 3, 23, 18), 3 * k, fill=255); d.rounded_rectangle(S(k, 3.4, 5.4, 20.6, 15.6), 1.4 * k, fill=0)
+    line(d, k, 2.4, 7, 21.4, 17, 21.4)
+
+
+def s_power(d, k):
+    ring(d, k, 12, 13, 9, 2.6, -48, 228); line(d, k, 2.6, 12, 2.4, 12, 12)
 
 
 def s_sun(d, k):
@@ -218,12 +303,8 @@ def s_card(d, k):
         d.rectangle(S(k, x, 5, x + 2, 10), fill=0)
 
 
-def s_star(d, k):
-    spark(d, k, 12, 12, 11.5)
-
-
-def s_orbit(d, k):
-    ring(d, k, 12, 12, 9.5, 2.2); dot(d, k, 12, 12, 3.6); dot(d, k, 18.8, 5.2, 3.2)
+def s_info(d, k):
+    ring(d, k, 12, 12, 11, 2.2); d.rectangle(S(k, 10.8, 10.4, 13.2, 17.6), fill=255); dot(d, k, 12, 7, 1.6)
 
 
 def s_usb(d, k):
@@ -250,43 +331,59 @@ def logo():
     if p.exists():
         im = Image.open(p)
         im = im.getchannel("A") if "A" in im.getbands() and im.getchannel("A").getextrema()[0] < 255 else im.convert("L")
-        im.thumbnail((96, 64), Image.LANCZOS)
+        im.thumbnail((48, 32), Image.LANCZOS)
         print("boot logo: assets/logo.png", im.size)
     else:
         im = default_logo()
-    if im.width & 1:
-        im = im.crop((0, 0, im.width + 1, im.height))
-    arr("logo_bits", pack(im))
-    out.append(f"const struct icon logo HI = {{logo_bits, {im.width}, {im.height}}};")
+    ICONS.append(("logo", im, add(im)))
     hdr.append("extern const struct icon logo;")
 
 
 np = ROOT / "assets/name.txt"
 name = np.read_text().strip()[:14] if np.exists() else "Nocturne"
-n = font("f_body", "Medium", 12, list(range(32, 127)) + list(range(0xa0, 0x100)))
-n += font("f_bold", "Bold", 15, range(32, 127))
+font("f_body", "Medium", 12, list(range(32, 127)) + list(range(0xa0, 0x100)) + [0x2026])
+font("f_bold", "Bold", 15, list(range(32, 127)) + [0x2026])
 for nm, size in (("music", 32), ("bt", 32), ("folder", 32), ("now", 26), ("mic", 24), ("theme", 24), ("gear", 24), ("power", 24)):
     icon("i_" + nm, size, globals()["i_" + nm])
-for nm in "note folder check pause play prev next vol shuffle repeat bt find moon sun bolt card star orbit usb back".split():
+for nm in "note folder check pause play prev next vol order shuffle once repeat repeat1 bt find moon screen power sun bolt card info usb back".split():
     icon("s_" + nm, 12, globals()["s_" + nm])
 logo()
+data, start, lens = pack()
+for name_, gl, height in FONTS:
+    base = min(start[g[0]] for g in gl if g[0] >= 0)
+    rows = ",".join("{%d,%d,%d,%d,%d,%d}" % (start[g[0]] - base if g[0] >= 0 else 0, *g[1:]) for g in gl)
+    assert all(start[g[0]] - base < 8192 for g in gl if g[0] >= 0)
+    out.append(f"static const struct glyph {name_}_gl[] HI = {{{rows}}};")
+    out.append(f"const struct font {name_} HI = {{{name_}_gl, {base}, {len(gl)}, {height}}};")
+for name_, im, n in ICONS:
+    out.append(f"const struct icon {name_} HI = {{{start[n]}, {im.width}, {im.height}}};")
+out.append("const uint8_t art_len[9][8] HI = {%s};" % ",".join("{%s}" % ",".join(str(n[i] | n[i + 1] << 4) for i in range(0, 16, 2)) for n in lens))
+out.append("const uint8_t art_bits[] HI = {%s};" % ",".join(map(str, data + bytes(4))))  # the reader looks ahead
 src = ROOT / "os/src"
 (src / "assets.h").write_text("""/* generated by tools/mkassets.py */
 #ifndef ASSETS_H
 #define ASSETS_H
 #include <stdint.h>
-struct glyph { uint16_t off; uint8_t w, h; int8_t xo, yo; uint8_t adv; };
-struct font { const uint8_t *bits; const struct glyph *gl; uint16_t n; uint8_t height; };
-struct icon { const uint8_t *bits; uint8_t w, h; };
+/* off: start of the picture in art_bits, for a glyph counted from the font's base */
+struct glyph { unsigned off : 13, w : 4, h : 4; signed xo : 3; unsigned yo : 4, adv : 4; };
+struct font { const struct glyph *gl; uint16_t base; uint8_t n, height; };
+struct icon { uint16_t off; uint8_t w, h; };
+extern const uint8_t art_len[9][8]; /* code lengths of the 16 values, for each kind of surroundings */
+extern const uint8_t art_bits[];
 #define OS_NAME "%s"
 %s
 #endif
 """ % (name.replace('"', ''), "\n".join(hdr)))
 (src / "assets.c").write_text('/* generated by tools/mkassets.py */\n#include "assets.h"\n#ifdef SIM\n#define HI\n#else\n'
                               '#define HI __attribute__((section(".hirodata")))\n#endif\n' + "\n".join(out) + "\n")
-print("fonts", n, "bytes")
+(ROOT / "os/host/assets_raw.h").write_text('/* generated by tools/mkassets.py: every glyph and icon, unpacked, one hex digit a pixel */\n'
+    "static const struct { const struct font *f; int n; const struct icon *i; const char *px; } raw[] = {\n"
+    + "".join('\t{ &%s, %d, 0, "%s" },\n' % (name_, k, "".join("%x" % v for v in PICS[g[0]][2]) if g[0] >= 0 else "")
+              for name_, gl, _ in FONTS for k, g in enumerate(gl))
+    + "".join('\t{ 0, 0, &%s, "%s" },\n' % (name_, "".join("%x" % v for v in PICS[n][2])) for name_, _, n in ICONS) + "};\n")
+print("pictures", sum((len(p[2]) + 1) // 2 for p in PICS), "bytes, packed", len(data))
 if "--sheet" in sys.argv:  # a look at the icons, enlarged
     sheet = Image.new("L", (8 * 132, 4 * 132))
-    for i, (_, im) in enumerate(ICONS):
+    for i, (_, im, _) in enumerate(ICONS[:-1]):
         sheet.paste(im.resize((im.width * (120 // im.width),) * 2, 0), (i % 8 * 132 + 4, i // 8 * 132 + 4))
     sheet.save(sys.argv[sys.argv.index("--sheet") + 1])

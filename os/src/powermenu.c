@@ -1,7 +1,6 @@
 /* POWER screen, opened by holding Back ~2 s anywhere (KEY_POWER). Cancel returns to the
  * caller, which redraws its own screen. Every confirmed action first finalizes an active
  * recording and silences audio, so no WAV is left without a valid header. */
-#include <string.h>
 #include "powermenu.h"
 #include "power.h"
 #include "ui.h"
@@ -9,27 +8,42 @@
 #include "audio.h"
 #include "guard.h"
 #include "recorder.h"
+#include "crash.h"
 
-enum { PM_OFF, PM_STOCK, PM_RELOAD, PM_CANCEL, PM_N };
-static const char *const pm_label[PM_N] = { "Power off", "Original system", "USB recovery", "Cancel" };
-static const struct icon *const pm_icon[PM_N] = { &s_moon, &s_orbit, &s_usb, &s_back };
+#define IDLE_MS 30000 /* opened by accident, in a pocket: goes away by itself */
 
-static void message(const char *big, const char *l1, const char *l2)
+static int sel, bar;
+static const char *big, *l1, *l2, *l3;
+
+static void scene_menu(void)
 {
-	lcd_rect(0, 0, LCD_W, LCD_H, T->bg);
-	ui_line(50, &f_bold, big, T->accent);
-	ui_line(84, &f_body, l1, T->text);
-	ui_line(100, &f_body, l2, T->dim);
+	g_grad(T->bg, T->bg2);
+	ui_status("Power", T->dim);
+	ui_mark(ROW_Y0 + sel * ROW_H);
+	ui_row(ROW_Y0, &s_power, "Power off", "", !sel);
+	ui_row(ROW_Y0 + ROW_H, &s_back, "Cancel", "", sel);
+	if (rec_active())
+		ui_center(80, &f_body, "Recording is saved", T->dim);
 }
 
-static void draw(int sel)
+static void scene_message(void)
 {
-	ui_header("Power", 0);
-	ui_body_clear();
-	for (int i = 0; i < PM_N; i++)
-		ui_row(i, pm_icon[i], pm_label[i], "", i == sel);
-	ui_line(ROW_Y0 + PM_N * ROW_H + 10, &f_body, rec_active() ? "Recording is saved" : "", T->dim);
-	ui_hints("", "");
+	g_grad(T->bg, T->bg2);
+	ui_center(50, &f_bold, big, T->accent);
+	ui_center(84, &f_body, l1, T->text);
+	ui_center(100, &f_body, l2, T->dim);
+	ui_center(138, &f_body, l3, T->dim);
+	g_rrect((LCD_W - bar) / 2, 76, bar, 3, 1, T->accent);
+}
+
+static void message(const char *a, const char *b, const char *c, const char *d)
+{
+	big = a;
+	l1 = b;
+	l2 = c;
+	l3 = d;
+	bar = 0;
+	gfx_paint(scene_message, 0, LCD_H);
 }
 
 static void safe_stop(void)
@@ -43,88 +57,72 @@ static void safe_stop(void)
 /* Shrinking accent bar + backlight fade: ~0.8 s */
 static void goodbye(void)
 {
-	message("Goodbye", "", "");
-	gfx_open(28, 12);
-	g_rect(0, 28, LCD_W, 12, T->bg);
-	g_icon(&s_moon, 58, 28, T->accent);
-	gfx_close();
-	for (int w = LCD_W - 24; w >= 0; w -= 8) {
-		lcd_rect(12, 76, LCD_W - 24, 3, T->bg);
-		lcd_rect((LCD_W - w) / 2, 76, w, 3, T->accent);
-		delay(40);
+	message("Goodbye", "", "", "");
+	for (bar = LCD_W - 24; bar >= 0; bar -= 8) {
+		gfx_paint(scene_message, 76, 3);
+		delay(35);
 	}
+	bar = 0;
 	for (int b = 7; b >= 1; b--) {
 		backlight_on((uint8_t)b);
 		delay(40);
 	}
 }
 
-static void do_power_off(void)
+void power_sleep(void)
 {
 	safe_stop();
+	last_save(OFF);
 	goodbye();
 	power_off();
 	/* still running: the board is powered over USB and turns off when it is unplugged */
 	backlight_on(3);
-	message("On USB power", "Unplug the cable", "to finish");
-	ui_line(138, &f_body, "Play: USB recovery", T->dim);
+	message("On USB power", "Unplug the cable", "to finish", "Play: USB recovery");
 	for (;;) {
-		if (keys_poll() == KEY_PLAY) {
-			message("USB recovery", "", "");
-			delay(200);
-			power_reboot_adfu();
-		}
+		if (keys_poll() == KEY_PLAY)
+			power_leave(1);
 		delay(5);
 	}
 }
 
-void power_sleep(void) { do_power_off(); }
+void power_leave(int usb)
+{
+	safe_stop();
+	last_save(usb ? RECOVERY : ORIGINAL);
+	message(usb ? "USB recovery" : "Restarting", usb ? "" : "Original system", "", "");
+	delay(400);
+	if (usb)
+		power_reboot_adfu();
+	power_reboot_stock();
+}
 
 int powermenu(void)
 {
-	int sel = PM_OFF, prev = -1;
-	for (;;) {
-		if (sel != prev) {
-			draw(sel);
-			prev = sel;
-		}
-		int k = keys_poll();
-		switch (k) {
+	uint32_t t0 = clock_ms();
+	sel = 0;
+	gfx_paint(scene_menu, 0, LCD_H);
+	while (clock_ms() - t0 < IDLE_MS) {
+		switch (keys_poll()) {
 		case KEY_MENU:
-			sel = (sel + PM_N - 1) % PM_N;
-			break;
 		case KEY_DOWN:
-			sel = (sel + 1) % PM_N;
+			sel = !sel;
+			t0 = clock_ms();
+			gfx_paint(scene_menu, ROW_Y0, 2 * ROW_H);
 			break;
+		case KEY_PLAY:
+		case KEY_NEXT:
+			if (!sel)
+				power_sleep();
+			return 0;
 		case KEY_BACK:
 		case KEY_PREV:
 			return 0;
-		case KEY_PLAY:
-		case KEY_NEXT:
-			switch (sel) {
-			case PM_OFF:
-				do_power_off();
-				break;
-			case PM_STOCK:
-				safe_stop();
-				message("Restarting", "Original system", "");
-				delay(400);
-				power_reboot_stock();
-			case PM_RELOAD:
-				safe_stop();
-				message("USB recovery", "", "");
-				delay(400);
-				power_reboot_adfu();
-			default:
-				return 0;
-			}
-			break;
 		default:
-			if (rec_active())
+			if (rec_active() && !rec_paused())
 				rec_pump(); /* keep a running recording draining while the menu is open */
 			else
 				delay(2);
-			break;
 		}
 	}
+	return 0;
 }

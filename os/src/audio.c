@@ -2,6 +2,7 @@
  * 16-bit interleaved stereo PCM to the DAC FIFO (settings from stock aud_dev.drv). */
 #include <string.h>
 #include "audio.h"
+#include "player.h"
 #include "crash.h"
 
 #define DAC_BASE   0xc0180000
@@ -118,7 +119,7 @@ static struct { const void *pcm; uint32_t bytes; } q[AUDIO_BUFS];
 static int qn, running, quiet, draining;
 static int due; /* the registers still hold the first piece */
 static uint32_t started, pumped, per_frame; /* cycles */
-static uint8_t silence[AUDIO_BYTES] LOWBSS __attribute__((aligned(4)));
+NOINIT static uint8_t silence[3584] __attribute__((aligned(4)));
 static int (*wait_hook)(void);
 
 uint32_t audio_underruns, audio_timeouts, audio_idle;
@@ -134,13 +135,12 @@ static void dma_set(const void *pcm, uint32_t bytes)
 
 static void set_next(void)
 {
-	static uint32_t len = AUDIO_BYTES; /* silence as long as the pieces around it */
 	int i = !quiet;
 	due = 0;
 	if (qn > i)
-		dma_set(q[i].pcm, len = q[i].bytes);
+		dma_set(q[i].pcm, q[i].bytes);
 	else
-		dma_set(silence, len);
+		dma_set(silence, sizeof(silence));
 }
 
 void audio_pump(void)
@@ -169,6 +169,8 @@ void audio_pump(void)
 	} else if (due && cycles() - started > CYCLES_PER_MS) {
 		set_next();
 	}
+	if (qn < AUDIO_BUFS - 2 && player_pump)
+		player_pump();
 }
 
 static void begin(void)

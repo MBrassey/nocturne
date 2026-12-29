@@ -7,7 +7,6 @@
 
 #define NVEC    0x3a
 #define VEC_USB 0x1c /* the loader's own interrupt */
-#define MAGIC   0x4e4f4352u
 #define DIP     (15 * CYCLES_PER_MS)
 #define STACK_MARK 0x57ac57acu
 
@@ -69,6 +68,7 @@ void record_sample(uint32_t now, uint32_t ladder, uint32_t battery)
 	if (REC->up_ms - scan >= 1000) {
 		uint32_t *p = __stack_bottom;
 		scan = REC->up_ms;
+		REC->battery = battery;
 		while (p < __stack_top && *p == STACK_MARK)
 			p++;
 		REC->stack_free = (uint32_t)(p - __stack_bottom) * 4;
@@ -79,7 +79,7 @@ static void record_begin(volatile uint32_t *where)
 {
 	volatile uint32_t *r = (volatile uint32_t *)REC, *l = (volatile uint32_t *)LAST;
 	LAST->magic = 0;
-	if (REC->magic == MAGIC) {
+	if (REC->magic == REC_MAGIC) {
 		for (unsigned i = 0; i < sizeof(struct record) / 4; i++)
 			l[i] = r[i];
 		if (LAST->how == FAULT || LAST->how == RAN) {
@@ -94,7 +94,7 @@ static void record_begin(volatile uint32_t *where)
 	for (unsigned i = 0; i < sizeof(struct record) / 4; i++)
 		r[i] = 0;
 	REC->ladder_min = REC->battery_min = REC->dip_low = 0x3ff;
-	REC->magic = MAGIC;
+	REC->magic = REC_MAGIC;
 }
 
 void crash_init(volatile uint32_t *where)

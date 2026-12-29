@@ -16,11 +16,9 @@ enum { R_ACK = 0x00, R_KEY = 0x01, R_LINK = 0x02, R_FOUND = 0x03, R_INQ_END = 0x
 enum { L_UP, L_DOWN, L_CTRL_UP, L_CTRL_DOWN, L_FAILED, L_TRYING };
 
 #ifdef SIM
-#define LOWBSS
 #define HITEXT
 #else
 #define HITEXT __attribute__((section(".hirodata.text"), noinline)) /* the upper memory still has room for code */
-#define LOWBSS __attribute__((section(".lowbss"))) /* not cleared at the start: written before it is read */
 #endif
 struct bt_dev bt_devs[BT_MAX] LOWBSS;
 int bt_ndev, bt_state, bt_cur = -1, bt_abs, bt_vol, bt_away, bt_retry;
@@ -28,7 +26,7 @@ uint32_t bt_rev;
 uint8_t bt_last[6];
 volatile uint32_t bt_stat[8]; /* rx bytes, frames, bad, acks, timeouts, last op, last link state (its second byte << 16), tx frames */
 
-static struct cmd { uint8_t len, op, d[8]; } q[8] LOWBSS;
+static struct cmd { uint8_t len, op, d[8]; } q[8];
 static uint8_t qr, qw, waiting, tries, dead, resets;
 static uint8_t ready, autoconn, want_scan, quit, held, ctrl, ask_vol, cut;
 static uint8_t evs[8], er, ew, key;

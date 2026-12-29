@@ -18,7 +18,7 @@ SRCS = src/start.s src/main.c src/lcd.c src/font.c src/sd.c src/diskio.c lib/fat
 
 build/src/viz.o: CFLAGS += -O2
 # variables of one file side by side: shorter code to reach them
-build/src/bt.o build/src/main.o: CFLAGS += -fno-data-sections
+build/%.o: CFLAGS += -fno-data-sections
 
 all: a02os.bin boot/stub.bin
 
@@ -58,7 +58,8 @@ reload: reboot.bin
 	@ACTIONS_FLASH="$(abspath $(ACTIONS_FLASH))" BIN="$(CURDIR)/reboot.bin" sh host/reload.sh
 
 # Host tests: speaker/headphone route state machine (scenarios + fuzzed privacy invariants); button
-# holds and shuffle order; the sound queue on a model of its DMA channel
+# holds and shuffle order; the sound queue on a model of its DMA channel; the card layer on a card
+# that is pulled, exchanged and damaged; packed fonts and icons
 route-test:
 	cc -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -Isrc -o host/route_test host/route_test.c src/route.c
 	host/route_test
@@ -66,9 +67,13 @@ route-test:
 	host/logic_test
 	cc -O1 -g -Wall -Wextra -Werror -Wno-pointer-to-int-cast -DSIM -fsanitize=address,undefined -Isrc -o host/audio_test host/audio_test.c src/audio.c
 	host/audio_test
+	cc -O1 -g -Wall -Wextra -Werror -DSIM -fsanitize=address,undefined -Isrc -Ilib/fatfs -o host/disk_test host/disk_test.c src/diskio.c
+	host/disk_test
+	cc -O1 -g -Wall -Wextra -Werror -DSIM -fsanitize=address,undefined -Isrc -Ihost -o host/gfx_test host/gfx_test.c src/gfx.c src/assets.c -lm
+	host/gfx_test
 
 clean:
-	rm -f a02os.elf a02os.bin a02os.map reboot.elf reboot.bin wdtest.elf wdtest.bin host/route_test host/logic_test host/audio_test
+	rm -f a02os.elf a02os.bin a02os.map reboot.elf reboot.bin wdtest.elf wdtest.bin host/route_test host/logic_test host/audio_test host/gfx_test host/disk_test
 	rm -rf host/route_test.dSYM build
 
 .PHONY: all run reload route-test clean

@@ -5,9 +5,11 @@ A fast, good-looking replacement system for the **AGPTEK A02** family of small M
 
 ![Startup, Home, Now playing and Bluetooth](docs/hero.png)
 
-> **Status: early.** The released version is started over USB and runs from the player's memory: switching the player
-> off brings back the original system, and nothing is written to its own storage. Permanent installation is written and
-> passes its rehearsals, but is still being proven on a real player, so it is not in a release yet.
+Nocturne is installed for good and starts by itself; the original system stays on the player next to it. It is made for
+the A02 with Bluetooth and its firmware of July 2025. Any other player is recognised and left alone.
+
+> **Status:** version 0.4.1 is installed on a real player and in its last tests. The newest *release* is still 0.3.0,
+> which only runs from memory until the player is switched off: the steps below apply from the next release on.
 
 ## Get it
 
@@ -20,51 +22,63 @@ curl -fsSL https://raw.githubusercontent.com/MBrassey/nocturne/main/install.sh |
 Then plug in the player and run:
 
 ```sh
-nocturne start
+nocturne install
 ```
 
-That is also how you upgrade: `nocturne start` fetches the newest release first. `nocturne update` only
-fetches it, and `nocturne status` shows what you have.
+That is also how you upgrade: it fetches the newest release first. It saves a checked copy of the original system on the
+computer, writes, and compares every byte. Leave the player connected until it says it is done; if anything interrupts
+it, run it again. An interrupted player has no system until then and waits for the computer.
+
+- **Original system:** hold **M** while switching on, or choose it in the power menu. Its settings are reset once.
+- **Upgrading:** an installed player is not visible over USB. Connect the cable, then choose USB recovery in the power
+  menu, or hold **Play** for 6 seconds while switching on.
+- **Removing it:** `nocturne restore`. **Only trying it:** `nocturne start`. **Versions:** `nocturne status`.
+- If Nocturne fails to run for a minute three times in a row, the player starts the original system by itself.
+
+The first installation downloads the maker's official update (64 MB) to prepare the maker's own USB files on your
+computer. For that it needs a C compiler and a program that opens `.rar` files (`bsdtar` or `unrar`), once.
 
 You need Python 3 and libusb (most Linux desktops have both). The installer asks for your password once, to
 let you talk to the player over USB. macOS should work but has not been tried. Windows is not supported.
 
 **microSD card:** FAT32 or exFAT, any size. Put songs in a folder called `Music`. To copy songs, use the
-original system: the player then shows up on the computer as a drive.
+original system (hold M while switching on): the player then shows up on the computer as a drive.
 
 ## What it looks like
 
-These are of the coming version, drawn by the PC simulator, which runs the real interface.
-
 | | | |
 |:-:|:-:|:-:|
-| ![](docs/screens/home.png) | ![](docs/screens/folders.png) | ![](docs/screens/folder.png) |
-| **Home.** Everything is one press away | **Music.** Folders as tiles with their covers | **A folder.** Any number of songs |
-| ![](docs/screens/playing.png) | ![](docs/screens/paused.png) | ![](docs/screens/homeplay.png) |
-| **Now playing.** A visualizer driven by the sound itself; the orbit shows the place in the song | **Paused.** Previous, play and next stay in view | **Keeps playing** while you do other things |
-| ![](docs/screens/btfind.png) | ![](docs/screens/btok.png) | ![](docs/screens/recorder.png) |
-| **Bluetooth.** Switches on and searches by itself | **Connected.** One press on Play | **Recorder.** Pause, continue, add marks |
-| ![](docs/screens/style.png) | ![](docs/screens/settings.png) | ![](docs/screens/boot.png) |
-| **Style.** Seven themes | **Settings,** with a sleep timer | **Startup picture,** or your own |
-
-**Folder covers:** put a 96x96, 24-bit `cover.bmp` in a music folder.
+| ![](docs/screens/home.png) | ![](docs/screens/btfind.png) | ![](docs/screens/btok.png) |
+| **Home.** Everything is one press away | **Bluetooth.** Searches by itself and highlights what it finds | **Connected.** One press on Play |
+| ![](docs/screens/folders.png) | ![](docs/screens/playing.png) | ![](docs/screens/homeplay.png) |
+| **Music.** Folders with covers, songs inside | **Now playing.** A visualizer driven by the sound | **Keeps playing** while you do other things |
+| ![](docs/screens/recorder.png) | ![](docs/screens/style.png) | ![](docs/screens/settings.png) |
+| **Recorder.** Pause, continue, add marks | **Style.** Seven themes | **Settings** |
 
 ## Buttons
 
 | Button | Menus | Now playing |
 |---|---|---|
-| **M** / **VOL** | up / down | louder / quieter |
-| **Next** | open (Home and folders: right; Bluetooth device: options) | next song; hold to wind forward |
-| **Previous** | back (Home and folders: left) | start of song, then previous song; hold to wind back |
+| **M** | up (hold: faster) | song options: shuffle, repeat, sleep timer, show in folder; louder on players without volume buttons |
+| **VOL** | down (hold: faster) | quieter |
+| **Next** | open (Home: right; Bluetooth device: options) | next song |
+| **Previous** | back (Home: left) | start of song, then previous song |
 | **Play** | open, connect | pause |
 | **Back** | back | back to the list, music keeps playing |
 | **Hold Back** 2 s | power menu | power menu |
 
-**Bluetooth drops:** the music pauses and Nocturne tries to get the headphones back, then goes on by itself. It never
-switches to the built-in speaker unless you choose it. The buttons on the headphones control the music from the music and
-menu screens, also with the screen dark.
+**Shuffle and repeat** are two settings, in the song options and in Settings. Now playing always shows both, left of
+the song's number, dim when off: straight or crossed arrows, and a loop with a × (off), plain (all) or with a 1 (one).
 
-If it ever freezes, it restarts within a few seconds. Holding **Back** for 8 seconds restarts it by hand.
+| | Repeat off | Repeat all | Repeat one |
+|---|---|---|---|
+| **Shuffle off** | to the end of the folder, then stops | the folder over and over | the same song again |
+| **Shuffle on** | every song once, then stops | every song once, then again, without end | the same song again |
+
+Next and Previous always move on, in the order that is set. Choosing a song or switching shuffle starts a new round.
+
+If it ever freezes, it restarts within a few seconds. Should the player not react at all, even with a blank screen, hold
+**Play** for 30 seconds, let go, and hold it for 3 seconds to switch on.
 
 ## Make it yours
 
@@ -86,12 +100,11 @@ tools/mkstyle.py /path/to/card --boot photo.jpg --wallpaper sky.png --title "Kit
 
 | | |
 |---|---|
-| Checked on a real player | starting, screen, a 512 GB exFAT card, playing MP3 over Bluetooth and the built-in speaker, the visualizer, restart after a freeze |
-| Checked in the simulator only | recorder, reconnecting after a Bluetooth drop, cards from 1 GB to 1.5 TB in FAT16, FAT32 and exFAT |
-| Being tested | permanent installation (it saves the original system first, and `restore` puts it back), hours of playback |
+| Checked on a real player | permanent installation, starting, screen and buttons, a 512 GB exFAT card, more than an hour of music over Bluetooth at a time, visualizer, restart after a freeze |
+| Checked in the simulator only | speaker and wired headphones over a long time, recorder, low battery, cards from 1 GB to 1.5 TB in FAT16, FAT32 and exFAT, putting the original system back |
 | Missing | FLAC / AAC / OGG / Opus / WMA, the player's internal storage, FM radio, album art, video, photos, e-books, browsing by artist, copying files over USB |
 
-Only players with the ATJ2157 chip can run it; `nocturne start` checks this first and stops otherwise.
+Only players with the ATJ2157 chip can run it; `nocturne` checks this first and stops otherwise.
 Developed on an A02 with Bluetooth (drive name `AGP-A02T`).
 
 ## Building

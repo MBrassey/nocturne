@@ -31,7 +31,9 @@ Keys: `next prev m down back play power volup voldn`; also `wait:MS`, `shot:FILE
 Music from the speaker that nobody asked for always stops the run with an error.
 `sim/bt_test.sh` makes its own small card and runs all Bluetooth scenarios.
 Use `none` instead of an image for "no card". `BTPAIRED=1`, `BTFAIL=1`, `BTDEAD=1` and `BTNOABS=1` change how the
-pretend Bluetooth module behaves.
+pretend Bluetooth module behaves. Drawing, decoding and card work take
+about as long as on the player; `sim/gap_test.sh` checks that the sound never runs out meanwhile.
+`sim/order_test.py` checks which song follows which with every setting of shuffle and repeat.
 
 ## Bluetooth module
 

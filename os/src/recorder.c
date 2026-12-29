@@ -16,10 +16,12 @@
 #include "recorder.h"
 #include "player.h"
 #include "adc.h"
+#include "lcd.h" /* delay() */
 #include "ff.h"
 #include <string.h>
 
 #define NBUF  3
+#define SYNC_BYTES 0x200000u /* f_sync() this often: a power loss costs the last 44 s, not all */
 #define BUFSZ 4096 /* raw bytes; yields BUFSZ/2 PCM bytes = 32 ms at 32 kHz */
 
 _Static_assert(NBUF * BUFSZ <= SHARED_BUF, "SHARED_BUF");
@@ -166,8 +168,10 @@ int rec_pump(void)
 
 	if (!active)
 		return -1;
-	if (paused)
-		return 0; /* capture suspended: the file stays open, the timer stays frozen */
+	if (paused) { /* capture suspended: the file stays open, the timer stays frozen */
+		delay(1); /* the wait for a buffer is what feeds the watchdog in the callers' loops */
+		return 0;
+	}
 	if (pcm_bytes >= REC_MAX_BYTES) { /* stop before the 32-bit RIFF field would wrap */
 		err = -8;
 		adc_close();
@@ -184,6 +188,8 @@ int rec_pump(void)
 	idx = (idx + 1) % NBUF;
 	convert(b, BUFSZ);
 	fr = f_write(&fil, b, BUFSZ / 2, &bw);
+	if (fr == FR_OK && !(pcm_bytes & (SYNC_BYTES - 1)))
+		fr = f_sync(&fil);
 	if (fr != FR_OK || bw != BUFSZ / 2) {
 		if (fr == FR_OK)
 			pcm_bytes += bw; /* card filled mid-buffer: count what did land */

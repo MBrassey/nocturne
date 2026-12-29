@@ -2,7 +2,11 @@
  *   sim IMAGE "key,key,wait:MS,shot:FILE.ppm,..."     sim IMAGE put HOSTFILE /card/path ...
  * Stress: rand:N = N random keys and card events (SEED=n; CARD=0: keys only; KEYS=1,2: only these;
  * switching off starts it again), cardout, cardin,
- * err:N = every Nth card transfer fails (0 = none), cmd:HEX = command over USB (50a1 = endurance test). UPTIME=MS starts the clock there. */
+ * err:N = every Nth card transfer fails (0 = none), cmd:HEX = command over USB (50a1 = endurance test),
+ * ladder:N = reading of the button wire (837 none, 40 Next held, 560 Back held). UPTIME=MS starts the clock there.
+ * The clock runs through drawing, decoding and card work at about the player's speed: DRAW, DECODE, SECTOR and WRITE
+ * (microseconds for a strip, a piece of sound, a card command, a sector written) make it slower. gaps:N = stop if the
+ * sound ran out more than N times. PCM=FILE takes down all that is played, SONGS=1 lists the titles. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,11 +26,19 @@ static char *script;
 static FILE *img;
 static char *img_name;
 static uint32_t wait_until;
-struct record sim_record;
+struct record sim_record = { .magic = REC_MAGIC }, sim_last;
 static int card_in = 1, err_every, rand_n;
-uint32_t sd_sectors, sd_last_stat, sd_retries, sd_errors, audio_underruns, audio_timeouts, audio_idle = 1000000;
+uint32_t sd_sectors, sd_retries, sd_errors, audio_underruns, audio_timeouts, audio_idle = 1000000;
 static unsigned long blits, queued;
 static int bl = -1;
+static unsigned gaps;
+static unsigned cost(const char *name, unsigned us) { const char *e = getenv(name); return e ? (unsigned)atoi(e) : us; }
+/* A wait, for the card or a delay: decoding from wdt_feed() goes on meanwhile and does not add to it. */
+static void spend(unsigned us)
+{
+	uint64_t end = now_us + us;
+	while (now_us < end) { now_us += end - now_us > 200 ? 200 : end - now_us; wdt_feed(); }
+}
 
 volatile uint32_t *sim_reg(uint32_t a)
 {
@@ -62,7 +74,7 @@ static void expect(const char *w)
 	int n = atoi(strchr(w, '=') ? strchr(w, '=') + 1 : "0"), ok = !strcmp(w, "quiet") ? !recent(heard) : !strcmp(w, "speaker") ? recent(heard_spk)
 		: !strcmp(w, "headphones") ? recent(heard_bt) : !strcmp(w, "dark") ? bl == 0 : !strcmp(w, "light") ? bl > 0
 		: !strncmp(w, "bt=", 3) ? bt_state == n : !strncmp(w, "away=", 5) ? bt_away == n : !strncmp(w, "retry=", 6) ? bt_retry == n
-		: !strncmp(w, "screen=", 7) ? (int)tele[6] == n : !strncmp(w, "sel=", 4) ? (int)tele[7] == n : -1;
+		: !strncmp(w, "screen=", 7) ? (int)tele[6] == n : !strncmp(w, "sel=", 4) ? (int)tele[7] == n : !strncmp(w, "nent=", 5) ? (int)tele[8] == n : -1;
 	if (ok < 0) { fprintf(stderr, "bad check %s\n", w); exit(2); }
 	if (!ok) fail(w);
 	tests++;
@@ -125,7 +137,7 @@ static void step(void)
 	if (stress_end) { stress(); return; }
 	char *t = strsep(&script, ",");
 	if (!t) {
-		printf("done: %u ms simulated, %lu blits, %lu audio buffers, backlight %d, %d checks\n", clock_ms(), blits, queued, bl, tests);
+		printf("done: %u ms simulated, %lu blits, %lu audio buffers, %u gaps, backlight %d, %d checks\n", clock_ms(), blits, queued, gaps, bl, tests);
 		exit(0);
 	}
 	wait_until = clock_ms() + 60;
@@ -134,6 +146,10 @@ static void step(void)
 	if (!strncmp(t, "rand:", 5)) { rand_n = atoi(t + 5) + 1; return; }
 	if (!strncmp(t, "err:", 4)) { err_every = atoi(t + 4); return; }
 	if (!strncmp(t, "cmd:", 4)) { extern volatile uint32_t tele[]; tele[2] = (uint32_t)strtoul(t + 4, 0, 16); return; }
+	if (!strncmp(t, "gaps:", 5)) { wait_until = clock_ms(); if (gaps > (unsigned)atoi(t + 5)) fail("the sound ran out"); tests++; return; }
+	if (!strncmp(t, "ladder:", 7)) { *sim_reg(0xc0010064) = (uint32_t)atoi(t + 7); return; }
+	if (!strncmp(t, "battery:", 8)) { *sim_reg(0xc001003c) = (uint32_t)atoi(t + 8); return; }
+	if (!strcmp(t, "last")) { printf("last: how %u up %u battery %u card %u\n", sim_last.how, sim_last.up_ms / 1000, sim_last.battery, sim_last.from_card); return; }
 	if (!strcmp(t, "cardout")) { card_in = 0; return; }
 	if (!strcmp(t, "cardin")) { card_in = 1; return; }
 	if (!strcmp(t, "state")) { printf("%u ms: %s %u of %u s, %s, %s\n", clock_ms(), player_title, player_secs, player_total_secs, card_in ? "card in" : "card out", sim_record.phase == PH_UI ? "stopped" : "playing"); return; }
@@ -147,21 +163,47 @@ static void step(void)
 	exit(2);
 }
 uint32_t cycles(void) { return (uint32_t)(now_us * 96); }
-uint32_t clock_ms(void) { return (uint32_t)(now_us / 1000); }
-void delay(uint32_t u) { now_us += u * 1170; step(); }
+uint32_t clock_ms(void) { sim_record.up_ms = (uint32_t)(now_us / 1000); sim_record.battery = *sim_reg(0xc001003c); return (uint32_t)(now_us / 1000); }
+void delay(uint32_t u) { while (u--) { now_us += 1170; wdt_feed(); } step(); }
 void lcd_init(void) {}
 void backlight_on(uint8_t l) { bl = l; }
+static int still; /* drawing for sim_settled(): takes no time */
 void lcd_blit(int x, int y, int w, int h, const uint16_t *p)
 {
 	if (x < 0 || y < 0 || x + w > LCD_W || y + h > LCD_H) { fprintf(stderr, "blit out of range %d %d %d %d\n", x, y, w, h); abort(); }
 	for (int j = 0; j < h; j++) memcpy(&fb[y + j][x], p + j * w, (size_t)w * 2);
+	if (still) return;
 	blits++;
+	wdt_feed();
+	now_us += (unsigned)(w * h) * 6 / 10 + cost("DRAW", 9000) * (unsigned)h / 20; /* sending; working it out */
 }
 void lcd_rect(int x, int y, int w, int h, uint16_t c)
 {
 	if (w <= 0 || h <= 0) return;
 	if (x < 0 || y < 0 || x + w > LCD_W || y + h > LCD_H) { fprintf(stderr, "rect out of range %d %d %d %d\n", x, y, w, h); abort(); }
 	for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) fb[y + j][x + i] = c;
+}
+/* REDRAW=1: parts are drawn one by one; what stays on the screen for a second must be what a full redraw gives */
+void sim_settled(void (*redraw)(void))
+{
+	static uint16_t was[LCD_H][LCD_W];
+	static uint8_t wrong[LCD_H][LCD_W];
+	static uint32_t t, every = 120;
+	int bad = 0, x1 = 0, y1 = 0;
+	if (!getenv("REDRAW") || clock_ms() - t < every) return;
+	every = 90 + every * 7 % 61; /* not in step with anything that moves */
+	if (clock_ms() - t > 400) memset(wrong, 0, sizeof(wrong));
+	t = clock_ms();
+	memcpy(was, fb, sizeof(fb));
+	still = 1; redraw(); still = 0;
+	for (int y = 0; y < LCD_H; y++) for (int x = 0; x < LCD_W; x++) {
+		wrong[y][x] = fb[y][x] == was[y][x] ? 0 : (uint8_t)(wrong[y][x] + 1);
+		if (wrong[y][x] > 8 && !bad++) x1 = x, y1 = y;
+	}
+	if (bad && getenv("BAD")) { char n[300]; snprintf(n, sizeof(n), "%s.want.ppm", getenv("BAD")); shot(n); }
+	memcpy(fb, was, sizeof(fb));
+	tests++;
+	if (bad) { if (getenv("BAD")) shot(getenv("BAD")); printf("%d pixels from %d,%d on; ", bad, x1, y1); fail("the screen is out of date"); }
 }
 int sd_init(uint32_t *d)
 {
@@ -176,35 +218,72 @@ int sd_init(uint32_t *d)
 static int card_ok(uint32_t n)
 {
 	static int c;
-	now_us += 300 + n * 60;
+	spend(cost("SECTOR", 1000) + n * 60);
 	if (card_in && !(err_every && ++c % err_every == 0)) return 1;
 	now_us += 200000;
 	sd_errors++;
 	return 0;
 }
 int sd_read(uint32_t l, uint32_t n, void *b) { if (!card_ok(n)) return 1; fseeko(img, (off_t)l * 512, SEEK_SET); return fread(b, 512, n, img) != n; }
-int sd_write(uint32_t l, uint32_t n, const void *b) { if (!card_ok(n)) return 1; fseeko(img, (off_t)l * 512, SEEK_SET); return fwrite(b, 512, n, img) != n; }
+int sd_write(uint32_t l, uint32_t n, const void *b) { if (!card_ok(n)) return 1; spend(n * cost("WRITE", 4000)); fseeko(img, (off_t)l * 512, SEEK_SET); return fwrite(b, 512, n, img) != n; }
 static uint32_t rate = 44100;
 static int (*hook)(void);
 void audio_init(void) {}
-static const void *last_pcm;
-static uint32_t last_n;
-void audio_start(uint32_t hz) { if (!audio_divider(hz)) abort(); rate = hz; last_n = 0; }
-void audio_resume(uint32_t hz) { (void)hz; }
+/* The queue of audio.c, played by the clock. */
+static struct { const void *p; uint32_t n; } q[AUDIO_BUFS];
+static int qn, running, draining;
+static uint64_t ends; /* when q[0] is over */
+static uint64_t len(uint32_t n) { return (uint64_t)n / 4 * 1000000 / rate; }
+/* The channel holds one piece in reserve: come later than that and it plays it again. */
+static void late(void)
+{
+	if (running && qn > 1 && now_us >= ends + len(q[1].n)) {
+		gaps++;
+		if (getenv("GAPLOG")) fprintf(stderr, "piece repeated at %u ms: no pump for %u us after the end of one, screen %u, phase %u\n", clock_ms(), (unsigned)(now_us - ends), tele[6], sim_record.phase);
+		ends = now_us - len(q[1].n);
+	}
+}
+void audio_pump(void)
+{
+	late();
+	while (running && qn && now_us >= ends) {
+		memmove(q, q + 1, sizeof q - sizeof *q);
+		if (--qn) ends += len(q[0].n);
+		else if (!draining) { gaps++; if (getenv("GAPLOG")) fprintf(stderr, "gap at %u ms, screen %u, phase %u\n", clock_ms(), tele[6], sim_record.phase); }
+	}
+
+	if (running && qn < AUDIO_BUFS - 2) player_pump();
+}
+static void begin(void) { running = 1; ends = now_us + len(q[0].n); }
+void audio_halt(void) { late(); running = 0; }
+void audio_drop(void) { audio_halt(); qn = 0; }
+void audio_start(uint32_t hz)
+{
+	if (!audio_divider(hz)) abort();
+	rate = hz; audio_drop();
+	if (getenv("SONGS")) printf("song %s\n", player_title);
+}
+void audio_resume(uint32_t hz) { (void)hz; if (qn) begin(); }
 void audio_volume(uint32_t v) { (void)v; }
 int audio_queue(const void *p, uint32_t n)
 {
 	if (n > AUDIO_BYTES || !n || n & 3) abort();
-	if (hook && hook()) return -1;
-	last_pcm = p; last_n = n; queued++; sounded();
-	now_us += (uint64_t)n / 4 * 1000000 / rate;
+	now_us += cost("DECODE", 6000);
+	uint64_t t0 = now_us;
+	for (wdt_feed(); running && qn > AUDIO_BUFS - 3; now_us += 200, wdt_feed())
+		if (hook && hook()) { audio_halt(); return -1; }
+	audio_idle = (uint32_t)(now_us - t0) * 96;
+	if (hook && hook()) { audio_halt(); return -1; }
+	for (int i = 0; i < qn; i++) if (q[i].p == p) fail("a buffer was filled while it was queued");
+	int fresh = running && !qn;
+	q[qn].p = p; q[qn++].n = n; queued++; sounded();
+	if (getenv("PCM")) { static FILE *o; if (!o) o = fopen(getenv("PCM"), "wb"); fwrite(p, 1, n, o); fflush(o); }
+	if (fresh || (!running && qn >= 2)) begin();
 	step();
 	return 0;
 }
-const void *audio_playing(uint32_t *n) { *n = last_n; return last_pcm; }
-void audio_halt(void) {}
-void audio_drop(void) {}
-void audio_stop(void) {}
+const void *audio_playing(uint32_t *n) { static const uint8_t none[AUDIO_BYTES]; *n = qn ? q[0].n : 0; return qn ? q[0].p : none; }
+void audio_stop(void) { draining = 1; if (qn && !running) begin(); while (running && qn) { now_us += 200; wdt_feed(); } draining = 0; audio_drop(); }
 void audio_set_wait_hook(int (*h)(void)) { hook = h; }
 int adc_open(uint32_t a, uint32_t b, uint32_t c) { (void)a; (void)b; (void)c; return 0; }
 int adc_queue(void *b, uint32_t n) { for (uint32_t i = 0; i < n / 4; i++) ((uint32_t *)b)[i] = (uint32_t)((rand() % 9000) - 4500) << 16; now_us += n / 4 * 1000000ull / 24000; step(); return 0; }
@@ -284,7 +363,7 @@ static void found(int ms, const uint8_t *a, int major, const char *name)
 static void lnk(int ms, int s, const uint8_t *a) { uint8_t d[8] = { (uint8_t)s, 0 }; memcpy(d + 2, a, 6); later(ms, 2, d, 8); }
 static void ready(void) { linked = searching = joining = 0; memset(ev, 0, sizeof ev); if (!mute) later(300, 0x23, "", 0); }
 void bt_hw_on(void) { bt_on = 1; if (getenv("BTDEAD")) mute = 1; ready(); }
-void bt_hw_off(void) { bt_on = 0; linked = 0; memset(ev, 0, sizeof ev); rh = rt_; now_us += 40000; }
+void bt_hw_off(void) { bt_on = 0; linked = 0; memset(ev, 0, sizeof ev); rh = rt_; for (int i = 0; i < 40; i++) spend(1000); }
 static int which(const uint8_t *a) { for (int i = 0; i < 3; i++) if (!memcmp(a, all[i], 6)) return i; return 0; }
 static void up(int ms, int i) { cur = i; joining = 1; lnk(ms, 0, all[i]); lnk(ms + 200, 2, all[i]); }
 static void down(int asked)
@@ -395,7 +474,7 @@ static void stress(void)
 		static const uint8_t keys[] = { 1, 2, 3, 4, 5, 6, 6, 6, 8, 9, 5 };
 		unsigned key = keys[rand() % sizeof keys];
 		if (getenv("BTLOG")) fprintf(stderr, "%u key %u on screen %u, bt %d away %d linked %d\n", clock_ms(), key, tele[6], bt_state, bt_away, linked);
-		if ((key == 6 || key == 1) && ((tele[6] == 0 && tele[7] == 6) || (tele[6] == 6 && tele[7] == 1))) return; /* power off, sleep timer */
+		if ((key == 6 || key == 1) && ((tele[6] == 0 && tele[7] == 6) || ((tele[6] == 6 || tele[6] == 8) && tele[7] == 2) || (tele[6] == 9 && tele[7] == 1))) return; /* power off, sleep timer, leaving */
 		press(key);
 		return;
 	}

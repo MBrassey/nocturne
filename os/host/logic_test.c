@@ -66,10 +66,72 @@ static void test_shuffle(void)
 	CHECK(shuffle_step(5, 0, 0, 1) == 0 && shuffle_step(5, 1, 0, 1) == 0 && shuffle_step(5, 9, 9, 1) == 0, "edge cases");
 }
 
+static void test_round(void)
+{
+	static const uint32_t sizes[] = { 1, 2, 3, 5, 185, 1000 };
+	for (unsigned k = 0; k < sizeof(sizes) / sizeof(sizes[0]); k++)
+		for (uint32_t seed = 1; seed < 50; seed++) {
+			uint32_t n = sizes[k], start = seed * 7 % n, cur = start, songs = 1;
+			uint8_t seen[1000] = { 0 };
+			struct round r = { 0 };
+			int32_t to;
+			seen[cur] = 1;
+			while ((to = round_step(&r, seed, n, cur, 1, 0)) >= 0) {
+				CHECK((uint32_t)to < n && !seen[to], "twice in a round");
+				if (fails)
+					return;
+				seen[cur = (uint32_t)to] = 1;
+				songs++;
+			}
+			CHECK(songs == n, "a song was left out");
+			/* on into the next rounds: each complete, no song twice in a row; and one step back again */
+			for (uint32_t again = 1; again < 4; again++) {
+				uint32_t last = cur;
+				memset(seen, 0, sizeof(seen));
+				cur = (uint32_t)round_step(&r, seed + again * 977, n, last, 1, 1);
+				CHECK(cur < n && (n == 1 || cur != last), "the same song across two rounds");
+				struct round back = r;
+				CHECK(round_step(&back, seed, n, cur, -1, 1) == (int32_t)last && back.seed == back.old_seed, "back into the round before");
+				CHECK(n < 3 || round_step(&back, seed, n, last, 1, 0) == -1, "its last song is not its end");
+				seen[cur] = 1;
+				for (songs = 1; (to = round_step(&r, seed, n, cur, 1, 0)) >= 0; songs++) {
+					CHECK((uint32_t)to < n && !seen[to], "twice in a later round");
+					if (fails)
+						return;
+					seen[cur = (uint32_t)to] = 1;
+				}
+				CHECK(songs == n, "a later round left a song out");
+			}
+			r = (struct round){ seed, n, start, 0, 0, 0 };
+			/* from the first song back: the round then begins one song earlier */
+			cur = (uint32_t)round_step(&r, seed, n, start, -1, 1);
+			for (songs = 1; (to = round_step(&r, seed, n, cur, 1, 0)) >= 0 && songs <= n; songs++)
+				cur = (uint32_t)to;
+			CHECK(songs == n, "not a full round after going back");
+			CHECK(round_step(&r, seed, n + 1, 0, 1, 0) >= 0 && r.n == n + 1, "a changed folder begins a new round");
+		}
+	CHECK(round_step(&(struct round){ 0 }, 1, 0, 0, 1, 1) == -1, "empty folder");
+}
+
+/* what each value meant to older versions, and that the new ones are out of their range */
+static void test_order_byte(void)
+{
+	static const int old[4][2] = { { 0, REPEAT_OFF }, { 0, REPEAT_ALL }, { 0, REPEAT_ONE }, { 1, REPEAT_ALL } };
+	for (uint8_t v = 0; v < NORDERS; v++) {
+		int s, r;
+		order_unpack(v, &s, &r);
+		CHECK(order_pack(s, r) == v, "not the same after reading back");
+		CHECK(v > 3 || (s == old[v][0] && r == old[v][1]), "an old file reads differently");
+		CHECK(v < 4 || (s && r != REPEAT_ALL), "an old version would misread this");
+	}
+}
+
 int main(void)
 {
 	test_hold();
 	test_shuffle();
+	test_round();
+	test_order_byte();
 	printf(fails ? "logic_test: %d FAILED\n" : "logic_test: all passed\n", fails);
 	return fails != 0;
 }

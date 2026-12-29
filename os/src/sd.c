@@ -29,7 +29,6 @@ static uint8_t timing = 0x6b;
 static uint16_t rca;
 static int sdhc;
 uint32_t sd_sectors;
-uint32_t sd_last_stat; /* raw SD_STAT latched on a write error, for bring-up */
 
 static int sd_status(void)
 {
@@ -81,10 +80,8 @@ static int sd_cmd(uint32_t cmd, uint32_t arg, uint32_t type)
 static void sd_init_clocks(void)
 {
 	SD_CMDCTL = 0x00af00e8;
-	for (int i = 0; i < 200 && (SD_CMDCTL & 0x80); i++) {
-		wdt_feed();
+	for (int i = 0; i < 200 && (SD_CMDCTL & 0x80); i++)
 		delay(1);
-	}
 }
 
 /* FUN_1082006a: clocks, reset, pins, controller enable */
@@ -121,31 +118,17 @@ static uint32_t card_state(void)
 	return (SD_RSP0 & 0x1fffff) >> 17;
 }
 
-/* DMA ch4: SD FIFO -> buf (FUN_0011e48c mode 0) */
-static void dma_setup_read(void *buf, uint32_t len)
+/* DMA channel 4 between buf and the controller's FIFO (FUN_0011e48c) */
+static void dma_setup(uint32_t buf, uint32_t len, int write)
 {
 	DMA4(4) &= ~1u;
 	DMA_G0 = 0x10;
 	DMA_G0 = 0x100000;
 	DMA_G1 &= ~0x10u;
 	DMA_G1 &= ~0x100000u;
-	DMA4(0x00) = 0x85; /* controller 0 read */
-	DMA4(0x08) = SD_FIFO_ADDR;
-	DMA4(0x10) = (uint32_t)buf;
-	DMA4(0x18) = len;
-}
-
-/* DMA ch4: buf -> SD FIFO (FUN_0011e48c mode 1, cfg (0+0x85)*0x100) */
-static void dma_setup_write(const void *buf, uint32_t len)
-{
-	DMA4(4) &= ~1u;
-	DMA_G0 = 0x10;
-	DMA_G0 = 0x100000;
-	DMA_G1 &= ~0x10u;
-	DMA_G1 &= ~0x100000u;
-	DMA4(0x00) = 0x8500; /* controller 0 write */
-	DMA4(0x08) = (uint32_t)buf;
-	DMA4(0x10) = SD_FIFO_ADDR;
+	DMA4(0x00) = write ? 0x8500 : 0x85;
+	DMA4(0x08) = write ? buf : SD_FIFO_ADDR;
+	DMA4(0x10) = write ? SD_FIFO_ADDR : buf;
 	DMA4(0x18) = len;
 }
 
@@ -176,91 +159,55 @@ static int finish(uint32_t ms)
 	return err ? err : sd_status();
 }
 
-static int sd_read_once(uint32_t lba, uint32_t count, void *buf)
+static int transfer_once(uint32_t lba, uint32_t count, uint32_t buf, int write)
 {
-	uint32_t addr = sdhc ? lba : lba << 9;
-	uint32_t cmd = count == 1 ? 17 : 18;
 	int err;
 
 	SD_CTL |= 0x40;
-	dma_setup_read(buf, count * 512);
+	dma_setup(buf, count * 512, write);
 	SD_BLKCNT = count;
 	SD_BLKSZ = 512;
-	SD_ARG = addr;
-	SD_CMD = cmd;
-	SD_CMDCTL = 4 | (uint32_t)timing << 16 | 0xbf000000;
+	SD_ARG = sdhc ? lba : lba << 9;
+	SD_CMD = (write ? 24 : 17) + (count > 1);
+	/* Data type 4 reads. 5 is every fresh write, single or multi (stock FUN_0011e674: uVar4 =
+	 * (cmd == 0xff) ? 7 : 5). 7 means "continue the open multi-block transfer, do not re-issue a
+	 * command": on a fresh CMD25 the card never accepts the data (SD_STAT bit2 = data error). */
+	SD_CMDCTL = (write ? 5 : 4) | (uint32_t)timing << 16 | 0xbf000000;
 	DMA4(4) |= 1;
 	SD_CMDCTL |= 0x80;
-	err = finish(READ_MS);
+	err = finish(write ? WRITE_MS : READ_MS);
 	if (count > 1)
 		sd_cmd(12, 0, 3);
+	if (!err && write && wait_ready(WRITE_MS)) /* wait out internal programming */
+		err = 12;
 	return err;
 }
 
 uint32_t sd_retries, sd_errors;
 
-/* A marginal card or contact gives the odd CRC error: retry before reporting a failure. */
-int sd_read(uint32_t lba, uint32_t count, void *buf)
+/* A marginal card or contact gives the odd CRC error: retry before reporting a failure. Writing the
+ * same blocks again is harmless. */
+static int transfer(uint32_t lba, uint32_t count, uint32_t buf, int write)
 {
-	uint32_t t0 = cycles();
-	int err = 0;
+	uint32_t t0 = cycles(), phase = REC->phase;
+	int err = 1;
 	PHASE(PH_CARD);
-	for (int i = 0; i < 4 && cycles() - t0 < 2000 * CYCLES_PER_MS; i++) {
-		if (!(err = sd_read_once(lba, count, buf)))
-			return 0;
-		sd_retries++;
-		sd_cmd(12, 0, 3);
-		wait_ready(CMD_MS);
+	for (int i = 0; err && i < 4 - write && cycles() - t0 < (write ? 3000 : 2000) * CYCLES_PER_MS; i++) {
+		err = transfer_once(lba, count, buf, write);
+		if (err) {
+			sd_retries++;
+			sd_cmd(12, 0, 3);
+			wait_ready(CMD_MS);
+		}
 	}
-	REC->card_errors = ++sd_errors;
+	if (err)
+		REC->card_errors = ++sd_errors;
+	PHASE(phase);
 	return err;
 }
 
-static int sd_write_once(uint32_t lba, uint32_t count, const void *buf)
-{
-	uint32_t addr = sdhc ? lba : lba << 9;
-	uint32_t cmd = count == 1 ? 24 : 25;
-	/* Data type 5 for every fresh write, single or multi (stock FUN_0011e674:
-	 * uVar4 = (cmd == 0xff) ? 7 : 5). 7 means "continue the open multi-block
-	 * transfer, do not re-issue a command" — using it on a fresh CMD25 makes the
-	 * card never accept the data (SD_STAT bit2 = data error). */
-	int err;
-
-	SD_CTL |= 0x40;
-	dma_setup_write(buf, count * 512);
-	SD_BLKCNT = count;
-	SD_BLKSZ = 512;
-	SD_ARG = addr;
-	SD_CMD = cmd;
-	SD_CMDCTL = 5 | (uint32_t)timing << 16 | 0xbf000000;
-	DMA4(4) |= 1;
-	SD_CMDCTL |= 0x80;
-	err = finish(WRITE_MS);
-	if (err)
-		sd_last_stat = SD_STAT;
-	if (count > 1)
-		sd_cmd(12, 0, 3);
-	if (err)
-		return err;
-	return wait_ready(WRITE_MS) ? 12 : 0; /* wait out internal programming */
-}
-
-/* Writing the same blocks again is harmless. */
-int sd_write(uint32_t lba, uint32_t count, const void *buf)
-{
-	uint32_t t0 = cycles();
-	int err = 0;
-	PHASE(PH_CARD);
-	for (int i = 0; i < 3 && cycles() - t0 < 3000 * CYCLES_PER_MS; i++) {
-		if (!(err = sd_write_once(lba, count, buf)))
-			return 0;
-		sd_retries++;
-		sd_cmd(12, 0, 3);
-		wait_ready(CMD_MS);
-	}
-	REC->card_errors = ++sd_errors;
-	return err;
-}
+int sd_read(uint32_t lba, uint32_t count, void *buf) { return transfer(lba, count, (uint32_t)buf, 0); }
+int sd_write(uint32_t lba, uint32_t count, const void *buf) { return transfer(lba, count, (uint32_t)buf, 1); }
 
 int sd_init(uint32_t *dbg)
 {

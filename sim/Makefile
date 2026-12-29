@@ -6,4 +6,4 @@ sim: sim.c $(SRC) $(O)/main.c $(O)/*.h
 	gcc -DSIM '-DVERSION="$(shell cat ../VERSION)"' -D_GNU_SOURCE -O1 -g -Wall -fsanitize=address,undefined -fno-sanitize=alignment -I$(O) -I$(F)/fatfs -I$(F)/minimp3 \
 		-Dmain=os_main -c $(O)/main.c -o main.o
 	gcc -DSIM '-DVERSION="$(shell cat ../VERSION)"' -D_GNU_SOURCE -D_FILE_OFFSET_BITS=64 '-DARTDIR="$(abspath ../os/art)"' -O1 -g -Wall -fsanitize=address,undefined -fno-sanitize=alignment -I$(O) -I$(F)/fatfs -I$(F)/minimp3 \
-		sim.c $(SRC) main.o -o $@
+		sim.c $(SRC) main.o -lm -o $@

@@ -12,16 +12,7 @@ static float len[NBANDS], peak[NBANDS], pulse, prog, shock, bass_avg;
 static uint8_t wave[LCD_W / 2], live[LCD_W / 2];
 static uint32_t ramp[33]; /* light from none to white, channels spread out for adding */
 static uint16_t ramp_for;
-
-static float root(float x)
-{
-#ifdef SIM
-	return __builtin_sqrtf(x);
-#else
-	__asm__("vsqrt.f32 %0, %0" : "+t"(x));
-	return x;
-#endif
-}
+static int paper; /* dark on light: colours the page, as light would not show */
 
 static uint32_t spread(uint16_t c) { return (c | (uint32_t)c << 16) & 0x07e0f81f; }
 
@@ -44,6 +35,7 @@ void viz_wave(const int16_t *s, int frames)
 
 void viz_frame(const int *bar, int progress, int calm)
 {
+	paper = (T->bg >> 5 & 63) > (T->text >> 5 & 63);
 	if (!ramp[32] || ramp_for != T->accent) {
 		ramp_for = T->accent;
 		for (int i = 0; i <= 32; i++)
@@ -67,6 +59,10 @@ void viz_frame(const int *bar, int progress, int calm)
 
 static inline void add(uint16_t *p, int k)
 {
+	if (paper) {
+		*p = g_mix(*p, T->accent, k > 32 ? 16 : k / 2);
+		return;
+	}
 	uint32_t v = spread(*p) + ramp[k > 32 ? 32 : k];
 	uint32_t over = v & 0x08010020; /* a channel that ran over becomes full */
 	if (over & 0x20) v |= 0x1f;
@@ -85,7 +81,7 @@ void viz_row(int y, uint16_t *p)
 			break;
 		if (r2 < 20 * 20)
 			continue;
-		float r = root(r2), d = r - MOON, g = pulse / (1 + d * d * .35f), l, turn;
+		float r = g_root(r2), d = r - MOON, g = pulse / (1 + d * d * .35f), l, turn;
 		/* angle from straight down (0) to straight up (1), good to half a degree */
 		float ay = dy < 0 ? -dy : dy, t = dx < ay ? dx / ay : ay / dx;
 		t = t * (.3183f * .9724f - .3183f * .1919f * t * t);
@@ -120,7 +116,7 @@ void viz_row(int y, uint16_t *p)
 			float a[2] = { (1 - turn) * .5f, (1 + turn) * .5f };
 			for (int s = 0; s < 2; s++) {
 				float at = (a[s] - prog) * 339.0f;
-				float q = root(at * at + d * d);
+				float q = g_root(at * at + d * d);
 				l = d < 1 ? (1 - d) * (a[s] < prog ? 20 : 7) : 0;
 				if (q < 3)
 					l = q < 2 ? 32 : (3 - q) * 32;

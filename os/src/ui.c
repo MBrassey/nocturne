@@ -7,11 +7,11 @@ const struct theme themes[NTHEMES] = {
 	/* colors picked from the pixels of assets/boot.png and assets/wallpaper.png (rec = warning red) */
 	{ "Nocturne", RGB(0x18, 0x0a, 0x31), RGB(0x23, 0x10, 0x46), RGB(0xf5, 0xe7, 0xfa), RGB(0xa6, 0x87, 0xd3), RGB(0xa3, 0x5f, 0xe5), RGB(0xa3, 0x5f, 0xe5), RGB(0x0e, 0x06, 0x1c), RGB(0x39, 0x1c, 0x6f), RGB(0xff, 0x5a, 0x8e), RGB(0x05, 0x02, 0x09), RGB(0xc2, 0x90, 0xec) },
 	{ "Midnight", RGB(0x10, 0x14, 0x2a), RGB(0x1f, 0x26, 0x46), RGB(0xf2, 0xf4, 0xff), RGB(0x9a, 0xa3, 0xc8), RGB(0x7c, 0x8c, 0xff), RGB(0x7c, 0x8c, 0xff), RGB(0x0b, 0x0e, 0x20), RGB(0x2b, 0x33, 0x58), RGB(0xff, 0x5a, 0x6e), RGB(0x05, 0x06, 0x0d), RGB(0x5f, 0xe0, 0xd8) },
-	{ "Sunset", RGB(0x3a, 0x15, 0x30), RGB(0x4c, 0x20, 0x40), RGB(0xff, 0xf1, 0xea), RGB(0xd3, 0xa3, 0xae), RGB(0xff, 0x8a, 0x5c), RGB(0xff, 0x8a, 0x5c), RGB(0x2a, 0x0d, 0x18), RGB(0x5e, 0x2d, 0x4c), RGB(0xff, 0xd2, 0x3d), RGB(0x0d, 0x06, 0x10), RGB(0xff, 0x5d, 0x9e) },
+	{ "Sunset", RGB(0x3a, 0x15, 0x30), RGB(0x4c, 0x20, 0x40), RGB(0xff, 0xf1, 0xea), RGB(0xd3, 0xa3, 0xae), RGB(0xff, 0x8a, 0x5c), RGB(0xff, 0x8a, 0x5c), RGB(0x2a, 0x0d, 0x18), RGB(0x5e, 0x2d, 0x4c), RGB(0xff, 0x5a, 0x6e), RGB(0x0d, 0x06, 0x10), RGB(0xff, 0x5d, 0x9e) },
 	{ "Forest", RGB(0x0d, 0x2a, 0x22), RGB(0x16, 0x39, 0x2f), RGB(0xec, 0xff, 0xf5), RGB(0x8f, 0xbf, 0xa9), RGB(0x4f, 0xd8, 0x9a), RGB(0x4f, 0xd8, 0x9a), RGB(0x04, 0x15, 0x0e), RGB(0x20, 0x49, 0x3c), RGB(0xff, 0x7a, 0x5c), RGB(0x03, 0x0a, 0x08), RGB(0xc6, 0xec, 0x6a) },
 	{ "Mono", RGB(0x1c, 0x1c, 0x1e), RGB(0x2c, 0x2c, 0x2f), RGB(0xff, 0xff, 0xff), RGB(0xa6, 0xa6, 0xab), RGB(0xff, 0xff, 0xff), RGB(0xff, 0xff, 0xff), RGB(0x10, 0x10, 0x12), RGB(0x3a, 0x3a, 0x3e), RGB(0xff, 0x5a, 0x5a), RGB(0x00, 0x00, 0x00), RGB(0x8e, 0x8e, 0x93) },
 	{ "Paper", RGB(0xf6, 0xf2, 0xea), RGB(0xe6, 0xde, 0xce), RGB(0x1f, 0x1b, 0x16), RGB(0x6a, 0x60, 0x52), RGB(0xb8, 0x43, 0x0a), RGB(0xb8, 0x43, 0x0a), RGB(0xff, 0xf8, 0xee), RGB(0xd6, 0xcc, 0xb9), RGB(0xc2, 0x1f, 0x1f), RGB(0xe9, 0xe1, 0xd1), RGB(0x1f, 0x6f, 0x8b) },
-	{ "Neon", RGB(0x1d, 0x0b, 0x34), RGB(0x2e, 0x15, 0x52), RGB(0xf8, 0xef, 0xff), RGB(0xb7, 0x9a, 0xd6), RGB(0xff, 0x4f, 0xd8), RGB(0xff, 0x4f, 0xd8), RGB(0x20, 0x06, 0x2c), RGB(0x3b, 0x1d, 0x63), RGB(0x2e, 0xe6, 0xd6), RGB(0x07, 0x02, 0x0f), RGB(0x2e, 0xe6, 0xd6) },
+	{ "Neon", RGB(0x1d, 0x0b, 0x34), RGB(0x2e, 0x15, 0x52), RGB(0xf8, 0xef, 0xff), RGB(0xb7, 0x9a, 0xd6), RGB(0xff, 0x4f, 0xd8), RGB(0xff, 0x4f, 0xd8), RGB(0x20, 0x06, 0x2c), RGB(0x3b, 0x1d, 0x63), RGB(0xff, 0x5a, 0x6e), RGB(0x07, 0x02, 0x0f), RGB(0x2e, 0xe6, 0xd6) },
 };
 
 const struct theme *T = &themes[0];
@@ -34,10 +34,14 @@ void ui_custom(int on)
 	if (!on) { /* start from the default look: the file only needs the colors it changes */
 		custom_theme = themes[0];
 		custom_theme.name = "Custom";
-		if (theme_idx == NTHEMES)
-			ui_set_theme(0);
 	}
 	have_custom = on;
+}
+
+void ui_custom_done(void) /* the card has no look of its own (any more) */
+{
+	if (theme_idx == NTHEMES && !have_custom)
+		ui_set_theme(0);
 }
 
 void num_str(char *s, uint32_t v)
@@ -108,81 +112,81 @@ static void battery(int x, int y)
 	g_rect(x + 18, y + 3, 2, 4, g_mix(T->bg, T->text, 7));
 }
 
-void ui_status(const char *title)
+/* Text in a space w wide. What does not fit fades out at the edge, or scrolls through when moving. */
+int ui_scroll;
+
+int ui_text(const struct font *f, int x, int y, int w, const char *s, uint16_t c, int moving)
 {
-	int bt = bt_state != BT_OFF && bt_state != BT_ERROR;
-	g_clipx(0, LCD_W - (bt ? 42 : 29));
-	g_text(&f_body, 6, 2, title, T->dim);
+	int tw = g_width(f, s), off = 0, span = tw + 24;
+	if (!g_hit(y, f->height + 3))
+		return tw > w;
+	g_clipx(x, x + w);
+	if (tw > w) {
+		if (moving)
+			off = ui_scroll < 20 ? 0 : (ui_scroll - 20) % (span + 20);
+		if (off > span)
+			off = 0;
+		g_fade(off ? x : -99, x + w);
+		if (off)
+			g_text(f, x - off + span, y, s, c);
+	}
+	g_text(f, x - off, y, s, c);
 	g_clipx(0, LCD_W);
-	if (bt)
-		g_icon(&s_bt, LCD_W - 39, 3, bt_state == BT_CONNECTED ? T->accent : g_mix(T->bg, T->text, 7));
-	battery(LCD_W - 25, 4);
+	return tw > w;
 }
 
-/* ---- immediate-mode widgets used by the recorder and the power menu ---- */
-
-static int hdr_mode;
-static const char *hdr_title;
-
-static void header_scene(void)
+void ui_center(int y, const struct font *f, const char *s, uint16_t c)
 {
-	g_rect(0, 0, LCD_W, HDR_H, T->bg);
-	if (hdr_mode == 2)
-		g_rrect(6, 6, 7, 7, 3, T->rec);
-	g_text(&f_body, hdr_mode == 2 ? 17 : 6, 2, hdr_title, T->accent);
-	battery(LCD_W - 25, 4);
+	int w = g_width(f, s);
+	ui_text(f, w > LCD_W - 8 ? 4 : (LCD_W - w) / 2, y, LCD_W - 8, s, c, 0);
 }
 
-void ui_header(const char *title, int playing)
+char ui_note[8];
+
+int ui_status(const char *title, uint16_t c)
 {
-	(void)playing;
-	hdr_title = title;
-	hdr_mode = 0;
-	gfx_paint(header_scene, 0, HDR_H);
+	int x = LCD_W - 25;
+	if (!g_hit(0, HDR_H))
+		return x;
+	battery(x, 4);
+	if (bt_state != BT_OFF && bt_state != BT_ERROR)
+		g_icon(&s_bt, x -= 14, 3, bt_state == BT_CONNECTED ? T->accent : g_mix(T->bg, T->text, 7));
+	if (ui_note[0])
+		g_text(&f_body, x -= g_width(&f_body, ui_note) + 3, 2, ui_note, T->accent);
+	ui_text(&f_body, 6, 2, x - 10, title, c, 0);
+	return x - 4;
 }
 
-void ui_rec_header(const char *title, int on)
+void ui_message(const char *s)
 {
-	hdr_title = title;
-	hdr_mode = on ? 2 : 1;
-	gfx_paint(header_scene, 0, HDR_H);
+	g_rect(0, 0, LCD_W, HDR_H, T->surface);
+	ui_center(2, &f_body, s, T->text);
 }
 
-void ui_battery_refresh(void) { }
+static const char *now;
+static void scene_now(void) { ui_message(now); }
+void ui_message_now(const char *s)
+{
+	now = s;
+	gfx_paint(scene_now, 0, HDR_H);
+}
 
 void ui_hints(const char *left, const char *right)
 {
-	gfx_open(LCD_H - HINT_H, HINT_H);
-	g_rect(0, LCD_H - HINT_H, LCD_W, HINT_H, T->bg);
-	g_text(&f_body, 6, LCD_H - HINT_H - 2, left, T->dim);
-	g_text(&f_body, LCD_W - 6 - g_width(&f_body, right), LCD_H - HINT_H - 2, right, T->dim);
-	gfx_close();
+	g_text(&f_body, 6, 144, left, T->dim);
+	g_text(&f_body, LCD_W - 6 - g_width(&f_body, right), 144, right, T->dim);
 }
 
-void ui_body_clear(void)
-{
-	lcd_rect(0, HDR_H, LCD_W, LCD_H - HDR_H - HINT_H, T->bg);
-}
+void ui_mark(int y) { g_rrect(4, y, LCD_W - 12, 21, 7, T->sel); }
 
-void ui_row(int slot, const struct icon *icon, const char *label, const char *meta, int selected)
+/* icon, name, value; the value keeps its room */
+void ui_row(int y, const struct icon *icon, const char *label, const char *meta, int s)
 {
-	int y = ROW_Y0 + slot * ROW_H;
-	gfx_open(y, ROW_H);
-	g_rect(0, y, LCD_W, ROW_H, T->bg);
-	if (selected)
-		g_rrect(4, y, LCD_W - 8, ROW_H - 1, 6, T->sel);
+	int x = icon ? 27 : 11, mw = g_width(&f_body, meta);
+	if (!g_hit(y, 21))
+		return;
 	if (icon)
-		g_icon(icon, 11, y + 4, selected ? T->sel_text : T->accent);
-	g_text(&f_body, icon ? 29 : 11, y + 2, label, selected ? T->sel_text : T->text);
-	g_text(&f_body, LCD_W - 11 - g_width(&f_body, meta), y + 2, meta, selected ? T->sel_text : T->dim);
-	gfx_close();
-}
-
-/* one line of smooth text on the page background */
-void ui_line(int y, const struct font *f, const char *s, uint16_t c)
-{
-	gfx_open(y, 17);
-	g_rect(0, y, LCD_W, 17, T->bg);
-	g_text(f, (LCD_W - g_width(f, s)) / 2, y, s, c);
-	gfx_close();
+		g_icon(icon, 11, y + 4, s ? T->sel_text : T->accent);
+	ui_text(&f_body, x, y + 2, (mw ? 111 - mw : 116) - x, label, s ? T->sel_text : T->text, s);
+	g_text(&f_body, 112 - mw, y + 2, meta, s ? T->sel_text : T->dim);
 }
