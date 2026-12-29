@@ -51,6 +51,10 @@ The tests need `ffmpeg`, `mkfs.fat` and `mkfs.exfat`.
 were. `tools/test_flash.py` interrupts an installation at every single step, `tools/test_panel.py` runs the drawing in an
 emulator (needs `unicorn`), and `tools/test_install.py` plays through what a new computer does.
 
+The startup picture is kept in the boot area, behind the player's own boot program, in two copies. `tools/bootlogo.py` changes
+it after everything else is installed: only if the boot program is the known one, one copy at a time, and only while the other
+has just been read back as good. `os/boot/page.c` reads the pages with the maker's driver; `tools/test_page.py` tests it.
+
 ## Bluetooth module
 
 A separate Actions ATS2851 runs the whole radio side. It hangs on UART0 at 115200 baud, power on GPIO20.

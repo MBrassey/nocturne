@@ -30,8 +30,11 @@ enum { S_HOME, S_MUSIC, S_BT, S_DEV, S_REC, S_STYLE, S_SETTINGS, S_OUT, S_SONG, 
 enum { H_MUSIC, H_BT, H_NOW, H_REC, H_STYLE, H_SETTINGS, H_POWER, NHOME };
 #define NSCROFF 4
 #define VOLMAX 30
+#define HICODE __attribute__((noinline, section(".hicode"))) /* there is no room for more beside the rest (link.ld) */
 
-void disk_forget(void);
+void disk_forget(int pass);
+int disk_card(void);
+#include "nand.h"
 
 FATFS card_fs;
 static int mounted;
@@ -129,12 +132,13 @@ static void apply_volume(void)
 #define CFG_VER 4
 struct cfg {
 	uint32_t magic;
-	uint8_t version, theme, vol, backlight, jack_guard, order, scr_off, bt_auto, bt_last[6], turn, pad;
+	uint8_t version, theme, vol, backlight, jack_guard, order, scr_off, bt_auto, bt_last[6], turn, chime_off;
 	uint32_t pos, secs; /* where the last track stopped */
 	char dir[256], name[256];
 	uint32_t sum;
 };
 static struct cfg cfg_saved, cfg_now;
+static int chime_off;
 static char np_name[64];
 static void pretty_name(char *out, int cap, const char *name);
 
@@ -168,6 +172,7 @@ static void cfg_current(struct cfg *c)
 	strcpy(c->dir, play_dir);
 	strcpy(c->name, play_name);
 	c->turn = cfg_saved.turn;
+	c->chime_off = (uint8_t)chime_off;
 	c->sum = cfg_sum(c);
 }
 
@@ -224,6 +229,7 @@ static void settings_load(void)
 	if (c->scr_off < NSCROFF)
 		scr_off = c->scr_off;
 	bt_auto = c->bt_auto != 0;
+	chime_off = c->chime_off != 0;
 	memcpy(bt_last, c->bt_last, 6);
 	c->dir[255] = c->name[255] = 0;
 	if (!playing) {
@@ -752,8 +758,12 @@ static int try_mount(void)
 	mounted = 0;
 	have_wall = 0;
 	cov_half = -1;
-	disk_forget();
+	disk_forget(0);
 	FRESULT fr = f_mount(&card_fs, "", 1);
+	if (fr != FR_OK) { /* a card nobody can read: the built-in storage is still there */
+		disk_forget(1);
+		fr = f_mount(&card_fs, "", 1);
+	}
 	tele.mount = fr;
 	mounted = fr == FR_OK;
 	if (mounted) {
@@ -861,7 +871,7 @@ static void scene_home(void)
 	ui_status(os_name, T->dim);
 	for (int i = 0; i < 2; i++) {
 		int x = tiles[i].x, w = tiles[i].w, s = i == sel, sw;
-		const char *sub = i == H_MUSIC ? (mounted ? "SD card" : "No card") : bt_word();
+		const char *sub = i == H_MUSIC ? (!mounted ? "No card" : disk_builtin() ? "Built-in" : "SD card") : bt_word();
 		tile(i, w / 2 - 16, 1);
 		g_text(&f_body, x + (w - g_width(&f_body, tiles[i].name)) / 2, 49, tiles[i].name, s ? T->sel_text : T->text);
 		sw = g_width(&f_body, sub);
@@ -895,7 +905,7 @@ static void home_key(int k)
 /* ---------- lists ---------- */
 
 struct item { const struct icon *icon; const char *label, *meta; int busy; const struct theme *swatch; };
-#define NSETTINGS 12
+#define NSETTINGS 13
 static int sleep_i; /* minutes / 15, 3 = 60 */
 static uint32_t sleep_t;
 static int ask_usb; /* what S_ASK asks about: 1 = USB recovery, 0 = the original system */
@@ -985,10 +995,10 @@ static void list_item(int i, struct item *it, char *buf)
 		}
 		__attribute__((fallthrough)); /* the first three settings */
 	default: {
-		static const char *const lbl[NSETTINGS] = { "Shuffle", "Repeat", "Sleep", "Brightness", "Screen off", "Pause when unplugged", "Bluetooth at start",
-			"Battery", "SD card", "Version", "Original system", "USB recovery" };
+		const char *const lbl[NSETTINGS] = { "Shuffle", "Repeat", "Sleep", "Brightness", "Screen off", "Pause when unplugged", "Bluetooth at start",
+			"Battery", disk_builtin() ? "Built-in" : "SD card", "Version", "Original system", "USB recovery", "Sounds" };
 		static const struct icon *const ic[NSETTINGS] = { &s_order, &s_once, &s_moon, &s_sun, &s_screen, &s_pause, &s_bt, &s_bolt, &s_card, &s_info,
-			&s_info, &s_usb };
+			&s_info, &s_usb, &s_vol };
 		it->icon = i == 0 && shuffle ? &s_shuffle : i == 1 ? repeat_icon[repeat] : ic[i];
 		it->label = lbl[i];
 		it->meta = buf;
@@ -1016,13 +1026,17 @@ static void list_item(int i, struct item *it, char *buf)
 			break;
 		case 8:
 			if (!mounted) {
-				it->meta = "None";
+				strcpy(buf, "None "); /* and why the built-in storage is not used either */
+				num_str(buf + 5, (uint32_t)nand_state);
+				strcpy(buf + strlen(buf), "-");
+				num_str(buf + strlen(buf), tele.mount);
 			} else {
-				num_str(buf, (sd_sectors / 1000 * 512 + 500000) / 1000000);
+				num_str(buf, ((disk_builtin() ? disk_builtin() : sd_sectors) / 1000 * 512 + 500000) / 1000000);
 				strcpy(buf + strlen(buf), " GB");
 			}
 			break;
 		case 9: it->meta = VERSION; break;
+		case 12: it->meta = chime_off ? "Off" : "On"; break;
 		default: it->meta = "";
 		}
 	}
@@ -1431,7 +1445,22 @@ static void draw_box(int x, int y, int w, int h)
 		gfx_box(scene, 0, 0, LCD_W, LCD_H);
 }
 
-static void draw(int y, int h) { draw_box(0, y, LCD_W, h); }
+/* The devices can go at any moment, during anything that lets the sound go on */
+static HICODE void bt_list(void)
+{
+	if (screen == S_DEV && dev >= bt_ndev)
+		screen = S_BT;
+	if (screen == S_BT && sel >= list_count())
+		sel = list_count() - 1;
+	if (screen == S_BT && top > sel)
+		top = sel;
+}
+
+static void draw(int y, int h)
+{
+	bt_list();
+	draw_box(0, y, LCD_W, h);
+}
 static int glide; /* the highlight is this many pixels short of its row; a full redraw ends that */
 static void draw_screen(void)
 {
@@ -1639,12 +1668,6 @@ static void bt_tick(void)
 		int list = bt_rev != seen;
 		seen = bt_rev;
 		spin = now;
-		if (screen == S_DEV && dev >= bt_ndev)
-			screen = S_BT;
-		if (screen == S_BT && sel >= list_count())
-			sel = list_count() - 1;
-		if (screen == S_BT && top > sel)
-			top = sel;
 		if (np_open)
 			draw(0, HDR_H);
 		else if (screen == S_BT || (list && (screen == S_HOME || screen == S_OUT || screen == S_DEV)))
@@ -1787,12 +1810,15 @@ static void sim_check(void)
 }
 #endif
 
+static void card_tick(uint32_t now);
+
 /* sleep timer; messages; screen timeout; scrolling; pictures; Bluetooth. Draws what changed. */
 static void ticks(void)
 {
 	static uint32_t dim_t, glide_t;
 	tele_update();
 	bt_tick();
+	bt_list();
 #ifdef SIM
 	sim_check();
 #endif
@@ -1816,6 +1842,7 @@ static void ticks(void)
 		wake_t = now;
 	if (dark)
 		return;
+	card_tick(now);
 	if (dim_to < 0 && off_secs[scr_off] && now - wake_t > off_secs[scr_off] * 1000u)
 		dim_to = backlight;
 	if (dim_to >= 0) {
@@ -2195,6 +2222,35 @@ static void open_music(void)
 	draw_screen();
 }
 
+/* A card went in or out: use it, or the built-in storage, without being asked. A song that plays finds
+ * out by itself. */
+static HICODE void card_tick(uint32_t now)
+{
+	static uint32_t t;
+	static int useless; /* the card there is cannot be read */
+	int on = mounted && !disk_builtin();
+	if (now - t < 1500 || req || screen == S_REC || (playing && (!np_paused || !on)))
+		return;
+	t = now;
+	int c = disk_card();
+	if (c == on || (c && useless)) {
+		useless &= c;
+		return;
+	}
+	if (playing) {
+		stop_req = 1;
+		return;
+	}
+	try_mount();
+	useless = c && (!mounted || disk_builtin());
+	if (useless)
+		return;
+	if (screen == S_MUSIC)
+		to_top();
+	draw_screen();
+	show_toast(c ? "Card ready" : mounted ? "Built-in storage" : "Card removed");
+}
+
 static void go_parent(void)
 {
 	if (!strcmp(cwd, REC_DIR)) {
@@ -2251,7 +2307,7 @@ static void activate(void)
 			}
 			break;
 		case H_REC:
-			if (!playing && !card_there() && !try_mount()) {
+			if (disk_builtin() || (!playing && !card_there() && !try_mount())) {
 				draw_screen(); /* it has just been found missing */
 				show_toast("Insert a card");
 				break;
@@ -2381,8 +2437,9 @@ static void activate(void)
 		case 4: scr_off = (scr_off + 1) % NSCROFF; break;
 		case 5: jack_guard = !jack_guard; break;
 		case 6: bt_auto = !bt_auto; break;
+		case 12: chime_off = !chime_off; break;
 		case 8:
-			show_toast(playing || try_mount() ? "Card ready" : "No card found");
+			show_toast(!playing && !try_mount() ? "No card found" : disk_builtin() ? "Built-in storage" : "Card ready");
 			break;
 		case 10:
 		case 11:
@@ -2441,6 +2498,7 @@ static int fast(int k)
 /* one key press on any screen except the player's own and the recorder */
 static void ui_key(int k)
 {
+	bt_list();
 	int n, old = sel, was = top, quick = fast(k), d = k == KEY_MENU ? -1 : 1, sliding = glide;
 	bt_auto_sel = 0; /* the user is choosing now */
 	switch (k) {
@@ -2560,12 +2618,74 @@ static void boot_anim(int to)
 	}
 }
 
+/* The player's own sounds: bells, one after the other, each a decaying oscillator. The startup one goes
+ * on while Home is already there, a piece per call; ends at once when there is something else to hear. */
+int chime_n = -1, chime_which; /* < 0: over; the simulator allows the speaker until then */
+static float ring[8][2];
+
+void chime_start(int which)
+{
+	if (chime_off || !vol)
+		return;
+	memset(ring, 0, sizeof(ring));
+	chime_which = which;
+	guard_user_play();
+	audio_volume(0xa8);
+	chime_n = 0;
+	audio_start(16000);
+}
+
+int chime(void)
+{
+	static const float bell[8][2] = { { 1.98621154f, 1139.36f }, { 1.94654436f, 3395.44f }, { 1.88128370f, 4472.22f }, { 1.83301023f, 5054.53f }, { 1.70611377f, 5737.22f }, { 1.54063517f, 5610.43f }, { 1.01983766f, 4731.73f }, { 1.01674274f, 3789.41f } };
+	static const struct { uint8_t pieces, step, bells[8]; } tunes[] = { /* 8: a rest */
+		{ 44, 3, { 0, 1, 2, 3, 4, 5, 6, 7 } }, { 28, 3, { 5, 3, 1, 8, 8, 8, 8, 8 } }, { 38, 2, { 3, 3, 8, 4, 5, 6, 8, 8 } } };
+	float (*y)[2] = ring;
+	unsigned at = (unsigned)chime_n / tunes[chime_which].step;
+	if (chime_n < 0)
+		return 0;
+	if (chime_n == tunes[chime_which].pieces || req || open_rec) {
+		audio_drop();
+		guard_off();
+		apply_volume();
+		chime_n = -1;
+		return 0;
+	}
+	int16_t *p = (int16_t *)(shared_buf + chime_n % 6 * 3072), *q = p;
+	if (chime_n % tunes[chime_which].step == 0 && at < 8 && tunes[chime_which].bells[at] < 8)
+		y[tunes[chime_which].bells[at]][0] = bell[tunes[chime_which].bells[at]][1];
+	for (int i = 0; i < 768; i++) {
+		float s = 0;
+		for (int b = 0; b < 8; b++) {
+			float n = bell[b][0] * y[b][0] - 0.99949221f * y[b][1];
+			y[b][1] = y[b][0];
+			y[b][0] = n;
+			s += n;
+		}
+		*q++ = (int16_t)s;
+		*q++ = (int16_t)s;
+	}
+	for (int i = 0; i < ROUTE_CONFIRM; i++) { /* a single odd sample must not mute the speaker for long */
+		guard_poll();
+		delay(1);
+	}
+	audio_queue(p, 3072);
+	return ++chime_n;
+}
+
 void *main(void)
 {
 	wdt_arm();
 #ifndef SIM
 	crash_init(tele.crash);
 #endif
+	/* On the first start after an installation the boot program has just renewed its second copy of the
+	 * system, and left a table changed: the built-in storage is usable only after another start. */
+	nand_state = nand_init();
+	if (nand_state >= NAND_CHANGED && LAST->how != UPDATED) {
+		REC->how = UPDATED;
+		power_restart();
+	}
 	/* DMA block out of reset + clock on (SD, audio, mic) */
 	CMU_DEVCLKEN |= 1;
 	RMU_CTL |= 1;
@@ -2595,13 +2715,16 @@ void *main(void)
 			home_sel = H_NOW; /* Play goes on where it stopped */
 	}
 	apply_volume();
-	if (mounted && bmp_open(&boot_img, "/Style/boot.bmp", LCD_W, LCD_H)) {
+	chime_start(LAST->how == UPDATED ? SND_INSTALLED : SND_START);
+	int own = mounted && bmp_open(&boot_img, "/Style/boot.bmp", LCD_W, LCD_H);
+	if (own) {
 		gfx_paint(scene_boot_img, 0, LCD_H);
 		f_close(&boot_img);
-		delay(1500);
-	} else if (have_boot_art) {
+	}
+	if (own || have_boot_art) {
 		while (clock_ms() - shown < 2200)
-			delay(5);
+			if (!chime())
+				delay(5);
 	} else {
 		boot_anim(33);
 	}
@@ -2614,6 +2737,7 @@ void *main(void)
 	uint32_t rec_t = 0;
 	for (;;) {
 		wdt_feed();
+		chime();
 		if (req) {
 			run_player();
 			continue;

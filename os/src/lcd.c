@@ -26,13 +26,14 @@ void lcd_slow_account(uint32_t saved_cmu, uint32_t t0)
 
 uint32_t clock_ms(void)
 {
-	static uint32_t last;
-	static uint64_t total;
+	static uint32_t last, rest, ms;
 	uint32_t now = cycles();
-	total += (uint32_t)(now - last) + slow_extra;
+	rest += now - last + slow_extra;
 	slow_extra = 0;
 	last = now;
-	return (uint32_t)(total / CYCLES_PER_MS);
+	ms += rest / CYCLES_PER_MS;
+	rest %= CYCLES_PER_MS;
+	return ms;
 }
 
 void lcd_lock(void)   { LCDC_CTL &= ~0x10000000u; }

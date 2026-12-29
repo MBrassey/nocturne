@@ -11,16 +11,19 @@ CFLAGS = -DVERSION=\"$(VERSION)\" $(ARCH) -Os -fno-ipa-vrp -g -Wall -Wextra -std
 LDFLAGS = $(ARCH) -nostartfiles -nostdlib -Wl,-T,link.ld -Wl,--gc-sections \
 	-Wl,--no-warn-rwx-segments -Wl,-Map,a02os.map
 
-SRCS = src/start.s src/main.c src/lcd.c src/font.c src/sd.c src/diskio.c lib/fatfs/ff.c lib/fatfs/ffunicode.c \
+SRCS = src/start.s src/main.c src/lcd.c src/font.c src/sd.c src/nand.c src/diskio.c lib/fatfs/ff.c lib/fatfs/ffunicode.c \
 	src/libc.c src/audio.c src/keys.c src/player.c src/ui.c src/adc.c src/recorder.c src/recapp.c \
 	src/route.c src/guard.c src/power.c src/powermenu.c src/bt.c src/bt_hw.c src/crash.c \
 	src/clock.c src/gfx.c src/assets.c src/viz.c
 
 build/src/viz.o: CFLAGS += -O2
+# smaller, where speed does not matter
+build/src/main.o build/lib/fatfs/ff.o build/src/bt.o build/src/ui.o: CFLAGS += -fno-move-loop-invariants
+build/src/bt.o build/src/recapp.o build/src/recorder.o build/src/powermenu.o build/lib/fatfs/ff.o: CFLAGS += -fno-tree-dominator-opts -fno-move-loop-invariants
 # variables of one file side by side: shorter code to reach them
 build/%.o: CFLAGS += -fno-data-sections
 
-all: a02os.bin boot/stub.bin boot/panel.bin
+all: a02os.bin boot/stub.bin boot/panel.bin boot/page.bin
 
 OBJS = $(addprefix build/,$(addsuffix .o,$(basename $(SRCS))))
 build/%.o: %.c src/*.h lib/fatfs/*.h Makefile ../VERSION
@@ -87,7 +90,7 @@ boot/stub.elf: boot/stub.c boot/stub_entry.s boot/stub.ld Makefile
 	arm-none-eabi-objdump -d $@ | grep -qE 'b(l|\.w|\.n)?\s.*<enter_a02os>' || { rm -f $@; echo 'the loader would never start the system'; exit 1; }
 boot/stub.bin: boot/stub.elf
 	$(OBJCOPY) -O binary $< $@
-# Diagnostic variant: writes a report at 0x130100 and goes to USB recovery instead of stock.
+
 # ---- pictures on the player while the computer installs (boot/panel.c)
 boot/panel.elf: boot/panel.c src/lcd.c src/*.h boot/panel.ld Makefile
 	$(CC) $(ARCH) -Os -g -Wall -Wextra -std=gnu99 -ffreestanding -ffunction-sections -fdata-sections -fno-builtin -Isrc -nostartfiles -nostdlib \
@@ -95,6 +98,14 @@ boot/panel.elf: boot/panel.c src/lcd.c src/*.h boot/panel.ld Makefile
 boot/panel.bin: boot/panel.elf
 	$(OBJCOPY) -O binary $< $@
 
+# ---- reading the boot area while the computer installs (boot/page.c)
+boot/page.elf: boot/page.c boot/page.ld Makefile
+	$(CC) $(ARCH) -Os -g -Wall -Wextra -std=gnu99 -ffreestanding -ffunction-sections -fdata-sections -fno-builtin -Isrc -nostartfiles -nostdlib \
+		-Wl,-T,boot/page.ld -Wl,--gc-sections -Wl,--no-warn-rwx-segments boot/page.c -o $@
+boot/page.bin: boot/page.elf
+	$(OBJCOPY) -O binary $< $@
+
+# Diagnostic variant: writes a report at 0x130100 and goes to USB recovery instead of stock.
 boot/stub-debug.elf: boot/stub.c boot/stub_entry.s boot/stub.ld Makefile
 	$(CC) $(STUB_CFLAGS) -DSTUB_DEBUG boot/stub_entry.s boot/stub.c -o $@
 boot/stub-debug.bin: boot/stub-debug.elf

@@ -4,12 +4,13 @@
  *  - power off:    config.ap bank vaddr 0x1804134c (file 0x4350), shows end.sty first
  * The stock delays between power-off writes are sys_udelay(500) (syscall 0x1e = UDELAY). */
 #include "power.h"
+#include "ui.h"
 #include "crash.h"
 #include "hold.h"
 #include "hw.h"
 
 #define PMU(o)       REG(0xc0010000 + (o))
-#define PAD_MISC     REG(0xc01c0304) /* bit16 = USB/VBUS present (stock waits on it) */
+#define PAD_MISC     REG(0xc01c0304) /* see usb_powered() */
 #define ADFU_MAGIC   REG(0x130000)   /* checked by the boot ROM after a watchdog reset */
 #define LADDER       REG(0xc0010064)
 
@@ -77,29 +78,35 @@ void power_reboot_stock(void)
 	reset((WD_CTL & ~0x2eu) | 0x11);
 }
 
+/* On USB power the board cannot switch off, and would stay half on: it then only looks switched off,
+ * and charges, until Play starts it afresh or the cable is pulled out. */
 void power_off(void)
 {
 	quiesce(OFF);
 	TRIES[0] = TRIES[1] = 0;
+	for (int out = 0, up = 0; out < 50;) { /* 10 ms each */
+		wdt_feed();
+		udelay_approx(10000);
+		out = usb_powered() ? 0 : out + 1;
+		if (!(PMU(0x2c) & 2))
+			up++;
+		else if (up > 20)
+			power_restart();
+		else
+			up = 0; /* still held from choosing this, or bouncing */
+	}
 	PMU(0x2c) = (PMU(0x2c) & 0xfffffe3fu) | 0x80;
 	udelay_approx(500);
-	uint32_t v = PAD_MISC & 0xff1fffffu;
-	if (!(PAD_MISC & 0x10000))
-		v |= 0x600000;
-	PAD_MISC = v;
+	PAD_MISC = (PAD_MISC & 0xff1fffffu) | 0x600000; /* the original leaves the 6 out on USB power */
 	PMU(0x24) = 0x815;
 	udelay_approx(500);
 	PMU(0x28) = 0x01f00e1fu;
 	udelay_approx(500);
 	PMU(0x20) &= ~2u;
 	udelay_approx(500);
+	WD_CTL &= ~0x10u; /* no restart in the middle of it */
 	PMU(0x20) &= ~1u; /* power enable off: on battery the board dies here */
-	for (int i = 0; i < 400; i++) { /* ~0.5 s for the rails to collapse */
-		WD_CTL |= 1;
-		udelay_approx(1000);
-	}
-	__asm__ volatile("cpsie i");
-	/* still alive: running from USB. It powers off when USB is unplugged. */
+	udelay_approx(1000000); /* for the rails to collapse */
 }
 
 /* ---- emergency escape ----

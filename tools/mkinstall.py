@@ -9,7 +9,8 @@ import screen as s
 
 BG, DIM, TEXT, ACCENT, SLOT = (6, 2, 14), (178, 150, 214), (240, 232, 255), (168, 92, 236), (44, 24, 72)
 WORDS = {"read": ("Checking", "Keep it plugged in"), "write": ("Installing", "Do not unplug"), "check": ("Checking again", "Do not unplug"),
-         "last": ("Last check", "Restarts by itself"), "done": ("Finished", "Restarting"), "stopped": ("Stopped", "See the computer")}
+         "last": ("Last check", "Do not unplug"), "logo": ("Startup picture", "Do not unplug"),
+         "done": ("Finished", "Restarting"), "stopped": ("Stopped", "See the computer")}
 
 
 def font(kind, size):

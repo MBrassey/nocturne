@@ -32,6 +32,7 @@ t() { # name, steps
 		bad=1
 	fi
 }
+s() { if grep -q "$3" <<<"$2"; then echo "ok    $1"; else printf 'FAIL  %s\n%s\n' "$1" "$(tail -3 <<<"$2")"; bad=1; fi; }
 W=wait:1300
 down() { for ((i = 0; i < $1; i++)); do printf 'down,wait:120,'; done; }
 SONG="play,wait:300,play,wait:300,play,wait:400,expect:screen=100"
@@ -77,6 +78,28 @@ t "paused stays paused" "$SONG,play,$W,power,$W,down,play,$W,expect:quiet"
 t "sleep timer ends in the recorder" "$S,$(down 2)play,$W,back,wait:300,back,wait:200,back,wait:200,back,wait:300,expect:screen=0,$(down 2)play,$W,expect:screen=4,wait:1000000,expect:screen=4,back,wait:3000,expect:screen=0"
 t "Play button" "playflag:1,wait:300,expect:screen=0,playflag:200,wait:600,expect:screen=1,playflag:2500,wait:3000,expect:screen=1,playflag:1,wait:300,expect:screen=1"
 t "card pulled out while playing" "$SONG,cardout,wait:4000,expect:text=Card removed,expect:notext=Can't play file,shot:$P/cardout.ppm"
+# the built-in storage is there as well: whichever can be used is used, without being asked
+export BUILTIN="$D/own.img" MTOOLS_SKIP_CHECK=1 # formatted as the maker does it
+truncate -s 200M "$BUILTIN" && mkfs.fat -S 1024 -F 32 "$BUILTIN" >/dev/null && mmd -i "$BUILTIN" ::Music || exit 1
+for i in 1 2 3 4 5 6 7 8 9; do mmd -i "$BUILTIN" "::Music/Folder $i" && mcopy -i "$BUILTIN" "$D/s.wav" "::Music/Folder $i/one.wav" && mcopy -i "$BUILTIN" "$D/s.wav" "::Music/Folder $i/two.wav" || exit 1; done
+t "card pulled out: built-in" "expect:text=SD card,cardout,wait:2500,expect:text=Built-in\$,play,$W,expect:screen=1,expect:nent=9,wait:2500,expect:nent=9"
+t "card pulled out in Music" "play,$W,expect:nent=1,cardout,wait:2500,expect:screen=1,expect:nent=9"
+t "card pulled out while paused" "$SONG,play,$W,cardout,wait:2500,back,$W,back,$W,back,$W,expect:screen=0,play,$W,expect:nent=9"
+t "card pulled out: song goes on" "$SONG,cardout,wait:9000,back,$W,back,$W,expect:screen=0,play,$W,expect:nent=9,play,$W,play,wait:1000,expect:screen=100"
+t "card put in" "cardout,wait:2500,expect:text=Built-in\$,cardin,wait:2500,expect:text=SD card,play,$W,expect:nent=1"
+t "card put in while playing" "cardout,wait:2500,play,$W,play,$W,play,$W,expect:screen=100,cardin,wait:4000,expect:screen=100"
+t "recorder needs a card" "cardout,wait:2500,$(down 2)play,$W,expect:screen=0,expect:text=Insert a card"
+cp "$D/card.img" "$D/run.img"
+s "USB recovery with a song loaded" "$(timeout 100 ./sim "$D/run.img" "wait:3500,$SONG,play,$W,back,$W,back,$W,back,$W,expect:screen=0,$(tile 5)play,$W,expect:screen=6,$(down 11)expect:text=USB recovery,play,$W,expect:screen=9,down,$W,play,wait:3000" 2>&1)" "REBOOT ADFU"
+# the first start after an installation restarts once, and only once
+cp "$D/card.img" "$D/run.img"
+s "first start: once more" "$(CHANGED=1 timeout 60 ./sim "$D/run.img" wait:3000 2>&1)" RESTART
+s "and then it goes on" "$(CHANGED=1 UPDATED=1 timeout 60 ./sim "$D/run.img" wait:3500,expect:screen=0 2>&1)" done:
+C=empty
+t "a card without songs stays" "wait:4000,expect:text=SD card"
+printf '%200s' x > "$D/junk.img"; truncate -s 40M "$D/junk.img"; C=junk
+t "unreadable card: built-in" "expect:text=Built-in\$,play,$W,expect:nent=9,down,$W,wait:5000,expect:sel=2"
+unset BUILTIN
 C=many
 F7="play,wait:300,$(down 3)play,$W,play,wait:400,expect:screen=100"
 t "Music opens where the song is" "$F7,back,$W,back,$W,back,$W,expect:screen=0,play,$W,expect:screen=1,expect:sel=6,expect:text=Folder 7,shot:$P/many.ppm,gaps:0"

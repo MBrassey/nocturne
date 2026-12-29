@@ -8,8 +8,9 @@ A fast, good-looking replacement system for the **AGPTEK A02** family of small M
 Nocturne is installed for good and starts by itself; the original system stays on the player next to it. It is made for
 the A02 with Bluetooth and its firmware of July 2025. Any other player is recognised and left alone.
 
-> **Status:** version 0.4.4 is installed on a real player and in its last tests. The newest *release* is still 0.3.0,
-> which only runs from memory until the player is switched off: the steps below apply from the next release on.
+> **Before you install:** this page describes the coming release. The newest published one, 0.3.0, is much older: it only
+> runs until the player is switched off. Wait for the next one on the
+> [releases page](https://github.com/MBrassey/nocturne/releases).
 
 ## Get it
 
@@ -62,8 +63,8 @@ computer. For that it needs a C compiler and a program that opens `.rar` files (
 newer, curl and libusb are always needed; most Linux desktops have them. macOS has not been tried, and probably does not
 let go of the player's drive. Windows is not supported.
 
-**microSD card:** FAT32 or exFAT, any size. Put songs in a folder called `Music`. To copy songs, use the
-original system (hold M while switching on): the player then shows up on the computer as a drive.
+**Songs** go in a folder called `Music`, on a microSD card or on the player's built-in storage. To copy them, use the
+original system (hold **M** while switching on): both then show up on the computer as drives.
 
 ## What it looks like
 
@@ -114,17 +115,55 @@ Put your own pictures and colors on the card, in a folder called `Style`:
 python3 ~/.local/share/nocturne/current/tools/mkstyle.py /path/to/card --boot photo.jpg --wallpaper sky.png --title "Kitchen Pod" --color accent=#ff8800
 ```
 
-## Works / does not work yet
+## Specifications
+
+**Music**
 
 | | |
 |---|---|
-| Used on a real player | permanent installation, browsing a 512 GB exFAT card, music over Bluetooth, visualizer, settings, restart after a freeze |
-| Not tested thoroughly on a real player | built-in speaker, wired headphones, recorder |
-| Checked in the simulator only | cards from 1 GB to 1.5 TB in FAT16, FAT32 and exFAT; interrupted installation |
-| Missing | FLAC / AAC / OGG / Opus / WMA, the player's internal storage, FM radio, album art, video, photos, e-books, browsing by artist, copying files over USB |
+| Formats | MP3 at any constant or variable bitrate; WAV, 16-bit, mono or stereo, the usual sample rates from 8 to 96 kHz |
+| Titles | song and artist from ID3 tags, otherwise the file name; accented letters are shown |
+| Order | in order or shuffled, each with repeat off, all or one |
+| Playback | winding in steps of 5 seconds, sleep timer of 15, 30 or 60 minutes, goes on where it stopped after switching off |
+| Library | folders in folders, thousands of songs in one folder, a picture for each folder (`cover.bmp`, 96×96, 24-bit) |
+| Listening | Bluetooth, wired headphones, built-in speaker; pauses when headphones are unplugged or lost |
 
-Only players with the ATJ2157 chip can run it; `nocturne` checks this first and stops otherwise.
-Developed on an A02 with Bluetooth (drive name `AGP-A02T`).
+**Bluetooth**
+
+| | |
+|---|---|
+| Devices | headphones and speakers; shows up to 10, remembers paired ones and connects to the last one by itself |
+| Control | play, pause, next, previous and volume from the headphones |
+| Lost connection | the music pauses, never jumps to the speaker, and the player tries 4 times to get the headphones back |
+
+**Storage**
+
+| | |
+|---|---|
+| microSD | FAT16, FAT32 and exFAT; used on a real player with 512 GB, simulated from 1 GB to 1.5 TB |
+| Built-in storage | played from when no card is in; reading only, so settings, the place in a song and recordings need a card |
+| Copying songs | through the original system (hold **M** while switching on), which shows both as drives |
+
+**Everything else**
+
+| | |
+|---|---|
+| Recorder | WAV, 16-bit mono, 24 kHz, with pause and marks |
+| Screen | 128×160, seven themes plus your own, visualizer driven by the sound, adjustable brightness, switches off by itself |
+| Safety | restarts by itself after a freeze and keeps a record of it; settings survive a power loss while saving |
+| Size | under 100 KB, without Linux or any other system underneath |
+| Player | AGPTEK A02 with Bluetooth, Actions ATJ2157 (ARM Cortex-M4), drive name `AGP-A02T`; `nocturne` checks this first and stops otherwise |
+
+**Not supported:** FLAC, AAC, OGG, Opus and WMA, playlist files, browsing by artist, album art inside songs, FM radio,
+video, photos, e-books, copying files over USB while Nocturne runs.
+
+**How far it is tested**
+
+| | |
+|---|---|
+| On a real player | installing, startup logo, a 512 GB exFAT card, music over Bluetooth, visualizer, menus and settings |
+| Not thoroughly on a real player | wired headphones, recorder |
+| In the simulator only | other card sizes, installation interrupted at every step |
 
 ## Building
 

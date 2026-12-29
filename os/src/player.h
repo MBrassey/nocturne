@@ -35,6 +35,7 @@ extern uint32_t player_secs, player_total_secs;
  * knows only one piece ahead, 24 ms at 48 kHz, and repeats it otherwise): player_pump() (audio.h)
  * decodes what is in memory. Card work calls player_fill() too, between file operations. */
 void player_fill(void);
+void player_end(void);
 int player_supported(const char *name);
 void player_seek(int secs); /* forward or back from here; from any player callback */
 int player_play(const char *path, struct player_ui *ui); /* returns PLAYER_* */

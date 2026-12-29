@@ -2,6 +2,7 @@
  * caller, which redraws its own screen. Every confirmed action first finalizes an active
  * recording and silences audio, so no WAV is left without a valid header. */
 #include "powermenu.h"
+#include "player.h"
 #include "power.h"
 #include "ui.h"
 #include "keys.h"
@@ -9,6 +10,7 @@
 #include "guard.h"
 #include "recorder.h"
 #include "crash.h"
+#include "bt.h"
 
 #define IDLE_MS 30000 /* opened by accident, in a pocket: goes away by itself */
 
@@ -50,6 +52,7 @@ static void safe_stop(void)
 {
 	if (rec_active())
 		rec_stop();
+	player_end();
 	audio_halt();
 	guard_off();
 }
@@ -74,15 +77,10 @@ void power_sleep(void)
 	safe_stop();
 	last_save(OFF);
 	goodbye();
+	bt_power(0); /* left on, the module feeds the switched-off player through its data pins */
+	backlight_on(0);
 	power_off();
-	/* still running: the board is powered over USB and turns off when it is unplugged */
-	backlight_on(3);
-	message("On USB power", "Unplug the cable", "to finish", "Play: USB recovery");
-	for (;;) {
-		if (keys_poll() == KEY_PLAY)
-			power_leave(1);
-		delay(5);
-	}
+	power_restart(); /* it did not work: better on than neither */
 }
 
 void power_leave(int usb)
@@ -90,9 +88,14 @@ void power_leave(int usb)
 	safe_stop();
 	last_save(usb ? RECOVERY : ORIGINAL);
 	message(usb ? "USB recovery" : "Restarting", usb ? "" : "Original system", "", "");
-	delay(400);
-	if (usb)
+	bt_power(0); /* the sound is for the player's own speaker */
+	if (usb) {
+		chime_start(SND_RECOVERY);
+		while (chime())
+			;
 		power_reboot_adfu();
+	}
+	delay(400);
 	power_reboot_stock();
 }
 

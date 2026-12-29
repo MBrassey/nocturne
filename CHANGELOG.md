@@ -1,5 +1,49 @@
 # Changelog
 
+## 0.5.4
+
+- The built-in storage is there on the first start after an installation too: the player finishes the installation, then restarts once by itself
+- Two more sounds of its own: a short one on the way to USB recovery, and another when an installation is complete. Settings > Sounds switches them all off
+- Faster timekeeping, and some room in the memory
+
+## 0.5.3
+
+- Notices by itself when a memory card goes in or out, and uses the built-in storage without one, also while a song is paused
+- A card that cannot be read no longer hides the built-in storage
+
+## 0.5.2
+
+- Switching off works with the cable in: the player stays dark and charges, Play starts it, and pulling the cable out switches it off completely
+
+## 0.5.1
+
+- Switching off no longer asks to unplug a cable that is not there: the pin that tells was never switched on
+- The startup sound is louder and higher, so that the small speaker can play it, and also comes with an own startup picture
+
+## 0.5.0
+
+- A startup sound, made by the player itself; Settings > Startup sound switches it off, and it is silent at volume 0
+
+## 0.4.9
+
+- Switching off: the Bluetooth module goes off first, and with the cable in it waits until it is pulled out
+
+## 0.4.8
+
+- Reads the built-in storage as the maker formats it, in blocks of 1024 bytes
+
+## 0.4.7
+
+- The built-in storage was refused on real players: its driver changes a few bytes of itself when a page needs a second try
+
+## 0.4.6
+
+- Plays from the player's built-in storage when there is no memory card (reading only, being tested)
+
+## 0.4.5
+
+- Installing also replaces the maker's startup logo with Nocturne's; `nocturne restore` brings it back
+
 ## 0.4.4
 
 - Installing shows its progress on the player's own screen, and in steps on the computer; the player restarts by itself at the end

@@ -96,7 +96,8 @@ int battery_level(void)
 	return l;
 }
 
-/* USB/VBUS present: bit16 of 0xc01c0304 (stock power-off and charge code test it) */
+/* USB/VBUS present: bit16 of 0xc01c0304 (stock power-off and charge code test it). Means nothing until
+ * the pin is switched on as an input, bit 7: keys_init() */
 int usb_powered(void)
 {
 	return (REG(0xc01c0304) & 0x10000) != 0;

@@ -11,6 +11,7 @@ import struct
 import time
 from pathlib import Path
 
+import bootlogo
 import image
 import parts
 import screen
@@ -34,6 +35,8 @@ NO_ACCESS = ("This computer does not let you use the player. Run 'nocturne setup
              "then run the same command again.")
 UNCHANGED = """Nothing was written to the player. To try again, run the same command.
 If the player's screen stays dark, hold Play for 30 seconds, then let go: that restarts it."""
+PICTURE = """The new system is complete and the player starts. Only its startup picture is not finished.
+To finish that, connect the player and run the same command again."""
 UNFINISHED = """The player is not finished and cannot start until it is. That can be put right:
 connect it to this computer, leave it connected and run the same command again."""
 
@@ -133,6 +136,7 @@ class Session(Usb):
 
 
 def end_loader(u, stay):
+    u.timeout = 3000
     try:
         u.write(MARK, STAY if stay else bytes(4))
         u.command(b"\xb0" + bytes(15))
@@ -342,7 +346,7 @@ def run(home, restore, version, package=None, loader=None):
     except (Problem, KeyboardInterrupt, OSError) as e:
         if progress.shown and progress.shown[1] < 100:
             print()
-        raise Problem(f"{reason(e)}\n{UNFINISHED if begun else UNCHANGED}")
+        raise Problem(f"{reason(e)}\n{begun[-1] if begun else UNCHANGED}")
 
 
 def transfer(kit, place, new, restore, name, begun):
@@ -370,13 +374,15 @@ def transfer(kit, place, new, restore, name, begun):
         if was == "original" and copy != old:
             raise Problem("The copy of the original system is not exact.")
         backup = place / f"original-{hashlib.sha256(copy).hexdigest()[:12]}.lfi"
-        parts.save(backup, copy)
+        if not backup.exists() or backup.read_bytes() != copy:
+            parts.save(backup, copy)
         checked_backup(backup, orig)
         print(f"A checked copy of the original system is in {backup}")
         if old == target:
             print(f"The player already has {name}.")
-            finished(s, skip)
             forget(place, head)
+            s = startup(kit, place, s, restore, begun)
+            finished(s, skip)
             return
         job = place / f"job-{hashlib.sha256(head).hexdigest()[:12]}.json"
         parts.save(job, json.dumps({"head": head.hex(), "for": name}).encode())
@@ -400,7 +406,7 @@ def transfer(kit, place, new, restore, name, begun):
         print("Do not unplug or switch off the player now, and do not let the computer go to sleep.")
         if not dark:
             light(s, skip)
-        begun.append(True)
+        begun.append(UNFINISHED)
         for i in range(TRIES):
             s.write_all(target, 1)
             if s.read_all(len(target), 2) == target:
@@ -417,9 +423,74 @@ def transfer(kit, place, new, restore, name, begun):
             raise Problem("The last check failed.")
         forget(place, head)
         print(f"{name[0].upper()}{name[1:]} is on the player, and every byte was checked.")
+        s = startup(kit, place, s, restore, begun)
         finished(s, skip)
     finally:
         s.close()
+
+
+def startup(kit, place, s, restore, begun):
+    """The picture that shows first. Returns the session that is open then. The player starts all the same whatever
+    happens here: a copy is only written while the other one has just been read and is right."""
+    begun[:] = [PICTURE]
+    saved = place / "startup-original.pic"
+    try:
+        b = bootlogo.Boot(s)
+        got = [b.read(c) for c in (0, 1)]
+        good = [not bad and bootlogo.known(d) for d, bad in got]
+        if not any(good):
+            raise bootlogo.Different("the program that starts it is a different one")
+        source = got[good.index(True)][0]
+        now = bootlogo.shown(source)
+        if hashlib.sha256(now).hexdigest() == bootlogo.MAKERS and not saved.exists():
+            parts.save(saved, now)
+        if not restore:
+            want = bootlogo.picture()
+        else:
+            want = saved.read_bytes() if saved.exists() else now
+            if hashlib.sha256(want).hexdigest() != bootlogo.MAKERS:
+                print("Its startup picture stays: this computer has no copy of the maker's.")
+                want = now
+        want = bootlogo.goal(source, want)
+        for copy in sorted((1, 0), key=lambda c: good[c]):  # a bad one first, else the second
+            if good[copy] and got[copy][0] == want:
+                continue
+            driver = bootlogo.locked(kit["write.bin"], b.blocks[copy])
+            again(s)
+            s.close()
+            s = begin(dict(kit, **{"one.bin": driver}), "one.bin", 15)
+            b2 = bootlogo.Boot(s)
+            if b2.blocks != b.blocks or b2.order != b.order or b2.read(1 - copy) != got[1 - copy]:
+                raise Problem("This is not the player that was read before. Connect only that one.")
+            light_once(s, place / "no-screen", 0.97 if copy else 0.99)
+            print(f"Startup picture, copy {copy + 1} of 2: do not unplug the player.")
+            for i in range(TRIES):
+                for sec, part in bootlogo.requests(want):
+                    s.ask(0x10, len(part) // SEC, bootlogo.WRITE << 24 | sec, out=part)
+                if b2.read(copy) == (want, []):
+                    break
+            else:
+                raise Problem("The startup picture was not kept correctly.")
+            got[copy], good[copy] = (want, []), True
+        print("Its startup picture is in place." if bootlogo.shown(want) != now else "Its startup picture is right.")
+    except bootlogo.Different as e:
+        print(f"The maker's startup picture stays: {e}.")
+    except BaseException:
+        if s.h:
+            end_loader(s, False)
+        s.close()
+        raise
+    begun.clear()
+    return s
+
+
+def light_once(s, skip, part):
+    """One picture. Nothing is drawn while and after this area is written."""
+    if not skip.exists():
+        light(s, skip)
+        s.screen.show("logo", part)
+        s.screen = None
+        skip.unlink(missing_ok=True)
 
 
 def finished(s, skip):

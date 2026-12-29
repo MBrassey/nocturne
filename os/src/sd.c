@@ -209,7 +209,7 @@ static int transfer(uint32_t lba, uint32_t count, uint32_t buf, int write)
 int sd_read(uint32_t lba, uint32_t count, void *buf) { return transfer(lba, count, (uint32_t)buf, 0); }
 int sd_write(uint32_t lba, uint32_t count, const void *buf) { return transfer(lba, count, (uint32_t)buf, 1); }
 
-int sd_init(uint32_t *dbg)
+int sd_init(void)
 {
 	int err, tries;
 
@@ -223,7 +223,6 @@ int sd_init(uint32_t *dbg)
 	sd_cmd(0, 0, 0);
 	sd_init_clocks();
 	sd_cmd(8, 0x1aa, 1);
-	dbg[1] = SD_RSP0;
 	for (tries = 50; tries; tries--) {
 		if ((err = sd_cmd(55, 0, 1)) != 0)
 			break;
@@ -233,8 +232,6 @@ int sd_init(uint32_t *dbg)
 			break;
 		delay(40);
 	}
-	dbg[2] = SD_RSP1;
-	dbg[3] = (uint32_t)tries | (uint32_t)err << 8;
 	if (!tries)
 		return 6;
 	if (err)
@@ -244,7 +241,6 @@ int sd_init(uint32_t *dbg)
 	if ((err = sd_cmd(3, 0, 1)) != 0)
 		return 30 + err;
 	rca = (uint16_t)((SD_RSP0 >> 24) + (SD_RSP1 << 8));
-	dbg[4] = rca;
 
 	/* FUN_0880070c: CMD9 CSD -> capacity */
 	if ((err = sd_cmd(9, (uint32_t)rca << 16, 2)) != 0)
@@ -256,7 +252,6 @@ int sd_init(uint32_t *dbg)
 		uint32_t mult = (SD_RSP1 >> 15) & 7, bl = (SD_RSP2 >> 16) & 15;
 		sd_sectors = (c_size + 1) << (mult + 2 + bl - 9);
 	}
-	dbg[5] = sd_sectors;
 
 	timing = 0x68;
 	if ((err = sd_cmd(13, (uint32_t)rca << 16, 1)) != 0)

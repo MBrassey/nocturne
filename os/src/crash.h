@@ -5,7 +5,7 @@
 /* Health record, in memory that neither the boot ROM nor the original boot record writes: it survives
  * a restart. At startup the old one moves to LAST. A copy is saved with the settings, for when the power
  * was cut (main.c). tools/player.py report shows both. */
-enum { RAN, OFF, ORIGINAL, RECOVERY, HELD_BACK, FAULT }; /* RAN: the end came without notice */
+enum { RAN, OFF, ORIGINAL, RECOVERY, HELD_BACK, FAULT, UPDATED }; /* RAN: the end came without notice */
 enum { PH_START, PH_UI, PH_READ, PH_DECODE, PH_QUEUE, PH_DRAW, PH_KEYS, PH_CARD };
 struct record {
 	uint32_t magic, how, phase;

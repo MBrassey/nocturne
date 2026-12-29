@@ -20,7 +20,7 @@ MEMORY {
 SECTIONS {
 	.text : {
 		*(.text._start)
-		*(EXCLUDE_FILE(*recapp.o *recorder.o *viz.o *crash.o *power.o *powermenu.o *gfx.o *ui.o *keys.o *guard.o *route.o *sd.o) .text EXCLUDE_FILE(*recapp.o *recorder.o *viz.o *crash.o *power.o *powermenu.o *gfx.o *ui.o *keys.o *guard.o *route.o *sd.o) .text.*)
+		*(EXCLUDE_FILE(*recapp.o *recorder.o *viz.o *crash.o *power.o *powermenu.o *gfx.o *ui.o *keys.o *guard.o *route.o *sd.o *nand.o *clock.o *diskio.o) .text EXCLUDE_FILE(*recapp.o *recorder.o *viz.o *crash.o *power.o *powermenu.o *gfx.o *ui.o *keys.o *guard.o *route.o *sd.o *nand.o *clock.o *diskio.o) .text.*)
 		*(.rodata .rodata.*)
 		. = ALIGN(4);
 		*(.data .data.*)
@@ -28,9 +28,9 @@ SECTIONS {
 	} > CODE
 	/* 0x130000 holds the ADFU-reboot magic (power.c, boot ROM): the image must end below it. */
 	ASSERT(ADDR(.text) + SIZEOF(.text) <= 0x130000, "image overlaps the ADFU magic word at 0x130000")
-	.hitext : { *recapp.o(.text .text.*) *recorder.o(.text .text.*) *viz.o(.text .text.*) *gfx.o(.text .text.*) *ui.o(.text .text.*)
+	.hitext : { *(.hicode*) *recapp.o(.text .text.*) *recorder.o(.text .text.*) *viz.o(.text .text.*) *gfx.o(.text .text.*) *ui.o(.text .text.*)
 		*crash.o(.text .text.*) *power.o(.text .text.*) *powermenu.o(.text .text.*)
-		*keys.o(.text .text.*) *guard.o(.text .text.*) *route.o(.text .text.*) *sd.o(.text .text.*) . = ALIGN(4); } > HI
+		*keys.o(.text .text.*) *guard.o(.text .text.*) *route.o(.text .text.*) *sd.o(.text .text.*) *nand.o(.text .text.*) *clock.o(.text .text.*) *diskio.o(.text .text.*) . = ALIGN(4); } > HI
 	.hirodata : { *(.hirodata*) . = ALIGN(4); } > HI
 	.lowbss (NOLOAD) : { *(.lowbss*) . = ALIGN(4); } > LOW
 	.bss (NOLOAD) : {

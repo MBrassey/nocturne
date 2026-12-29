@@ -84,7 +84,7 @@ def broken_pictures():
 
 def wallpaper_lost():
     """Home: a card pulled while the wallpaper is read leaves no mix behind"""
-    steps = "next,wait:300,cardout,wait:300,down,wait:500,shot:a"
+    steps = "next,wait:300,cardout,wait:300,down,wait:4500,shot:a"  # after the message about the card
     want, _ = run(steps, SONG)
     got, _ = run(steps, {**SONG, "/Style/wallpaper.bmp": bmp(128, 160)}, REDRAW="")
     assert got["a"] == want["a"]

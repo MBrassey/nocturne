@@ -424,6 +424,13 @@ void player_fill(void)
 		fill_in(); /* the player meets a failure again */
 }
 
+/* The song lets go of the sound output, for good: the player is about to go off. */
+void player_end(void)
+{
+	ahead = 0;
+	audio_set_wait_hook(0);
+}
+
 /* Queues the filled buffer, shows it, sees to the keys. */
 static int play_pcm(struct player_ui *ui, uint32_t frames, uint32_t total)
 {

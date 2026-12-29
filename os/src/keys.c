@@ -14,6 +14,7 @@ static uint32_t back_t0, play_t0;
 void keys_init(void)
 {
 	PAD_CFG(17) = 0x303b;
+	REG(0xc01c0304) = 0x80; /* the USB power pin as an input, as the original does */
 	CMU_DEVCLKEN |= 0x8000000;
 	REG(CMU_BASE + 0x7c) = 0;
 	REG(PMU_BASE + 0x38) |= 0x200 | 1;

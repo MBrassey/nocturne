@@ -19,6 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import flash
+import bootlogo
 import image
 import nocturne
 import parts
@@ -26,6 +27,9 @@ import screen
 import usb
 
 ERASED = b"\xff"
+PROGRAM, LOGO = random.Random(7).randbytes(bootlogo.PROGRAM), random.Random(8).randbytes(bootlogo.PICTURE)
+bootlogo.KNOWN, bootlogo.MAKERS = hashlib.sha256(PROGRAM).hexdigest(), hashlib.sha256(LOGO).hexdigest()
+OURS = bootlogo.picture()
 image.sum32 = functools.lru_cache(20000)(image.sum32)  # the same contents are summed over and over
 
 
@@ -46,6 +50,11 @@ class Player:
         self.lost = False  # until it is opened again
         self.hangs, self.guard, self.stuck = [], False, 0  # hangs: at which calls of the maker's programs (1, 2, ...)
         self.starts, self.hang_feeds = 0, False
+        self.order, self.areas = bytes(rng.sample(range(40), 11)), {}
+        for b in sorted(rng.sample(range(1, 30), 2)):
+            d = PROGRAM + LOGO + bootlogo.BEHIND + bytes(1000)
+            self.areas[b] = [d.ljust(11 * 8192, b"\0")[i:i + 8192] for i in range(0, 11 * 8192, 8192)]
+        self.never_starts, self.area_writes, self.logo_fails = False, 0, 0
         self.pictures, self.screen_breaks = 0, 0  # it breaks at that picture
 
     # ---- power
@@ -59,7 +68,9 @@ class Player:
     def start(self, mark=False):
         self.ram, self.driver, self.error, self.back = {}, None, False, self.now + 2
         self.lit, self.hung, self.guard, self.no_drawing = 0, False, False, False
-        if not self.boot_records:
+        if not any(self.starts_from(b) for b in self.areas):
+            self.never_starts = True
+        if not self.boot_records or self.never_starts:
             self.state = "recovery"
             return
         if self.valid(self.main):
@@ -70,6 +81,32 @@ class Player:
             self.state = "recovery"
             return
         self.state = "recovery" if mark else "nocturne" if b"A02OS   BIN" in self.main[0x200:0x2000] else "normal"
+
+    def area(self, b):
+        return b"".join(self.areas[b])[:bootlogo.SECS * 512]
+
+    def starts_from(self, b):
+        return self.areas[b] is not None and bootlogo.known(self.area(b))
+
+    def logos(self):
+        return [bootlogo.shown(self.area(b)) for b in self.areas]
+
+    def store_area(self, block, sec, data, power_lost=False):
+        others = [b for b in self.areas if b != block]
+        assert len(others) == 1 and self.starts_from(others[0]), "the other copy would not start"
+        self.area_writes += 1
+        x = bytearray(data)
+        if not sec:
+            h, k = struct.unpack_from("<HH", x)
+            struct.pack_into("<H", x, 0, (h + 2 * k) & 0xFFFF)
+            self.areas[block] = [ERASED * 8192] * 11
+        if power_lost:
+            x = x[:self.rng.randrange(len(x) + 1)]
+        if self.logo_fails and self.rng.random() < self.logo_fails and x:
+            x[self.rng.randrange(len(x))] ^= 4
+        for i in range(0, len(x), 8192):
+            if sec // 16 + i // 8192 < 11:
+                self.areas[block][sec // 16 + i // 8192] = bytes(x[i:i + 8192]).ljust(8192, ERASED)
 
     # ---- what the computer sees
     def plugged(self):
@@ -98,6 +135,10 @@ class Player:
         except (Cut, usb.Problem) as e:
             interrupted = e
         if interrupted:
+            if cdb[0] == 0xCD and out and isinstance(self.driver, int) and struct.unpack_from("<I", cdb, 1)[0] == 0x10:
+                self.store_area(self.driver, struct.unpack_from("<I", cdb, 9)[0] & 0xFFFFFF, out, power_lost=True)
+                if self.how != "computer":
+                    self.start()
             if cdb[0] == 0xCD and out and self.driver == "write.bin" and struct.unpack_from("<I", cdb, 1)[0] == 0x10:
                 self.store(struct.unpack_from("<I", cdb, 9)[0], out[:self.rng.randrange(len(out) + 1)], power_lost=True)
                 if self.how != "computer":
@@ -141,6 +182,17 @@ class Player:
                 self.guard = self.ram[screen.JOB][0] == 2
                 assert not self.guard or self.ram[flash.MARK] == flash.STAY
                 return b""
+            if addr == bootlogo.CODE:
+                assert self.driver is not None and self.ram[addr] == (screen.ROOT / "os/boot/page.bin").read_bytes()
+                what, block, page, at = struct.unpack("<4H", self.ram[bootlogo.JOB])
+                if what == 0:
+                    self.answer = struct.pack("<3H", 2, 32, 128).ljust(16, b"\0") + struct.pack("<2H", *self.areas).ljust(16, b"\0") + self.order.ljust(16, b"\77")
+                elif what == 1:
+                    self.page = self.areas[block][self.order.index(page)]
+                    self.answer = struct.pack("<II", 1, 16).ljust(48, b"\0")
+                else:
+                    self.answer = self.page[at:at + 2048]
+                return b""
             if addr != screen.CODE:
                 assert self.guard, "nothing gets the player out of a hang"
                 self.starts += 1
@@ -169,7 +221,9 @@ class Player:
                 self.answer = b"HW" + bytes(14) + self.chip_id + struct.pack("<I", flash.CHIP_AT) + bytes(8)
             else:
                 assert self.holds(flash.CHIP_AT, "chip.bin")
-                self.driver = next(d for d in ("read.bin", "write.bin") if self.holds(flash.CODE, d))
+                self.driver = next((d for d in ("read.bin", "write.bin") if self.holds(flash.CODE, d)), None)
+                if self.driver is None:
+                    self.driver = next(b for b in self.areas if self.ram[flash.CODE] == bootlogo.locked(KIT["write.bin"], b))
                 self.answer = bytes(6) + b"NAFWSC\1" + bytes(20)
         elif cmd == 0x22:
             return struct.pack("<I", len(self.answer))
@@ -178,7 +232,12 @@ class Player:
         elif cmd == 0x10:
             what, sec = addr >> 24, addr & 0xFFFFFF
             assert not self.guard, "the watchdog could end this"
-            assert self.state == "loader" and self.driver and n <= 32
+            assert self.state == "loader" and self.driver is not None and n <= 32
+            if isinstance(self.driver, int) and what == bootlogo.WRITE:
+                assert len(out) in (16 * 512, 32 * 512)
+                self.no_drawing = True
+                self.store_area(self.driver, sec, out)
+                return b""
             if what == flash.READ:
                 got = bytearray(self.main[sec * 512:(sec + n) * 512])
                 if self.rng.random() < self.bad_reads:
@@ -250,7 +309,7 @@ def rehearse(player, home, restore=False, person=True, only_try=False):
 
     U = usb.Usb
     U.__init__ = lambda self: setattr(self, "h", None)
-    U.open, U.close = opened, lambda self: None
+    U.open, U.close = opened, lambda self: setattr(self, "h", None)
     U.command = lambda self, cdb, out=None, size=0, status=True: player.command(cdb.ljust(16, b"\0"), out, size)
     flash.plugged, flash.found, flash.eject, flash.time, flash.print = player.plugged, player.found, lambda: None, Clock(player), say
     nocturne.plugged, nocturne.time, nocturne.print, nocturne.allow = player.plugged, Clock(player), say, lambda: None
@@ -333,20 +392,24 @@ def main():
         image.KER_INIT = hashlib.sha256(image.parse(orig)[2][2]).hexdigest()
         KIT = {n: rng.randbytes(700) for n in parts.PARTS}
         KIT["scan.bin"] = KIT["scan.bin"][:0x1E] + bytes.fromhex("1a49c861") + KIT["scan.bin"][0x22:]
+        w = bytearray(rng.randbytes(1500))
+        for at, code in ((0x534, "3af81110"), (0x560, "0078"), (0x5A0, "2de9f74f")):
+            w[at:at + len(code) // 2] = bytes.fromhex(code)
+        KIT["write.bin"] = bytes(w)
         KIT["original.lfi"] = orig
         parts.prepare = lambda *_, **__: dict(KIT)
 
         p, home, own, new = scene(orig)
         r, _ = rehearse(p, home)
         ops = p.ops
-        check("first installation", r is None and p.main == new and p.finished == 1 and p.boot_records, r)
+        check("first installation", r is None and p.main == new and p.finished == 1 and p.boot_records and p.logos() == [OURS] * 2, r)
         p.start()
         check("it starts Nocturne", p.state == "nocturne" and p.second == new)
         done = p.finished
         r, lines = rehearse(p, home)
         check("installing the same version again changes nothing", r is None and p.finished == done and any("already" in x for x in lines), r)
         r, _ = rehearse(p, home, restore=True)
-        check("restore", r is None and p.main == own and p.boot_records, r)
+        check("restore", r is None and p.main == own and p.boot_records and p.logos() == [LOGO] * 2, r)
         files = image.parse(image.make(orig))
         files[-3][2] = rng.randbytes(len(files[-3][2]))
         p, home, own, new = scene(orig, image.build(orig[:512], files))
@@ -389,6 +452,34 @@ def main():
         ruin(p)
         r, _ = rehearse(p, home, restore=True)
         check("restore of a damaged player on another computer", r is None and p.valid(p.main), r)
+
+        # the startup picture
+        p, home, own, new = scene(orig)
+        first = next(iter(p.areas))
+        p.areas = {b: [rng.randbytes(8192)] + d[1:] for b, d in p.areas.items()}
+        p.starts_from = lambda b: True  # another program that works too
+        r, lines = rehearse(p, home)
+        check("another boot program: its picture stays, Nocturne is installed", r is None and p.main == new and not p.area_writes and
+              any("picture stays" in x for x in lines), (r, lines[-3:]))
+        for which in (0, 1):
+            p, home, own, new = scene(orig)
+            b = list(p.areas)[which]
+            p.areas[b] = [ERASED * 8192] * 11
+            r, _ = rehearse(p, home)
+            check(f"copy {which + 1} was bad before", r is None and p.logos() == [OURS] * 2 and not p.never_starts, r)
+        p, home, own, new = scene(orig)
+        r, _ = rehearse(p, home)
+        n = p.area_writes
+        r, lines = rehearse(p, home)
+        check("the picture is there already: nothing is written", r is None and n == p.area_writes == 12, (r, n, p.area_writes))
+        other = Path(tempfile.mkdtemp(dir=tmp))
+        r, lines = rehearse(p, other, restore=True)
+        check("restore on another computer: the picture stays", r is None and p.main == own and p.logos() == [OURS] * 2 and any("no copy" in x for x in lines), r)
+        p, home, own, new = scene(orig)
+        p.logo_fails = 1
+        r, _ = rehearse(p, home)
+        check("it is never kept correctly: the first copy is left alone", str(r).endswith(flash.PICTURE) and p.main == new and
+              sorted(x == LOGO for x in p.logos()) == [False, True] and not p.never_starts, r)
 
         # what the person is told
         p, home, *_ = scene(orig)
@@ -524,7 +615,7 @@ def main():
             r, _ = rehearse(p, home, restore=start == "nocturne")
             if r is not None:
                 r, _ = rehearse(p, home, restore=start == "nocturne")
-            return None if r is None and p.main == (own if start == "nocturne" else new) and p.boot_records else (case, r)
+            return None if r is None and not p.never_starts and p.main == (own if start == "nocturne" else new) and p.boot_records and p.logos() == [LOGO if start == "nocturne" else OURS] * 2 else (case, r)
         cases = [(start, how, k) for start in ("original", "nocturne") for how in ("cable", "computer") for k in range(1, ops + 1)]
         bad, runs = list(filter(None, spread(cases, cut_at))), len(cases)
         check(f"cut at each of {ops} steps, installing and restoring, cable and computer ({runs} runs)", not bad, bad[:5])
@@ -536,11 +627,12 @@ def main():
                 faulty = attempt < 9
                 p.bad_reads = rng.choice((0, .002, .02)) if faulty else 0
                 p.bad_writes = rng.choice((0, .01, .05)) if faulty else 0
+                p.logo_fails = rng.choice((0, .05, .3)) if faulty else 0
                 p.cut, p.how, p.obeys = p.ops + rng.randrange(2 * ops) if faulty and rng.random() < .7 else None, rng.choice(("cable", "computer")), rng.random() < .8
                 r, _ = rehearse(p, home)
-                if not p.boot_records or r is None:
+                if not p.boot_records or p.never_starts or r is None:
                     break
-            return None if r is None and p.main == new and p.boot_records else (i, attempt, r), attempt + 1
+            return None if r is None and p.main == new and p.boot_records and p.logos() == [OURS] * 2 and not p.never_starts else (i, attempt, r), attempt + 1
         got = spread(range(a.rounds), unlucky)
         bad, attempts, twice = [x for x, _ in got if x], sum(n for _, n in got), sum(n > 1 for _, n in got)
         check(f"random interruptions, bad reads and bad writes ({a.rounds} players, {attempts} runs, {twice} needed more than one)", not bad, bad[:5])

@@ -202,7 +202,7 @@ static void find_space(void)
 	if (fs->fs_type != FS_EXFAT && fs->free_clst > fs->n_fatent - 2)
 		return;
 	if (f_getfree("", &n, &fs) == FR_OK)
-		cp(size_str(space, (uint64_t)n * fs->csize * 512u), " free");
+		cp(size_str(space, (uint64_t)n * fs->csize * fs->ssize), " free");
 }
 
 /* ---------- SD full / write error / other engine failures ---------- */

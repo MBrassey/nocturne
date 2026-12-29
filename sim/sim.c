@@ -31,6 +31,17 @@ static uint32_t wait_until;
 struct record sim_record = { .magic = REC_MAGIC }, sim_last;
 static int card_in = 1, read_only, err_every, rand_n;
 uint32_t sd_sectors, sd_retries, sd_errors, audio_underruns, audio_timeouts, audio_idle = 1000000;
+/* BUILTIN=image: the built-in storage; its real driver is covered by tools/test_nand.py */
+uint32_t nand_sectors;
+static FILE *nand_img;
+int nand_init(void)
+{
+	if (!nand_img && getenv("BUILTIN") && (nand_img = fopen(getenv("BUILTIN"), "rb")))
+		fseeko(nand_img, 0, SEEK_END), nand_sectors = (uint32_t)(ftello(nand_img) / 512);
+	if (getenv("UPDATED")) sim_last.how = UPDATED;
+	return getenv("CHANGED") ? 43 : !nand_img;
+}
+int nand_read(uint32_t lba, uint32_t count, void *buf) { fseeko(nand_img, (off_t)lba * 512, SEEK_SET); return fread(buf, 512, count, nand_img) != count; }
 static unsigned long blits, queued;
 static int bl = -1;
 static unsigned gaps;
@@ -111,6 +122,8 @@ static void press(unsigned k)
 }
 static void sounded(void)
 {
+	extern int chime_n, chime_which;
+	if (chime_n >= 0 && (clock_ms() < 4000 || chime_which == 1)) return; /* the startup sound, only then, and the one before USB recovery */
 	heard = clock_ms();
 	if (speaker()) {
 		heard_spk = heard;
@@ -252,9 +265,8 @@ void sim_settled(void (*redraw)(void), int player) /* player: its picture always
 	if (bad) { if (getenv("BAD")) shot(getenv("BAD")); printf("%d pixels from %d,%d on; ", bad, x1, y1); fail("the screen is out of date"); }
 }
 void sim_must(int ok, const char *what) { if (!ok) fail(what); }
-int sd_init(uint32_t *d)
+int sd_init(void)
 {
-	(void)d;
 	spend(60000); /* the driver waits with delay() */
 	if (!img || !card_in) return 6;
 	fseeko(img, 0, SEEK_END);
@@ -319,7 +331,8 @@ void audio_start(uint32_t hz)
 {
 	if (!audio_divider(hz)) abort();
 	rate = hz; audio_drop();
-	if (getenv("SONGS")) printf("song %s\n", player_title);
+	extern int chime_n;
+	if (getenv("SONGS") && chime_n < 0) printf("song %s\n", player_title);
 }
 void audio_resume(uint32_t hz) { (void)hz; if (qn) begin(); }
 void audio_volume(uint32_t v) { (void)v; }
