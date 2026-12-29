@@ -5,14 +5,18 @@ site, unpacked and decoded here, and every result is compared with a known SHA-2
 Decoding uses Rockbox's firmware tool (GPL), which is downloaded as source and compiled here.
 Layout of the firmware database and of the driver settings: A02-OS project (MIT), tools/flash."""
 import hashlib
+import http.client
 import os
 import shutil
 import sqlite3
+import ssl
 import struct
 import subprocess
 import tempfile
 import urllib.request
 from pathlib import Path
+
+from usb import how_to_install
 
 PACKAGE = "https://www.hommiehk.com/mbt-image/Download/AGPTEK_A02XT_A02PLT(20250709).rar"
 SOURCES = (PACKAGE, "https://web.archive.org/web/2025id_/" + PACKAGE)
@@ -90,47 +94,82 @@ def load(folder):
     return got if all(sha(got[n]) == h for n, h in PARTS.items()) else None
 
 
+def download(url, limit):
+    """The contents of `url`; every failure is an OSError."""
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "nocturne-updater"}), timeout=60) as r:
+            data = r.read(limit + 1)
+            if r.length and len(data) <= limit:
+                raise OSError("the download was cut off")
+    except http.client.HTTPException as e:
+        raise OSError("the download was cut off") from e
+    except OSError as e:  # Python on a Mac may come without certificates; curl has its own
+        if not isinstance(getattr(e, "reason", None), ssl.SSLError) or not shutil.which("curl"):
+            raise
+        data = run(["curl", "-fsSL", "--proto", "=https", "--connect-timeout", "60", "--max-filesize", str(limit), url], None)
+        if data is None:
+            raise
+    if len(data) > limit:
+        raise OSError("the download is larger than expected")
+    return data
+
+
 def fetch(urls, want, limit):
     why = ""
     for url in urls:
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "nocturne-updater"}), timeout=60) as r:
-                data = r.read(limit + 1)
+            data = download(url, limit)
         except (OSError, ValueError) as e:
             why = f"{e}"
             continue
         if sha(data) == want:
             return data
         why = "it is not the expected file"
-    raise Missing(f"{urls[0].rsplit('/', 1)[1]} could not be downloaded ({why}).")
+    raise Missing(f"{urls[0].rsplit('/', 1)[1]} could not be downloaded ({why}). Check the internet connection, then run the same command again.")
 
 
 def run(cmd, cwd):
-    r = subprocess.run(cmd, cwd=cwd, stdin=subprocess.DEVNULL, capture_output=True)
+    """What the program printed, or None if it failed."""
+    try:
+        r = subprocess.run(cmd, cwd=cwd, stdin=subprocess.DEVNULL, capture_output=True)
+    except OSError:
+        return None
     return r.stdout if r.returncode == 0 else None
 
 
+def compiler():
+    return next((c for c in ("cc", "gcc", "clang") if shutil.which(c)), None)
+
+
+def openers():
+    """Programs on this computer that may open .rar files."""
+    names = [n for n in ("bsdtar", "unrar", "7z") if shutil.which(n)]
+    return names + ["tar"] * (b"bsdtar" in (run(["tar", "--version"], None) or b""))  # on macOS
+
+
+def needed(folder):
+    """Names for usb.how_to_install() of what is missing to prepare the parts."""
+    if load(folder):
+        return []
+    return ["compiler"] * (not compiler()) + ["rar"] * (not openers())
+
+
 def unpack(archive, tmp):
-    tools = (("bsdtar", ["-xOf", archive, MEMBER]), ("unrar", ["p", "-inul", archive, MEMBER]), ("7z", ["e", "-so", archive, MEMBER]),
-             ("tar", ["-xOf", archive, MEMBER]))
-    for name, args in tools:  # tar is the same program as bsdtar on macOS
-        if shutil.which(name):
-            out = run([name, *map(str, args)], tmp)
-            if out and sha(out) == MEMBER_SHA:
-                return out
-    raise Missing("A program that opens .rar files is needed once: install libarchive-tools (Debian/Ubuntu), bsdtar (Fedora) or unrar.")
+    args = {"unrar": ["p", "-inul"], "7z": ["e", "-so"]}
+    for name in openers():
+        out = run([name, *args.get(name, ["-xOf"]), str(archive), MEMBER], tmp)
+        if out and sha(out) == MEMBER_SHA:
+            return out
+    raise Missing(how_to_install("rar"))
 
 
 def decode(member, tmp):
-    cc = next((c for c in ("cc", "gcc", "clang") if shutil.which(c)), None)
-    if not cc:
-        raise Missing("A C compiler is needed once: install gcc (Linux) or run 'xcode-select --install' (macOS).")
     for name, want in ROCKBOX_SHA.items():
         (tmp / name).write_bytes(fetch([ROCKBOX + name], want, 1_000_000))
     (tmp / "decode.c").write_text(DECODER)
     (tmp / "update.fw").write_bytes(member)
-    if run([cc, "-O2", "-std=gnu99", "-w", "-o", "decode", "decode.c", *(n for n in ROCKBOX_SHA if n.endswith(".c"))], tmp) is None:
-        raise Missing("The decoder could not be compiled.")
+    if run([compiler() or "cc", "-O2", "-std=gnu99", "-w", "-o", "decode", "decode.c", *(n for n in ROCKBOX_SHA if n.endswith(".c"))], tmp) is None:
+        raise Missing("The C compiler does not work. " + how_to_install("compiler"))
     if run([str(tmp / "decode"), "update.fw", "database"], tmp) is None or sha((tmp / "database").read_bytes()) != DATABASE_SHA:
         raise Missing("The official update could not be decoded.")
     return tmp / "database"
@@ -142,7 +181,7 @@ def words(b, kind):
 
 def assemble(path):
     """The parts, from the official firmware database."""
-    con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    con = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
 
     def value(table):
         row = con.execute(f"select * from {table}").fetchone()
@@ -198,21 +237,24 @@ def prepare(folder, say=print, package=None):
     got = load(folder)
     if got:
         return got
-    say("Getting the maker's official update (64 MB, only the first time)...")
+    if needed(folder):
+        raise Missing(how_to_install(*needed(folder)))
+    archive = Path(folder).resolve() / "update.rar"  # kept until the parts are done
     if package:
         data = Path(package).read_bytes()
         if sha(data) != PACKAGE_SHA:
             raise Missing("That is not the official update for this player.")
-    else:
-        data = fetch(SOURCES, PACKAGE_SHA, 100_000_000)
-    with tempfile.TemporaryDirectory() as t:
+        save(archive, data)
+    elif not archive.exists() or sha(archive.read_bytes()) != PACKAGE_SHA:
+        say("Getting the maker's official update (64 MB, only the first time). This can take several minutes...")
+        save(archive, fetch(SOURCES, PACKAGE_SHA, 100_000_000))
+    say("Preparing it...")
+    with tempfile.TemporaryDirectory(dir=archive.parent) as t:  # /tmp may be small, or not allow programs
         tmp = Path(t)
-        archive = tmp / "update.rar"
-        archive.write_bytes(data)
-        say("Preparing it...")
         got = assemble(decode(unpack(archive, tmp), tmp))
     if any(sha(got[n]) != h for n, h in PARTS.items()):
         raise Missing("The parts made from the official update are not as expected.")
     for n, b in got.items():
         save(Path(folder) / n, b)
+    archive.unlink()
     return got

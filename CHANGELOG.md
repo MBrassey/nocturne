@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.4.4
+
+- Installing shows its progress on the player's own screen, and in steps on the computer; the player restarts by itself at the end
+- If installing stops before anything was written, the player goes back to its own system instead of staying dark
+- No white flash between the startup logo and Nocturne
+- If the player freezes while the installer starts, it restarts by itself and the installer tries again
+
+## 0.4.2
+
+Every part was reviewed and tested again.
+
+Playing and card
+- A card failure no longer ends or skips the song: it goes on at the same place, also after the card was pulled out and put back
+- Fixed: on exFAT, a loss of power while saving could hide the files after it in the folder
+- Fixed: length and winding of several songs joined in one MP3 file; times of songs over 100 minutes
+- A sound output that stays stuck restarts the player instead of leaving it frozen
+- Play needs a steady press, so a bouncing button does not start or stop the music
+
+Bluetooth
+- Fixed: the player could take itself for connected and play to nobody; a restarting module could undo Disconnect
+- "Forget device" takes the device off the list; clear words when headphones are off or none are found
+
+Screens
+- Music opens on the folder that is playing, Back on the song that is playing; long folder names scroll to the end
+- Holding Back opens the power menu from a dark screen; "Battery low" lights the screen
+- The sleep timer says when it switches off, and stands still in the recorder
+- Pictures and themes: damaged pictures are left out, `theme.txt` may contain tabs and a byte order mark
+
+Recorder
+- Copes with slower cards; says when the card is full; headset keys pressed there no longer start the music later
+
+Installing
+- Installing says what is missing on the computer before it downloads anything, and names the command that gets it
+- Every message says what to do next; a dark screen, a player that does not answer, and USB recovery are explained
+- Fixed: a player with an unfinished installation can be finished on any computer
+- Fixed: two unfinished players no longer get mixed up; two connected players are refused; no two runs at once
+- Fixed: missing permission or another program using the player was reported as "no player found" after five minutes
+- Fixed: downloads that were cut off, and Python without certificates
+- `install.sh` does nothing if it was cut off itself, and cleans up when stopped
+
 ## 0.4.1
 
 - Clearer icons: notes for Music, a cogwheel for Settings, the usual signs for Bluetooth, play and power
@@ -36,4 +76,4 @@ First public version.
 - A freeze or crash restarts the player by itself
 - `nocturne` command and installer with automatic updates
 
-Known limits: runs from memory only (see the README), plays MP3 and WAV from the microSD card only.
+Known limits: runs from memory only, plays MP3 and WAV from the microSD card only.

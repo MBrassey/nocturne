@@ -1,4 +1,4 @@
-/* Power off / reboot (sequences copied from stock firmware; see docs/HARDWARE.md "Power"). */
+/* Power off / reboot (sequences copied from stock firmware; see docs/DEVELOPING.md "Power"). */
 #ifndef A02_POWER_H
 #define A02_POWER_H
 

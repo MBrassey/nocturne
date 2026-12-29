@@ -19,7 +19,6 @@ extern const struct icon i_mic;
 extern const struct icon i_theme;
 extern const struct icon i_gear;
 extern const struct icon i_power;
-extern const struct icon s_note;
 extern const struct icon s_folder;
 extern const struct icon s_check;
 extern const struct icon s_pause;

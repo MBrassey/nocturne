@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Power lost at any moment: the simulator notes every sector written while settings change and recordings are made;
+then the card is put together as it was after each single one. Everything that was there before must still be
+readable and unchanged, settings that were saved once must stay known, and the next recording must work.
+cut_test.py [exfat | fat32 | fat16]..."""
+import os, re, struct, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+SIM = Path(__file__).resolve().parent / "sim"
+ENV = {**os.environ, "ASAN_OPTIONS": "detect_leaks=0"}
+REC = "wait:3500,down,wait:100,down,wait:100,play,wait:500,"  # Home, the recorder
+STEPS = {
+    "settings": "wait:3500,down,wait:100,down,wait:100,next,wait:100,next,wait:100,play,wait:300,play,wait:100,back,wait:300,play,wait:300,play,wait:100,back,wait:300,play,wait:300,play,wait:100,back,wait:300",
+    "recording": REC + "play,wait:2500,m,wait:500,m,wait:300,play,wait:300,play,wait:46000,back,wait:500",
+    "two recordings": REC + "play,wait:300,back,wait:300,back,wait:300," + "play,wait:500,play,wait:300,back,wait:300",
+}
+
+
+def sh(*a, **k): return subprocess.run([str(x) for x in a], capture_output=True, text=True, env={**ENV, **k})
+
+
+def names(out): return dict(re.findall(r"^(/.*?)(/| \d+ \w+)$", out, re.M))
+
+
+def settings(img):
+    """newest settings in the file: (turn, theme, brightness, ..), None = none"""
+    b = subprocess.run([SIM, img, "get", "/A02OS.CFG"], capture_output=True, env=ENV).stdout
+    got = []
+    for c in (b[:544], b[1024:1568]):
+        h = 2166136261
+        for x in c[:-4]: h = (h ^ x) * 16777619 & 0xffffffff
+        if len(c) == 544 and c[:4] == b"C20A" and h == struct.unpack("<I", c[-4:])[0]: got.append((c[18], *c[5:12]))
+    return max(got, default=None)
+
+
+def case(fs, name, before, late):
+    bad = []
+    with tempfile.TemporaryDirectory() as d:
+        base, img, log = f"{d}/base.img", f"{d}/run.img", f"{d}/log"
+        with open(base, "wb") as f: f.truncate((8 if fs == "exfat" else 20 if fs == "fat16" else 36) << 20)
+        r = sh(*(["mkfs.exfat", "-c", "4K"] if fs == "exfat" else ["mkfs.fat", "-F", fs[3:], "-s", "1"]), base)
+        assert not r.returncode, r.stderr
+        Path(f"{d}/x").write_bytes(os.urandom(3000))
+        puts = []
+        for i in range(before): puts += [f"{d}/x", f"/REC/MEMO{i + 1:04}.WAV"]
+        for i in range(before): puts += [f"{d}/x", f"/pad{i}.txt"]  # moves the entries of A02OS.CFG and REC in the root
+        Path(f"{d}/z").write_bytes(bytes(1600))
+        if late: puts += [f"{d}/z", "/A02OS.CFG"]
+        for i in range(3): puts += [f"{d}/x", f"/Music/Album/{i} A longer name for a song.mp3"]
+        assert not sh(SIM, base, "put", *puts).returncode
+        if late:  # the settings were saved before
+            assert "done" in sh(SIM, base, STEPS["settings"]).stdout and settings(base)
+        kept = {settings(base)}
+        subprocess.run(["cp", base, img])
+        r = sh(SIM, img, STEPS[name], WLOG=log)
+        assert not r.returncode, r.stdout + r.stderr
+        old = names(sh(SIM, base, "ls").stdout)
+        done = names(sh(SIM, img, "ls").stdout)
+        assert done != old, done
+        end = settings(img)
+        w = Path(log).read_bytes()
+        n = len(w) // 516
+        step = max(1, n // 400)  # a long recording: the middle is all alike
+        with open(base, "r+b") as f:
+            for i in range(n):
+                f.seek(struct.unpack_from("<I", w, i * 516)[0] * 512); f.write(w[i * 516 + 4:i * 516 + 516]); f.flush()
+                if n > 1500 and 700 < i < n - 700 and i % 37: continue
+                r = sh(SIM, base, "ls")
+                now = names(r.stdout)
+                if name == "settings":
+                    c = settings(base)
+                    if late and (not c or c[0] not in range(min(kept)[0], end[0] + 1)): bad.append(f"after write {i + 1} of {n}: settings lost: {c}")
+                gone = [k for k in old if now.get(k) != old[k] and k != "/A02OS.CFG"]
+                if r.returncode or gone:
+                    bad.append(f"after write {i + 1} of {n}: {gone[:3]} {[l for l in r.stdout.splitlines() if 'error' in l][:3]}")
+    return bad, n
+
+
+# late: the music comes after the settings file in the card's list of files
+jobs = [(fs, name, b, late) for fs in (sys.argv[1:] or ["exfat", "fat32", "fat16"]) for name in STEPS
+        for b in {"settings": (2, 4, 7), "recording": (4, 5), "two recordings": (3, 4, 5, 6)}[name] for late in (0, 1)[:1 + (name == "settings")]]
+fail = 0
+with ThreadPoolExecutor(4) as ex:
+    for j, (bad, n) in zip(jobs, ex.map(lambda j: case(*j), jobs)):
+        print("FAIL " if bad else "ok   ", *j, f"({n} writes)", *(f"\n      {b}" for b in bad[:4]), f"\n      {len(bad)} in all" if bad else "")
+        fail |= bool(bad)
+sys.exit(fail)

@@ -2361,7 +2361,9 @@ static FRESULT dir_read (
 					if (res == FR_OK) {
 						dp->obj.attr = fs->dirbuf[XDIR_Attr] & AM_MASK;	/* Get attribute */
 					}
-					break;
+					if (res != FR_INT_ERR) break;
+					res = dir_sdi(dp, dp->blk_ofs);	/* Nocturne: a block left half written by a power loss is passed over */
+					if (res != FR_OK) break;
 				}
 			}
 		} else

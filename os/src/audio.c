@@ -252,8 +252,10 @@ const void *audio_playing(uint32_t *bytes)
 /* Waits until at most `left` pieces are queued, polling ~1 ms apart (the spin also sets the
  * jack-guard sample spacing). -1: the hook halted the output. -2: the channel is stuck, a piece
  * lasts 144 ms at most. */
+#define STUCK 10
 static int wait_for(int left)
 {
+	static int stuck; /* times in a row */
 	uint32_t t0 = cycles(), t = t0;
 	int was = qn;
 	for (;;) {
@@ -267,8 +269,12 @@ static int wait_for(int left)
 		if (qn != was) {
 			was = qn;
 			t = cycles();
+			stuck = 0;
 		} else if (cycles() - t > 500 * CYCLES_PER_MS) {
 			REC->stalls = ++audio_timeouts;
+			if (++stuck > STUCK) /* setting it up again does not help: let the watchdog restart the player */
+				for (;;)
+					;
 			audio_halt();
 			return -2;
 		}

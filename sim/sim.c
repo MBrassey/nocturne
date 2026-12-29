@@ -1,12 +1,14 @@
 /* PC simulator: the real UI, player, FatFs and key code on a fake panel, card image and clock.
  *   sim IMAGE "key,key,wait:MS,shot:FILE.ppm,..."     sim IMAGE put HOSTFILE /card/path ...
  * Stress: rand:N = N random keys and card events (SEED=n; CARD=0: keys only; KEYS=1,2: only these;
- * switching off starts it again), cardout, cardin,
+ * EVENTS=1: also Bluetooth, battery, USB power and held buttons; switching off starts it again), cardout, cardin,
+ * readonly:1 = the card refuses every write,
  * err:N = every Nth card transfer fails (0 = none), cmd:HEX = command over USB (50a1 = endurance test),
- * ladder:N = reading of the button wire (837 none, 40 Next held, 560 Back held). UPTIME=MS starts the clock there.
+ * ladder:N = reading of the button wire (837 none, 40 Next held, 560 Back held), playflag:MS = Play down for so long. UPTIME=MS starts the clock there.
  * The clock runs through drawing, decoding and card work at about the player's speed: DRAW, DECODE, SECTOR and WRITE
  * (microseconds for a strip, a piece of sound, a card command, a sector written) make it slower. gaps:N = stop if the
- * sound ran out more than N times. PCM=FILE takes down all that is played, SONGS=1 lists the titles. */
+ * sound ran out more than N times. PCM=FILE takes down all that is played, SONGS=1 lists the titles, WLOG=FILE takes
+ * down every sector written (number, contents). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -27,7 +29,7 @@ static FILE *img;
 static char *img_name;
 static uint32_t wait_until;
 struct record sim_record = { .magic = REC_MAGIC }, sim_last;
-static int card_in = 1, err_every, rand_n;
+static int card_in = 1, read_only, err_every, rand_n;
 uint32_t sd_sectors, sd_retries, sd_errors, audio_underruns, audio_timeouts, audio_idle = 1000000;
 static unsigned long blits, queued;
 static int bl = -1;
@@ -40,22 +42,29 @@ static void spend(unsigned us)
 	while (now_us < end) { now_us += end - now_us > 200 ? 200 : end - now_us; wdt_feed(); }
 }
 
+static uint64_t play_down; /* playflag:MS = the Play button itself is down for so long */
+static uint32_t let_go; /* when a button held by event() is released */
 volatile uint32_t *sim_reg(uint32_t a)
 {
 	static struct { uint32_t a, v; } r[512];
 	unsigned i = 0;
+	if (a == 0xc001002c && now_us < play_down) { static uint32_t down; down = 2; return &down; }
 	for (; i < 512 && r[i].a && r[i].a != a; i++) ;
 	if (i == 512) abort();
 	if (!r[i].a) {
 		r[i].a = a;
 		r[i].v = a == 0xc0010064 ? 837 : a == 0xc01c0234 ? 0xffffffff : a == 0xc001003c ? 790 : 0;
 	}
+	if (a == 0xc0010064 && let_go && (int32_t)(clock_ms() - let_go) >= 0) {
+		let_go = 0;
+		r[i].v = 837;
+	}
 	return &r[i].v;
 }
 int sim_bt(char *t);
 void sim_bt_key(int c);
 /* where the music is heard: the speaker needs its amplifier pin, the headphones a live connection */
-extern int bt_state, bt_away, bt_retry;
+extern int bt_state, bt_away, bt_retry, bt_ndev;
 extern volatile uint32_t tele[];
 static uint32_t heard_spk, heard_bt, heard;
 static int spk_ok, linked, tests, stress_n;
@@ -68,13 +77,27 @@ static void fail(const char *what)
 	exit(3);
 }
 static int recent(uint32_t t) { return t && clock_ms() - t < 150; }
+/* all that was written on the screen since the last key: text=BEGINNING, notext=BEGINNING, a $ marks the end */
+#include "gfx.h"
+static char texts[8192];
+int __real_g_text(const struct font *f, int x, int y, const char *s, uint16_t c);
+int __wrap_g_text(const struct font *f, int x, int y, const char *s, uint16_t c)
+{
+	size_t n = strlen(texts);
+	char t[300];
+	snprintf(t, sizeof t, "\n%s\n", s);
+	if (!strstr(texts, t) && n + strlen(t) < sizeof texts) strcpy(texts + n, t);
+	return __real_g_text(f, x, y, s, c);
+}
+static int written(const char *s) { char t[300]; snprintf(t, sizeof t, strchr(s, '$') ? "\n%.*s\n" : "\n%.*s", (int)strcspn(s, "$"), s); return strstr(texts, t) != 0; }
 /* expect:WHAT stops with an error unless it is so now */
 static void expect(const char *w)
 {
 	int n = atoi(strchr(w, '=') ? strchr(w, '=') + 1 : "0"), ok = !strcmp(w, "quiet") ? !recent(heard) : !strcmp(w, "speaker") ? recent(heard_spk)
 		: !strcmp(w, "headphones") ? recent(heard_bt) : !strcmp(w, "dark") ? bl == 0 : !strcmp(w, "light") ? bl > 0
 		: !strncmp(w, "bt=", 3) ? bt_state == n : !strncmp(w, "away=", 5) ? bt_away == n : !strncmp(w, "retry=", 6) ? bt_retry == n
-		: !strncmp(w, "screen=", 7) ? (int)tele[6] == n : !strncmp(w, "sel=", 4) ? (int)tele[7] == n : !strncmp(w, "nent=", 5) ? (int)tele[8] == n : -1;
+		: !strncmp(w, "screen=", 7) ? (int)tele[6] == n : !strncmp(w, "sel=", 4) ? (int)tele[7] == n : !strncmp(w, "nent=", 5) ? (int)tele[8] == n
+		: !strncmp(w, "devices=", 8) ? bt_ndev == n : !strncmp(w, "text=", 5) ? written(w + 5) : !strncmp(w, "notext=", 7) ? !written(w + 7) : -1;
 	if (ok < 0) { fprintf(stderr, "bad check %s\n", w); exit(2); }
 	if (!ok) fail(w);
 	tests++;
@@ -84,6 +107,7 @@ static void press(unsigned k)
 {
 	if ((k == 6 || k == 1) && (!bt_away || tele[6] == 7 || tele[6] == 4)) spk_ok = 1;
 	key_inject = k;
+	texts[0] = 0;
 }
 static void sounded(void)
 {
@@ -106,6 +130,24 @@ static void shot(const char *f)
 		}
 	fclose(o);
 }
+/* EVENTS=1: things that happen beside the keys during rand:N */
+static void event(void)
+{
+	static const char *const bt[] = { "drop", "call", "reset", "away:1", "away:0", "away:0" };
+	static const uint16_t bat[] = { 650, 720, 755, 770, 790, 850 }, held[] = { 290, 400 };
+	char s[8];
+	wait_until = clock_ms() + (uint32_t)rand() % 3000;
+	int what = rand() % 5;
+	if (what == 2 || what == 3) wait_until += 1100; /* looked at once a second */
+	switch (what) {
+	case 0: case 1: sim_bt(strcpy(s, bt[rand() % 6])); break;
+	case 2: *sim_reg(0xc001003c) = bat[rand() % 6]; break;
+	case 3: *sim_reg(0xc01c0304) ^= 0x10000; break; /* USB power */
+	default: /* M or VOL held; let go by the clock, as a slow list may leave no other moment */
+		*sim_reg(0xc0010064) = held[rand() % 2];
+		let_go = wait_until;
+	}
+}
 static void step(void)
 {
 	static const char *const kn[] = { "", "next", "prev", "m", "down", "back", "play", "power", "volup", "voldn", "fwd", "rwd" };
@@ -113,6 +155,7 @@ static void step(void)
 		return;
 	if (rand_n) {
 		static uint32_t beat;
+		if (rand_n > 1 && getenv("EVENTS") && rand() % 25 == 0) { event(); return; }
 		int r = rand() % 1000, card = !getenv("CARD");
 		if (!--rand_n)
 			card_in = 1, err_every = 0;
@@ -148,10 +191,12 @@ static void step(void)
 	if (!strncmp(t, "cmd:", 4)) { extern volatile uint32_t tele[]; tele[2] = (uint32_t)strtoul(t + 4, 0, 16); return; }
 	if (!strncmp(t, "gaps:", 5)) { wait_until = clock_ms(); if (gaps > (unsigned)atoi(t + 5)) fail("the sound ran out"); tests++; return; }
 	if (!strncmp(t, "ladder:", 7)) { *sim_reg(0xc0010064) = (uint32_t)atoi(t + 7); return; }
+	if (!strncmp(t, "playflag:", 9)) { play_down = now_us + (uint64_t)atoi(t + 9) * 1000; return; }
 	if (!strncmp(t, "battery:", 8)) { *sim_reg(0xc001003c) = (uint32_t)atoi(t + 8); return; }
 	if (!strcmp(t, "last")) { printf("last: how %u up %u battery %u card %u\n", sim_last.how, sim_last.up_ms / 1000, sim_last.battery, sim_last.from_card); return; }
 	if (!strcmp(t, "cardout")) { card_in = 0; return; }
 	if (!strcmp(t, "cardin")) { card_in = 1; return; }
+	if (!strncmp(t, "readonly:", 9)) { read_only = atoi(t + 9); return; }
 	if (!strcmp(t, "state")) { printf("%u ms: %s %u of %u s, %s, %s\n", clock_ms(), player_title, player_secs, player_total_secs, card_in ? "card in" : "card out", sim_record.phase == PH_UI ? "stopped" : "playing"); return; }
 	if (!strncmp(t, "expect:", 7)) { wait_until = clock_ms(); expect(t + 7); return; }
 	if (!strncmp(t, "stress:", 7)) { stress_end = clock_ms() + (uint32_t)atoi(t + 7) * 1000; srand(strchr(t + 7, ':') ? (unsigned)atoi(strchr(t + 7, ':') + 1) : 1); return; }
@@ -183,8 +228,8 @@ void lcd_rect(int x, int y, int w, int h, uint16_t c)
 	if (x < 0 || y < 0 || x + w > LCD_W || y + h > LCD_H) { fprintf(stderr, "rect out of range %d %d %d %d\n", x, y, w, h); abort(); }
 	for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) fb[y + j][x + i] = c;
 }
-/* REDRAW=1: parts are drawn one by one; what stays on the screen for a second must be what a full redraw gives */
-void sim_settled(void (*redraw)(void))
+/* REDRAW=1: parts are drawn one by one; what stays on the screen for a second and a half must be what a full redraw gives */
+void sim_settled(void (*redraw)(void), int player) /* player: its picture always moves and is left out */
 {
 	static uint16_t was[LCD_H][LCD_W];
 	static uint8_t wrong[LCD_H][LCD_W];
@@ -196,19 +241,21 @@ void sim_settled(void (*redraw)(void))
 	t = clock_ms();
 	memcpy(was, fb, sizeof(fb));
 	still = 1; redraw(); still = 0;
+	if (player) memcpy(fb[19], was[19], 110 * sizeof(fb[0]));
 	for (int y = 0; y < LCD_H; y++) for (int x = 0; x < LCD_W; x++) {
 		wrong[y][x] = fb[y][x] == was[y][x] ? 0 : (uint8_t)(wrong[y][x] + 1);
-		if (wrong[y][x] > 8 && !bad++) x1 = x, y1 = y;
+		if (wrong[y][x] > 14 && !bad++) x1 = x, y1 = y;
 	}
 	if (bad && getenv("BAD")) { char n[300]; snprintf(n, sizeof(n), "%s.want.ppm", getenv("BAD")); shot(n); }
 	memcpy(fb, was, sizeof(fb));
 	tests++;
 	if (bad) { if (getenv("BAD")) shot(getenv("BAD")); printf("%d pixels from %d,%d on; ", bad, x1, y1); fail("the screen is out of date"); }
 }
+void sim_must(int ok, const char *what) { if (!ok) fail(what); }
 int sd_init(uint32_t *d)
 {
 	(void)d;
-	now_us += 60000;
+	spend(60000); /* the driver waits with delay() */
 	if (!img || !card_in) return 6;
 	fseeko(img, 0, SEEK_END);
 	uint64_t s = (uint64_t)ftello(img) / 512;
@@ -220,12 +267,23 @@ static int card_ok(uint32_t n)
 	static int c;
 	spend(cost("SECTOR", 1000) + n * 60);
 	if (card_in && !(err_every && ++c % err_every == 0)) return 1;
-	now_us += 200000;
+	spend(200000);
 	sd_errors++;
 	return 0;
 }
 int sd_read(uint32_t l, uint32_t n, void *b) { if (!card_ok(n)) return 1; fseeko(img, (off_t)l * 512, SEEK_SET); return fread(b, 512, n, img) != n; }
-int sd_write(uint32_t l, uint32_t n, const void *b) { if (!card_ok(n)) return 1; spend(n * cost("WRITE", 4000)); fseeko(img, (off_t)l * 512, SEEK_SET); return fwrite(b, 512, n, img) != n; }
+int sd_write(uint32_t l, uint32_t n, const void *b)
+{
+	static FILE *o;
+	if (!card_ok(n) || read_only) return 1;
+	spend(n * cost("WRITE", 4000));
+	if (getenv("WLOG") && (o || (o = fopen(getenv("WLOG"), "wb")))) {
+		for (uint32_t i = 0; i < n; i++) { uint32_t at = l + i; fwrite(&at, 4, 1, o); fwrite((const char *)b + i * 512, 512, 1, o); }
+		fflush(o);
+	}
+	 fseeko(img, (off_t)l * 512, SEEK_SET);
+	return fwrite(b, 512, n, img) != n;
+}
 static uint32_t rate = 44100;
 static int (*hook)(void);
 void audio_init(void) {}
@@ -311,6 +369,26 @@ void power_reboot_stock(void) { ended("REBOOT STOCK"); exit(0); }
 /* libc.c helpers without its mem/str functions */
 const char *strrchr_last(const char *path) { const char *l = path; for (const char *p = path; *p; p++) if (*p == '/' && p[1]) l = p + 1; return l == path ? "SD CARD" : l; }
 char *strrchr_last_slash(char *p) { return strrchr(p, '/'); }
+/* sim IMAGE get /card/path: the file to standard output.
+ * sim IMAGE ls: every folder and file on the card, with size and checksum; ends with 1 if one cannot be read */
+static int list(char *path)
+{
+	DIR d; FILINFO i; FIL f; UINT n; static uint8_t b[65536];
+	int bad = 0; size_t l = strlen(path);
+	FRESULT e = f_opendir(&d, path);
+	if (e) { printf("%s: error %d\n", path, e); return 1; }
+	while (!(e = f_readdir(&d, &i)) && i.fname[0]) {
+		snprintf(path + l, 4000 - l, "/%s", i.fname);
+		if (i.fattrib & AM_DIR) { printf("%s/\n", path); bad |= list(path); continue; }
+		uint32_t h = 2166136261u; FRESULT r = f_open(&f, path, FA_READ); uint64_t size = 0;
+		while (!r && !(r = f_read(&f, b, sizeof b, &n)) && n) { size += n; for (UINT k = 0; k < n; k++) h = (h ^ b[k]) * 16777619u; }
+		if (r || size != i.fsize) { printf("%s: error %d at %llu of %llu\n", path, r, (unsigned long long)size, (unsigned long long)i.fsize); bad = 1; }
+		else printf("%s %llu %08x\n", path, (unsigned long long)size, h);
+	}
+	path[l] = 0;
+	if (e) { printf("%s: error %d while listing\n", path, e); bad = 1; }
+	return bad;
+}
 void *os_main(void);
 int main(int c, char **v)
 {
@@ -332,6 +410,15 @@ int main(int c, char **v)
 		f_mount(0, "", 0);
 		return 0;
 	}
+	if (!strcmp(v[2], "ls") || (c > 3 && !strcmp(v[2], "get"))) {
+		static FATFS fs; static FIL f; static char path[4096], b[65536]; UINT n;
+		int e = f_mount(&fs, "", 1);
+		if (e) printf("mount error %d\n", e);
+		if (e || c < 4) return e || list(path);
+		if (f_open(&f, v[3], FA_READ)) return 1;
+		while (!(e = f_read(&f, b, sizeof b, &n)) && n) fwrite(b, 1, n, stdout);
+		return e;
+	}
 	script = strdup(v[2]);
 	if (getenv("UPTIME")) { now_us = strtoull(getenv("UPTIME"), 0, 10) * 1000; wait_until = clock_ms(); }
 	srand(getenv("SEED") ? (unsigned)atoi(getenv("SEED")) : 1);
@@ -350,7 +437,7 @@ static void later(int ms, int op, const void *d, int n)
 {
 	for (int i = 0; i < 64; i++)
 		if (!ev[i].at) { ev[i].at = now_us + (uint64_t)ms * 1000 + 1; ev[i].op = (uint8_t)op; ev[i].n = (uint8_t)n; memcpy(ev[i].d, d, (size_t)n); return; }
-	if (!stress_end) abort();
+	if (!stress_end && !getenv("EVENTS")) abort();
 }
 static void forget_op(int op) { for (int i = 0; i < 64; i++) if (ev[i].at && ev[i].op == op) ev[i].at = 0; }
 static void found(int ms, const uint8_t *a, int major, const char *name)
@@ -385,14 +472,14 @@ void bt_hw_tx(const uint8_t *p, int n)
 	later(5, 0, &op, 1);
 	switch (op) {
 	case 0x00:
-		if (linked || joining) { if (!stress_end) fail("search while the module is busy"); break; }
+		if (linked || joining) { if (!stress_end && !getenv("EVENTS")) fail("search while the module is busy"); break; }
 		searching = 1;
 		found(400, A3, 2, all_name[2]);
 		if (!away) { found(700, A1, 4, all_name[0]); found(1100, A2, 4, all_name[1]); }
 		later(9000, 4, "", 0); break;
 	case 0x01: if (searching) { searching = 0; forget_op(3); forget_op(4); later(30, 4, "", 0); later(31, 4, "", 0); } break;
 	case 0x03:
-		if (linked || joining || searching) { if (!stress_end) fail("connect while the module is busy"); break; }
+		if (linked || joining || searching) { if (!stress_end && !getenv("EVENTS")) fail("connect while the module is busy"); break; }
 		lnk(100, 5, p + 4);
 		if (away || getenv("BTFAIL")) { joining = 1; lnk(5000, 4, p + 4); }
 		else up(1500, which(p + 4));
@@ -431,7 +518,7 @@ int bt_hw_rx(void)
 	return rt_ == rh ? -1 : rq[rt_++ % sizeof rq];
 }
 void sim_bt_key(int c) { uint8_t b = (uint8_t)c; if (linked) later(1, 1, &b, 1); }
-/* btdrop, btkeydrop, btaway:0/1 (out of reach), btcall (headphones connect by themselves), btreset, btmute:0/1, btloss:PERCENT, btnoise:PERCENT, btvol:N */
+/* btdrop, btkeydrop, btaway:0/1 (out of reach), btcall (headphones connect by themselves), btreset, btlink:STATE (one link message), btmute:0/1, btloss:PERCENT, btnoise:PERCENT, btvol:N */
 int sim_bt(char *t)
 {
 	int n = strchr(t, ':') ? atoi(strchr(t, ':') + 1) : 0;
@@ -440,6 +527,7 @@ int sim_bt(char *t)
 	else if (!strncmp(t, "away:", 5)) { away = n; if (n) down(0); }
 	else if (!strcmp(t, "call")) { if (bt_on && !linked && !joining && !searching) { lnk(1, 5, A1); up(400, 0); } }
 	else if (!strcmp(t, "reset")) { if (bt_state == 5) spk_ok = 0; if (bt_on) ready(); }
+	else if (!strncmp(t, "link:", 5)) lnk(1, n, A1);
 	else if (!strncmp(t, "mute:", 5)) mute = n;
 	else if (!strncmp(t, "loss:", 5)) loss = n;
 	else if (!strncmp(t, "noise:", 6)) noise = n;

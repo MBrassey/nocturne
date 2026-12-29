@@ -1,6 +1,6 @@
 /* A02-OS boot stub. Replaces KER_INIT.BIN in the firmware image (LFI).
  *
- * Boot chain (docs/FLASH-INSTALL.md): boot ROM -> MBREC (0x101000) -> BREC
+ * Boot chain (docs/DEVELOPING.md): boot ROM -> MBREC (0x101000) -> BREC
  * (0x10E900..0x119E08) loads KER_TEXT/KER_DATA/KER_INIT and calls KER_INIT at 0x108001 with
  * r0 = *(u32 *)0. We are that KER_INIT. The original KER_INIT rides along at 0x108800
  * (stub.ld, filled in by tools/image.py) and is put back in place by the trampoline for the stock path.

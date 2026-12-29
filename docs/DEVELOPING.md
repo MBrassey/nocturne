@@ -2,7 +2,8 @@
 
 ## Build
 
-You need `arm-none-eabi-gcc`, `make`, and Python 3 with Pillow and the Noto Sans fonts for the artwork.
+You need `arm-none-eabi-gcc`, `make`, a C compiler for the PC with its sanitizers, and Python 3 with Pillow and the
+Noto Sans fonts for the artwork.
 
 ```sh
 python3 tools/mkart.py && python3 tools/mkassets.py   # only after changing pictures, icons or fonts
@@ -33,7 +34,22 @@ Music from the speaker that nobody asked for always stops the run with an error.
 Use `none` instead of an image for "no card". `BTPAIRED=1`, `BTFAIL=1`, `BTDEAD=1` and `BTNOABS=1` change how the
 pretend Bluetooth module behaves. Drawing, decoding and card work take
 about as long as on the player; `sim/gap_test.sh` checks that the sound never runs out meanwhile.
-`sim/order_test.py` checks which song follows which with every setting of shuffle and repeat.
+`sim/order_test.py` checks which song follows which with every setting of shuffle and repeat. `sim/menu_test.sh` opens
+every screen and chooses every entry, `sim/redraw_test.sh` compares every partial redraw with a full one, and
+`sim/record_test.py` checks what survives a power cut. `sim/fuzz_test.py` plays thousands of damaged and unusual files through the player.
+`sim/cut_test.py` takes the power away after every single sector written while saving and recording.
+`sim/card_test.py` tries cards that refuse writing, are full, or hold odd names.
+`sim/monkey_test.sh` presses random keys on cards of every kind while other things happen, and checks that the picture
+on the screen is complete and the highlight in its list. `sim/screen_test.py` checks what is shown in rare moments.
+The tests need `ffmpeg`, `mkfs.fat` and `mkfs.exfat`.
+
+## Installing
+
+`tools/flash.py` writes the player's storage with the maker's own USB loader and driver (`tools/parts.py` prepares them).
+`os/boot/panel.c` draws the progress on the player in between; `tools/screen.py` sends it the pictures, which
+`tools/mkinstall.py` makes. The screen shares its data wires with the storage chip, so the program hands them back as they
+were. `tools/test_flash.py` interrupts an installation at every single step, `tools/test_panel.py` runs the drawing in an
+emulator (needs `unicorn`), and `tools/test_install.py` plays through what a new computer does.
 
 ## Bluetooth module
 
@@ -63,11 +79,16 @@ own firmware; the size never changes. `tools/parts.py` prepares the maker's file
 - The finishing command makes the maker's driver check the firmware, and erase the boot records if it is bad. It
   may only be sent after everything was read back identical.
 
-`tools/test_flash.py` rehearses installing with interruptions at every step. `tools/test_boot.py ORIGINAL BOOTRECORD`
+- The computer sees nothing of a player that runs Nocturne from its storage: installing starts from USB recovery.
+- An unfinished player is recognised by its first sector, which is written first. Only if that is unreadable are the notes
+  in `~/.local/share/nocturne/player/job-*.json` used.
+
+`tools/test_flash.py` rehearses installing with interruptions at every step. `tools/test_install.py dist` runs `install.sh`
+and the `nocturne` command with every shell it finds, without internet or player. `tools/test_boot.py ORIGINAL BOOTRECORD`
 runs the loader in an emulator (needs `unicorn`).
 
 ## Releasing
 
-Set the version in `VERSION`, add a section to `CHANGELOG.md`, commit, then run `tools/release.sh`. It builds, tests,
+Set the version in `VERSION`, name the top section of `CHANGELOG.md` after it (`## X.Y.Z`), commit, then run `tools/release.sh`. It builds, tests,
 tags `vX.Y.Z` and publishes the package that `nocturne` downloads. `--dry-run` stops before publishing.
-Try the build on a real player first: everybody's player gets it at the next start.
+Try the build on a real player first: everybody gets it with the next `nocturne install` or `nocturne start`.

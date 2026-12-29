@@ -11,7 +11,6 @@
 static float len[NBANDS], peak[NBANDS], pulse, prog, shock, bass_avg;
 static uint8_t wave[LCD_W / 2], live[LCD_W / 2];
 static uint32_t ramp[33]; /* light from none to white, channels spread out for adding */
-static uint16_t ramp_for;
 static int paper; /* dark on light: colours the page, as light would not show */
 
 static uint32_t spread(uint16_t c) { return (c | (uint32_t)c << 16) & 0x07e0f81f; }
@@ -36,11 +35,8 @@ void viz_wave(const int16_t *s, int frames)
 void viz_frame(const int *bar, int progress, int calm)
 {
 	paper = (T->bg >> 5 & 63) > (T->text >> 5 & 63);
-	if (!ramp[32] || ramp_for != T->accent) {
-		ramp_for = T->accent;
-		for (int i = 0; i <= 32; i++)
-			ramp[i] = spread(i <= 16 ? g_mix(0, T->accent, i) : i <= 24 ? g_mix(T->accent, T->glow, (i - 16) * 2) : g_mix(T->glow, T->text, (i - 24) * 2));
-	}
+	for (int i = 0; i <= 32; i++)
+		ramp[i] = spread(i <= 16 ? g_mix(0, T->accent, i) : i <= 24 ? g_mix(T->accent, T->glow, (i - 16) * 2) : g_mix(T->glow, T->text, (i - 24) * 2));
 	for (int i = 0; i < NBANDS; i++) {
 		len[i] = (float)bar[i] * (24.0f / 255);
 		peak[i] = len[i] > peak[i] ? len[i] : peak[i] - .35f;

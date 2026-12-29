@@ -22,7 +22,7 @@
 
 #define NBUF  3
 #define SYNC_BYTES 0x200000u /* f_sync() this often: a power loss costs the last 44 s, not all */
-#define BUFSZ 4096 /* raw bytes; yields BUFSZ/2 PCM bytes = 32 ms at 32 kHz */
+#define BUFSZ 6144 /* raw bytes, half as many of PCM: 64 ms at 24 kHz. The card may take twice as long for a write */
 
 _Static_assert(NBUF * BUFSZ <= SHARED_BUF, "SHARED_BUF");
 static uint8_t (*const buf)[BUFSZ] = (void *)shared_buf;
@@ -122,6 +122,7 @@ int rec_start(const char *path, uint32_t hz)
 {
 	uint8_t h[44];
 	UINT bw;
+	FRESULT fr;
 
 	active = 0;
 	err = 0;
@@ -138,18 +139,16 @@ int rec_start(const char *path, uint32_t hz)
 		return err = -4;
 	/* Exclusive create: a lecture file is never overwritten, not even if next_num()
 	 * raced or the caller passed a stale path. */
-	{
-		FRESULT fr = f_open(&fil, path, FA_CREATE_NEW | FA_WRITE);
-		if (fr != FR_OK) {
-			adc_close();
-			return err = (fr == FR_EXIST ? -10 : -2);
-		}
+	fr = f_open(&fil, path, FA_CREATE_NEW | FA_WRITE);
+	if (fr != FR_OK) {
+		adc_close();
+		return err = (fr == FR_EXIST ? -10 : fr == FR_DENIED ? -6 /* no room for its entry */ : -2);
 	}
 	wav_header(h); /* placeholder: sizes are rewritten by finalize() */
-	if (f_write(&fil, h, 44, &bw) != FR_OK || bw != 44) {
+	if ((fr = f_write(&fil, h, 44, &bw)) != FR_OK || bw != 44) {
 		f_close(&fil);
 		adc_close();
-		return err = -3;
+		return err = fr ? -3 : -6;
 	}
 	if (adc_queue(buf[0], BUFSZ) || adc_queue(buf[1], BUFSZ)) {
 		f_close(&fil);
@@ -188,7 +187,7 @@ int rec_pump(void)
 	idx = (idx + 1) % NBUF;
 	convert(b, BUFSZ);
 	fr = f_write(&fil, b, BUFSZ / 2, &bw);
-	if (fr == FR_OK && !(pcm_bytes & (SYNC_BYTES - 1)))
+	if (fr == FR_OK && pcm_bytes % SYNC_BYTES < BUFSZ / 2)
 		fr = f_sync(&fil);
 	if (fr != FR_OK || bw != BUFSZ / 2) {
 		if (fr == FR_OK)

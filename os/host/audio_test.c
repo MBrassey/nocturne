@@ -4,6 +4,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <signal.h>
+#include <unistd.h>
+#include <sys/wait.h>
 #include "audio.h"
 #include "crash.h"
 
@@ -129,6 +132,27 @@ static void run(int pieces, uint32_t decode_max, int late_every, int halts, uint
 		CHECK(audio_underruns == u0 && late_silence - s0 <= 2, "gap although the decoder kept up");
 }
 
+static void given_up(int s) { (void)s; _exit(audio_timeouts == 10 ? 42 : 1); }
+
+/* A channel that stays dead (once already, in main) although it is set up again must end in a loop that feeds no watchdog. */
+static int dead_for_good(void)
+{
+	int st = 0;
+	pid_t p = fork();
+	if (!p) {
+		audio_timeouts = 0;
+		signal(SIGALRM, given_up);
+		alarm(3);
+		audio_start(44100);
+		for (int i = 0; i < 1000; i++)
+			if (audio_queue(buf[i % AUDIO_BUFS], AUDIO_BYTES))
+				audio_resume(44100);
+		_exit(2);
+	}
+	waitpid(p, &st, 0);
+	return WIFEXITED(st) && WEXITSTATUS(st) == 42;
+}
+
 int main(void)
 {
 	for (int seed = 0; seed < 4; seed++) {
@@ -147,6 +171,7 @@ int main(void)
 	for (int i = 0; i < 9 && !e; i++)
 		e = audio_queue(buf[i % AUDIO_BUFS], AUDIO_BYTES);
 	CHECK(e == -2, "dead channel not noticed");
+	CHECK(dead_for_good(), "no restart with a dead channel");
 	for (uint32_t hz = 0; hz < 400000; hz++) {
 		uint32_t d = audio_divider(hz);
 		CHECK(!d || d * hz == 192000 || d * hz == 176400, "wrong divider");

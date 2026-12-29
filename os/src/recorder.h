@@ -7,11 +7,11 @@
  * the truth instead of guessing:
  *
  *    -1  invalid state (not active, already paused, invalid rate)
- *    -2  cannot create the .WAV (card missing, bad folder, no space for a file entry)
+ *    -2  cannot create the .WAV (card missing, bad folder)
  *    -3  could not write the placeholder header
  *    -4  ADC would not start at the requested rate
  *    -5  ADC DMA timeout during capture (mic/clock lost)
- *    -6  card full or write error while streaming PCM
+ *    -6  card full, at the start or while streaming PCM, or write error
  *    -7  finalize failed: header rewrite, sync or close did not complete
  *    -8  WAV size cap reached (data chunk would overflow the 32-bit RIFF field)
  *    -9  ADC would not reopen on resume (transient; does not poison the session)

@@ -13,39 +13,74 @@ from pathlib import Path
 
 import image
 import parts
-from usb import NORMAL, RECOVERY, Problem, Usb, eject, plugged, wait_for
+import screen
+from usb import NORMAL, RECOVERY, NoReply, Problem, Usb, eject, found, plugged, reason, wait_for
 
 SEC, STEP = 512, 32
 LOADER, CODE, CHIP_AT = 0x118000, 0x11E000, 0x125400
 MARK, STAY = 0x130000, struct.pack("<I", 0xADF0ADF0)  # after a restart: back to recovery mode
 OWN = ((0x28, 0x38), (0x4F, 0x80))  # header fields that belong to the single player
 READ, WRITE, FINISH = 0x80, 0xC0, 0xFF
-TRIES = 3
+TRIES, START_TRIES = 3, 5
+STEPS = (("reading the player", "read"), ("writing", "write"), ("checking", "check"), ("checking once more", "last"))
+
+HOLD = "Hold Play for 30 seconds, then let go. If nothing happens, pull the cable out, do it once more and plug it in again."
+WAITING = """Waiting for the player: connect the cable and switch it on.
+If Nocturne is already on the player, the computer cannot see it yet. On the player choose Settings, then USB recovery
+(near the end of the list), then "Yes, go there". In older versions: hold Back for 2 seconds, then USB recovery.
+Or switch the player off, then on again, and keep Play pressed for 10 seconds while it starts.
+The screen stays dark in USB recovery. That is right."""
+NO_ACCESS = ("This computer does not let you use the player. Run 'nocturne setup', pull the cable out and plug it in again, "
+             "then run the same command again.")
+UNCHANGED = """Nothing was written to the player. To try again, run the same command.
+If the player's screen stays dark, hold Play for 30 seconds, then let go: that restarts it."""
+UNFINISHED = """The player is not finished and cannot start until it is. That can be put right:
+connect it to this computer, leave it connected and run the same command again."""
 
 
 class Session(Usb):
     """The player in recovery mode with the maker's storage driver running."""
-    timeout = 60000
+    timeout = 8000  # longer than the watchdog's
 
     def __init__(self, kit, driver):
+        """Without a driver it only restarts the player, into recovery mode again."""
         super().__init__()
+        stage = "connecting"
         if not self.open(RECOVERY):
-            raise Problem("The player could not be opened. Run 'nocturne setup' once, then plug it in again.")
+            raise Problem("The player is not connected any more." if not plugged() else NO_ACCESS)
         try:
             if self.chip() != 0x3051:
-                raise Problem("This player has a different chip. Nothing was changed.")
+                raise Problem("This player has a different chip, so Nocturne will not run on it.")
+            stage = "starting the loader"
             self.write(LOADER, kit["loader.bin"])
             self.jump(LOADER)
             time.sleep(0.1)
-            self.write(CODE, kit["scan.bin"])
+            # The maker's next two programs wait for the storage chip without a limit, and sometimes that never ends. The
+            # watchdog then restarts the player into recovery mode, and begin() tries again. It is off before anything is
+            # read or written. The chip check would switch it off at once: that instruction is left out.
+            self.write(MARK, STAY)
+            screen.guard(self, True)
+            if not driver:
+                if not self.restart(stay=True):
+                    raise NoReply("The player did not restart.")
+                return
+            stage = "looking at the storage chip"
+            self.write(CODE, guarded(kit["scan.bin"]))
             r = self.call(CODE)
             if len(r) < 0x1C or r[:2] != b"HW" or r[16:24] != parts.CHIP or struct.unpack_from("<I", r, 0x18)[0] != CHIP_AT:
-                raise Problem("This player has different storage inside, so it cannot be installed there. Nothing was changed.")
+                raise Problem("This player has different storage inside, so Nocturne cannot be installed on it.")
+            stage = "starting the storage driver"
             self.write(CODE, kit[driver])
             self.write(CHIP_AT, kit["chip.bin"])
             r = self.call(CODE + 0x200)
             if len(r) < 26 or r[6:12] != b"NAFWSC" or r[24:26] != bytes(2):
-                raise Problem("The player's storage did not start. Switch the player off and on, then try again.")
+                raise Problem("The player's storage did not start. " + HOLD)
+            screen.guard(self, False)
+            self.write(MARK, bytes(4))
+            self.timeout = 60000
+        except NoReply as e:
+            self.close()
+            raise NoReply(f"{e} It happened while {stage}.") from e
         except BaseException:
             self.close()
             raise
@@ -63,21 +98,29 @@ class Session(Usb):
             raise Problem("The player's answer makes no sense.")
         return self.ask(0x23, n, 0, size=n)
 
-    def read_all(self, size, what):
+    screen = None  # the player's own, once it works
+
+    def show(self, step, f):
+        """step: one of STEPS"""
+        progress(f"Step {step + 1} of {len(STEPS)}: {STEPS[step][0]}", f)
+        if self.screen:
+            self.screen.show(STEPS[step][1], (step + f) / 3 * 0.95)  # the fourth is short, and not shown
+
+    def read_all(self, size, step):
         out = bytearray()
         for i in range(0, size // SEC, STEP):
             n = min(STEP, size // SEC - i)
             out += self.ask(0x10, n, READ << 24 | i, size=n * SEC)
-            progress(what, i * SEC / size)
-        progress(what, 1)
+            self.show(step, i * SEC / size)
+        self.show(step, 1)
         return bytes(out)
 
-    def write_all(self, data, what):
+    def write_all(self, data, step):
         for i in range(0, len(data) // SEC, STEP):
             part = data[i * SEC:(i + STEP) * SEC]
             self.ask(0x10, len(part) // SEC, WRITE << 24 | i, out=part)
-            progress(what, i * SEC / len(data))
-        progress(what, 1)
+            self.show(step, i * SEC / len(data))
+        self.show(step, 1)
 
     def finish(self):
         self.ask(0x10, 1, FINISH << 24, out=bytes(510) + b"\xaa\xbb")
@@ -91,8 +134,7 @@ class Session(Usb):
 
 def end_loader(u, stay):
     try:
-        if stay:
-            u.write(MARK, STAY)
+        u.write(MARK, STAY if stay else bytes(4))
         u.command(b"\xb0" + bytes(15))
     except Problem:
         pass
@@ -116,49 +158,70 @@ def gone(secs):
     return False
 
 
+def opened(product, mode):
+    """The player, or None if it has gone."""
+    for _ in range(4):  # the permission may arrive a little later than the player
+        u = Usb()
+        if u.open(product):
+            return u
+        time.sleep(1)
+        if plugged() != mode:
+            return None
+    raise Problem(NO_ACCESS)
+
+
 def connect(hint=0):
     """Returns with the player waiting in its recovery mode."""
-    begin = time.time()
-    while time.time() < begin + 300:
+    hint, end, switched, told = time.time() + hint, time.time() + 300, 0, False
+    while time.time() < end:
+        if len(found()) > 1:
+            time.sleep(1)
+            if len(found()) > 1:
+                raise Problem("Two players are connected. Unplug one of them.")
         mode = plugged()
-        if not mode and hint is not None and time.time() >= begin + hint:
-            print("Waiting for the player: connect the cable and switch it on.\n"
-                  "If Nocturne is already installed: Power menu, USB recovery (or hold Play 6 seconds while switching on).")
+        if not mode and hint is not None and time.time() >= hint:
+            print(WAITING)
             hint = None
         if mode == "normal":
+            if switched == 3:
+                raise Problem("The player does not change to USB recovery. Unplug it, switch it off and on, and plug it in again.")
             time.sleep(3)
             eject()
-            u = Usb()
-            if u.open(NORMAL):
+            u = opened(NORMAL, mode)
+            if u:
                 try:
                     u.enter_recovery()
                 finally:
                     u.close()
+                switched += 1
                 wait_for("recovery", 20)
         elif mode == "recovery":
             time.sleep(0.7)
-            u, chip = Usb(), 0
-            try:
-                chip = u.open(RECOVERY) and u.chip()
-            except Problem:  # a loader from an interrupted run does not answer this
-                if u.h:
+            u, chip = opened(RECOVERY, mode), 0
+            if u:
+                try:
+                    chip = u.chip()
+                except Problem:  # a loader from an interrupted run does not answer this
                     end_loader(u, True)
-            finally:
-                u.close()
+                finally:
+                    u.close()
             if chip:
                 return
             if not gone(8):
-                print("Switch the player off, then on again (cable connected).")
-                gone(120)
+                if not told:
+                    print("The player does not answer. " + HOLD)
+                told = not gone(120)
+            hint, end = time.time() + 15, time.time() + 300  # it may start its own system now
         time.sleep(0.3)
-    raise Problem("No player found. Use a USB data cable, connect the player directly and switch it on.")
+    raise Problem("No player found. Use a cable that also carries data (not one only for charging), plug it straight into the computer, "
+                  "and switch the player on. If Nocturne is on it, choose Settings, USB recovery on the player.")
 
 
 def again(session):
     if not session.restart(stay=True):
-        print("Switch the player off, then on again (cable connected).")
+        print("The player has to be restarted now. " + HOLD)
         if not gone(300):
-            raise Problem("The player was not restarted. Run the same command again.")
+            raise Problem("The player was not restarted.")
     connect(15)
 
 
@@ -178,6 +241,63 @@ def personal(lfi, head):
     struct.pack_into("<H", b, 0x1FE, image.sum16(bytes(b[:0x1FE])))
     image.parse(bytes(b))
     return bytes(b)
+
+
+def guarded(scan):
+    """The maker's chip check without its "str r0, [r1, #28]", which switches the watchdog off."""
+    if scan[0x1E:0x22] != bytes.fromhex("1a49c861"):
+        raise Problem("The installer's files are damaged.")
+    return scan[:0x20] + b"\x00\xbf" + scan[0x22:]
+
+
+def light(session, skip):
+    """Progress on the player's screen. If a run breaks off with it, the next one does without: `skip` stays behind."""
+    parts.save(skip, b"")
+    session.screen = screen.Screen(session)
+
+
+def begin(kit, driver, hint=0):
+    """A session, however often the player has to be restarted for it."""
+    for i in range(START_TRIES):
+        connect(hint)
+        try:
+            if not i and not hint:  # Straight from another system the storage driver often hangs, after this it did not.
+                Session(kit, None)
+                connect(15)
+            return Session(kit, driver)
+        except NoReply as e:
+            if i + 1 == START_TRIES:
+                raise
+            print(e)
+            if gone(12):
+                print("The player restarts by itself. Trying again.")
+            else:
+                print("Nothing is being written now, so the cable may be pulled out. " + HOLD)
+                if not gone(300):
+                    raise
+            hint = 15
+
+
+def own_head(old, orig):
+    """The first sector, if it is intact: even an unfinished installation has this player's own fields there."""
+    b = bytearray(old[:SEC])
+    for a, e in OWN + ((0x10, 0x14), (0x1FE, 0x200)):
+        b[a:e] = orig[a:e]
+    if b == orig[:SEC] and image.sum16(old[:0x1FE]) == struct.unpack_from("<H", old, 0x1FE)[0]:
+        return old[:SEC]
+    return None
+
+
+def noted_head(jobs):
+    """The first sector of the player that this computer left unfinished most recently."""
+    for f in sorted(jobs, key=lambda f: f.stat().st_mtime, reverse=True):
+        try:
+            head = bytes.fromhex(json.loads(f.read_text())["head"])
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        if len(head) == SEC:
+            return head
+    return None
 
 
 def kind(lfi, orig):
@@ -200,7 +320,7 @@ def checked_backup(path, orig):
     except OSError:
         good = False
     if not good:
-        raise Problem("The saved copy of the original system could not be checked, so nothing was written.")
+        raise Problem("The saved copy of the original system could not be checked.")
 
 
 def run(home, restore, version, package=None, loader=None):
@@ -215,67 +335,120 @@ def run(home, restore, version, package=None, loader=None):
         new = orig if restore else image.make(orig)
     except (image.Bad, KeyError) as e:
         raise Problem(f"The new system could not be put together: {e}")
-    place = home / "player"
-    job, name = place / "job.json", "the original system" if restore else f"Nocturne {version}"
-
-    connect()
-    s = Session(kit, "read.bin")
+    name = "the original system" if restore else f"Nocturne {version}"
+    begun = []  # filled when the first write is sent
     try:
-        old = s.read_all(len(orig), "Reading the player")
+        transfer(kit, home / "player", new, restore, name, begun)
+    except (Problem, KeyboardInterrupt, OSError) as e:
+        if progress.shown and progress.shown[1] < 100:
+            print()
+        raise Problem(f"{reason(e)}\n{UNFINISHED if begun else UNCHANGED}")
+
+
+def transfer(kit, place, new, restore, name, begun):
+    orig = kit["original.lfi"]
+    skip = place / "no-screen"
+    dark = skip.exists()
+    s = begin(kit, "read.bin")
+    try:
+        if not dark:
+            light(s, skip)
+        old = s.read_all(len(orig), 0)
         was = kind(old, orig)
         if was == "damaged":  # a bad read, or an interrupted installation
-            old = s.read_all(len(orig), "Reading it again")
+            old = s.read_all(len(orig), 0)
             was = kind(old, orig)
         if was == "unknown":
-            raise Problem("This player has a different original system. Nothing was changed.")
-        if was != "damaged":
-            head = old[:SEC]
-        else:
-            try:
-                head = bytes.fromhex(json.loads(job.read_text())["head"])
-                if len(head) != SEC:
-                    raise ValueError
-            except (OSError, ValueError, KeyError):
-                if not restore:
-                    raise Problem("The system on this player is damaged. Run it on the computer that was used before, or run 'nocturne restore'.")
-                head = orig[:SEC]
+            raise Problem("This player has a different original system, so Nocturne cannot be installed on it.")
+        head = old[:SEC] if was != "damaged" else own_head(old, orig) or noted_head(place.glob("job*.json"))
+        if not head:
+            if not restore:
+                raise Problem("The system on this player is damaged. If it was left unfinished on another computer, go on there.\n"
+                              "Otherwise run 'nocturne restore' here, and after that 'nocturne install'.")
+            head = orig[:SEC]
         target, copy = personal(new, head), personal(orig, head)
         if was == "original" and copy != old:
-            raise Problem("The copy of the original system is not exact. Nothing was changed.")
+            raise Problem("The copy of the original system is not exact.")
         backup = place / f"original-{hashlib.sha256(copy).hexdigest()[:12]}.lfi"
         parts.save(backup, copy)
         checked_backup(backup, orig)
         print(f"A checked copy of the original system is in {backup}")
         if old == target:
-            s.restart()
-            job.unlink(missing_ok=True)
             print(f"The player already has {name}.")
+            finished(s, skip)
+            forget(place, head)
             return
+        job = place / f"job-{hashlib.sha256(head).hexdigest()[:12]}.json"
         parts.save(job, json.dumps({"head": head.hex(), "for": name}).encode())
+        if not dark:
+            skip.unlink(missing_ok=True)
         again(s)
+    except (Problem, KeyboardInterrupt, OSError):
+        if s.h:  # still connected: let its own system start
+            if s.screen:
+                stopped(s, skip)
+            end_loader(s, False)
+        raise
     finally:
         s.close()
 
-    s = Session(kit, "write.bin")
+    s = begin(kit, "write.bin", 15)
     try:
         if s.ask(0x10, 1, READ << 24, size=SEC) != old[:SEC]:
-            raise Problem("This is not the player that was read before. Nothing was changed.")
+            raise Problem("This is not the player that was read before. Connect only that one.")
         checked_backup(backup, orig)
-        print("Do not unplug or switch off the player now.")
+        print("Do not unplug or switch off the player now, and do not let the computer go to sleep.")
+        if not dark:
+            light(s, skip)
+        begun.append(True)
         for i in range(TRIES):
-            s.write_all(target, "Writing")
-            if s.read_all(len(target), "Checking") == target:
+            s.write_all(target, 1)
+            if s.read_all(len(target), 2) == target:
                 break
             print("Not everything arrived correctly.", "Writing it again." if i + 1 < TRIES else "")
         else:
             raise Problem("The storage does not keep what is written.")
+        if s.screen:  # after the finishing command, drawing makes the player hang
+            s.screen.show("last", 0.95)
+            s.screen = None
+            skip.unlink(missing_ok=True)
         s.finish()
-        if s.read_all(len(target), "Checking once more") != target:
+        if s.read_all(len(target), 3) != target:
             raise Problem("The last check failed.")
-    except (Problem, KeyboardInterrupt) as e:
-        raise Problem(f"{e or 'Stopped.'}\nThe player is not finished. Leave it connected and run the same command again.")
+        forget(place, head)
+        print(f"{name[0].upper()}{name[1:]} is on the player, and every byte was checked.")
+        finished(s, skip)
     finally:
         s.close()
-    job.unlink(missing_ok=True)
-    print(f"{name[0].upper()}{name[1:]} is on the player, and every byte was checked.")
-    print("Switch the player off, then on. The first start takes longer.")
+
+
+def finished(s, skip):
+    """Everything is right: whatever goes wrong now is no problem of the installation."""
+    try:
+        if s.screen:
+            s.screen.show("done", 1)
+        skip.unlink(missing_ok=True)
+        gone_by_itself = s.restart()
+    except (Problem, KeyboardInterrupt):
+        gone_by_itself = False
+    if gone_by_itself:
+        print("The player restarts now, and Nocturne or the original system starts. The first start takes longer. You can unplug it.")
+    else:
+        print("The player does not restart by itself. " + HOLD + " Then switch it on.")
+
+
+def stopped(s, skip):
+    """The screen was not at fault if it still works."""
+    try:
+        s.screen.show("stopped", 0)
+        skip.unlink(missing_ok=True)
+    except Problem:
+        pass
+
+
+def forget(place, head):
+    """This player is finished."""
+    for f in place.glob("job*.json"):
+        noted = noted_head([f])  # of another version perhaps, but with the same fields of its own
+        if noted is None or all(noted[a:e] == head[a:e] for a, e in OWN):
+            f.unlink(missing_ok=True)

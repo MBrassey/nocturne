@@ -65,7 +65,12 @@ t "module falls silent"          $P "$BT,btmute:1,btdrop,back,wait:100,back,wait
 t "silent module, by hand again"  $P "$ON,wait:200,expect:sel=0,next,play,wait:300,play,wait:200,play,wait:1000,expect:bt=2,btmute:1,play,wait:15000,expect:bt=6,btmute:0,m,wait:100,m,wait:100,play,wait:6000,expect:bt=5"
 t "no module at all"             BTDEAD=1 "next,play,wait:7000,expect:bt=6,btmute:0,play,wait:2000"
 t "recording while connected"    $P "$ON,down,down,play,wait:500,expect:screen=4,play,wait:3000,btdrop,wait:6000,expect:bt=5,back,wait:500,back,wait:500"
+t "headset key in the recorder"  $P "$BT,back,wait:100,back,wait:100,back,wait:200,expect:screen=0,down,down,play,wait:900,expect:screen=4,btkey:44,wait:2000,expect:screen=4,back,wait:1500,expect:screen=0,expect:quiet"
 t "news of the loss is lost"     $P "$BT,btloss:100,btdrop,wait:300,btloss:0,back,wait:100,back,wait:100,back,wait:100,next,play,wait:300,play,wait:200,play,wait:3500,expect:quiet,expect:bt=2,play,wait:3000,expect:bt=5"
+t "buttons only, no sound"      $P "$SONG,wait:500,back,wait:100,back,wait:100,back,wait:100,next,play,wait:4500,expect:bt=5,play,wait:300,play,wait:7000,expect:bt=2,btlink:2,wait:200,btlink:3,wait:5000,expect:bt=4,wait:16000,expect:bt=2"
+t "called off as it came through" $P "$BT,btaway:1,wait:3000,expect:bt=4,play,wait:200,down,play,wait:100,btlink:0,wait:20,btlink:2,wait:20,btlink:1,wait:7000,expect:speaker,expect:bt=2,btlink:5,wait:500,expect:bt=4,expect:speaker"
+t "disconnected, module restarts" $P "$BT,back,wait:100,back,wait:100,back,wait:100,next,play,wait:300,play,wait:200,play,wait:7000,expect:bt=2,btreset,wait:6000,expect:bt=2"
+t "speaker chosen, module restarts" $P "$BT,btaway:1,wait:300,play,wait:200,down,play,wait:500,expect:speaker,btaway:0,wait:7000,btreset,wait:6000,expect:speaker"
 for s in 1 2 3 4 5 6; do
 	t "stress, seed $s" $P "$SONG,stress:${1:-1200}:$s,expect:bt=5"
 done

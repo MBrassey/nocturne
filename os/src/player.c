@@ -310,10 +310,22 @@ static int guard_hook(void)
 }
 
 /* The song being played, from start to end in the file. inbuf[at..at+fill) is not decoded yet, pos is
- * where the file goes on. frame: bytes per sample of a WAV file, 0 = MP3. */
-static struct { uint32_t at, fill, pos, start, end, base, played, samples, bytes, frame, hz; int exact; } m;
+ * where the file goes on. frame: bytes per sample of a WAV file, 0 = MP3.
+ * failed: where reading failed last. */
+static struct { uint32_t at, fill, pos, start, end, base, played, samples, bytes, frame, hz, failed; int exact; const char *path; } m;
 #define PIECE (AUDIO_BYTES / 4) /* samples */
 static int ahead; /* no piece is on its way to the queue: player_pump() may add the next */
+
+/* After any failure, even that of saving the settings, the card is started anew and open files are lost.
+ * Goes on in the same song, unless it fails twice at one place. */
+static int reopen(void)
+{
+	FSIZE_t size = f_size(&fil);
+	if (m.pos == m.failed)
+		return 0;
+	m.failed = m.pos;
+	return f_open(&fil, m.path, FA_READ) == FR_OK && f_size(&fil) == size && f_lseek(&fil, m.pos) == FR_OK;
+}
 
 /* Tops inbuf up. Whole sectors to an aligned address: the card sends them in one go. Meanwhile
  * player_pump() may take from the front. */
@@ -480,7 +492,8 @@ static int mp3_length(uint32_t *start, uint32_t total, uint8_t *toc, int *have_t
 		secs = secs * left / bytes;
 		*have_toc = 0;
 	}
-	if (!secs || secs > 360000 || left / secs > 80000) /* not believable: 640 kbit/s at most */
+	/* not believable: 640 kbit/s at most; or the length of the first of several songs joined in one file */
+	if (!secs || secs > 360000 || left / secs > 80000 || (bytes && bytes < left / 2))
 		return *have_toc = 0;
 	player_total_secs = (uint32_t)secs;
 	return 1;
@@ -533,14 +546,15 @@ static int wav_header(uint32_t *start, uint32_t *end, uint32_t *rate, uint32_t *
 	return 0;
 }
 
-static int play_file(struct player_ui *ui, int wav)
+static int play_file(struct player_ui *ui, const char *path)
 {
 	uint32_t junk = 0, told = 0;
-	int started = 0, r = PLAYER_DONE, have_toc = 0, samples;
+	int started = 0, r = PLAYER_DONE, have_toc = 0, samples, wav = has_ext(path, ".WAV");
 	uint8_t toc[100];
 	mp3dec_frame_info_t info = { 0 };
 
 	memset(&m, 0, sizeof(m));
+	m.path = path;
 	mp3dec_init(&dec);
 	if (wav) {
 		uint32_t ch = 0;
@@ -576,7 +590,7 @@ static int play_file(struct player_ui *ui, int wav)
 			}
 			ahead = 0; /* nothing more from the old place */
 			m.pos = m.start + part;
-			if (f_lseek(&fil, m.pos) != FR_OK) {
+			if (f_lseek(&fil, m.pos) != FR_OK && !reopen()) {
 				r = PLAYER_ERROR;
 				break;
 			}
@@ -586,7 +600,7 @@ static int play_file(struct player_ui *ui, int wav)
 			m.at = m.fill = m.played = junk = 0;
 		}
 		PHASE(PH_READ);
-		if (!fill_in()) {
+		if (!fill_in() && !(reopen() && fill_in())) {
 			r = PLAYER_ERROR;
 			break;
 		}
@@ -652,7 +666,7 @@ int player_play(const char *path, struct player_ui *ui)
 	guard_settle();
 	guard_take_event(); /* only changes during this track count */
 	audio_set_wait_hook(guard_hook);
-	r = play_file(ui, has_ext(path, ".WAV"));
+	r = play_file(ui, path);
 	ahead = 0;
 	audio_set_wait_hook(0);
 	guard_quiet();

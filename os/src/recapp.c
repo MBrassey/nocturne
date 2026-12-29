@@ -56,29 +56,23 @@ static char *cp(char *p, const char *s)
 /* h:mm:ss, always 7 chars so the big timer never changes width */
 static char *hms(char *b, uint32_t s)
 {
-	char t[12], *p = b;
-	num_str(t, s / 3600);
-	p = cp(p, t);
-	*p++ = ':';
-	num_str(t, (s / 60) % 60);
-	if (t[1] == 0)
-		*p++ = '0';
-	p = cp(p, t);
-	*p++ = ':';
-	num_str(t, s % 60);
-	if (t[1] == 0)
-		*p++ = '0';
-	cp(p, t);
+	num_str(b, s / 3600);
+	char *p = b + strlen(b);
+	for (int i = 0; i < 2; i++, s = s % 60 * 60) { /* minutes, then seconds */
+		uint32_t v = s / 60 % 60;
+		*p++ = ':';
+		*p++ = (char)('0' + v / 10);
+		*p++ = (char)('0' + v % 10);
+	}
+	*p = 0;
 	return b;
 }
 
 static void num4(char *b, int v) /* zero-padded 4 digits */
 {
-	b[0] = (char)('0' + (v / 1000) % 10);
-	b[1] = (char)('0' + (v / 100) % 10);
-	b[2] = (char)('0' + (v / 10) % 10);
-	b[3] = (char)('0' + v % 10);
 	b[4] = 0;
+	for (int i = 3; i >= 0; i--, v /= 10)
+		b[i] = (char)('0' + v % 10);
 }
 
 /* "18.9 MB" (or GB past a gigabyte) */

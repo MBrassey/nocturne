@@ -156,6 +156,11 @@ int keys_poll(void)
 	}
 	/* Play fires on release of a short press. */
 	int p = (PMU_KEY & 2) != 0;
+	if (p != play_prev) {
+		delay(1); /* neither one odd reading nor a bouncing contact is a press or a release */
+		if (((PMU_KEY & 2) != 0) != p)
+			return KEY_NONE;
+	}
 	if (p && !play_prev) {
 		play_t0 = clock_ms();
 	} else if (!p && play_prev) {

@@ -29,6 +29,7 @@ volatile uint32_t bt_stat[8]; /* rx bytes, frames, bad, acks, timeouts, last op,
 static struct cmd { uint8_t len, op, d[8]; } q[8];
 static uint8_t qr, qw, waiting, tries, dead, resets;
 static uint8_t ready, autoconn, want_scan, quit, held, ctrl, ask_vol, cut;
+static uint8_t alone; /* the user ended the connection: a module that starts afresh must not bring it back */
 static uint8_t evs[8], er, ew, key;
 static uint8_t back[6]; /* the headphones the sound is waiting for */
 static int8_t want = -1;
@@ -196,10 +197,18 @@ static void start_scan(void)
 	set_state(BT_SCANNING);
 }
 
+static void drop(int i)
+{
+	memmove(&bt_devs[i], &bt_devs[i + 1], (size_t)(bt_ndev - i - 1) * sizeof(bt_devs[0]));
+	bt_ndev--;
+}
+
 /* The connection, or the try for one, has ended. */
 static void gone(void)
 {
 	int was = bt_state, next = want >= 0 || want_scan;
+	if (quit && bt_cur >= 0 && !bt_devs[bt_cur].paired) /* forgotten while it was connected */
+		drop(bt_cur);
 	bt_cur = -1;
 	bt_abs = key = ctrl = held = ask_vol = 0;
 	vol_pending = -1;
@@ -247,7 +256,7 @@ static void link_up(const uint8_t *a)
 		push1(C_INQ_STOP, 0);
 	bt_cur = place(a);
 	memcpy(bt_last, a, 6);
-	bt_abs = ctrl = held = want_scan = autoconn = 0;
+	bt_abs = ctrl = held = want_scan = autoconn = alone = 0;
 	want = -1;
 	ask_vol = 1;
 	up_t = clock_ms();
@@ -279,6 +288,8 @@ static void link_event(int s, const uint8_t *a)
 			ask_vol = 0;
 			push(C_GETVOL, 0, 0);
 		}
+	} else if (s == L_CTRL_DOWN) {
+		ctrl = 0; /* the sound is not to be expected any more */
 	} else if (s == L_DOWN) {
 		int i = find(a);
 		done(C_DISCONNECT);
@@ -291,6 +302,7 @@ static void link_event(int s, const uint8_t *a)
 		done(C_CONNECT);
 		if (bt_state == BT_IDLE && find(a) >= 0) { /* a known device is calling us */
 			bt_cur = find(a);
+			ctrl = 0; /* left from an earlier connection */
 			set_state(BT_CONNECTING);
 		}
 	}
@@ -443,7 +455,7 @@ static void bt_start(void)
 	push1(C_VERSION, 2); /* the original system sends these three at every start */
 	push(C_MODE, on, 2);
 	push1(C_PAIRED, 0xff);
-	autoconn = !bt_away;
+	autoconn = !bt_away && !alone;
 	boot_t = retry_t = clock_ms();
 	if (bt_away && !bt_retry)
 		bt_retry = 1;
@@ -571,7 +583,7 @@ void bt_power(int on)
 		return;
 	int was = bt_state;
 	qr = qw = waiting = tries = dead = resets = 0;
-	rxn = ready = autoconn = 0;
+	rxn = ready = autoconn = alone = 0;
 	bt_abs = key = ctrl = held = ask_vol = want_scan = quit = 0;
 	want = -1;
 	bt_cur = vol_pending = -1;
@@ -649,6 +661,7 @@ void bt_disconnect(void)
 	want = -1;
 	want_scan = 0;
 	bt_away = 0;
+	alone = 1;
 	if (bt_state == BT_CONNECTED || bt_state == BT_CONNECTING) {
 		quit = 1;
 		quit_t = clock_ms() ? clock_ms() : 1;
@@ -663,6 +676,7 @@ void bt_stop(void)
 		bt_disconnect();
 	} else {
 		bt_away = bt_retry = 0;
+		alone = 1;
 		bt_rev++;
 	}
 }
@@ -696,8 +710,7 @@ void bt_forget(int i)
 	if (!memcmp(bt_devs[i].addr, bt_last, 6))
 		memset(bt_last, 0, 6);
 	if (i != bt_cur) {
-		memmove(&bt_devs[i], &bt_devs[i + 1], (size_t)(bt_ndev - i - 1) * sizeof(bt_devs[0]));
-		bt_ndev--;
+		drop(i);
 		if (bt_cur > i)
 			bt_cur--;
 	} else {

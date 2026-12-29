@@ -20,3 +20,5 @@ __pycache__/
 os/boot/*.bin
 os/boot/*.elf
 *.lfi
+sim/fuzz
+fuzz-bad.bin

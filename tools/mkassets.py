@@ -205,10 +205,6 @@ def i_folder(d, k):  # a folder with a note on it
 
 
 # small ones, for rows and the status line
-def s_note(d, k):
-    dot(d, k, 7.5, 18.5, 4.3); line(d, k, 2.6, 10.6, 18, 10.6, 3); line(d, k, 3.4, 11, 3.6, 18, 8)
-
-
 def s_folder(d, k):
     d.rounded_rectangle(S(k, 1, 3, 11, 12), 2 * k, fill=255); d.rounded_rectangle(S(k, 1, 6, 23, 21), 2.4 * k, fill=255)
 
@@ -345,7 +341,7 @@ font("f_body", "Medium", 12, list(range(32, 127)) + list(range(0xa0, 0x100)) + [
 font("f_bold", "Bold", 15, list(range(32, 127)) + [0x2026])
 for nm, size in (("music", 32), ("bt", 32), ("folder", 32), ("now", 26), ("mic", 24), ("theme", 24), ("gear", 24), ("power", 24)):
     icon("i_" + nm, size, globals()["i_" + nm])
-for nm in "note folder check pause play prev next vol order shuffle once repeat repeat1 bt find moon screen power sun bolt card info usb back".split():
+for nm in "folder check pause play prev next vol order shuffle once repeat repeat1 bt find moon screen power sun bolt card info usb back".split():
     icon("s_" + nm, 12, globals()["s_" + nm])
 logo()
 data, start, lens = pack()

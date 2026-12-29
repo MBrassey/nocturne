@@ -20,7 +20,7 @@ build/src/viz.o: CFLAGS += -O2
 # variables of one file side by side: shorter code to reach them
 build/%.o: CFLAGS += -fno-data-sections
 
-all: a02os.bin boot/stub.bin
+all: a02os.bin boot/stub.bin boot/panel.bin
 
 OBJS = $(addprefix build/,$(addsuffix .o,$(basename $(SRCS))))
 build/%.o: %.c src/*.h lib/fatfs/*.h Makefile ../VERSION
@@ -45,7 +45,7 @@ run: a02os.bin
 		simple_exec 0x120001 $(CURDIR)/a02os.bin -1
 
 # Reboot the player back into USB recovery mode without a power cycle (after A02-OS exited or a
-# payload returned). Inside A02-OS use the POWER menu (hold Back 2 s) -> RELOAD VIA USB instead.
+# payload returned). Inside Nocturne use Settings -> USB recovery instead.
 reboot.bin: src/start.s src/reboot.c src/power.c src/clock.c src/crash.c src/*.h link.ld
 	$(CC) $(CFLAGS) $(LDFLAGS) src/start.s src/reboot.c src/power.c src/clock.c src/crash.c -lgcc -o reboot.elf
 	$(OBJCOPY) -O binary -R .bss reboot.elf $@
@@ -88,6 +88,13 @@ boot/stub.elf: boot/stub.c boot/stub_entry.s boot/stub.ld Makefile
 boot/stub.bin: boot/stub.elf
 	$(OBJCOPY) -O binary $< $@
 # Diagnostic variant: writes a report at 0x130100 and goes to USB recovery instead of stock.
+# ---- pictures on the player while the computer installs (boot/panel.c)
+boot/panel.elf: boot/panel.c src/lcd.c src/*.h boot/panel.ld Makefile
+	$(CC) $(ARCH) -Os -g -Wall -Wextra -std=gnu99 -ffreestanding -ffunction-sections -fdata-sections -fno-builtin -Isrc -nostartfiles -nostdlib \
+		-Wl,-T,boot/panel.ld -Wl,--gc-sections -Wl,--no-warn-rwx-segments boot/panel.c src/lcd.c -o $@
+boot/panel.bin: boot/panel.elf
+	$(OBJCOPY) -O binary $< $@
+
 boot/stub-debug.elf: boot/stub.c boot/stub_entry.s boot/stub.ld Makefile
 	$(CC) $(STUB_CFLAGS) -DSTUB_DEBUG boot/stub_entry.s boot/stub.c -o $@
 boot/stub-debug.bin: boot/stub-debug.elf
