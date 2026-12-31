@@ -2,23 +2,32 @@
 #ifndef ASSETS_H
 #define ASSETS_H
 #include <stdint.h>
-/* off: start of the picture in art_bits, for a glyph counted from the font's base */
+/* off: start of the picture in art_bits, in half bytes, for a glyph counted from the font's base */
 struct glyph { unsigned off : 13, w : 4, h : 4; signed xo : 3; unsigned yo : 4, adv : 4; };
-struct font { const struct glyph *gl; uint16_t base; uint8_t n, height; };
+struct font { const struct glyph *gl; uint16_t base; uint8_t n, height; }; /* n glyphs, from the space on, see tools/mkassets.py */
 struct icon { uint16_t off; uint8_t w, h; };
-extern const uint8_t art_len[9][8]; /* code lengths of the 16 values, for each kind of surroundings */
+/* How they are packed: see tools/mkassets.py. Shades have numbers, and here are those of a small and of a large picture, half a byte each */
+enum { ART_LARGE = 18 /* from this width on */, ART_ABOVE = 10, ART_SHADES = 0x69c3f0, ART_GLOW = 0x469c2f0 };
+extern const uint8_t art_states[16][8]; /* the state after a pixel: by the one to its left, and its shade */
+extern const uint8_t art_lists[16][16]; /* the list that counts: by the states above and to the left; for large ones in the upper half */
+extern const uint8_t art_parts[16][8];  /* the part of 256 that each shade has */
 extern const uint8_t art_bits[];
+enum { RANGES = 13, CLOSE = 7 };
+extern const uint16_t capitals[RANGES][2]; /* letters with accents: the first, and how many; in all but the first CLOSE ranges every other one */
+extern const uint16_t accented[];    /* each of them: letter | mark << 6 | mark << 11, see tools/mkassets.py */
 #define OS_NAME "Nocturne"
 extern const struct font f_body;
 extern const struct font f_bold;
 extern const struct icon i_music;
+extern const struct icon i_notes;
 extern const struct icon i_bt;
 extern const struct icon i_folder;
 extern const struct icon i_now;
 extern const struct icon i_mic;
-extern const struct icon i_theme;
+extern const struct icon i_radio;
 extern const struct icon i_gear;
 extern const struct icon i_power;
+extern const struct icon i_more;
 extern const struct icon s_folder;
 extern const struct icon s_check;
 extern const struct icon s_pause;
@@ -34,13 +43,59 @@ extern const struct icon s_repeat1;
 extern const struct icon s_bt;
 extern const struct icon s_find;
 extern const struct icon s_moon;
+extern const struct icon s_tone;
+extern const struct icon s_theme;
+extern const struct icon s_stereo;
 extern const struct icon s_screen;
 extern const struct icon s_power;
+extern const struct icon s_lock;
 extern const struct icon s_sun;
 extern const struct icon s_bolt;
 extern const struct icon s_card;
 extern const struct icon s_info;
 extern const struct icon s_usb;
 extern const struct icon s_back;
-extern const struct icon logo;
+extern const struct icon s_note;
+extern const struct icon s_photo;
+extern const struct icon s_video;
+extern const struct icon s_book;
+extern const struct icon s_mic;
+extern const struct icon s_clock;
+extern const struct icon s_list;
+extern const struct icon s_heart;
+extern const struct icon s_heart0;
+extern const struct icon s_bin;
+extern const struct icon s_station;
+extern const struct icon s_speed;
+extern const struct icon s_part;
+extern const struct icon s_lyrics;
+extern const struct icon s_person;
+extern const struct icon s_disc;
+extern const struct icon s_steps;
+extern const struct icon s_undo;
+extern const struct icon s_player;
+extern const struct icon s_limit;
+extern const struct icon i_photo;
+extern const struct icon i_video;
+extern const struct icon i_book;
+extern const struct icon i_clock;
+extern const struct icon i_tone;
+extern const struct icon i_find;
+extern const struct icon i_steps;
+extern const struct icon i_sound;
+extern const struct icon i_screen;
+extern const struct icon i_battery;
+extern const struct icon i_phones;
+extern const struct icon i_card;
+extern const struct icon i_tools;
+extern const struct icon i_usb;
+extern const struct icon s_tag;
+extern const struct icon k_ring;
+extern const struct icon k_back;
+extern const struct icon k_pause;
+extern const struct icon k_play;
+extern const struct icon k_next;
+extern const struct icon k_prev;
+extern const struct icon k_menu;
+extern const struct icon k_vol;
 #endif

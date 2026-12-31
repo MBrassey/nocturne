@@ -5,6 +5,13 @@ ATJ2157 hardware and wrote the display, microSD, audio, microphone and speaker-g
 
 - [FatFs](http://elm-chan.org/fsw/ff/) by ChaN: FAT and exFAT file system (`licenses` / `os/lib/fatfs`)
 - [minimp3](https://github.com/lieff/minimp3) by lieff: MP3 decoder (CC0)
+- The AAC decoder is this project's own. The tables laid down in ISO/IEC 14496-3 (code books and bands) were taken, in another
+  arrangement, from [FFmpeg](https://ffmpeg.org/)'s, whose decoder also serves as the measure in the tests
+- The WMA decoder is this project's own, too. The tables of the format (code books, bands and the values of its curves) were
+  taken from FFmpeg's, packed in another way (`os/src/wma_tables.h`)
+- The Monkey's Audio decoder is this project's own. What the format demands, with two tables of 21 numbers (how often each number
+  of steps comes), was learned from FFmpeg's decoder and from the [Monkey's Audio SDK](https://www.monkeysaudio.com/) by Matthew T.
+  Ashland (3-clause BSD); the code of neither is included here
 - Text is drawn with bitmaps made from [Noto Sans](https://fonts.google.com/noto) (SIL Open Font License)
 - [actions_flash](https://github.com/ilyakurdyukov/actions_flash) by Ilya Kurdyukov documented the USB recovery
   protocol. Its code is not included here.

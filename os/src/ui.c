@@ -1,26 +1,39 @@
-/* A02-OS look: themes + common widgets (see main.c for the screens). */
+/* The look: themes, rows, bars and text (main.c has the screens). */
 #include <string.h>
 #include "ui.h"
 #include "bt.h"
+#include "kept.h"
+#include "tapes.h"
+#ifdef SIM
+void sim_must(int ok, const char *what);
+void sim_note(const char *s);
+#define MORE
+#else
+#define MORE __attribute__((noinline, section(".more.ui"))) /* what no line of a list needs: in the slower memory there is room (link.ld) */
+#endif
 
-const struct theme themes[NTHEMES] = {
-	/* colors picked from the pixels of assets/boot.png and assets/wallpaper.png (rec = warning red) */
-	{ "Nocturne", RGB(0x18, 0x0a, 0x31), RGB(0x23, 0x10, 0x46), RGB(0xf5, 0xe7, 0xfa), RGB(0xa6, 0x87, 0xd3), RGB(0xa3, 0x5f, 0xe5), RGB(0xa3, 0x5f, 0xe5), RGB(0x0e, 0x06, 0x1c), RGB(0x39, 0x1c, 0x6f), RGB(0xff, 0x5a, 0x8e), RGB(0x05, 0x02, 0x09), RGB(0xc2, 0x90, 0xec) },
-	{ "Midnight", RGB(0x10, 0x14, 0x2a), RGB(0x1f, 0x26, 0x46), RGB(0xf2, 0xf4, 0xff), RGB(0x9a, 0xa3, 0xc8), RGB(0x7c, 0x8c, 0xff), RGB(0x7c, 0x8c, 0xff), RGB(0x0b, 0x0e, 0x20), RGB(0x2b, 0x33, 0x58), RGB(0xff, 0x5a, 0x6e), RGB(0x05, 0x06, 0x0d), RGB(0x5f, 0xe0, 0xd8) },
-	{ "Sunset", RGB(0x3a, 0x15, 0x30), RGB(0x4c, 0x20, 0x40), RGB(0xff, 0xf1, 0xea), RGB(0xd3, 0xa3, 0xae), RGB(0xff, 0x8a, 0x5c), RGB(0xff, 0x8a, 0x5c), RGB(0x2a, 0x0d, 0x18), RGB(0x5e, 0x2d, 0x4c), RGB(0xff, 0x5a, 0x6e), RGB(0x0d, 0x06, 0x10), RGB(0xff, 0x5d, 0x9e) },
-	{ "Forest", RGB(0x0d, 0x2a, 0x22), RGB(0x16, 0x39, 0x2f), RGB(0xec, 0xff, 0xf5), RGB(0x8f, 0xbf, 0xa9), RGB(0x4f, 0xd8, 0x9a), RGB(0x4f, 0xd8, 0x9a), RGB(0x04, 0x15, 0x0e), RGB(0x20, 0x49, 0x3c), RGB(0xff, 0x7a, 0x5c), RGB(0x03, 0x0a, 0x08), RGB(0xc6, 0xec, 0x6a) },
-	{ "Mono", RGB(0x1c, 0x1c, 0x1e), RGB(0x2c, 0x2c, 0x2f), RGB(0xff, 0xff, 0xff), RGB(0xa6, 0xa6, 0xab), RGB(0xff, 0xff, 0xff), RGB(0xff, 0xff, 0xff), RGB(0x10, 0x10, 0x12), RGB(0x3a, 0x3a, 0x3e), RGB(0xff, 0x5a, 0x5a), RGB(0x00, 0x00, 0x00), RGB(0x8e, 0x8e, 0x93) },
-	{ "Paper", RGB(0xf6, 0xf2, 0xea), RGB(0xe6, 0xde, 0xce), RGB(0x1f, 0x1b, 0x16), RGB(0x6a, 0x60, 0x52), RGB(0xb8, 0x43, 0x0a), RGB(0xb8, 0x43, 0x0a), RGB(0xff, 0xf8, 0xee), RGB(0xd6, 0xcc, 0xb9), RGB(0xc2, 0x1f, 0x1f), RGB(0xe9, 0xe1, 0xd1), RGB(0x1f, 0x6f, 0x8b) },
-	{ "Neon", RGB(0x1d, 0x0b, 0x34), RGB(0x2e, 0x15, 0x52), RGB(0xf8, 0xef, 0xff), RGB(0xb7, 0x9a, 0xd6), RGB(0xff, 0x4f, 0xd8), RGB(0xff, 0x4f, 0xd8), RGB(0x20, 0x06, 0x2c), RGB(0x3b, 0x1d, 0x63), RGB(0xff, 0x5a, 0x6e), RGB(0x07, 0x02, 0x0f), RGB(0x2e, 0xe6, 0xd6) },
+THEMES themes[NTHEMES] = { /* name, bg, surface, text, dim, accent, sel, sel_text, line, rec, bg2, glow */
+	{ "Teal", RGB(0x00, 0x08, 0x10), RGB(0x00, 0x20, 0x39), RGB(0xe2, 0xf5, 0xf5), RGB(0x67, 0xac, 0xb0), RGB(0x1f, 0xe5, 0xdb), RGB(0x1f, 0xe5, 0xdb), RGB(0x00, 0x13, 0x17), RGB(0x00, 0x3c, 0x5a), RGB(0xff, 0x5a, 0x78), RGB(0x00, 0x04, 0x08), RGB(0x9f, 0xef, 0xfb) },
+	{ "Blue", RGB(0x00, 0x04, 0x18), RGB(0x00, 0x18, 0x4a), RGB(0xe7, 0xef, 0xfb), RGB(0x74, 0x9e, 0xd6), RGB(0x45, 0x9c, 0xff), RGB(0x45, 0x9c, 0xff), RGB(0x03, 0x0a, 0x1c), RGB(0x10, 0x30, 0x73), RGB(0xff, 0x5a, 0x78), RGB(0x00, 0x00, 0x08), RGB(0x83, 0xc0, 0xff) },
+	{ "Purple", RGB(0x08, 0x04, 0x18), RGB(0x23, 0x10, 0x46), RGB(0xf5, 0xe7, 0xfa), RGB(0xa6, 0x87, 0xd3), RGB(0xa3, 0x5f, 0xe5), RGB(0xa3, 0x5f, 0xe5), RGB(0x00, 0x00, 0x08), RGB(0x39, 0x1c, 0x6f), RGB(0xff, 0x54, 0x8e), RGB(0x05, 0x02, 0x09), RGB(0xc2, 0x90, 0xec) },
+	{ "Pink", RGB(0x10, 0x00, 0x08), RGB(0x39, 0x0c, 0x29), RGB(0xfa, 0xe9, 0xf2), RGB(0xd0, 0x82, 0xac), RGB(0xff, 0x55, 0xb4), RGB(0xff, 0x55, 0xb4), RGB(0x1c, 0x04, 0x10), RGB(0x5a, 0x14, 0x41), RGB(0xff, 0x5a, 0x3c), RGB(0x08, 0x00, 0x08), RGB(0xff, 0x9b, 0xcb) },
+	{ "Red", RGB(0x18, 0x00, 0x00), RGB(0x39, 0x08, 0x10), RGB(0xfb, 0xea, 0xe8), RGB(0xd0, 0x83, 0x85), RGB(0xff, 0x46, 0x4e), RGB(0xff, 0x46, 0x4e), RGB(0x1a, 0x03, 0x04), RGB(0x62, 0x10, 0x18), RGB(0xff, 0xc2, 0x3a), RGB(0x08, 0x00, 0x00), RGB(0xff, 0x95, 0x92) },
+	{ "Orange", RGB(0x10, 0x04, 0x00), RGB(0x39, 0x18, 0x08), RGB(0xf9, 0xee, 0xe4), RGB(0xc9, 0x94, 0x71), RGB(0xff, 0x8a, 0x2b), RGB(0xff, 0x8a, 0x2b), RGB(0x1d, 0x09, 0x01), RGB(0x5a, 0x28, 0x08), RGB(0xff, 0x4a, 0x5a), RGB(0x08, 0x00, 0x00), RGB(0xfe, 0xbb, 0x77) },
+	{ "Yellow", RGB(0x10, 0x08, 0x00), RGB(0x39, 0x20, 0x00), RGB(0xf8, 0xf4, 0xe3), RGB(0xbd, 0xa4, 0x71), RGB(0xff, 0xd2, 0x35), RGB(0xff, 0xd2, 0x35), RGB(0x1a, 0x0f, 0x00), RGB(0x4a, 0x34, 0x00), RGB(0xff, 0x5c, 0x4a), RGB(0x08, 0x04, 0x00), RGB(0xfd, 0xeb, 0x93) },
+	{ "Green", RGB(0x00, 0x0c, 0x08), RGB(0x00, 0x24, 0x18), RGB(0xe8, 0xf6, 0xec), RGB(0x78, 0xad, 0x8a), RGB(0x45, 0xe0, 0x7c), RGB(0x45, 0xe0, 0x7c), RGB(0x01, 0x14, 0x08), RGB(0x00, 0x40, 0x29), RGB(0xff, 0x5c, 0x5a), RGB(0x00, 0x04, 0x00), RGB(0x9a, 0xef, 0xa6) },
+	{ "Grey", RGB(0x08, 0x0c, 0x10), RGB(0x29, 0x28, 0x31), RGB(0xf6, 0xf7, 0xf9), RGB(0x9a, 0x9f, 0xa6), RGB(0xc4, 0xc9, 0xd2), RGB(0xc4, 0xc9, 0xd2), RGB(0x0d, 0x0f, 0x13), RGB(0x39, 0x3c, 0x41), RGB(0xff, 0x5a, 0x5a), RGB(0x08, 0x08, 0x08), RGB(0xe2, 0xe5, 0xea) },
 };
 
 const struct theme *T = &themes[0];
-int theme_idx;
+int theme_idx, theme_away;
+
+void ui_show(int idx) { T = ui_theme(idx); }
 
 void ui_set_theme(int idx)
 {
 	theme_idx = idx;
-	T = ui_theme(idx);
+	theme_away = 0;
+	ui_show(idx);
 }
 
 struct theme custom_theme;
@@ -40,8 +53,12 @@ void ui_custom(int on)
 
 void ui_custom_done(void) /* the card has no look of its own (any more) */
 {
-	if (theme_idx == NTHEMES && !have_custom)
+	if (theme_idx == NTHEMES && !have_custom) {
 		ui_set_theme(0);
+		theme_away = 1; /* it comes back with the card */
+	} else if (theme_away && have_custom) {
+		ui_set_theme(NTHEMES);
+	}
 }
 
 void num_str(char *s, uint32_t v)
@@ -57,23 +74,27 @@ void num_str(char *s, uint32_t v)
 	s[n] = 0;
 }
 
+/* 0:06, 12:06, 1:12:06 */
 void time_str(char *s, uint32_t secs)
 {
-	char b[12];
-	num_str(b, secs / 60);
-	size_t n = strlen(b);
-	memcpy(s, b, n);
-	s[n++] = ':';
-	s[n++] = (char)('0' + (secs % 60) / 10);
-	s[n++] = (char)('0' + secs % 10);
-	s[n] = 0;
+	if (secs >= 3600) {
+		num_str(s, secs / 3600);
+		s += strlen(s);
+		*s++ = ':';
+		if ((secs %= 3600) < 600)
+			*s++ = '0';
+	}
+	num_str(s, secs / 60);
+	s += strlen(s);
+	*s++ = ':';
+	*s++ = (char)('0' + secs % 60 / 10);
+	*s++ = (char)('0' + secs % 10);
+	*s = 0;
 }
 
-/* Battery: PMU+0x3c ADC (10-bit). Levels from the stock firmware's table (shared app code,
- * music.ap 0x18da1fa6): level i when the 7-sample average >= tab[i]. Calibration not yet
- * checked against a real voltage: Settings > BATTERY shows the raw value. */
+/* The battery's voltage, 10 bits. The levels are those of the original system: the highest one whose value is reached. */
 static const uint16_t bat_tab[6] = { 0, 706, 749, 768, 780, 821 };
-static int bat_lvl = -1;
+int battery_now = -2;
 
 uint32_t battery_raw(void)
 {
@@ -83,34 +104,55 @@ uint32_t battery_raw(void)
 	return (sum + 3) / 7;
 }
 
-int battery_level(void)
-{
-	uint32_t v = battery_raw();
-	int l = 5;
-	while (l > 0 && v < bat_tab[l])
-		l--;
-	/* hysteresis: only step up once clearly above the next threshold */
-	if (bat_lvl >= 0 && l > bat_lvl && v < bat_tab[l] + 8u)
-		l = bat_lvl;
-	bat_lvl = l;
-	return l;
-}
-
-/* USB/VBUS present: bit16 of 0xc01c0304 (stock power-off and charge code test it). Means nothing until
- * the pin is switched on as an input, bit 7: keys_init() */
+/* Either of the two signs the original kernel goes by. (Bit 16 of 0xc01c0304 is not one: that is the slide switch, and
+ * always set on players without.) */
 int usb_powered(void)
 {
-	return (REG(0xc01c0304) & 0x10000) != 0;
+	return (REG(0xc0010028) & 1u << 30) || (REG(0xc0010040) & 0x3ff) > 512;
 }
 
+int battery_weak(void)
+{
+	uint32_t v = battery_raw();
+	return v < bat_tab[2] && v > 500 && !usb_powered(); /* less, and the player would not run: nobody has measured yet */
+}
+
+int battery_look(void)
+{
+	static uint32_t t;
+	int l = 5, was = battery_now;
+	if (was >= 0 && clock_ms() - t < 1000)
+		return 0;
+	t = clock_ms();
+	uint32_t v = battery_raw();
+	while (l > 0 && v < bat_tab[l])
+		l--;
+	if (was >= 0 && l > was >> 1 && v < bat_tab[l] + 8u) /* up only when clearly above, so that it does not flicker */
+		l--;
+	battery_now = l * 2 + usb_powered();
+	return battery_now != was;
+}
+
+/* The emptier, the redder: first what is left, and when nothing is, all of it. While it charges a lightning lies on it */
 static void battery(int x, int y)
 {
-	int l = battery_level(), usb = usb_powered();
-	uint16_t c = usb ? T->accent : l <= 1 ? T->rec : T->text;
-	g_rrect(x, y, 18, 10, 3, g_mix(T->bg, T->text, 7));
+	static const uint8_t wide[2][6] = { { 0, 3, 5, 8, 11, 14 }, { 0, 3, 5, 11, 13, 14 } }; /* the lightning hides what is in the middle */
+	int l = battery_now >> 1, usb = battery_now & 1;
+	uint16_t line = l || usb ? g_mix(T->bg, T->text, 7) : T->rec;
+	g_rrect(x, y, 18, 10, 3, line);
 	g_rrect(x + 1, y + 1, 16, 8, 2, T->bg);
-	g_rrect(x + 2, y + 2, 14 * l / 5, 6, 1, c);
-	g_rect(x + 18, y + 3, 2, 4, g_mix(T->bg, T->text, 7));
+	g_rrect(x + 2, y + 2, wide[usb][l], 6, 1, usb ? T->accent : l <= 1 ? T->rec : T->text);
+	g_rect(x + 18, y + 3, 2, 4, line);
+	if (usb && l == 5)
+		g_icon(&s_check, x + 3, y - 1, T->bg);
+	else if (usb) {
+		for (int i = 0; i < 4; i++)
+			g_icon(&s_bolt, x + 3 + (i & 1 ? i - 2 : 0), y - 1 + (i & 1 ? 0 : i - 1), T->bg);
+		g_icon(&s_bolt, x + 3, y - 1, T->text);
+	} else if (!l) {
+		g_rect(x + 8, y + 2, 2, 4, line);
+		g_rect(x + 8, y + 7, 2, 1, line);
+	}
 }
 
 /* Text in a space w wide. What does not fit fades out at the edge, or scrolls through when moving. */
@@ -118,76 +160,194 @@ int ui_scroll;
 
 int ui_text(const struct font *f, int x, int y, int w, const char *s, uint16_t c, int moving)
 {
-	int tw = g_width(f, s), off = 0, span = tw + 24;
-	if (!g_hit(y, f->height + 3))
+	int tw = g_width(f, s), off = 0, span = tw + 24, left = g_leftward(s), at = x;
+	if (!g_hit(y - 3, f->height + 6))
 		return tw > w;
 	g_clipx(x, x + w);
 	if (tw > w) {
 		if (moving)
-			off = ui_scroll < 20 ? 0 : (ui_scroll - 20) % (span + 20);
+			off = ui_scroll < UI_REST ? 0 : (ui_scroll - UI_REST) % (span + UI_REST);
 		if (off > span)
 			off = 0;
-		g_fade(off ? x : -99, x + w);
+		g_fade(off || left ? x : -99, off || !left ? x + w : -99, w / 8 + 1);
+		if (left) { /* begins at the right edge, and moves to the right */
+			at += w - tw;
+			off = -off;
+			span = -span;
+		}
 		if (off)
-			g_text(f, x - off + span, y, s, c);
+			g_text(f, at - off + span, y, s, c);
 	}
-	g_text(f, x - off, y, s, c);
+	g_text(f, at - off, y, s, c);
 	g_clipx(0, LCD_W);
 	return tw > w;
 }
 
-void ui_center(int y, const struct font *f, const char *s, uint16_t c)
+int ui_middle(int y, const struct font *f, const char *s, uint16_t c, int moving)
 {
 	int w = g_width(f, s);
-	ui_text(f, w > LCD_W - 8 ? 4 : (LCD_W - w) / 2, y, LCD_W - 8, s, c, 0);
+	return ui_text(f, w > LCD_W - 8 ? 4 : (LCD_W - w) / 2, y, LCD_W - 8, s, c, moving);
+}
+void ui_center(int y, const struct font *f, const char *s, uint16_t c) { ui_middle(y, f, s, c, 0); }
+
+static int ends(const char *e) { return *e == ' ' && (e[-1] == '.' || e[-1] == '?'); } /* a sentence, with others behind it */
+
+/* A text in lines of w pixels at the most, the first of them at y; c < 0: they are only counted. Returns how many there are. Each sentence
+ * begins a new one. Chinese, Japanese and Korean have no spaces. */
+static MORE int fold(int y, const char *s, int w, int c)
+{
+	int n = 0;
+	for (; *s; n++) {
+		const char *e = s, *cut = s;
+		do {
+			do
+				e++;
+			while (*e && *e != ' ' && e[-1] != '-' && (uint8_t)*e < 0xe3);
+			if (cut > s && g_part(&f_body, s, e) > w)
+				break;
+			cut = e;
+		} while (*e && !ends(e));
+		if (c >= 0) {
+			char b[136];
+			size_t k = (size_t)(cut - s);
+#ifdef SIM
+			sim_must(k < sizeof(b) && g_part(&f_body, s, cut) <= LCD_W - 8, s);
+#endif
+			memcpy(b, s, k);
+			b[k] = 0;
+			ui_center(y + 16 * n, &f_body, b, (uint16_t)c);
+		}
+		s = cut + (*cut == ' ');
+	}
+	return n;
+}
+
+/* A sentence of our own, or two, in the middle of the page, over as many lines as it takes, and all of these about as long: no word is
+ * left alone in the last one. y: the first line; c < 0: they are only counted */
+MORE int ui_lines(int y, const char *s, int c)
+{
+	int n = fold(0, s, LCD_W - 8, -1), w = g_width(&f_body, s) / (n + !n);
+	if (c < 0 || !g_hit(y, 16 * n))
+		return n;
+#ifdef SIM
+	sim_note(s); /* as a whole, too */
+#endif
+	while (fold(0, s, w, -1) > n)
+		w += 2;
+	return fold(y, s, w, c);
+}
+
+/* What a page is about: a sign with its middle at y, a name, and a sentence */
+MORE int ui_page(int y, const struct icon *sign, const char *name, const char *text)
+{
+	g_sign(sign, (LCD_W - sign->w) / 2, y - sign->h / 2, T->accent);
+	ui_lines(y + 37, text, T->dim);
+	return ui_middle(y + 19, &f_bold, name, T->text, 1);
+}
+
+/* Below a list of n rows: what the chosen one does, down to the edge of the display, or to the last line, which has what Play and Next do
+ * with it (0: the same as everywhere). Where there is no room for two sentences, the first goes: the second says what to do. With one or
+ * two rows there is room for the sign of what they are about, too. */
+MORE void ui_below(int n, const struct icon *sign, const char *text, const char *play, const char *next)
+{
+	int top = ROW_Y0 + n * ROW_H, y = 0;
+	if (n < 3)
+		g_sign(sign, (LCD_W - sign->w) / 2, 88 - sign->h / 2, T->accent);
+	if (play)
+		ui_button(next ? 3 : 0, KEY_Y, &k_play, play);
+	if (next)
+		ui_button(play ? -3 : 0, KEY_Y, &k_next, next);
+	while (*text && ((y = (play || next ? KEY_Y - 1 : LCD_H - 2) - 16 * ui_lines(0, text, -1)) < top || y < SAY_Y)) {
+		do
+			text++;
+		while (*text && !ends(text));
+		text += *text == ' ';
+	}
+	ui_lines(y, text, T->dim);
 }
 
 char ui_note[8];
+const char *ui_says;
+int ui_free;
 
 int ui_status(const char *title, uint16_t c)
 {
 	int x = LCD_W - 25;
 	if (!g_hit(0, HDR_H))
 		return x;
+	if ((ui_free = ui_told()))
+		return 0;
 	battery(x, 4);
+	if (ui_says) {
+		if (title)
+			g_text(&f_body, 6, 2, ui_says, T->text);
+		return x - 4;
+	}
 	if (bt_state != BT_OFF && bt_state != BT_ERROR)
 		g_icon(&s_bt, x -= 14, 3, bt_state == BT_CONNECTED ? T->accent : g_mix(T->bg, T->text, 7));
+	if (tape_on && title && *title) /* the radio is recorded, wherever one is now; its own page says for how long */
+		g_rrect(x -= 12, 5, 9, 9, 4, ui_rec());
 	if (ui_note[0])
 		g_text(&f_body, x -= g_width(&f_body, ui_note) + 3, 2, ui_note, T->accent);
-	ui_text(&f_body, 6, 2, x - 10, title, c, 0);
+	if (title)
+		ui_text(&f_body, 6, 2, x - 10, title, c, 0);
 	return x - 4;
 }
 
-void ui_message(const char *s)
-{
-	g_rect(0, 0, LCD_W, HDR_H, T->surface);
-	ui_center(2, &f_body, s, T->text);
-}
+void ui_message(const char *s) { ui_center(2, &f_body, s, T->text); }
 
 static const char *now;
-static void scene_now(void) { ui_message(now); }
+static void scene_now(void)
+{
+	g_grad(T->bg, T->bg2);
+	ui_message(now);
+}
 void ui_message_now(const char *s)
 {
 	now = s;
 	gfx_paint(scene_now, 0, HDR_H);
 }
 
-void ui_hints(const char *left, const char *right)
+/* What a button does: the sign that is printed on it (k_back to k_menu) in a ring, 17 x 17 pixels, and then the word, or 0. Without a sign
+ * it is the red disc for recording. x < 0: so far from the right edge it ends; 0: it stands in the middle. */
+int ui_button(int x, int y, const struct icon *sign, const char *word)
 {
-	g_text(&f_body, 6, 144, left, T->dim);
-	g_text(&f_body, LCD_W - 6 - g_width(&f_body, right), 144, right, T->dim);
+	int room = LCD_W - 17 - (word ? 3 + g_width(&f_body, word) : 0);
+	if (x <= 0)
+		x = x ? x + room : room / 2;
+	if (sign) {
+		g_icon(&k_ring, x, y, T->accent);
+		g_icon(sign, x + 8 - sign->w / 2, y + 8 - sign->h / 2, T->text);
+	} else {
+		for (int shine = 2; shine--;)
+			g_lit(x, y, 17, 17, 8, ui_rec(), shine);
+		g_rrect(x + 5, y + 5, 7, 7, 3, 0xffff);
+	}
+	return word ? g_text(&f_body, x + 20, y + 1, word, T->text) : x + 17;
 }
 
-void ui_mark(int y) { g_rrect(4, y, LCD_W - 12, 21, 7, T->sel); }
+/* The light in which the chosen thing lies, and its shine around it: before the words in it and beside it. Whoever moves it draws GLOW
+ * pixels more on every side. */
+void ui_light(int x, int y, int w, int h)
+{
+	for (int shine = 2; shine--;)
+		g_lit(x, y, w, h, h > 26 ? 12 : h, T->sel, shine);
+}
+
+/* Rows have the same edges as tiles, 3 and 125, and their contents begin and end 8 pixels further in. */
+void ui_mark(int y) { ui_light(3, y, 122, 21); }
 
 /* icon, name, value; the value keeps its room */
+int ui_runs;
 void ui_row(int y, const struct icon *icon, const char *label, const char *meta, int s)
 {
 	int x = icon ? 27 : 11, mw = g_width(&f_body, meta);
 	if (!g_hit(y, 21))
 		return;
 	if (icon)
-		g_icon(icon, 11, y + 4, s ? T->sel_text : T->accent);
-	ui_text(&f_body, x, y + 2, (mw ? 111 - mw : 116) - x, label, s ? T->sel_text : T->text, s);
-	g_text(&f_body, 112 - mw, y + 2, meta, s ? T->sel_text : T->dim);
+		g_icon(icon, 11, y + 4, s ? T->sel_text : icon == &s_bin ? T->rec : T->accent);
+	int runs = ui_text(&f_body, x, y + 2, (mw ? 113 - mw : 121) - x, label, s ? T->sel_text : T->text, s);
+	if (s)
+		ui_runs = runs ? y : 0;
+	g_text(&f_body, 117 - mw, y + 2, meta, s ? T->sel_text : T->dim);
 }

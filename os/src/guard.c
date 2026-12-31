@@ -1,33 +1,32 @@
 /* Speaker gate + jack guard hardware glue. The policy lives in route.c.
- * GPIO23 = speaker amp enable (stock music.ap timer handler; validated on device by spktest):
- * PAD_CFG(23) |= 0x40 (output enable), bit 23 of 0xc01c0200 (bank-0 output data) 1 = on. */
+ * The pin of the speaker's amplifier is the original music program's. */
 #include "guard.h"
+#include "alarm.h"
 #include "bt.h"
 #include "hw.h"
-#include "lcd.h" /* delay() */
+#include "lcd.h" /* clock_ms() */
 #include "player.h"
 
 #define LADDER    REG(0xc0010064)
-#define SPK_PIN   23
-#define GPIO_OUT0 REG(0xc01c0200)
 
-int jack_guard = 1, guard_free;
+int jack_guard = 1, guard_free, guard_loud;
 static struct route rt;
-static int gate = -1, latched, bt, bt_lost;
+static int gate = -1, latched, bt, bt_lost, hush; /* hush: silent on purpose, the speaker stays armed */
+static uint32_t pulled; /* when the headphones went last */
 
 static void spk_gate(int on)
 {
 	if (on == gate)
 		return;
-	PAD_CFG(SPK_PIN) |= 0x40;
+	PAD_CFG(PIN_SPEAKER) |= 0x40;
 	if (on)
-		GPIO_OUT0 |= 1u << SPK_PIN;
+		GPIO_OUT(PIN_SPEAKER) |= GPIO_BIT(PIN_SPEAKER);
 	else
-		GPIO_OUT0 &= ~(1u << SPK_PIN);
+		GPIO_OUT(PIN_SPEAKER) &= ~GPIO_BIT(PIN_SPEAKER);
 	gate = on;
 }
 
-void guard_init(void)
+AT_START void guard_init(void)
 {
 	route_reset(&rt);
 	gate = -1;
@@ -50,27 +49,42 @@ static void follow_bt(void)
 	bt_lost = !on;
 }
 
-int guard_poll(void)
+void guard_look(void)
 {
-	follow_bt();
-	int e = route_sample(&rt, LADDER);
-	spk_gate(!bt && route_gate(&rt));
+	static uint32_t t;
+	if (t == clock_ms())
+		return;
+	t = clock_ms();
+	int e = route_sample(&rt, LADDER, t);
+	spk_gate(guard_loud || (!bt && !hush && route_gate(&rt)));
+	if (e == ROUTE_EV_REMOVED)
+		pulled = rt.since;
 	if (e != ROUTE_EV_NONE && !bt)
 		latched = e;
-	return e;
+}
+
+void guard_poll(void)
+{
+	follow_bt();
+	guard_look();
 }
 
 int guard_settle(void)
 {
-	for (int i = 0; i < 400 && (rt.jack == JACK_UNKNOWN || rt.cls == RC_OTHER || rt.run < ROUTE_CONFIRM); i++) {
+	uint32_t t0 = clock_ms(), held = t0;
+	hush = 0; /* sound is about to begin */
+	guard_poll();
+	while (!rt.firm && clock_ms() - held < 400 && clock_ms() - t0 < 3000) {
+		if (rt.cls == RC_OTHER)
+			held = clock_ms();
+		player_fill(); /* another song may be playing */
+		delay(1);
 		guard_poll();
-		player_fill(); /* another song may be playing, and a held key takes all of 0.4 s */
-		delay(2);      /* ~1 ms at 96 MHz */
 	}
 	return rt.jack;
 }
 
-int guard_user_play(void)
+void guard_user_play(void)
 {
 	follow_bt();
 	guard_settle();
@@ -79,7 +93,7 @@ int guard_user_play(void)
 			bt_lost = 1; /* a Play must not end up on the speaker while the headphones are awaited */
 			rt.armed = 0;
 			spk_gate(0);
-			return 0;
+			return;
 		}
 		bt_stop(); /* plugged-in headphones take over */
 	}
@@ -88,12 +102,14 @@ int guard_user_play(void)
 	if (!bt)
 		route_arm(&rt);
 	spk_gate(!bt && route_gate(&rt));
-	return guard_audible();
 }
 
-int guard_audible(void)
+/* A program may read a list first, or a page of the storage is slow, and the button itself is seen up to 100 ms late. */
+void guard_play_since(uint32_t button)
 {
-	return bt || route_audible(&rt);
+	guard_user_play();
+	if (pulled && !guard_free && clock_ms() - pulled < 10000 && (int32_t)(pulled + 100 - button) > 0)
+		guard_off();
 }
 
 int guard_take_event(void)
@@ -108,7 +124,7 @@ int guard_take_event(void)
  * the user pauses and presses Play again on the empty jack. */
 int guard_must_pause(void)
 {
-	if (bt)
+	if (bt || ringing) /* an alarm goes on in any case, first unheard, then out loud: clockapp.c */
 		return 0;
 	if (bt_lost)
 		return 1; /* never carry on out loud after the headphones dropped out */
@@ -121,6 +137,7 @@ int guard_must_pause(void)
 
 void guard_quiet(void)
 {
+	hush = 1;
 	spk_gate(0);
 }
 

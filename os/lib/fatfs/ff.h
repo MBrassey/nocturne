@@ -166,6 +166,7 @@ typedef struct {
 #if !FF_FS_READONLY
 	DWORD	last_clst;	/* Last allocated cluster (invalid if >=n_fatent) */
 	DWORD	free_clst;	/* Number of free clusters (invalid if >=fs->n_fatent-2) */
+	DWORD	lost;		/* Nocturne: taken, but nothing leads to it, as that could not be written. See f_again() in fs.h */
 #endif
 #if FF_FS_RPATH
 	DWORD	cdir;		/* Current directory start cluster (0:root) */

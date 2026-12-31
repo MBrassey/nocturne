@@ -28,8 +28,8 @@ with tempfile.TemporaryDirectory() as d:
     o = run(PLAY + "power,wait:300,play,wait:4000", True); o = run("last"); h = last(o)
     check("switched off on purpose is known", h[0] == 1 and h[3] == 1, o)
     o = run("power,wait:300,play,wait:4000", True); o = run("last"); check("..also without music", last(o)[0] == 1, o)
-    o = run(PLAY + f"battery:730,wait:5000,shot:{d}/a.ppm,wait:6000,shot:{d}/b.ppm,wait:60000,gaps:0", True); head = lambda f: Path(f"{d}/{f}.ppm").read_bytes()[-128 * 160 * 3:][:128 * 3 * 16]
-    check("low battery is announced", "FAILED" not in o and head("a") != head("b") and head("b")[128 * 3 * 2:][:60 * 3].count(head("b")[128 * 3 * 2:][:3]) > 40, o)
+    o = run(PLAY + f"battery:730,wait:5000,expect:notext=Battery low,shot:{d}/a.ppm,wait:6000,expect:text=Battery low$,shot:{d}/b.ppm,wait:60000,gaps:0", True); head = lambda f: Path(f"{d}/{f}.ppm").read_bytes()[-128 * 160 * 3:][:128 * 3 * 16]
+    check("low battery is announced", "FAILED" not in o and head("a") != head("b"), o)
     if len(sys.argv) > 1: Path(sys.argv[1]).write_bytes(Path(f"{d}/b.ppm").read_bytes())
     o = run("last"); check("low battery is in the record", last(o)[2] == 730, o)
     o = run(PLAY + "battery:730,wait:5000,battery:900,wait:5000,battery:730,wait:5000,gaps:0", True); o = run("last"); check("a short dip is not", last(o)[2] != 730, o)

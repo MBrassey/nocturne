@@ -1,19 +1,27 @@
-/* Power off / reboot (sequences copied from stock firmware; see docs/DEVELOPING.md "Power"). */
+/* Switching off and restarting; the register sequences are the original system's (docs/dev/start.md).
+ * Sound and Bluetooth must be off already: powermenu.c. */
 #ifndef A02_POWER_H
 #define A02_POWER_H
+#include <stdint.h>
 
-/* Reboot into the boot ROM's USB recovery mode (ADFU, 10d6:10d6), ready for `make run`.
- * Stock udisk.ap adfu_reboot: RAM[0x130000] = 0xADF0ADF0, then WD_CTL = 0x5F. */
-void power_reboot_adfu(void) __attribute__((noreturn));
+#define PMU_WOKEN (PMU_BASE + 0x28) /* what has switched the player on, or would have since. Bits: PMU_WAKERS (power.c); 1 clears */
+#define WOKEN_PLAY  3u
+#define WOKEN_ALARM 16u
+
+/* The boot ROM's USB recovery, for the installer on a computer. Needs USB power. */
+void power_recovery(void) __attribute__((noreturn));
 /* Restarts into whatever the player starts by itself. */
 void power_restart(void) __attribute__((noreturn));
 /* The same, with a note asking for the original system. */
 void power_reboot_stock(void) __attribute__((noreturn));
-/* Stock config.ap power-off: cuts the PMU enable. Returns only if the board is still
- * running afterwards, i.e. on USB power: it then goes off when USB is unplugged. */
-void power_off(void);
+void power_init(void); /* first thing at a start */
+int last_start(void);  /* 1 = two before it have failed. If this one does, too, the boot loader starts the original system */
+void lasting(uint32_t addr, uint32_t v); /* writes to a register that stays powered while the player is off */
+void rtc_keep(void);   /* after writing to the clock's: they keep it from now on */
+/* Off. With the cable in: dark and charging, until the cable is out or Play starts the player again. */
+void power_off(void) __attribute__((noreturn));
 
 /* Run by wdt_feed(): keeps the health record; Back held ~8 s, then let go -> power_restart(). */
-void wdt_poll(void);
+void wdt_poll(uint32_t from);
 
 #endif

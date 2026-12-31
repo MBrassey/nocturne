@@ -78,28 +78,26 @@ void record_sample(uint32_t now, uint32_t ladder, uint32_t battery)
 static void record_begin(volatile uint32_t *where)
 {
 	volatile uint32_t *r = (volatile uint32_t *)REC, *l = (volatile uint32_t *)LAST;
-	LAST->magic = 0;
-	if (REC->magic == REC_MAGIC) {
-		for (unsigned i = 0; i < sizeof(struct record) / 4; i++)
-			l[i] = r[i];
-		if (LAST->how == FAULT || LAST->how == RAN) {
-			for (int i = 0; i < 12; i++)
-				where[i] = LAST->fault[i];
-			if (LAST->how == RAN) { /* no fault: the last sign of life instead */
-				where[0] = 0x200;
-				where[7] = LAST->fed_by;
-			}
+	int known = REC->magic == REC_MAGIC; /* or the memory was without power, and may still hold parts of older ones */
+	for (unsigned i = 0; i < sizeof(struct record) / 4; i++) {
+		l[i] = known ? r[i] : 0;
+		r[i] = 0;
+	}
+	if (known && (LAST->how == FAULT || LAST->how == RAN)) {
+		for (int i = 0; i < 12; i++)
+			where[i] = LAST->fault[i];
+		if (LAST->how == RAN) { /* no fault: the last sign of life instead */
+			where[0] = 0x200;
+			where[7] = LAST->fed_by;
 		}
 	}
-	for (unsigned i = 0; i < sizeof(struct record) / 4; i++)
-		r[i] = 0;
 	REC->ladder_min = REC->battery_min = REC->dip_low = 0x3ff;
 	REC->magic = REC_MAGIC;
 }
 
-void crash_init(volatile uint32_t *where)
+AT_START void crash_init(volatile uint32_t *where)
 {
-	static uint32_t own[64] __attribute__((aligned(256)));
+	static uint32_t own[64] __attribute__((aligned(256), section(".bss.table"))); /* link.ld knows what fits before it */
 	uint32_t *vec = (uint32_t *)REG(0xe000ed08);
 	if ((uint32_t)vec < 0x100000) { /* started straight from the boot ROM: its table is read-only */
 		for (int i = 0; i < 64; i++)

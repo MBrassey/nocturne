@@ -1,4 +1,4 @@
-/* UART0 + power pin of the Bluetooth module (settings from stock btengine.ap). */
+/* UART0 + power pin of the Bluetooth module (settings of the original system). */
 #include "bt.h"
 #include "hw.h"
 #include "lcd.h"
@@ -7,8 +7,8 @@
 #define RXDMA(o)  REG(0xc0070900 + (o))
 #define TXDMA(o)  REG(0xc0070a00 + (o))
 #define PIN_BT_PWR 20
+#define PIN_BT_DATA 38 /* and 39 */
 #define PIN_BT_WAKE 31
-#define GPIO_OUT0 REG(0xc01c0200)
 
 #define RING 256
 static volatile uint8_t ring[RING] __attribute__((aligned(4)));
@@ -19,8 +19,8 @@ void bt_hw_on(void)
 {
 	RMU_CTL &= ~(1u << 21);
 	RMU_CTL |= 1u << 21;
-	PAD_CFG(38) = 0x302a;
-	PAD_CFG(39) = 0x312a;
+	PAD_CFG(PIN_BT_DATA) = 0x302a;
+	PAD_CFG(PIN_BT_DATA + 1) = 0x312a;
 	CMU_DEVCLKEN |= 1u << 21;
 	UART(0x10) = 0xd000d0; /* 24 MHz / 208 = 115200 */
 	UART(0x00) = 0xf5038a03;
@@ -34,9 +34,9 @@ void bt_hw_on(void)
 	tail = 0;
 	RXDMA(4) |= 1;
 	PAD_CFG(PIN_BT_WAKE) = (PAD_CFG(PIN_BT_WAKE) & ~0x80u) | 0x40;
-	GPIO_OUT0 &= ~(1u << PIN_BT_WAKE);
+	GPIO_OUT(PIN_BT_WAKE) &= ~GPIO_BIT(PIN_BT_WAKE);
 	PAD_CFG(PIN_BT_PWR) |= 0x40;
-	GPIO_OUT0 |= 1u << PIN_BT_PWR;
+	GPIO_OUT(PIN_BT_PWR) |= GPIO_BIT(PIN_BT_PWR);
 }
 
 void bt_hw_off(void)
@@ -48,10 +48,10 @@ void bt_hw_off(void)
 		wdt_feed();
 	}
 	RXDMA(4) &= ~1u;
-	GPIO_OUT0 &= ~(1u << PIN_BT_PWR);
-	PAD_CFG(38) = (PAD_CFG(38) & ~0x1fu) | 0x40; /* do not feed the module through its data pins */
-	PAD_CFG(39) = (PAD_CFG(39) & ~0x1fu) | 0x40;
-	REG(0xc01c0234) &= ~0xc0u;
+	GPIO_OUT(PIN_BT_PWR) &= ~GPIO_BIT(PIN_BT_PWR);
+	GPIO_OUT(PIN_BT_DATA) &= ~(3 * GPIO_BIT(PIN_BT_DATA)); /* low: they would feed the module */
+	for (int p = PIN_BT_DATA; p <= PIN_BT_DATA + 1; p++)
+		PAD_CFG(p) = (PAD_CFG(p) & ~0x1fu) | 0x40;
 }
 
 void bt_hw_tx(const uint8_t *p, int n)

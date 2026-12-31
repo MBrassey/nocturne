@@ -1,0 +1,115 @@
+# Everything that tools/test.sh and tools/check.sh do, for every push and every pull request, on several computers at a time. Tests that
+# need files of the player's maker skip themselves here: such files are not in this repository, and must not be.
+name: Tests
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: "A number: other random keys, files and songs"
+        default: "1"
+permissions:
+  contents: read
+concurrency: # every push to a branch is tested; in a pull request the newest one takes the place of those before
+  group: tests-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash # which also notices when the first command of a pipe fails
+
+jobs:
+  tools:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      groups: ${{ steps.groups.outputs.groups }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/tools
+      - id: groups # one job for each: the list is in tools/test.sh
+        run: echo "groups=$(tools/test.sh --groups | jq -cR 'split(" ")')" | tee -a "$GITHUB_OUTPUT"
+
+  checks:
+    needs: tools
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # tools/check_files.py looks at every commit
+      - uses: ./.github/actions/tools
+      - run: tools/container.sh tools/check.sh | tee result
+      - if: always()
+        run: .github/summary.sh checks result
+
+  package:
+    needs: tools
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/tools
+      - name: Two builds have to be the same
+        run: tools/test_pack.sh | tee result
+      - name: Install it
+        run: |
+          tools/pack.sh dist
+          tools/container.sh python3 tools/test_install.py dist | tee -a result
+      - if: always()
+        run: .github/summary.sh package result
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nocturne
+          path: |
+            dist/nocturne-*.tar.gz
+            dist/SHA256SUMS
+          retention-days: 14
+
+  test:
+    needs: tools
+    strategy:
+      fail-fast: false # what the others find is worth knowing, too
+      matrix:
+        group: ${{ fromJSON(needs.tools.outputs.groups) }}
+    name: ${{ matrix.group }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GROUP: ${{ matrix.group }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/tools
+      - run: tools/container.sh tools/test.sh "@$GROUP" 2>&1 | tee result
+        env:
+          SEED: ${{ inputs.seed || 1 }}
+          JOBS: 4
+          TESTS: 2
+          LOGS: logs
+      - if: always()
+        run: .github/summary.sh "$GROUP" result
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: logs-${{ matrix.group }}
+          path: logs # what each test said, and pictures of the screens
+          if-no-files-found: ignore
+          retention-days: 14
+
+  all: # the one to require before a merge
+    if: always()
+    needs: [tools, checks, package, test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: jq -r 'to_entries[] | "\(.key) \(.value.result)"' <<<"$NEEDS"; jq -e 'all(.[]; .result == "success")' <<<"$NEEDS" >/dev/null
+        env:
+          NEEDS: ${{ toJSON(needs) }}

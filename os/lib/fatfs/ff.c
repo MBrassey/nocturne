@@ -1065,7 +1065,9 @@ static FRESULT sync_window (	/* Returns FR_OK or FR_DISK_ERR */
 		if (disk_write(fs->pdrv, fs->win, fs->winsect, 1) == RES_OK) {	/* Write it back into the volume */
 			fs->wflag = 0;	/* Clear window dirty flag */
 			if (fs->winsect - fs->fatbase < fs->fsize) {	/* Is it in the 1st FAT? */
-				if (fs->n_fats == 2) disk_write(fs->pdrv, fs->win, fs->winsect + fs->fsize, 1);	/* Reflect it to 2nd FAT if needed */
+				if (fs->n_fats == 2 && disk_write(fs->pdrv, fs->win, fs->winsect + fs->fsize, 1) != RES_OK) {	/* Reflect it to 2nd FAT if needed */
+					fs->wflag = 1; res = FR_DISK_ERR;	/* Nocturne: that has to work as well. Not before: by it filejob.c knows which copy it is */
+				}
 			}
 		} else {
 			res = FR_DISK_ERR;
@@ -1604,12 +1606,12 @@ static DWORD create_chain (	/* 0:No free cluster, 1:Internal error, 0xFFFFFFFF:D
 				ncl++;							/* Next cluster */
 				if (ncl >= fs->n_fatent) {		/* Check wrap-around */
 					ncl = 2;
-					if (ncl > scl) return 0;	/* No free cluster found? */
+					if (ncl > scl) return fs->free_clst = 0;	/* No free cluster found? Nocturne: this is not to be looked for each time */
 				}
 				cs = get_fat(obj, ncl);			/* Get the cluster status */
 				if (cs == 0) break;				/* Found a free cluster? */
 				if (cs == 1 || cs == 0xFFFFFFFF) return cs;	/* Test for error */
-				if (ncl == scl) return 0;		/* No free cluster found? */
+				if (ncl == scl) return fs->free_clst = 0;		/* No free cluster found? */
 			}
 		}
 		res = put_fat(fs, ncl, 0xFFFFFFFF);		/* Mark the new cluster 'EOC' */
@@ -1621,10 +1623,11 @@ static DWORD create_chain (	/* 0:No free cluster, 1:Internal error, 0xFFFFFFFF:D
 	if (res == FR_OK) {			/* Update allocation information if the function succeeded */
 		fs->last_clst = ncl;
 		if (fs->free_clst > 0 && fs->free_clst <= fs->n_fatent - 2) {
-			fs->free_clst--;
+			if (--fs->free_clst == 0) fs->free_clst = 0xFFFFFFFF;	/* Nocturne: whether that was the last one, only a search can tell */
 			fs->fsi_flag |= 1;
 		}
 	} else {
+		fs->lost = ncl;		/* Nocturne: nothing leads to it */
 		ncl = (res == FR_DISK_ERR) ? 0xFFFFFFFF : 1;	/* Failed. Generate error status */
 	}
 
@@ -1794,7 +1797,9 @@ static FRESULT dir_next (	/* FR_OK(0):succeeded, FR_NO_FILE:End of table, FR_DEN
 					if (clst == 0) return FR_DENIED;			/* No free cluster */
 					if (clst == 1) return FR_INT_ERR;			/* Internal error */
 					if (clst == 0xFFFFFFFF) return FR_DISK_ERR;	/* Disk error */
-					if (dir_clear(fs, clst) != FR_OK) return FR_DISK_ERR;	/* Clean up the stretched table */
+					/* Clean up the stretched table. Nocturne: only then it is linked; that is still in the window, not on the drive. Otherwise a power loss
+					 * in between leaves there what was in the cluster before, and that is taken for files */
+					if (put_fat(fs, dp->clust, 0xFFFFFFFF) != FR_OK || dir_clear(fs, clst) != FR_OK || put_fat(fs, dp->clust, clst) != FR_OK) return FR_DISK_ERR;
 					if (FF_FS_EXFAT) dp->obj.stat |= 4;			/* exFAT: The directory has been stretched */
 #else
 					if (!stretch) dp->sect = 0;					/* (this line is to suppress compiler warning) */
@@ -3592,6 +3597,7 @@ static FRESULT mount_volume (	/* FR_OK(0): successful, !=0: an error occurred */
 
 		fasize = ld_16(fs->win + BPB_FATSz16);		/* Number of sectors per FAT */
 		if (fasize == 0) fasize = ld_32(fs->win + BPB_FATSz32);
+		if (fasize >= 0x200000) return FR_NO_FILESYSTEM;	/* Nocturne: as in ff16p2; a damaged number would wrap around below */
 		fs->fsize = fasize;
 
 		fs->n_fats = fs->win[BPB_NumFATs];				/* Number of FATs */
@@ -3654,6 +3660,10 @@ static FRESULT mount_volume (	/* FR_OK(0): successful, !=0: an error occurred */
 			{
 #if (FF_FS_NOFSINFO & 1) == 0	/* Get free cluster count if trust it */
 				fs->free_clst = ld_32(fs->win + FSI_Free_Count);
+				if (fs->free_clst < 0x10000U / fs->csize) {	/* Nocturne: less than 32 MB. A card that was full may say so for ever */
+					fs->free_clst = 0xFFFFFFFF;
+					fs->fsi_flag = 1;	/* and with the first change the card says that it does not know */
+				}
 #endif
 #if (FF_FS_NOFSINFO & 2) == 0	/* Get next free cluster if rtust it */
 				fs->last_clst = ld_32(fs->win + FSI_Nxt_Free);
@@ -5198,6 +5208,7 @@ FRESULT f_mkdir (
 		if (res == FR_NO_FILE) {				/* It is clear to create a new directory */
 			sobj.fs = fs;						/* New object ID to create a new chain */
 			dcl = create_chain(&sobj, 0);		/* Allocate a cluster for the new directory */
+			sobj.sclust = dcl; sobj.objsize = 1;	/* Nocturne: remove_chain() below looks at them on exFAT, and nothing had set them */
 			res = FR_OK;
 			if (dcl == 0) res = FR_DENIED;		/* No space to allocate a new cluster? */
 			if (dcl == 1) res = FR_INT_ERR;		/* Any insanity? */

@@ -11,7 +11,7 @@ f+=("$D/c.bmp" /Music/A/cover.bmp "$D/c.bmp" /Music/D/cover.bmp)
 ./sim "$D/card.img" put "${f[@]}" >/dev/null || exit 1
 run() { # name, environment, steps
 	cp --reflink=auto "$D/card.img" "$D/$1.img"
-	if o=$(env BAD="$D/$1.ppm" $2 timeout 300 ./sim "$D/$1.img" "$3" 2>&1) || grep -qE '\[(POWER OFF|REBOOT)' <<<"$o"; then echo "ok    $1  $(tail -1 <<<"$o")"; else echo "FAIL  $1  $(tail -1 <<<"$o")"; [ -n "$KEEP" ] && cp "$D/$1".*ppm "$KEEP"; fi
+	if o=$(env BAD="$D/$1.ppm" $2 ./sim "$D/$1.img" "$3" 2>&1) || grep -qE '\[(POWER OFF|REBOOT|USB)' <<<"$(tail -1 <<<"$o")"; then echo "ok    $1  $(tail -1 <<<"$o")"; else echo "FAIL  $1  $(tail -1 <<<"$o")"; [ -n "$KEEP" ] && cp "$D/$1".*ppm "$KEEP"; fi
 	rm -f "$D/$1.img"
 }
 set_="wait:3500,m,wait:500,next,wait:500,play,wait:1500,"

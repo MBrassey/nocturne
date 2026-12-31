@@ -35,11 +35,22 @@ card("many", [("s.wav", f"/Music/Big/{i} {long}{i}.wav") for i in range(1, 640)]
      + [("s.wav", "/Music/Deep/A/B/C/song.wav"), ("cover.bmp", "/Music/Deep/cover.bmp"), ("cut.bmp", "/Music/Big/cover.bmp"), ("s.wav", "/Music/loose 1.wav"), ("s.wav", "/Music/loose 2.wav"),
         ("s.wav", "/REC/MEMO0001.WAV"), ("wall.bmp", "/Style/wallpaper.bmp"), ("theme.txt", "/Style/theme.txt")])
 P
+# the player's own storage as the maker formats it, with songs of every kind and one that is none
+export MTOOLS_SKIP_CHECK=1
+[ -f "$C/own.img" ] || {
+	k() { ffmpeg -v error -y -f lavfi -i "aevalsrc=0.3*sin(2765*t)*lt(mod(t\\,1)\\,0.4)+0.1*random(0):d=$2:s=${3:-44100}" -ac 2 -metadata title="Kind $1" "${@:4}" "$D/$1"; }
+	k part.wav 4 22050 && python3 ape.py "$D/part.wav" "$D/9.ape" per=20000 || exit 1
+	k 1.mp3 9 44100 -q:a 4 && k 2.flac 7 && k 3.flac 5 96000 -sample_fmt s32 && k 4.m4a 8 && k 5.aac 6 48000 && k 6.wav 4 96000 -c:a pcm_s24le && k 7.m4a 5 22050 -movflags +faststart || exit 1
+	k 8.wma 6 44100 -c:a wmav2 && k 9.ogg 8 44100 -c:a libvorbis -q:a 4 && k 9.oga 5 48000 -c:a libvorbis -flags:a +qscale -global_quality:a -118 || exit 1
+	truncate -s 100M "$C/own.img" && mkfs.fat -S 1024 -F 32 "$C/own.img" >/dev/null && mmd -i "$C/own.img" ::Music "::Music/All kinds" "::Music/Short" "::Music/Short/Deeper" || exit 1
+	mcopy -i "$C/own.img" "$D"/[1-9].* "$C/cover.bmp" "::Music/All kinds/" && mcopy -i "$C/own.img" "$C/s.wav" "$D/2.flac" "$C/bad.wav" ::Music/Short/ && mcopy -i "$C/own.img" "$D/4.m4a" "$D/9.ogg" ::Music/Short/Deeper/ || exit 1
+}
 run() { # name, card, environment
-	cp --reflink=auto "$C/$2.img" "$D/$1.img"
-	o=$(env BAD="$D/$1.ppm" $3 timeout 110 ./sim "$D/$1.img" "wait:3500,rand:$N,wait:3000,expect:light" 2>&1)
+	local card=none
+	[ $2 = none ] || { card="$D/$1.img" && cp --reflink=auto "$C/$2.img" "$card"; }
+	o=$(env BAD="$D/$1.ppm" KEPT="$D/$1.kept" $3 ./sim "$card" "wait:3500,rand:$N,wait:3000,expect:light" 2>&1)
 	r=$?
-	if [ $r = 0 ] || grep -qE '\[(POWER OFF|REBOOT)' <<<"$(tail -1 <<<"$o")" && [ $r != 124 ]; then echo "ok    $1  $(tail -1 <<<"$o")"; else echo "FAIL  $1  $(tail -1 <<<"$o")"; [ -n "$KEEP" ] && cp "$D/$1".*ppm "$KEEP"; fi
+	if [ $r = 0 ] || grep -qE '\[(POWER OFF|REBOOT|USB)' <<<"$(tail -1 <<<"$o")"; then echo "ok    $1  $(tail -1 <<<"$o")"; else echo "FAIL  $1  $(tail -1 <<<"$o")"; [ -n "$KEEP" ] && cp "$D/$1".*ppm "$KEEP"; fi
 	rm -f "$D/$1.img"
 }
 s=${1:-1} N=${2:-600}
@@ -53,5 +64,11 @@ for card in empty few one many; do
 		run "many-for-$card-$i" many "SEED=$((i * 100 + n)) CARD=0 $MENUS"
 	done &
 done > >(tee "$D/out")
+for card in none empty many; do
+	for ((i = s; i < s + 3; i++)); do
+		run "own-$card-$i" $card "SEED=$((i * 100 + 50)) BTPAIRED=$((i % 3)) BUILTIN=$C/own.img"
+		run "own-$card-menus-$i" $card "SEED=$((i * 100 + 60)) BTPAIRED=1 BUILTIN=$C/own.img $MENUS"
+	done &
+done > >(tee -a "$D/out")
 wait
 ! grep -q FAIL "$D/out"

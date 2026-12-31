@@ -1,0 +1,34 @@
+name: Tools
+description: Gets the container that builds and tests everything (tools/container.sh), and keeps it for the next time
+inputs:
+  keep:
+    description: "false: made from its packages in any case, which takes some minutes"
+    default: "true"
+runs:
+  using: composite
+  steps:
+    - id: tools
+      shell: bash
+      run: echo "image=$(tools/container.sh --name)" >>"$GITHUB_OUTPUT" # another one for any change in tools/container
+    - id: kept
+      if: inputs.keep == 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/tools.tar
+        key: ${{ steps.tools.outputs.image }}
+    - shell: bash
+      env:
+        IMAGE: ${{ steps.tools.outputs.image }}
+        KEPT: ${{ steps.kept.outputs.cache-hit }}
+        FILE: ${{ runner.temp }}/tools.tar
+      run: |
+        if [ "$KEPT" = true ]; then
+          docker load --input "$FILE" && rm "$FILE"
+        else
+          docker build --tag "$IMAGE" tools/container && docker save --output "$FILE" "$IMAGE"
+        fi
+    - if: inputs.keep == 'true' && steps.kept.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/tools.tar
+        key: ${{ steps.tools.outputs.image }}

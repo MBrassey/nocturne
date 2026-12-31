@@ -1,172 +1,166 @@
-/* Host tests for src/route.c. Build + run: cc -O2 -Wall -Isrc host/route_test.c src/route.c -o /tmp/rt && /tmp/rt */
+/* Host test of src/route.c: headphones put in and pulled out, bouncing, behind held buttons, with samples taken often and seldom. */
 #include <stdio.h>
 #include <stdlib.h>
 #include "route.h"
 
 #define EMPTY 836
-#define EMPTY_PLAYING 811 /* measured while the DAC was running (spktest) */
+#define EMPTY_PLAYING 811 /* measured while the DAC was running */
 #define PHONES 700
 #define KEY_BACK 559
 #define KEY_NEXT 0
 
-static int fails;
-#define CHECK(c, msg) do { if (!(c)) { printf("FAIL %s:%d %s\n", __FILE__, __LINE__, msg); fails++; } } while (0)
+static int fails, step, events;
+static uint32_t now;
+static struct route r;
+#define CHECK(c, msg) do { if (!(c)) { printf("FAIL %s:%d, a sample every %d ms: %s\n", __FILE__, __LINE__, step, msg); fails++; } } while (0)
 
-static int feed(struct route *r, uint32_t raw, int n, int *ev)
+/* for so long, up to and including the last ms; the last event */
+static int feed(uint32_t raw, int ms)
 {
 	int last = ROUTE_EV_NONE;
-	for (int i = 0; i < n; i++) {
-		int e = route_sample(r, raw);
+	for (uint32_t end = now + (uint32_t)ms; (int32_t)(end - now) > 0;) {
+		int e = route_sample(&r, raw, now);
+		now += (uint32_t)step;
 		if (e != ROUTE_EV_NONE) {
 			last = e;
-			if (ev)
-				(*ev)++;
+			events++;
 		}
 	}
 	return last;
 }
 
-static void test_boot(void)
-{
-	struct route r;
-	route_reset(&r);
-	CHECK(!route_gate(&r) && !route_audible(&r), "gate closed at boot");
-	CHECK(!route_arm(&r), "cannot arm while unknown");
-	int ev = 0;
-	feed(&r, EMPTY, ROUTE_CONFIRM - 1, &ev);
-	CHECK(r.jack == JACK_UNKNOWN && !route_arm(&r), "not settled before ROUTE_CONFIRM");
-	feed(&r, EMPTY, 1, &ev);
-	CHECK(r.jack == JACK_EMPTY && ev == 0, "first settle is not an event");
-	CHECK(!route_gate(&r), "settled empty alone does not open the gate");
-	CHECK(route_arm(&r) && route_gate(&r), "explicit arm opens the gate");
+/* the first sample and all but the last that it takes; then that one */
+static int nearly(void) { int n = ROUTE_MS / step; return (n < ROUTE_SAMPLES - 1 ? ROUTE_SAMPLES - 1 : n) * step; }
+static int one(uint32_t raw) { return feed(raw, 1); }
+static int settle(uint32_t raw) { int e = feed(raw, nearly()); return e | one(raw); }
+static void anew(void) { route_reset(&r); events = 0; }
 
-	route_reset(&r);
-	feed(&r, PHONES, ROUTE_CONFIRM, &ev);
-	CHECK(r.jack == JACK_PHONES && ev == 0 && route_audible(&r) && !route_gate(&r), "boot with phones");
-	CHECK(!route_arm(&r), "cannot arm with phones in");
+static void test_start(void)
+{
+	anew();
+	CHECK(!route_gate(&r) && !route_audible(&r) && !route_arm(&r), "something is on before anything is known");
+	feed(EMPTY, nearly());
+	CHECK(r.jack == JACK_UNKNOWN && !route_arm(&r), "decided too early");
+	one(EMPTY);
+	CHECK(r.jack == JACK_EMPTY && !events, "how it was found is not an event");
+	CHECK(!route_gate(&r), "speaker without a Play");
+	CHECK(route_arm(&r) && route_gate(&r) && route_audible(&r), "a Play turns the speaker on");
+	anew();
+	settle(PHONES);
+	CHECK(r.jack == JACK_PHONES && !events && route_audible(&r) && !route_gate(&r) && !route_arm(&r), "started with headphones");
 }
 
-static void test_insert_from_speaker(void)
+static void test_put_in(void)
 {
-	struct route r;
-	route_reset(&r);
-	feed(&r, EMPTY, ROUTE_CONFIRM, 0);
+	anew();
+	settle(EMPTY);
 	route_arm(&r);
-	route_sample(&r, PHONES);
-	CHECK(!route_gate(&r), "gate drops on the FIRST raw phones sample");
-	int e = feed(&r, PHONES, ROUTE_CONFIRM - 1, 0);
-	CHECK(e == ROUTE_EV_INSERTED && r.jack == JACK_PHONES && !r.armed, "insert confirmed + disarmed");
-	CHECK(route_audible(&r) && !route_gate(&r), "phones audible, speaker off");
+	CHECK(feed(PHONES, nearly()) == ROUTE_EV_NONE, "decided too early");
+	CHECK(one(PHONES) == ROUTE_EV_INSERTED && events == 1 && r.jack == JACK_PHONES, "headphones put in");
+	CHECK(route_audible(&r) && !route_gate(&r) && !r.armed, "the speaker goes off");
 }
 
-static void test_remove_never_speaker(void)
+static void test_pulled_out(void)
 {
-	struct route r;
-	route_reset(&r);
-	feed(&r, PHONES, ROUTE_CONFIRM, 0);
-	route_arm(&r); /* even a stray arm attempt while phones are in must not count */
-	int ev = 0, e = ROUTE_EV_NONE;
+	anew();
+	settle(PHONES);
+	route_arm(&r); /* counts for nothing with headphones in */
 	for (int i = 0; i < 1000; i++) {
-		int x = route_sample(&r, EMPTY);
-		if (x) {
-			e = x;
-			ev++;
-		}
-		CHECK(!route_gate(&r), "no speaker after removal");
+		int e = one(EMPTY);
+		CHECK(!route_gate(&r), "out loud after the headphones were pulled out");
+		CHECK(e != ROUTE_EV_INSERTED, "wrong event");
 	}
-	CHECK(e == ROUTE_EV_REMOVED && ev == 1 && r.jack == JACK_EMPTY, "removal reported once");
-	CHECK(!route_audible(&r), "nothing audible after removal until user arms");
-	CHECK(route_arm(&r) && route_gate(&r), "user Play re-arms after removal");
+	CHECK(events == 1 && r.jack == JACK_EMPTY && !route_audible(&r), "pulled out: once");
+	CHECK(route_arm(&r) && route_gate(&r), "the next Play may use the speaker");
 }
 
-static void test_keys_and_glitches(void)
+static void test_buttons(void)
 {
-	struct route r;
-	route_reset(&r);
-	feed(&r, EMPTY_PLAYING, ROUTE_CONFIRM, 0);
+	anew();
+	settle(EMPTY_PLAYING);
 	route_arm(&r);
-	int ev = 0;
-	feed(&r, KEY_BACK, 300, &ev);
-	CHECK(!route_gate(&r) && r.jack == JACK_EMPTY && ev == 0 && r.armed, "held key: gate off, no event");
-	feed(&r, PHONES, 3, &ev); /* release transient through the phones band */
-	CHECK(!route_gate(&r) && ev == 0, "short phones-band transient is not an insert");
-	feed(&r, EMPTY_PLAYING, ROUTE_CONFIRM - 1, &ev);
-	CHECK(!route_gate(&r), "gate waits for a full confirm run after a glitch");
-	feed(&r, EMPTY_PLAYING, 1, &ev);
-	CHECK(route_gate(&r) && ev == 0, "gate restored after the key (jack never changed)");
+	feed(KEY_BACK, 1500);
+	CHECK(route_gate(&r) && r.jack == JACK_EMPTY && !events, "a held button interrupts the speaker");
+	CHECK(route_arm(&r) && route_gate(&r), "so does another Play during it");
+	feed(PHONES, 3); /* let go: through the range of headphones */
+	CHECK(route_gate(&r) && !events, "letting go looks like headphones");
+	settle(EMPTY_PLAYING);
+	CHECK(route_gate(&r) && !events, "something changed after a button");
 
-	/* phones plugged in while a key is held: seen once the key is released */
-	feed(&r, KEY_NEXT, 50, &ev);
-	int e = feed(&r, PHONES, ROUTE_CONFIRM, &ev);
-	CHECK(e == ROUTE_EV_INSERTED && !route_gate(&r) && !r.armed, "insert behind a held key");
+	anew();
+	settle(EMPTY);
+	feed(KEY_NEXT, 50);
+	CHECK(!route_arm(&r) && !route_gate(&r), "armed without knowing what is in the jack");
+	settle(EMPTY);
+	CHECK(route_arm(&r), "not armed after the button");
+
+	feed(KEY_NEXT, 50);
+	CHECK(settle(PHONES) == ROUTE_EV_INSERTED && !route_gate(&r) && !r.armed, "put in behind a held button");
+	feed(KEY_NEXT, 50);
+	CHECK(!route_gate(&r) && !route_arm(&r), "speaker during a button with headphones");
+	CHECK(settle(EMPTY) == ROUTE_EV_REMOVED && !route_gate(&r), "pulled out behind a held button");
 }
 
 static void test_bounce(void)
 {
-	struct route r;
-	route_reset(&r);
-	feed(&r, EMPTY, ROUTE_CONFIRM, 0);
+	anew();
+	settle(EMPTY);
 	route_arm(&r);
-	int ev = 0;
 	for (int i = 0; i < 200; i++) {
-		route_sample(&r, (i & 1) ? EMPTY : PHONES);
-		CHECK(!route_gate(&r), "bouncing contact keeps gate closed");
+		one(i & 1 ? EMPTY : PHONES);
+		CHECK(route_gate(&r) && !events, "a bouncing contact changes something");
 	}
-	CHECK(ev == 0 && r.jack == JACK_EMPTY, "bounce alone does not settle");
-	feed(&r, EMPTY, ROUTE_CONFIRM, &ev);
-	CHECK(route_gate(&r), "armed survives bounce that settles back to empty");
-	feed(&r, PHONES, ROUTE_CONFIRM, &ev);
-	CHECK(ev == 1 && !r.armed, "bounce that settles to phones is one insert");
-	feed(&r, EMPTY, ROUTE_CONFIRM, &ev);
-	CHECK(ev == 2 && !route_gate(&r), "then removal: no speaker");
+	CHECK(settle(PHONES) == ROUTE_EV_INSERTED && events == 1 && !r.armed, "it settles: once");
+	CHECK(settle(EMPTY) == ROUTE_EV_REMOVED && events == 2 && !route_gate(&r), "and out again");
 }
 
-/* Random fuzz: invariants that must hold after every sample. */
-static void test_fuzz(void)
+/* Anything in any order: what must be true after every sample. */
+static void test_random(void)
 {
-	static const uint32_t pool[] = { 0, 140, 279, 420, 559, 630, 639, 640, 700, 783, 784, 811, 836, 900, 1023 };
-	struct route r;
-	srand(12345);
-	for (int trial = 0; trial < 2000; trial++) {
-		route_reset(&r);
-		int empty_run = 0, arm_ok = 0, prev_jack = JACK_UNKNOWN;
-		for (int i = 0; i < 4000; i++) {
-			uint32_t v = (rand() % 4) ? pool[rand() % 15] : (uint32_t)(rand() % 1024);
-			int n = 1 + (rand() % 40);
-			for (int k = 0; k < n; k++) {
-				int e = route_sample(&r, v);
-				empty_run = v >= ROUTE_JACK_THR ? empty_run + 1 : 0;
-				if (r.jack != prev_jack) {
-					arm_ok = 0;
-					if (prev_jack != JACK_UNKNOWN)
-						CHECK(e != ROUTE_EV_NONE, "settled change reported");
-					prev_jack = r.jack;
-				} else {
-					CHECK(e == ROUTE_EV_NONE, "no event without settled change");
-				}
-				if (route_gate(&r)) {
-					CHECK(v >= ROUTE_JACK_THR, "gate only on an empty sample");
-					CHECK(empty_run >= ROUTE_CONFIRM, "gate needs a full empty run");
-					CHECK(arm_ok, "gate needs an arm since the last settled change");
-					CHECK(r.jack == JACK_EMPTY, "gate only when settled empty");
-				}
-				if (fails > 20)
-					return;
+	static const uint32_t some[] = { 0, 140, 279, 420, 559, 630, 639, 640, 700, 783, 784, 811, 836, 900, 1023 };
+	for (int trial = 0; trial < 500 && fails < 20; trial++) {
+		anew();
+		int wanted = 0, jack = JACK_UNKNOWN;
+		uint32_t phones = now, empty = now; /* the last sample that was not so */
+		for (int i = 0; i < 3000 && fails < 20; i++) {
+			uint32_t v = rand() % 4 ? some[rand() % 15] : (uint32_t)rand() % 1024;
+			for (int k = rand() % 60; k >= 0; k--) {
+				step = 1 + rand() % 12;
+				if (v < ROUTE_JACK_THR)
+					empty = now;
+				if (v < ROUTE_PHONES_MIN || v >= ROUTE_JACK_THR)
+					phones = now;
+				uint32_t t = now;
+				int e = one(v);
+				CHECK((e != ROUTE_EV_NONE) == (r.jack != jack && jack != JACK_UNKNOWN), "an event for each change, and only then");
+				if (r.jack != jack)
+					wanted = 0;
+				jack = r.jack;
+				CHECK(!route_gate(&r) || (wanted && jack == JACK_EMPTY), "speaker without a Play since the last change");
+				CHECK(!route_gate(&r) || t - phones < ROUTE_MS + ROUTE_SAMPLES * 12, "speaker with headphones in");
 			}
-			if (rand() % 50 == 0 && route_arm(&r))
-				arm_ok = 1;
+			if (rand() % 50 == 0) {
+				int armed = route_arm(&r);
+				CHECK(!armed || wanted || now - empty >= ROUTE_MS, "armed without a good look");
+				wanted = armed;
+			}
 		}
 	}
 }
 
 int main(void)
 {
-	test_boot();
-	test_insert_from_speaker();
-	test_remove_never_speaker();
-	test_keys_and_glitches();
-	test_bounce();
-	test_fuzz();
+	static const int steps[] = { 1, 2, 5, 10, 25 };
+	now = 0xffffff00; /* the clock runs over, too */
+	for (int i = 0; i < 5; i++) {
+		step = steps[i];
+		test_start();
+		test_put_in();
+		test_pulled_out();
+		test_buttons();
+		test_bounce();
+	}
+	test_random();
 	printf(fails ? "route_test: %d FAILED\n" : "route_test: all passed\n", fails);
 	return fails != 0;
 }

@@ -1,152 +1,116 @@
-/* Streaming MP3 (minimp3) / WAV player. Decodes into rotating PCM buffers fed to audio_queue(). */
+/* Plays a song: reads the file, has it decoded (codec.h) into rotating buffers, and feeds them to audio_queue(). */
 #include <string.h>
 #include "player.h"
+#include "codec.h"
+#include "eq.h"
 #include "viz.h"
 #include "audio.h"
 #include "keys.h"
 #include "guard.h"
 #include "powermenu.h"
 #include "crash.h"
-#include "ff.h"
+#include "load.h"
+#include "fs.h"
 
-#define MINIMP3_IMPLEMENTATION
-#define MINIMP3_NO_SIMD
-#define MINIMP3_ONLY_MP3
-#include "minimp3.h"
-
-#define INBUF 8192
-
-/* What player_pump() and all below it need (16.8 KB by gcc -fcallgraph-info=su), and a reserve */
-#define DECODE_STACK 17400
 #ifdef SIM
-#define STACK_LEFT() DECODE_STACK
+#define STACK_LEFT() (1 << 30)
 #else
 extern uint8_t __stack_bottom[];
 #define STACK_LEFT() ((int)((uint8_t *)__builtin_frame_address(0) - __stack_bottom))
 #endif
 
-static FIL fil;
-char player_title[64], player_artist[40];
+char player_title[128], player_artist[40];
 uint32_t player_secs, player_total_secs, player_pos, player_resume_pos, player_resume_secs;
-static mp3dec_t dec;
-static uint8_t inbuf[INBUF] LOWBSS __attribute__((aligned(4)));
+FIL song_file;
+struct song song;
+uint8_t song_in[INBUF + AFTER] LOWBSS_AS("song"); /* behind more_buf */
+uint32_t codec_mem[CODEC_MEM / 4] __attribute__((section(".bss.codec_mem"))); /* where: link.ld */
+uint32_t codec_more[CODEC_MORE / 4] XTRA;
 NOINIT uint8_t shared_buf[SHARED_BUF] __attribute__((aligned(4)));
 #define NSHARED (SHARED_BUF / AUDIO_BYTES)
-static uint8_t more_buf[AUDIO_BUFS - NSHARED][AUDIO_BYTES] LOWBSS __attribute__((aligned(4)));
-_Static_assert(SHARED_BUF % AUDIO_BYTES == 0 && sizeof(int16_t[MINIMP3_MAX_SAMPLES_PER_FRAME]) == AUDIO_BYTES, "buffer size");
+uint8_t more_buf[MORE_BUF] LOWBSS_AS("more");
+_Static_assert(SHARED_BUF % AUDIO_BYTES == 0 && SHARED_BUF + MORE_BUF == AUDIO_BUFS * AUDIO_BYTES && PIECE * 4 == AUDIO_BYTES, "buffer size");
 
 static int pcm_i;
+int16_t song_wide[2 * PIECE];   /* a song with a very high rate, before that is halved */
+static int have;                /* samples of it that are in pcm() already */
 static int16_t *pcm(void) /* the buffer to fill next */
 {
-	return (int16_t *)(pcm_i < NSHARED ? shared_buf + pcm_i * AUDIO_BYTES : more_buf[pcm_i - NSHARED]);
+	return (int16_t *)(pcm_i < NSHARED ? shared_buf + pcm_i * AUDIO_BYTES : more_buf + (pcm_i - NSHARED) * AUDIO_BYTES);
 }
 
-static int has_ext(const char *name, const char *ext)
+enum { NO_SONG, MP3, WAV, FLAC, AAC, M4A, VORBIS, WMA, APE, MP2, FILM, RADIO, START };
+
+/* by the end of the name */
+static int kind_of(const char *name)
 {
-	size_t n = strlen(name), e = strlen(ext);
-	if (n < e)
-		return 0;
-	for (size_t i = 0; i < e; i++) {
-		char c = name[n - e + i];
-		if (c >= 'a' && c <= 'z')
-			c -= 32;
-		if (c != ext[i])
-			return 0;
+	static const struct { char ext[7], kind; } kinds[] = {
+		{ ".MP3", MP3 }, { ".WAV", WAV }, { ".FLAC", FLAC }, { ".AAC", AAC }, { ".M4A", M4A }, { ".M4B", M4A }, { ".MP4", M4A },
+		{ ".OGG", VORBIS }, { ".OGA", VORBIS }, { ".WMA", WMA }, { ".APE", APE }, { ".MP2", MP2 }, { ".MP1", MP2 },
+		{ ".MPA", MP2 },
+	};
+	const char *dot = "";
+	for (; *name; name++)
+		if (*name == '.')
+			dot = name;
+	for (unsigned i = 0; i < sizeof(kinds) / sizeof(kinds[0]); i++) {
+		int n = 0;
+		while (dot[n] && (dot[n] >= 'a' && dot[n] <= 'z' ? dot[n] - 32 : dot[n]) == kinds[i].ext[n])
+			n++;
+		if (!dot[n] && !kinds[i].ext[n])
+			return kinds[i].kind;
 	}
-	return 1;
+	return NO_SONG;
 }
 
-int player_supported(const char *name)
-{
-	return has_ext(name, ".MP3") || has_ext(name, ".WAV");
-}
+int player_supported(const char *name) { return kind_of(name) != NO_SONG; }
 
-static int put_utf8(char *d, int n, int cap, uint32_t c)
+/* Files get wrong names: what most of them begin with, behind the tags with the title, tells for sure. */
+static int kind_inside(int named)
 {
-	int k = c < 0x80 ? 1 : c < 0x800 ? 2 : 3;
-	if (c < 0x20)
-		c = ' ';
-	if (n + k >= cap)
-		return n;
-	if (k == 1) {
-		d[n++] = (char)c;
-	} else if (k == 2) {
-		d[n++] = (char)(0xc0 | c >> 6);
-		d[n++] = (char)(0x80 | (c & 63));
-	} else {
-		d[n++] = (char)(0xe0 | c >> 12);
-		d[n++] = (char)(0x80 | (c >> 6 & 63));
-		d[n++] = (char)(0x80 | (c & 63));
-	}
-	return n;
-}
-
-/* copy an ID3 text frame (Latin-1 / UTF-16 / UTF-8) as UTF-8 */
-static void id3_text(char *dst, int cap, const uint8_t *p, uint32_t len)
-{
-	int n = 0;
-	if (!len)
-		return;
-	uint8_t enc = *p++;
-	len--;
-	if (enc == 1 || enc == 2) {
-		int be = enc == 2;
-		if (len >= 2 && ((p[0] == 0xff && p[1] == 0xfe) || (p[0] == 0xfe && p[1] == 0xff))) {
-			be = p[0] == 0xfe;
-			p += 2;
-			len -= 2;
-		}
-		for (uint32_t i = 0; i + 1 < len; i += 2) {
-			uint32_t c = be ? (uint32_t)p[i] << 8 | p[i + 1] : (uint32_t)p[i + 1] << 8 | p[i];
-			if (!c)
-				break;
-			n = put_utf8(dst, n, cap, c);
-		}
-	} else if (enc == 3) {
-		for (uint32_t i = 0; i < len && p[i];) {
-			int k = p[i] >= 0xf0 ? 4 : p[i] >= 0xe0 ? 3 : p[i] >= 0xc0 ? 2 : 1;
-			if (n + k >= cap || i + (uint32_t)k > len)
-				break; /* never cut a character in half */
-			while (k--)
-				dst[n++] = (char)p[i++];
-		}
-	} else {
-		for (uint32_t i = 0; i < len && p[i]; i++)
-			n = put_utf8(dst, n, cap, p[i]);
-	}
-	dst[n] = 0;
-}
-
-/* read TIT2/TPE1 from ID3v2.3/2.4 tags, then skip them (album art can be hundreds of KB) */
-static void skip_id3(void)
-{
-	uint8_t h[10];
+	uint8_t b[10] = { 0 };
 	uint32_t at = 0;
 	UINT br;
-	for (int tags = 0; tags < 4 && f_read(&fil, h, 10, &br) == FR_OK && br == 10 && !memcmp(h, "ID3", 3); tags++) {
-		uint32_t sz = (uint32_t)(h[6] & 0x7f) << 21 | (h[7] & 0x7f) << 14 | (h[8] & 0x7f) << 7 | (h[9] & 0x7f);
-		uint32_t n = sz < INBUF ? sz : INBUF;
-		int v4 = h[3] == 4;
-		if (h[3] >= 3 && f_read(&fil, inbuf, n, &br) == FR_OK) {
-			for (uint32_t o = 0; o + 10 <= br;) {
-				const uint8_t *f = inbuf + o;
-				uint32_t fs = v4 ? (uint32_t)(f[4] & 0x7f) << 21 | (f[5] & 0x7f) << 14 | (f[6] & 0x7f) << 7 | (f[7] & 0x7f)
-				                 : (uint32_t)f[4] << 24 | f[5] << 16 | f[6] << 8 | f[7];
-				if (!f[0] || fs == 0 || fs > br - o - 10)
-					break;
-				if (!memcmp(f, "TIT2", 4))
-					id3_text(player_title, sizeof(player_title), f + 10, fs);
-				else if (!memcmp(f, "TPE1", 4))
-					id3_text(player_artist, sizeof(player_artist), f + 10, fs);
-				o += 10 + fs;
-			}
-		}
-		at += 10 + sz + ((h[5] & 0x10) ? 10 : 0);
-		if (f_lseek(&fil, at) != FR_OK)
-			break;
+	for (int tags = 0; tags < 5 && (!tags || !memcmp(b, "ID3", 3)); tags++) {
+		if (f_lseek(&song_file, at) != FR_OK || f_read(&song_file, b, sizeof(b), &br) != FR_OK)
+			return NO_SONG;
+		at += 10 + (b[5] & 0x10 ? 10u : 0) + ((uint32_t)b[6] << 21 | (uint32_t)b[7] << 14 | (uint32_t)b[8] << 7 | b[9]);
 	}
-	f_lseek(&fil, at);
+	if (f_lseek(&song_file, 0) != FR_OK)
+		return NO_SONG;
+	if (b[0] == 0xff && b[1] >= 0xe0 && (b[2] & 0xf0) != 0xf0) /* MPEG: the layer, and 0 for AAC */
+		return ((const uint8_t[]){ b[1] >= 0xf0 ? AAC : named, MP3, MP2, MP2 })[b[1] >> 1 & 3];
+	return !memcmp(b, "RIFF", 4) ? WAV : !memcmp(b, "fLaC", 4) ? FLAC : !memcmp(b + 4, "ftyp", 4) ? M4A : !memcmp(b, "OggS", 4) ? VORBIS :
+		!memcmp(b, "MAC ", 4) ? APE : !memcmp(b, "\x30\x26\xb2\x75\x8e\x66\xcf\x11", 8) ? WMA : named;
 }
+
+/* The decoders. They share their place in memory (link.ld). */
+#ifdef SIM
+__attribute__((aligned(4))) uint8_t codec_place[CODEC_PLACE];
+#endif
+static const char word[][5] __attribute__((nonstring)) = { [MP3] = "MP3  ", [WAV] = "MP2  ", [FLAC] = "FLAC ", [AAC] = "AAC  ", [M4A] = "AAC  ", [VORBIS] = "OGG  ",
+	[WMA] = "WMA  ", [APE] = "APE  ", [MP2] = "MP2  ", [FILM] = "FILM ", [RADIO] = "RADIO", [START] = "START" };
+static const char *there = word[START];
+void codec_lend(void) { there = word[NO_SONG]; }
+
+__attribute__((noinline)) static const struct codec *decoder(int kind) /* noinline: tools/test_nand.py calls it */
+{
+	static const struct codec *const codec[] = { 0, &codec_mp3, &codec_wav, &codec_flac, &codec_aac, &codec_m4a,
+		&codec_vorbis, &codec_wma, &codec_ape, &codec_mp2, &codec_mp3, &codec_mp3, &codec_mp3 /* these three only say that it is there */ };
+	if (kind != NO_SONG && memcmp(there, word[kind], sizeof(word[0]))) {
+		char file[] = "NOC     COD";
+		memcpy(file + 3, word[kind], sizeof(word[0]));
+		there = word[NO_SONG];
+		if (!load(file, codec_place, CODEC_PLACE))
+			return 0;
+		there = word[kind];
+	}
+	return codec[kind];
+}
+
+int player_film(void) { return decoder(FILM) != 0; }
+int player_radio(void) { return decoder(RADIO) != 0; }
+int player_start_code(void) { return decoder(START) != 0; }
 
 /* Spectrum: loudness at 24 pitches from 55 Hz to 14.5 kHz (Goertzel filters), on a log scale. The low
  * ones run on every fourth sample, summed, which saves most of the work. */
@@ -178,22 +142,44 @@ __attribute__((noinline)) static void bands(uint8_t *lv, const int16_t *s, int n
 }
 
 /* apart from bands(), whose 6 KB of stack are free again while the picture is drawn */
+int player_levels(uint8_t lv[NBANDS], const int16_t *s, int frames)
+{
+	int n = (frames > WIN ? WIN : frames) & ~3;
+	if (s && n < 64)
+		return 0;
+	viz_wave(s, frames);
+	if (s)
+		bands(lv, s, n);
+	else
+		memset(lv, 0, NBANDS);
+	return 1;
+}
+
 static void levels(struct player_ui *ui, const int16_t *s, int frames)
 {
 	uint8_t lv[NBANDS];
-	int n = (frames > WIN ? WIN : frames) & ~3;
-	if (!ui->on_levels || n < 64)
-		return;
-	viz_wave(s, frames);
-	bands(lv, s, n);
-	ui->on_levels(lv, NBANDS);
+	if (!dark && ui->on_levels && player_levels(lv, s, frames))
+		ui->on_levels(lv, NBANDS);
 }
 
 #define SEEK_STEP 5
 static int seek_by; /* seconds, collected until the player gets to it */
+static int wound;   /* ..while it paused: it goes on at player_secs */
 void player_seek(int secs) { seek_by += secs; }
 
-static uint32_t cur_hz; /* rate of the playing track, for restarting output after a pause */
+static uint32_t cur_hz; /* rate of the playing track */
+
+/* Above 64 kHz it is halved: the queue lasts as long as for other songs then, and Bluetooth gets a rate it knows. */
+static int fast(uint32_t hz) { return hz > 64000; }
+static uint32_t out_hz(void) { return cur_hz >> fast(cur_hz); }
+
+/* where the seek asked for leads, in seconds */
+static uint32_t seek_target(void)
+{
+	int64_t t = (int64_t)player_secs + seek_by, last = player_total_secs ? (int64_t)player_total_secs - 1 : 0;
+	seek_by = 0;
+	return (uint32_t)(t < 0 ? 0 : t > last ? last : t);
+}
 
 static int other_key(struct player_ui *ui, int k)
 {
@@ -219,6 +205,17 @@ static int other_key(struct player_ui *ui, int k)
 		break;
 	}
 	return PLAYER_CONTINUE;
+}
+
+/* Winding while paused: seen, and kept if the player goes off, at once; heard with Play. */
+__attribute__((noinline)) ONCE static void wind_paused(struct player_ui *ui)
+{
+	player_secs = seek_target();
+	player_pos = 0; /* only the time is known */
+	wound = 1;
+	audio_drop(); /* nothing more from the old place */
+	if (ui->on_progress)
+		ui->on_progress((uint32_t)((uint64_t)song.end * player_secs / player_total_secs), song.end);
 }
 
 /* Paused: output halted at once (reload-mode DMA would otherwise keep replaying). Only an
@@ -253,13 +250,15 @@ static int pause_loop(struct player_ui *ui)
 			if (r != PLAYER_CONTINUE)
 				return r;
 		}
+		if (seek_by && player_total_secs)
+			wind_paused(ui);
 		if (ui->on_tick)
 			ui->on_tick();
 		delay(1);
 	}
 	if (ui->on_pause)
 		ui->on_pause(0);
-	audio_resume(cur_hz); /* last: a piece may still wait to be queued */
+	audio_resume(out_hz()); /* last: a piece may still wait to be queued */
 	return PLAYER_CONTINUE;
 }
 
@@ -272,13 +271,10 @@ static int power_key(struct player_ui *ui)
 	powermenu();
 	if (ui->on_start)
 		ui->on_start(cur_hz, 0, 0); /* both players' start callbacks just repaint */
-	for (int i = 0; i < 2 * ROUTE_CONFIRM; i++) { /* the jack was not watched under the menu */
-		guard_poll();
-		delay(2);
-	}
+	guard_settle(); /* the button that closed the menu may still be held */
 	if (guard_must_pause())
 		return pause_loop(ui);
-	audio_resume(cur_hz);
+	audio_resume(out_hz());
 	return PLAYER_CONTINUE;
 }
 
@@ -295,7 +291,7 @@ static int after_queue(struct player_ui *ui, int queued)
 	if (w)
 		k = KEY_NONE;
 	if (queued) /* stuck: set it up again */
-		audio_resume(cur_hz);
+		audio_resume(out_hz());
 	if (k == KEY_PLAY)
 		return pause_loop(ui);
 	if (k == KEY_POWER)
@@ -309,119 +305,210 @@ static int guard_hook(void)
 	return guard_must_pause();
 }
 
-/* The song being played, from start to end in the file. inbuf[at..at+fill) is not decoded yet, pos is
- * where the file goes on. frame: bytes per sample of a WAV file, 0 = MP3.
- * failed: where reading failed last. */
-static struct { uint32_t at, fill, pos, start, end, base, played, samples, bytes, frame, hz, failed; int exact; const char *path; } m;
-#define PIECE (AUDIO_BYTES / 4) /* samples */
 static int ahead; /* no piece is on its way to the queue: player_pump() may add the next */
 
+/* Places in a song have 32 bits: what lies further on in a longer file is left out. */
+static FRESULT song_open(const char *path)
+{
+	FRESULT r = f_open(&song_file, path, FA_READ);
+	if (f_size(&song_file) > 0xfff00000)
+		f_size(&song_file) = 0xfff00000;
+	return r;
+}
+
 /* After any failure, even that of saving the settings, the card is started anew and open files are lost.
- * Goes on in the same song, unless it fails twice at one place. */
+ * Goes on in the same song, after three more tries at one place at most. If there is no card, it may be a jolt that has moved it: then it
+ * is back within a moment. */
 static int reopen(void)
 {
-	FSIZE_t size = f_size(&fil);
-	if (m.pos == m.failed)
-		return 0;
-	m.failed = m.pos;
-	return f_open(&fil, m.path, FA_READ) == FR_OK && f_size(&fil) == size && f_lseek(&fil, m.pos) == FR_OK;
+	FSIZE_t size = f_size(&song_file);
+	if (song.pos != song.failed)
+		song.tries = 0;
+	song.failed = song.pos;
+	while (song.tries++ < 3) {
+		uint32_t t = clock_ms();
+		FRESULT r;
+		while ((r = song_open(song.path)) == FR_NOT_READY && clock_ms() - t < 600)
+			delay(20);
+		if (r == FR_OK && f_size(&song_file) == size && f_lseek(&song_file, song.pos) == FR_OK)
+			return 1;
+		if (r == FR_NOT_READY)
+			break;
+	}
+	return 0;
 }
 
-/* Tops inbuf up. Whole sectors to an aligned address: the card sends them in one go. Meanwhile
+/* Tops song_in up. Whole sectors to an aligned address: the card sends them in one go. Meanwhile
  * player_pump() may take from the front. */
+#define FULL (INBUF - 2048)
+static int brim; /* however little there is room for: something is about to take long */
 static int fill_in(void)
 {
-	while (m.pos < m.end && m.fill <= INBUF - 2048) {
-		uint32_t to = -m.fill & 3, want = m.pos & 511 ? 512 - (m.pos & 511) : (INBUF - to - m.fill) & ~511u;
+	if (song.codec->more && !song.codec->more())
+		return 0;
+	for (;;) {
+		uint32_t jump = song.jump, lead = 0;
+		if (jump) { /* from the beginning of its sector: that is one command for the card, not two */
+			if (jump < song.end) {
+				lead = jump & 511;
+				if (f_lseek(&song_file, jump - lead) != FR_OK)
+					return 0;
+			}
+			song.pos = jump - lead;
+			song.at = song.fill = 0;
+		}
+		if (song.pos >= song.end || song.fill > (brim ? INBUF - 516 : FULL)) {
+			song.jump = 0;
+			return 1;
+		}
+		uint32_t to = -song.fill & 3, want = song.pos & 511 ? 512 - (song.pos & 511) : (INBUF - to - song.fill) & ~511u;
 		UINT br;
-		if (want > m.end - m.pos)
-			want = m.end - m.pos;
-		memmove(inbuf + to, inbuf + m.at, m.fill);
-		m.at = to;
-		if (f_read(&fil, inbuf + to + m.fill, want, &br) != FR_OK)
+		if (want > song.end - song.pos)
+			want = song.end - song.pos;
+		memmove(song_in + to, song_in + song.at, song.fill);
+		song.at = to;
+		if (f_read(&song_file, song_in + to + song.fill, want, &br) != FR_OK)
 			return 0;
-		m.fill += br;
-		m.pos += br;
+		song.pos += br;
+		if (jump) {
+			song.jump = 0;
+			song.at = lead < br ? lead : br;
+			br -= song.at;
+			want -= lead;
+		}
+		song.fill += br;
 		if (br < want)
-			m.end = m.pos;
+			song.end = song.pos;
 	}
-	return 1;
 }
 
-/* Decodes the next frame into pcm() and counts it: samples, 0 = none there. */
-static int decode(mp3dec_frame_info_t *info)
+/* A soft bell in the song, struck at a loud moment: there it belongs to the music, which makes way for it by an eighth at first. */
+int player_bell;
+static void ring(int16_t *p, int n)
 {
+	for (; player_bell && n; n--, p++)
+		if (player_bell < BELL || *p > 9000) {
+			int at = (int)((uint32_t)--player_bell * 0x6000000u); /* its pitch */
+			*p = (int16_t)(*p + (((at ^ at >> 31) >> 15) - 32768 - *p) * (player_bell >> 8) / 2048);
+		}
+}
+
+/* Decodes the next samples into pcm() and counts them: how many, 0 = none there yet. */
+static int decode_next(void)
+{
+	int half = fast(song.hz), over;
 	int16_t *p = pcm();
-	int n;
-	uint32_t used;
-	if (m.frame) {
-		n = (int)(m.fill / m.frame);
-		n = n > PIECE ? PIECE : n;
-		used = (uint32_t)n * m.frame;
-		memcpy(p, inbuf + m.at, used);
-		info->hz = (int)m.hz;
-		info->channels = (int)m.frame / 2;
-	} else {
-		n = mp3dec_decode_frame(&dec, inbuf + m.at, (int)m.fill, p, info);
-		used = (uint32_t)info->frame_bytes;
-	}
-	if (!used) /* half a sample, or no sync at all: refill */
-		used = m.fill;
-	m.at += used;
-	m.fill -= used;
-	if (n <= 0)
+	uint32_t before = song.fill;
+	int n = before ? song.codec->frame(half ? song_wide : p) : 0;
+	if (!n && song.fill == before && (before > FULL || song.pos >= song.end)) /* and there will not be more for it */
+		song_used(before);
+	over = !song.fill && song.pos >= song.end;
+	if (n > 0) {
+		song.played += (uint32_t)n;
+		song.samples += (uint32_t)n;
+		song.bytes += before - song.fill;
+	} else if (!have || !over) {
 		return 0;
-	if (info->channels == 1)
+	}
+	if (half) {
+		have += halve(p + have * (int)song.channels, song_wide, n > 0 ? n : 0, song.channels);
+		if (!have || (have <= PIECE / 2 && !over)) /* one last sample alone makes none; or another half fits */
+			return 0;
+		n = have;
+		have = 0;
+	}
+	tone(p, n, song.channels, song.hz >> half);
+	ring(p, n * (int)song.channels);
+	if (song.channels == 1)
 		for (int i = n - 1; i >= 0; i--)
 			p[2 * i] = p[2 * i + 1] = p[i];
-	m.played += (uint32_t)n;
-	m.samples += (uint32_t)n;
-	m.bytes += used;
+	return n;
+}
+
+__attribute__((noinline)) static int decode(void)
+{
+	stopwatch(DECODING);
+	int n = decode_next();
+	stopwatch(DECODING);
 	return n;
 }
 
 static void count(void)
 {
-	uint32_t s = m.base + m.played / cur_hz;
-	if (s != player_secs && !m.exact && m.samples > 100 * 1152) /* by the average so far */
-		player_total_secs = (uint32_t)((uint64_t)(m.end - m.start) * m.samples / m.bytes / cur_hz);
+	uint32_t s = song.base + song.played / cur_hz;
+	if (s != player_secs && !song.exact && song.samples > 100 * PIECE) /* by the average so far */
+		player_total_secs = (uint32_t)((uint64_t)(song.end - song.start) * song.samples / song.bytes / cur_hz);
 	player_secs = s;
-	player_pos = m.pos - m.fill;
+	player_pos = song.pos - song.fill;
 }
 
 /* Run by audio_pump() when the queue has room, so in every wait, card transfers included: hence no
- * file access. Takes only a whole frame that follows on from the last one and has the next behind
- * it, or ends the file; anything else is left to the player itself. */
-void player_pump(void)
+ * file access, only what is in memory. Anything unusual is left to the player itself. */
+int player_pump(void)
 {
-	mp3dec_frame_info_t info;
-	const uint8_t *h = inbuf + m.at;
-	uint32_t phase = REC->phase;
-	int n = PIECE * (int)m.frame;
-	if (!ahead || m.fill < 4 || STACK_LEFT() < DECODE_STACK)
-		return;
-	if (!n && hdr_compare(dec.header, h))
-		n = hdr_frame_bytes(h, dec.free_format_bytes) + hdr_padding(h);
-	if (m.pos >= m.end && (m.frame || m.fill == (uint32_t)n))
-		; /* the last piece of the song */
-	else if (!n || m.fill < (uint32_t)n + 4 || (!m.frame && !hdr_compare(h, h + n)))
-		return;
+	uint32_t phase = REC->phase, before = song.fill;
+	int n;
+	if (!ahead || speed_too_low() || STACK_LEFT() < (song.codec->stack > TONE_STACK ? song.codec->stack : TONE_STACK) || !song.codec->whole())
+		return 0;
 	ahead = 0;
 	PHASE(PH_DECODE);
-	if ((n = decode(&info))) {
+	if ((n = decode())) {
 		count();
 		audio_queue(pcm(), (uint32_t)n * 4);
 		pcm_i = (pcm_i + 1) % AUDIO_BUFS;
 	}
 	PHASE(phase);
 	ahead = 1;
+	return n || song.fill < before;
 }
 
-/* For long work outside FatFs: reads on, for player_pump() to live on. */
+void (*fill_also)(void);
+
+/* For long work outside FatFs: reads on, and has the queue filled, until neither has room. What it reads may lead
+ * here again (disk_watch), in the middle of fill_in(): that does nothing. */
 void player_fill(void)
 {
-	if (ahead)
-		fill_in(); /* the player meets a failure again */
+	static uint8_t within;
+	uint32_t before;
+	if (within)
+		return;
+	within = 1;
+	speed_look();
+	if (fill_also)
+		fill_also();
+	do {
+		if (!ahead || !fill_in()) /* the player meets a failure again */
+			break;
+		speed_look();
+		before = song.fill;
+		wdt_feed();
+	} while (song.fill < before);
+	within = 0;
+}
+
+uint32_t player_needs(void) { return ahead ? (uint32_t)((uint64_t)song.bytes * song.hz / (song.samples + 1)) + 1 : 0; }
+
+/* A file that grows is written in up to four places for each piece, and some cards take longer for those than the sound in memory lasts. So
+ * this goes sector by sector, what FatFs still holds is written at once, and before each the song reads as much as there is room for. */
+FRESULT write_well(FIL *f, const void *from, UINT bytes, UINT *done)
+{
+	FRESULT r = FR_OK;
+	UINT n = 0, now;
+	for (*done = 0; f->obj.fs; *done += n) {
+		f_unload(f->obj.fs);
+		brim = 1;
+		player_fill();
+		brim = 0;
+		now = f->obj.fs->ssize - (UINT)f_tell(f) % f->obj.fs->ssize;
+		if (now > bytes - *done)
+			now = bytes - *done;
+		if (!now || r != FR_OK)
+			break;
+		r = f_write(f, (const char *)from + *done, now, &n);
+		if (r == FR_OK && n < now)
+			r = FR_DENIED; /* it is full */
+	}
+	return r;
 }
 
 /* The song lets go of the sound output, for good: the player is about to go off. */
@@ -454,205 +541,112 @@ static int play_pcm(struct player_ui *ui, uint32_t frames, uint32_t total)
 	}
 }
 
-static uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
-
-/* Song length from the Xing / Info / VBRI header in the first frame, which is then skipped: it is
- * silent. *toc = the Xing seek table (file part in 1/256 for each percent of the time). */
-static int mp3_length(uint32_t *start, uint32_t total, uint8_t *toc, int *have_toc)
-{
-	mp3dec_frame_info_t info = { 0 };
-	UINT br;
-	if (f_lseek(&fil, *start) != FR_OK || f_read(&fil, inbuf, INBUF, &br) != FR_OK)
-		return 0;
-	int spf = mp3dec_decode_frame(&dec, inbuf, (int)br, 0, &info);
-	const uint8_t *h = inbuf + info.frame_offset, *end = inbuf + info.frame_bytes, *x;
-	if (spf <= 0 || end - h < 160)
-		return 0;
-	uint32_t frames = 0, bytes = 0, left = total - *start;
-	x = h + 4 + (h[1] & 8 ? (info.channels == 1 ? 17 : 32) : (info.channels == 1 ? 9 : 17));
-	if (!memcmp(x, "Xing", 4) || !memcmp(x, "Info", 4)) {
-		uint32_t flags = be32(x + 4);
-		x += 8;
-		if (flags & 1) {
-			frames = be32(x);
-			x += 4;
-		}
-		if (flags & 2) {
-			bytes = be32(x);
-			x += 4;
-		}
-		if (flags & 4 && end - x >= 100) {
-			memcpy(toc, x, 100);
-			*have_toc = 1;
-			for (int i = 1; i < 100; i++)
-				*have_toc &= toc[i] >= toc[i - 1];
-		}
-	} else if (!memcmp(h + 36, "VBRI", 4)) {
-		bytes = be32(h + 46);
-		frames = be32(h + 50);
-	} else {
-		return 0;
-	}
-	*start += (uint32_t)info.frame_bytes;
-	uint64_t secs = (uint64_t)frames * (uint32_t)spf / (uint32_t)info.hz;
-	if (bytes > left) { /* cut short */
-		secs = secs * left / bytes;
-		*have_toc = 0;
-	}
-	/* not believable: 640 kbit/s at most; or the length of the first of several songs joined in one file */
-	if (!secs || secs > 360000 || left / secs > 80000 || (bytes && bytes < left / 2))
-		return *have_toc = 0;
-	player_total_secs = (uint32_t)secs;
-	return 1;
-}
-
-/* where the seek asked for leads, in seconds */
-static uint32_t seek_target(void)
-{
-	int64_t t = (int64_t)player_secs + seek_by, last = player_total_secs ? (int64_t)player_total_secs - 1 : 0;
-	seek_by = 0;
-	return (uint32_t)(t < 0 ? 0 : t > last ? last : t);
-}
-
-#define JUNK_MAX (2u << 20) /* give up after this much without a single frame */
-
-/* 1 = 16-bit PCM the DAC can play; *start..*end is the sound */
-static int wav_header(uint32_t *start, uint32_t *end, uint32_t *rate, uint32_t *ch)
-{
-	uint8_t h[40];
-	UINT br;
-	uint32_t size = f_size(&fil) > 0xffffffff ? 0xffffffff : (uint32_t)f_size(&fil), at = 12;
-	*rate = 0;
-	if (f_read(&fil, h, 12, &br) != FR_OK || br != 12 || memcmp(h, "RIFF", 4) || memcmp(h + 8, "WAVE", 4))
-		return 0;
-	for (int n = 0; n < 64; n++) {
-		if (f_lseek(&fil, at) != FR_OK || f_read(&fil, h, 8, &br) != FR_OK || br != 8)
-			return 0;
-		uint32_t len = h[4] | h[5] << 8 | h[6] << 16 | (uint32_t)h[7] << 24;
-		at += 8;
-		if (!memcmp(h, "data", 4)) { /* a recording cut off by a power loss has no length: up to the end */
-			*start = at;
-			*end = len && len < size - at ? at + len : size;
-			return *rate != 0;
-		}
-		if (!memcmp(h, "fmt ", 4)) {
-			if (len < 16 || f_read(&fil, h, len < 40 ? 16 : 40, &br) != FR_OK || br < 16)
-				return 0;
-			uint32_t tag = h[0] | h[1] << 8;
-			if (tag == 0xfffe && br == 40)
-				tag = h[24] | h[25] << 8;
-			*ch = h[2] | h[3] << 8;
-			*rate = h[4] | h[5] << 8 | h[6] << 16 | (uint32_t)h[7] << 24;
-			if (tag != 1 || (*ch != 1 && *ch != 2) || h[14] != 16 || h[15] || !audio_divider(*rate))
-				return 0;
-		}
-		if (len >= size - at)
-			return 0;
-		at += len + (len & 1);
-	}
-	return 0;
-}
+#define JUNK_MAX (2u << 20) /* give up after this much without a single sample */
 
 static int play_file(struct player_ui *ui, const char *path)
 {
-	uint32_t junk = 0, told = 0;
-	int started = 0, r = PLAYER_DONE, have_toc = 0, samples, wav = has_ext(path, ".WAV");
-	uint8_t toc[100];
-	mp3dec_frame_info_t info = { 0 };
+	uint32_t junk = 0, told = clock_ms();
+	int started = 0, r = PLAYER_DONE, samples, ready, kind = kind_inside(kind_of(path));
 
-	memset(&m, 0, sizeof(m));
-	m.path = path;
-	mp3dec_init(&dec);
-	if (wav) {
-		uint32_t ch = 0;
-		if (!wav_header(&m.start, &m.end, &m.hz, &ch))
-			return PLAYER_ERROR;
-		m.frame = ch * 2; /* recordings are mono */
-		m.exact = 1;
-		info.bitrate_kbps = (int)(m.hz * ch * 16 / 1000);
-		player_total_secs = (m.end - m.start) / (m.hz * m.frame);
-	} else {
-		m.end = (uint32_t)f_size(&fil);
-		skip_id3();
-		m.start = (uint32_t)f_tell(&fil);
-		m.exact = mp3_length(&m.start, m.end, toc, &have_toc);
-		mp3dec_init(&dec);
+	memset(&song, 0, sizeof(song));
+	tone_reset();
+	effort.time[DECODING] = effort.sound = 0;
+	have = 0;
+	song.path = path;
+	if (!(song.codec = decoder(kind)))
+		return kind == NO_SONG ? PLAYER_ERROR : PLAYER_UNREAD;
+	if (!song.codec->open())
+		return PLAYER_ERROR;
+	song.pos = song.start;
+	if (song.codec->by_time) {
+		if (player_resume_secs && player_resume_secs < player_total_secs) {
+			song.base = player_resume_secs;
+			song.pos = song.codec->find(player_resume_secs);
+		}
+	} else if (player_resume_pos > song.start && player_resume_pos < song.end) {
+		song.pos = player_resume_pos;
+		song.base = player_resume_secs;
+	} else if (!player_resume_pos) {
+		seek_by = (int)player_resume_secs; /* only the time is known */
 	}
-	m.pos = m.start;
-	if (player_resume_pos > m.start && player_resume_pos < m.end) {
-		m.pos = player_resume_pos;
-		m.base = player_resume_secs;
-		if (wav)
-			m.pos -= (m.pos - m.start) % m.frame;
-	}
-	if (f_lseek(&fil, m.pos) != FR_OK)
+	if (f_lseek(&song_file, song.pos) != FR_OK)
 		return PLAYER_ERROR;
 	for (;;) {
-		if (seek_by && started && player_total_secs) {
-			uint32_t t = seek_target(), pc = t * 100 / player_total_secs, len = m.end - m.start;
-			uint32_t part = wav ? t * m.hz * m.frame : (uint32_t)((uint64_t)len * t / player_total_secs);
-			if (have_toc && pc < 100) { /* between two entries of the table */
-				uint32_t lo = toc[pc], hi = pc < 99 ? toc[pc + 1] : 256, rest = t * 100 - pc * player_total_secs;
-				part = (uint32_t)((uint64_t)len * (lo * player_total_secs + (hi - lo) * rest) / (256ull * player_total_secs));
-			}
-			ahead = 0; /* nothing more from the old place */
-			m.pos = m.start + part;
-			if (f_lseek(&fil, m.pos) != FR_OK && !reopen()) {
+		if ((seek_by || wound) && started && player_total_secs) {
+			uint32_t t = seek_target();
+			ahead = wound = 0; /* nothing more from the old place */
+			audio_start(out_hz(), 1);
+			tone_reset();
+			song.at = song.fill = song.played = junk = 0;
+			have = 0;
+			song.base = player_secs = t;
+			do /* again, if the card failed meanwhile or before */
+				song.pos = song.codec->find(t);
+			while (!(ready = f_lseek(&song_file, song.pos) == FR_OK) && reopen());
+			if (!ready) {
 				r = PLAYER_ERROR;
 				break;
 			}
-			audio_start(cur_hz);
-			mp3dec_init(&dec);
-			m.base = player_secs = t;
-			m.at = m.fill = m.played = junk = 0;
 		}
+		wdt_feed(); /* what was drawn may have taken long */
 		PHASE(PH_READ);
-		if (!fill_in() && !(reopen() && fill_in())) {
+		while (!(ready = fill_in()) && reopen())
+			;
+		if (!ready) {
 			r = PLAYER_ERROR;
 			break;
 		}
-		if (!m.fill)
+		if (!song.fill && !have)
 			break;
+		speed_look(); /* before the next piece, and after what has been decoded while it was reading */
 		ahead = 0;
-		uint32_t before = m.fill;
+		uint32_t before = song.fill;
 		PHASE(PH_DECODE);
-		if (!(samples = decode(&info))) {
-			junk += before - m.fill;
+		if (!(samples = decode())) {
+			wdt_feed();
+			junk += before - song.fill;
 			if (junk > JUNK_MAX)
 				break;
-			if (junk - told >= 65536) { /* stay usable meanwhile */
-				told = junk;
+			/* Stay usable meanwhile. But while a program works here, nobody adds to the queue: so not before that has run out, which
+			 * takes 576 ms at most. At 96 kHz every other time is without a sound, and nothing is wrong with the song. */
+			uint32_t left;
+			audio_playing(&left);
+			if (clock_ms() - told > (left ? 600 : 100)) {
 				if (ui->on_progress)
-					ui->on_progress(m.pos - m.fill, m.end);
+					ui->on_progress(song.pos - song.fill, song.end);
 				if ((r = after_queue(ui, 0)) != PLAYER_CONTINUE)
 					break;
 				r = PLAYER_DONE;
+				told = clock_ms();
 			}
 			continue;
 		}
-		junk = told = 0;
-		if (!started || (uint32_t)info.hz != cur_hz) {
+		junk = 0;
+		if (!started || song.hz != cur_hz) {
 			if (started) { /* files joined together */
 				audio_stop();
-				m.base = player_secs;
-				m.played = m.samples = (uint32_t)samples;
-				m.bytes = (uint32_t)info.frame_bytes;
+				song.base = player_secs;
+				song.played = song.samples = (uint32_t)samples;
+				song.bytes = before - song.fill;
 			}
-			cur_hz = (uint32_t)info.hz;
-			audio_start(cur_hz);
+			cur_hz = song.hz;
+			audio_start(out_hz(), !started && song.base);
 		}
 		if (!started) {
 			started = 1;
-			if (!m.exact && info.bitrate_kbps)
-				player_total_secs = (m.end - m.start) / ((uint32_t)info.bitrate_kbps * 125);
+			if (!song.exact && song.kbps)
+				player_total_secs = (song.end - song.start) / (song.kbps * 125);
 			if (ui->on_start)
-				ui->on_start(cur_hz, (uint32_t)info.channels, (uint32_t)info.bitrate_kbps);
+				ui->on_start(cur_hz, song.channels, song.kbps);
+			if (seek_by && player_total_secs)
+				continue; /* there at once, without a sound from the beginning */
 		}
 		count();
-		r = play_pcm(ui, (uint32_t)samples, m.end);
+		r = play_pcm(ui, (uint32_t)samples, song.end);
 		if (r != PLAYER_CONTINUE)
 			break;
 		r = PLAYER_DONE;
+		told = clock_ms();
 	}
 	if (r == PLAYER_DONE)
 		audio_stop();
@@ -667,9 +661,9 @@ int player_play(const char *path, struct player_ui *ui)
 	player_title[0] = player_artist[0] = 0;
 	player_secs = player_total_secs = player_pos = 0;
 	PHASE(PH_READ);
-	if (f_open(&fil, path, FA_READ) != FR_OK)
+	if (song_open(path) != FR_OK)
 		return PLAYER_ERROR;
-	seek_by = 0;
+	seek_by = wound = 0;
 	guard_settle();
 	guard_take_event(); /* only changes during this track count */
 	audio_set_wait_hook(guard_hook);
@@ -677,7 +671,7 @@ int player_play(const char *path, struct player_ui *ui)
 	ahead = 0;
 	audio_set_wait_hook(0);
 	guard_quiet();
-	f_close(&fil);
+	f_close(&song_file);
 	PHASE(PH_UI);
 	return r;
 }

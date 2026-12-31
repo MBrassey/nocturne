@@ -1,16 +1,20 @@
-/* FatFs disk glue: drive 0 = the microSD card or, without one, the built-in storage (read only). */
-#include "ff.h"
+/* FatFs disk glue: drive 0 = the microSD card, drive 1 = the player's own storage. */
+#include "fs.h"
 #include "diskio.h"
 #include "lcd.h" /* clock_ms() */
 #include "sd.h"
 #include "nand.h"
-#include "audio.h" /* LOWBSS */
+#include "library.h" /* CARD, OWN */
+#include "player.h"
+#include "bits.h"
 #include <string.h>
 
-static int choose = 1; /* which of the two it is, is decided only when asked for: a card pulled out is an error */
-static int twice; /* 1: the file system counts in 1024 bytes */
-static int sd_ok, builtin; /* sd_ok: ready, whichever it is */
-int nand_state;            /* what nand_init() said */
+static int ready[STORES];
+static uint32_t mounted; /* sd_id of the card whose file system is in use */
+static uint32_t begin; /* the card's sector that is number 0 for the file system: see partition() */
+static int twice;   /* the own storage's file system counts in 1024 bytes */
+int nand_state = 1; /* what nand_init() said */
+uint8_t store_state[STORES];
 
 /* Read-ahead: folders are read one sector at a time, and a card needs milliseconds to find each,
  * so it brings the next ones with it. Nothing here outlives a write, an error, a restart of the
@@ -18,128 +22,232 @@ int nand_state;            /* what nand_init() said */
 #define AHEAD    8
 #define AHEAD_MS 200
 static uint32_t ahead[AHEAD * 128] LOWBSS __attribute__((aligned(4))); /* words: DMA; also for odd addresses */
+static int whose;   /* the drive it is from */
 static LBA_t first; /* the sector in ahead[0] */
 static UINT held, ahead_n = AHEAD;
 static uint32_t held_t;
 
-DSTATUS disk_status(BYTE pdrv)
-{
-	return pdrv != 0 || !sd_ok ? STA_NOINIT : builtin ? STA_PROTECT : 0;
-}
-
-DSTATUS disk_initialize(BYTE pdrv)
-{
-	if (pdrv != 0)
-		return STA_NOINIT;
-	if (!sd_ok) {
-		int stay = builtin && !choose;
-		sd_ok = !stay && choose < 2 && sd_init() == 0;
-		builtin = !sd_ok && (stay || choose) && (nand_state = nand_init()) == 0;
-		sd_ok |= builtin;
-		choose = 0;
-		held = 0;
-		ahead_n = AHEAD;
-	}
-	return disk_status(0);
-}
-
-/* card may have been changed: next mount re-inits it, or passes it over */
-void disk_forget(int pass) { sd_ok = 0; choose = 1 + pass; }
-
-/* A failed transfer may mean another card: with sd_ok off, the next file operation starts the card
- * and reads its file system again, and files that were open report an error. */
-static DRESULT done(int err)
-{
-	if (err)
-		sd_ok = 0;
-	return err ? RES_ERROR : RES_OK;
-}
-
-static int is_held(LBA_t sector)
-{
-	return sector - first < held && clock_ms() - held_t < AHEAD_MS;
-}
-
-/* Is there a card now, whichever of the two is in use? Takes a few milliseconds. */
-int disk_card(void)
+void *disk_lend(void)
 {
 	held = 0;
-	if (sd_ok && !builtin) {
-		if (!sd_read(0, 1, ahead))
-			return 1;
-		sd_ok = 0;
+	return ahead;
+}
+_Static_assert(sizeof(ahead) == DISK_LENT, "library.h says how much there is");
+
+/* Can the controllers' DMA reach it? Not at odd addresses, nor the memory beyond the main one (link.ld). */
+static int direct(const void *p)
+{
+#ifndef SIM
+	if ((uintptr_t)p >> 18 != 0x100000 >> 18)
+		return 0;
+#endif
+	return !((uintptr_t)p & 3);
+}
+
+/* FatFs knows the usual partition table, but not the newer kind (GPT) that some computers give a card. There the file
+ * system gets to see the first partition with something like FAT in it, as if the card began with it. */
+static void partition(void)
+{
+	uint8_t *b = (uint8_t *)ahead, *boot = b + 512;
+	begin = 0;
+	if (sd_read(0, 1, b))
+		return;
+	whose = CARD;
+	first = 0;
+	held_t = clock_ms();
+	held = b[450] != 0xee; /* FatFs reads the same one next */
+	if (held || sd_read(1, 1, b) || memcmp(b, "EFI PART", 8))
+		return;
+	uint32_t at = le32(b + 72), size = le32(b + 84);
+	if (size != 128)
+		return;
+	for (int i = 0; i < 128; i++) {
+		const uint8_t *entry = b + i % 4 * 128;
+		if (i % 4 == 0 && sd_read(at + (uint32_t)i / 4, 1, b))
+			return;
+		uint32_t kind = le32(entry), from = le32(entry + 32);
+		if (!kind || kind == 0xc12a7328 || le32(entry + 36)) /* none, the computer's own small one, beyond 2 TB */
+			continue;
+		if (!sd_read(from, 1, boot) && (boot[0] == 0xeb || boot[0] == 0xe9) && boot[510] == 0x55 && boot[511] == 0xaa && memcmp(boot + 3, "NTFS", 4)) {
+			begin = from;
+			return;
+		}
 	}
-	return sd_init() == 0;
 }
 
-uint32_t disk_builtin(void) { return builtin ? nand_sectors : 0; }
+int can_write(int d) { return HAS(d) && store_state[d] < CUT_SHORT && (d == OWN ? nand_writable() : !sd_locked); }
 
-static uint32_t sectors(void) { return builtin ? nand_sectors : sd_sectors; }
-
-static int get(uint32_t sector, uint32_t count, void *buf)
+DSTATUS disk_status(BYTE d)
 {
-	return builtin ? nand_read(sector, count, buf) : sd_read(sector, count, buf);
+	return d >= STORES || !ready[d] ? STA_NOINIT : can_write(d) ? 0 : STA_PROTECT;
 }
 
-DRESULT disk_read(BYTE pdrv, BYTE *buff, LBA_t sector, UINT count)
+DSTATUS disk_initialize(BYTE d)
 {
-	int odd = (uintptr_t)buff & 3, err = 0;
-	UINT one = 1u << twice;
-	sector <<= twice;
-	count <<= twice;
-	if (pdrv != 0 || !sd_ok)
+	if (d < STORES && !ready[d]) {
+		ready[d] = d == OWN ? nand_sectors && nand_closed() < 2 : !sd_init();
+		store_state[d] = UNSEEN;
+		held = 0;
+		ahead_n = AHEAD;
+		if (d == CARD) {
+			mounted = sd_id;
+			if (ready[d])
+				partition();
+		}
+	}
+	return disk_status(d);
+}
+
+/* It may have been changed: the next mount starts it anew. */
+void disk_forget(int d) { ready[d] = 0; }
+
+/* A failed transfer may mean another card: then the next file operation starts the card and reads its
+ * file system again, and files that were open report an error. So does a change of the built-in storage that failed: some of it may be in
+ * memory only. But if that storage has closed for writing (nand.h), no other change will follow, and the song that plays from there goes on. */
+static DRESULT done(int d, int err, int wrote)
+{
+	if (!err)
+		return RES_OK;
+	if (d == OWN && nand_closed() == 1)
+		f_drop(d);
+	else if (d == CARD || wrote || nand_closed())
+		ready[d] = 0;
+	return RES_ERROR;
+}
+
+static uint32_t sectors(int d) { return d == OWN ? nand_sectors : sd_sectors > begin ? sd_sectors - begin : 0; }
+
+static int get(int d, uint32_t sector, uint32_t count, void *buf)
+{
+	return d == OWN ? nand_read(sector, count, buf) : sd_read(begin + sector, count, buf);
+}
+
+/* While a page of a recording waits in memory (chain.h), what is written to other files goes past it, as pieces of 1 KB do (nand.h):
+ * longer ones would take its place. */
+int page_waits;
+static int put(int d, uint32_t sector, uint32_t count, const void *buf)
+{
+	const uint8_t *p = buf;
+	if (d != OWN)
+		return sd_write(begin + sector, count, buf);
+	for (uint32_t n; count; sector += n, p += n * 512, count -= n) {
+		n = page_waits && count > 2 ? 2 : count;
+		if (nand_write(sector, n, p))
+			return -1;
+	}
+	return 0;
+}
+
+/* 0 = none. 1 = as it was, even if it failed for a moment. 2 = its file system is to be read first: it is another
+ * one, or it was out, and a computer may have changed it meanwhile. */
+int disk_card(void)
+{
+	int here = sd_here();
+	if (ready[CARD] && here)
+		return 1;
+	held = 0;
+	ready[CARD] = 0; /* what goes on while it is started (player_fill()) must not use it: a recording waits */
+	int in = !sd_init();
+	if (!here)
+		mounted = ~sd_id;
+	ready[CARD] = in && sd_id == mounted;
+	player_fill();
+	return in ? 2 - ready[CARD] : 0;
+}
+
+/* The first who reads or writes after a storage was started, whoever that is, finds out whether something is to be undone there. */
+void store_look(int d)
+{
+	const FATFS *fs = &store_fs[d];
+	if (store_state[d] != UNSEEN || !fs->fs_type)
+		return;
+	held = 0;
+	if (!get(d, note_at(fs) * (fs->ssize / 512), 1, ahead))
+		store_state[d] = note_open(ahead) ? CUT_SHORT : IN_ORDER;
+}
+
+uint32_t disk_mb(int d) { return (d == OWN ? nand_sectors : sd_sectors) / 1000 * 512 / 1000; }
+
+DRESULT disk_read(BYTE d, BYTE *buff, LBA_t sector, UINT count)
+{
+	int err = 0;
+	if (disk_status(d) & STA_NOINIT)
 		return RES_NOTRDY;
-	if (!odd && count > one)
-		return done(get((uint32_t)sector, count, buff));
+	UINT one = 1u << (d == OWN && twice);
+	store_look(d);
+	if (disk_watch && count == 1)
+		disk_watch(0, 0);
+	sector *= one;
+	count *= one;
+	if (sector >= sectors(d) || count > sectors(d) - sector) /* a damaged table or file system: not the card's fault */
+		return RES_PARERR;
+	if (direct(buff) && count > one)
+		return done(d, get(d, (uint32_t)sector, count, buff), 0);
 	for (; count && !err; count--, sector++, buff += 512) {
-		if (!is_held(sector)) {
-			UINT n = sectors() - sector < ahead_n ? sectors() - sector : ahead_n;
+		if (whose != d || sector - first >= held || clock_ms() - held_t >= AHEAD_MS) {
+			UINT n = sectors(d) - sector < ahead_n ? sectors(d) - sector : ahead_n;
+			whose = d;
 			first = sector;
 			held_t = clock_ms();
-			err = get((uint32_t)sector, n, ahead);
+			err = get(d, (uint32_t)sector, n, ahead);
 			if (err && n > 1) { /* a bad sector nobody asked for must do no harm */
 				ahead_n = n = 1;
-				err = get((uint32_t)sector, 1, ahead);
+				err = get(d, (uint32_t)sector, 1, ahead);
 			}
 			held = err ? 0 : n;
 		}
 		if (!err)
 			memcpy(buff, ahead + (sector - first) * 128, 512);
 	}
-	return done(err);
+	return done(d, err, 0);
 }
 
-DRESULT disk_write(BYTE pdrv, const BYTE *buff, LBA_t sector, UINT count)
+int (*disk_watch)(const void *from, uint32_t sector);
+
+DRESULT disk_write(BYTE d, const BYTE *buff, LBA_t sector, UINT count)
 {
 	int err = 0;
-	if (pdrv != 0 || !sd_ok)
+	if (disk_status(d) & STA_NOINIT)
 		return RES_NOTRDY;
-	if (builtin)
-		return RES_WRPRT;
+	store_look(d);
+	if (!can_write(d))
+		return done(d, 1, 1); /* read anew: what FatFs has in its window now would be in its way for ever */
+	int answer = disk_watch ? disk_watch(buff, (uint32_t)sector) : -1;
+	if (answer >= 0)
+		return answer;
+	UINT one = 1u << (d == OWN && twice);
+	sector *= one;
+	count *= one;
+	if (sector >= sectors(d) || count > sectors(d) - sector)
+		return RES_PARERR;
 	held = 0;
-	if (!((uintptr_t)buff & 3))
-		return done(sd_write((uint32_t)sector, count, buff));
-	for (; count && !err; count--, sector++, buff += 512) {
-		memcpy(ahead, buff, 512);
-		err = sd_write((uint32_t)sector, 1, ahead);
+	if (direct(buff))
+		return done(d, put(d, (uint32_t)sector, count, buff), 1);
+	while (count && !err) {
+		UINT n = count < AHEAD ? count : AHEAD;
+		memcpy(ahead, buff, n * 512);
+		err = put(d, (uint32_t)sector, n, ahead);
+		sector += n;
+		buff += n * 512;
+		count -= n;
 	}
-	return done(err);
+	return done(d, err, 1);
 }
 
-DRESULT disk_ioctl(BYTE pdrv, BYTE cmd, void *buff)
+DRESULT disk_ioctl(BYTE d, BYTE cmd, void *buff)
 {
-	(void)pdrv;
 	switch (cmd) {
-	case CTRL_SYNC:
-		return RES_OK;
-	case GET_SECTOR_SIZE: /* as the disk was formatted, unless it has partitions */
-		twice = 0;
-		if (builtin && !disk_read(0, (BYTE *)ahead, 0, 1))
-			twice = ((BYTE *)ahead)[11] == 0 && ((BYTE *)ahead)[12] == 4;
-		*(WORD *)buff = (WORD)(512 << twice);
+	case CTRL_SYNC: /* the other file is safe already, and the page would have to be written twice */
+		return done(d, d == OWN && !page_waits && nand_flush(), 1);
+	case GET_SECTOR_SIZE: /* the own storage: as it was formatted, unless it has partitions */
+		if (d == OWN) {
+			twice = 0;
+			twice = !disk_read(d, (BYTE *)ahead, 0, 1) && ((BYTE *)ahead)[11] == 0 && ((BYTE *)ahead)[12] == 4;
+		}
+		*(WORD *)buff = d == OWN && twice ? 1024 : 512;
 		return RES_OK;
 	case GET_SECTOR_COUNT:
-		*(LBA_t *)buff = sectors() >> twice;
+		*(LBA_t *)buff = sectors(d) >> (d == OWN && twice);
 		return RES_OK;
 	case GET_BLOCK_SIZE:
 		*(DWORD *)buff = 1;

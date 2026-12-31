@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Makes os/art/install.art, the pictures the player shows while the computer installs (see tools/screen.py)."""
-import struct
+"""Makes os/art/install.art, the words and numbers that the player shows while the computer installs (see tools/screen.py)."""
 import zlib
 
-from PIL import Image, ImageDraw, ImageEnhance, ImageFont, ImageOps
+from PIL import Image, ImageDraw, ImageFont
 
 import screen as s
 
-BG, DIM, TEXT, ACCENT, SLOT = (6, 2, 14), (178, 150, 214), (240, 232, 255), (168, 92, 236), (44, 24, 72)
+# These are not the colours that one sees: they stand for those of the theme, which are only known then. Each part has one of them, on black.
+BG, TEXT, DIM, ACCENT, SLOT = (0, 0, 0), (255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255)
 WORDS = {"read": ("Checking", "Keep it plugged in"), "write": ("Installing", "Do not unplug"), "check": ("Checking again", "Do not unplug"),
          "last": ("Last check", "Do not unplug"), "logo": ("Startup picture", "Do not unplug"),
          "done": ("Finished", "Restarting"), "stopped": ("Stopped", "See the computer")}
+RESTARTING = "Restarting once", "to check, please", "leave the cable in"
 
 
 def font(kind, size):
@@ -24,7 +25,8 @@ def cell(w, h, text, f, color):
 
 
 def raw(im):
-    return b"".join(struct.pack(">H", (r >> 3) << 11 | (g >> 2) << 5 | b >> 3) for r, g, b in im.convert("RGB").get_flattened_data())
+    """a byte for each pixel: which of the four colours, and how much of it, up to 63"""
+    return bytes((3 if r and g else 0 if r else 1 if g else 2) << 6 | max(r, g, b) >> 2 for r, g, b in im.get_flattened_data())
 
 
 def bar(color):
@@ -33,20 +35,17 @@ def bar(color):
     return im.resize((s.BAR_W, s.BAR_H), Image.LANCZOS)
 
 
-back = Image.new("RGB", (s.W, s.H), BG)
-art = ImageOps.fit(Image.open(s.ROOT / "assets/boot.png").convert("RGB"), (s.W, s.H), Image.LANCZOS)
-art = ImageEnhance.Brightness(art).enhance(1.05).crop((0, 24, s.W, 104))  # the name in the middle
-fade = Image.new("L", (s.W, 80))
-for y in range(80):
-    ImageDraw.Draw(fade).line((0, y, s.W, y), 255 if y < 62 else 255 * (79 - y) // 17)
-back.paste(art, (0, 0), fade)
-parts = [back]
+parts = []
 for name in s.SCENES:
     a, b = WORDS[name]
     parts += [cell(s.W, s.TEXT_H, a, font("Medium", 54), TEXT), cell(s.W, s.NOTE_H, b, font("Regular", 46), DIM)]
 for c in "0123456789%":
     parts.append(cell(s.DIGIT_W, s.DIGIT_H, c, font("Medium", 112 if c != "%" else 72), ACCENT if c == "%" else TEXT))
 parts += [cell(s.DIGIT_W, s.DIGIT_H, "", font("Medium", 12), TEXT), bar(ACCENT), bar(SLOT)]
-assert [p.width * p.height for p in parts] == s.SIZES
+lines = Image.new("RGB", (s.W, s.H - s.TEXT_Y), BG)
+for i, line in enumerate(RESTARTING):
+    lines.paste(cell(s.W, 24, line, font("Medium", 54), TEXT), (0, 2 + 24 * i))
+parts.append(lines)
+assert [p.width * p.height for p in parts] == s.SIZES[1:]
 s.ART.write_bytes(zlib.compress(b"".join(map(raw, parts)), 9))
 print(s.ART.stat().st_size, "bytes")

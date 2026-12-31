@@ -6,13 +6,15 @@ cut_test.py [exfat | fat32 | fat16]..."""
 import os, re, struct, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from rows import RECORDER
 SIM = Path(__file__).resolve().parent / "sim"
 ENV = {**os.environ, "ASAN_OPTIONS": "detect_leaks=0"}
-REC = "wait:3500,down,wait:100,down,wait:100,play,wait:500,"  # Home, the recorder
+REC = "wait:3500,down,wait:100,down,wait:100," + RECORDER + "wait:500,"  # Home, the recorder
 STEPS = {
     "settings": "wait:3500,down,wait:100,down,wait:100,next,wait:100,next,wait:100,play,wait:300,play,wait:100,back,wait:300,play,wait:300,play,wait:100,back,wait:300,play,wait:300,play,wait:100,back,wait:300",
     "recording": REC + "play,wait:2500,m,wait:500,m,wait:300,play,wait:300,play,wait:46000,back,wait:500",
-    "two recordings": REC + "play,wait:300,back,wait:300,back,wait:300," + "play,wait:500,play,wait:300,back,wait:300",
+    "two recordings": REC + "play,wait:1500,back,wait:300,back,wait:300," + "play,wait:500,play,wait:1500,back,wait:300",
+    "too short to be kept": REC + "play,wait:2000,back,wait:300,back,wait:300," + "play,wait:500,play,wait:300,back,wait:300",
 }
 
 
@@ -26,10 +28,10 @@ def settings(img):
     """newest settings in the file: (turn, theme, brightness, ..), None = none"""
     b = subprocess.run([SIM, img, "get", "/A02OS.CFG"], capture_output=True, env=ENV).stdout
     got = []
-    for c in (b[:544], b[1024:1568]):
+    for c in (b[:552], b[1024:1576]):
         h = 2166136261
         for x in c[:-4]: h = (h ^ x) * 16777619 & 0xffffffff
-        if len(c) == 544 and c[:4] == b"C20A" and h == struct.unpack("<I", c[-4:])[0]: got.append((c[18], *c[5:12]))
+        if len(c) == 552 and c[:4] == b"C20A" and h == struct.unpack("<I", c[-4:])[0]: got.append((c[18], *c[5:12]))
     return max(got, default=None)
 
 
@@ -40,7 +42,7 @@ def case(fs, name, before, late):
         with open(base, "wb") as f: f.truncate((8 if fs == "exfat" else 20 if fs == "fat16" else 36) << 20)
         r = sh(*(["mkfs.exfat", "-c", "4K"] if fs == "exfat" else ["mkfs.fat", "-F", fs[3:], "-s", "1"]), base)
         assert not r.returncode, r.stderr
-        Path(f"{d}/x").write_bytes(os.urandom(3000))
+        Path(f"{d}/x").write_bytes(b"\5\xaa\x37" * 1000)
         puts = []
         for i in range(before): puts += [f"{d}/x", f"/REC/MEMO{i + 1:04}.WAV"]
         for i in range(before): puts += [f"{d}/x", f"/pad{i}.txt"]  # moves the entries of A02OS.CFG and REC in the root
@@ -60,7 +62,6 @@ def case(fs, name, before, late):
         end = settings(img)
         w = Path(log).read_bytes()
         n = len(w) // 516
-        step = max(1, n // 400)  # a long recording: the middle is all alike
         with open(base, "r+b") as f:
             for i in range(n):
                 f.seek(struct.unpack_from("<I", w, i * 516)[0] * 512); f.write(w[i * 516 + 4:i * 516 + 516]); f.flush()
@@ -78,7 +79,7 @@ def case(fs, name, before, late):
 
 # late: the music comes after the settings file in the card's list of files
 jobs = [(fs, name, b, late) for fs in (sys.argv[1:] or ["exfat", "fat32", "fat16"]) for name in STEPS
-        for b in {"settings": (2, 4, 7), "recording": (4, 5), "two recordings": (3, 4, 5, 6)}[name] for late in (0, 1)[:1 + (name == "settings")]]
+        for b in {"settings": (2, 4, 7), "recording": (4, 5), "two recordings": (3, 4, 5, 6), "too short to be kept": (3, 5)}[name] for late in (0, 1)[:1 + (name == "settings")]]
 fail = 0
 with ThreadPoolExecutor(4) as ex:
     for j, (bad, n) in zip(jobs, ex.map(lambda j: case(*j), jobs)):

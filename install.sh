@@ -2,32 +2,62 @@
 # Installs or upgrades Nocturne:
 #   curl -fsSL https://raw.githubusercontent.com/MBrassey/nocturne/main/install.sh | sh
 set -eu
-repo=MBrassey/nocturne
-home=${NOCTURNE_HOME:-$HOME/.local/share/nocturne}
-bin=$HOME/.local/bin
 
-need() { command -v "$1" >/dev/null 2>&1 || { echo "Please install $1 first." >&2; exit 1; }; }
-need python3; need curl; need tar
+fail() { printf '%s\n' "$@" >&2; exit 1; }
 
-base=${NOCTURNE_BASE:-https://github.com/$repo/releases/latest/download}
-tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-curl -fsSL "$base/SHA256SUMS" -o "$tmp/SHA256SUMS"
-file=$(awk '$2 ~ /^nocturne-[0-9.]+\.tar\.gz$/ {print $2; exit}' "$tmp/SHA256SUMS")
-[ -n "$file" ] || { echo "No release found." >&2; exit 1; }
-version=${file#nocturne-}; version=${version%.tar.gz}
-echo "Downloading Nocturne $version..."
-curl -fsSL "$base/$file" -o "$tmp/$file"
-sum=$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$tmp/$file")
-[ "$sum" = "$(awk -v f="$file" '$2 == f {print $1}' "$tmp/SHA256SUMS")" ] || { echo "The download is damaged. Try again." >&2; exit 1; }
-tar -xzf "$tmp/$file" -C "$tmp"
-NOCTURNE_HOME=$home python3 "$tmp/nocturne-$version/tools/nocturne.py" --unpack "$tmp/$file" "$version"
+get() {
+	curl -fsSL "$1" -o "$2" || fail "The download did not work. Check the internet connection and the free disk space," \
+		"then run the same command again."
+}
 
-mkdir -p "$bin"
-printf '#!/bin/sh\nexec python3 "%s/current/tools/nocturne.py" "$@"\n' "$home" > "$bin/nocturne"
-chmod +x "$bin/nocturne"
-python3 -c 'import ctypes.util,sys; sys.exit(not ctypes.util.find_library("usb-1.0"))' ||
-	echo "One more thing: install libusb (Debian/Ubuntu: libusb-1.0-0, Fedora: libusb1, Arch: libusb, macOS: brew install libusb)."
-"$bin/nocturne" setup || true
-echo
-echo "Done. Plug in the player and run:  nocturne start"
-case ":$PATH:" in *":$bin:"*) ;; *) echo "(If that is not found, run:  $bin/nocturne start)";; esac
+# Everything is in here, so that a script that was cut off while downloading does nothing.
+main() {
+	repo=MBrassey/nocturne
+	home=${NOCTURNE_HOME:-$HOME/.local/share/nocturne}
+	bin=$HOME/.local/bin
+	base=${NOCTURNE_BASE:-https://github.com/$repo/releases/latest/download}
+
+	[ -z "${SUDO_USER:-}" ] || fail "Please run this without sudo. It asks for your password when it needs it."
+	missing=
+	for p in python3 curl tar gzip; do
+		command -v "$p" >/dev/null 2>&1 || missing="$missing $p"
+	done
+	[ -z "$missing" ] || fail "Missing on this computer:$missing" \
+		"Install it (for example: sudo apt-get install$missing), then run the same command again."
+	python3 -c 'import sys; sys.exit(sys.version_info < (3, 8))' || fail "Python 3.8 or newer is needed." \
+		"On a Mac, type  xcode-select --install  to get it. Then run the same command again."
+
+	tmp=$(mktemp -d)
+	trap 'rm -rf "$tmp"' EXIT
+	trap 'exit 130' HUP INT TERM
+	get "$base/SHA256SUMS" "$tmp/SHA256SUMS"
+	file=$(awk '$2 ~ /^nocturne-[0-9.]+\.tar\.gz$/ {print $2; exit}' "$tmp/SHA256SUMS")
+	[ -n "$file" ] || fail "No release was found. Try again later."
+	version=${file#nocturne-}; version=${version%.tar.gz}
+	echo "Downloading Nocturne $version..."
+	get "$base/$file" "$tmp/$file"
+	sum=$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$tmp/$file")
+	[ "$sum" = "$(awk -v f="$file" '$2 == f {print $1}' "$tmp/SHA256SUMS")" ] ||
+		fail "The download is damaged. Run the same command again."
+	tar -xzf "$tmp/$file" -C "$tmp" || fail "The download could not be unpacked. Check the free disk space, then run the same command again."
+	NOCTURNE_HOME=$home python3 "$tmp/nocturne-$version/tools/nocturne.py" --unpack "$tmp/$file" "$version"
+
+	mkdir -p "$bin"
+	quoted=$(printf '%s' "$home" | sed "s/'/'\\\\''/g")
+	printf "#!/bin/sh\nNOCTURNE_HOME='%s'; export NOCTURNE_HOME\nexec python3 \"\$NOCTURNE_HOME/current/tools/nocturne.py\" \"\$@\"\n" \
+		"$quoted" > "$bin/nocturne.new"
+	chmod +x "$bin/nocturne.new"
+	mv -f "$bin/nocturne.new" "$bin/nocturne"
+
+	echo
+	run=nocturne
+	case ":$PATH:" in *":$bin:"*) ;; *) run="'$bin/nocturne'" ;; esac
+	if "$bin/nocturne" setup; then
+		echo "Done. Plug in the player and run:  $run install"
+	else
+		echo "Nocturne $version is on this computer, but it needs what is said above."
+		echo "After that, plug in the player and run:  $run install"
+	fi
+}
+
+main

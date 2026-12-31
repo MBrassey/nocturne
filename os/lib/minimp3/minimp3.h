@@ -1429,17 +1429,20 @@ static void mp3d_DCT_II(float *grbuf, int n)
 #ifndef MINIMP3_FLOAT_OUTPUT
 static int16_t mp3d_scale_pcm(float sample)
 {
-#if HAVE_ARMV6
+#ifdef MINIMP3_ROUND /* not in the original: what follows makes 0 of all between -1.5 and -0.5 */
+    return MINIMP3_ROUND(sample);
+#elif HAVE_ARMV6
     int32_t s32 = (int32_t)(sample + .5f);
     s32 -= (s32 < 0);
     int16_t s = (int16_t)minimp3_clip_int16_arm(s32);
+    return s;
 #else
     if (sample >=  32766.5) return (int16_t) 32767;
     if (sample <= -32767.5) return (int16_t)-32768;
     int16_t s = (int16_t)(sample + .5f);
     s -= (s < 0);   /* away from zero, to be compliant */
-#endif
     return s;
+#endif
 }
 #else /* MINIMP3_FLOAT_OUTPUT */
 static float mp3d_scale_pcm(float sample)
@@ -1705,6 +1708,18 @@ static int mp3d_find_frame(const uint8_t *mp3, int mp3_bytes, int *free_format_b
     return mp3_bytes;
 }
 
+/* not in the original: is something missing in this frame, or too much in it? Then the next ones begin further on, not where it ends,
+ * and it would be noise. The last one has none behind it, and between two songs in one file there may be tags. */
+static int mp3d_torn(const uint8_t *mp3, int frame_bytes, int mp3_bytes)
+{
+    const uint8_t *end = mp3 + frame_bytes;
+    int free_format_bytes = 0, next = 0;
+    if (frame_bytes + HDR_SIZE > mp3_bytes || hdr_compare(mp3, end) || !memcmp(end, "ID3", 3) || !memcmp(end, "TAG", 3))
+        return 0;
+    end += mp3d_find_frame(end, mp3_bytes - frame_bytes, &free_format_bytes, &next);
+    return next && hdr_compare(mp3, end);
+}
+
 void mp3dec_init(mp3dec_t *dec)
 {
     dec->header[0] = 0;
@@ -1720,19 +1735,24 @@ int mp3dec_decode_frame(mp3dec_t *dec, const uint8_t *mp3, int mp3_bytes, mp3d_s
     if (mp3_bytes > 4 && dec->header[0] == 0xff && hdr_compare(dec->header, mp3))
     {
         frame_size = hdr_frame_bytes(mp3, dec->free_format_bytes) + hdr_padding(mp3);
-        if (frame_size != mp3_bytes && (frame_size + HDR_SIZE > mp3_bytes || !hdr_compare(mp3, mp3 + frame_size)))
+        if (frame_size > mp3_bytes || mp3d_torn(mp3, frame_size, mp3_bytes)) /* the original always wants to see another one behind it */
         {
             frame_size = 0;
         }
     }
     if (!frame_size)
     {
-        memset(dec, 0, sizeof(mp3dec_t));
+        /* not in the original, which clears all of it: the sound goes on from what was heard last, or there would be a click */
+        dec->reserv = dec->free_format_bytes = 0;
         i = mp3d_find_frame(mp3, mp3_bytes, &dec->free_format_bytes, &frame_size);
         if (!frame_size || i + frame_size > mp3_bytes)
         {
             info->frame_bytes = i;
             return 0;
+        }
+        if (!hdr_compare(dec->header, mp3 + i)) /* unless this is the first, or of another kind */
+        {
+            memset(dec, 0, sizeof(dec->mdct_overlap) + sizeof(dec->qmf_state));
         }
     }
 

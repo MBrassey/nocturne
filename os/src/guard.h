@@ -1,4 +1,4 @@
-/* Speaker gate (GPIO23, device-validated with spktest) + headphone jack guard. */
+/* The speaker's switch (pin 23) and the headphone jack. */
 #ifndef A02_GUARD_H
 #define A02_GUARD_H
 #include "route.h"
@@ -6,18 +6,21 @@
 extern int jack_guard; /* Settings "JACK GUARD": 1 (default) = pause on insert AND removal; 0 = never pause */
 
 void guard_init(void);       /* gate off; call before audio_init() */
-int guard_poll(void);        /* one ladder sample; drives the gate; returns ROUTE_EV_* */
-int guard_settle(void);      /* poll until the jack settles (bounded); returns JACK_* */
-int guard_user_play(void);   /* explicit user Play: arm the speaker if the jack is empty and no lost
+void guard_look(void);       /* a look at the jack, once a millisecond at most: also from wdt_feed() (hw.h), during any work */
+void guard_poll(void);       /* the same, and at the Bluetooth connection */
+int guard_settle(void);      /* waits until it is known what is in the jack; a held button hides it. Returns JACK_* */
+void guard_user_play(void);  /* the user pressed Play: the speaker may come on if nothing is in the jack and no lost
                               * Bluetooth headphones are awaited (bt_away); see bt_stop() */
-int guard_audible(void);     /* output may be heard now (phones in, or armed speaker) */
+void guard_play_since(uint32_t button); /* the same for a song that begins some time after its button: if the headphones went in between, it was
+                              * meant for them. It opens then, and waits for another Play */
 int guard_take_event(void);  /* latched ROUTE_EV_* since the last call (cleared) */
 /* Guard ON: 1 = halt now (no audible route, or a jack event is pending). Guard OFF: always 0
  * (the speaker interlock still holds via the gate). */
 int guard_must_pause(void);
 void guard_quiet(void);      /* gate off, keep the arm (between auto-advanced tracks) */
 int guard_lost(void);        /* 1 = silent because the Bluetooth headphones went away, until the next allowed Play */
-extern int guard_free;       /* 1 = an explicit Play may use the speaker even while headphones are awaited (recorder) */
+extern int guard_free;       /* 1 = an explicit Play may use the speaker even while headphones are awaited: an alarm, a timer */
+extern int guard_loud;       /* 1 = the speaker is on, whatever is connected: an alarm */
 void guard_off(void);        /* gate off and disarm (playback ended) */
 int guard_jack(void);
 

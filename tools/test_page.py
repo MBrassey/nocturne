@@ -10,6 +10,7 @@ from unicorn import UC_ARCH_ARM, UC_HOOK_CODE, UC_HOOK_MEM_WRITE, UC_MODE_MCLASS
 from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_SP
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from emulator import watch
 import bootlogo
 
 READER, CONF = 0x1229F6, 0x125620
@@ -31,7 +32,7 @@ class Player:
         u.mem_write(READER, b"\x70\x47")
         self.fails, self.wrote = fails, []
         u.hook_add(UC_HOOK_CODE, self.reader, begin=READER, end=READER + 1)
-        u.hook_add(UC_HOOK_MEM_WRITE, lambda _u, _k, a, n, v, _d: self.wrote.append(a))
+        watch(u, UC_HOOK_MEM_WRITE, lambda _u, _k, a, n, v, _d: self.wrote.append(a), 1, 0)
 
     def reader(self, u, *_):
         to, extra, block, page, chip, first, sectors, _ = struct.unpack("<IIHHBBBB", u.mem_read(u.reg_read(UC_ARM_REG_R0), 16))

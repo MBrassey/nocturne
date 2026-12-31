@@ -1,5 +1,5 @@
-/* Audio output for A02-OS: stock-equivalent power-up + anti-pop ramp, then DMA streaming of
- * 16-bit interleaved stereo PCM to the DAC FIFO (settings from stock aud_dev.drv). */
+/* Sound output: switched on as the original system does it, with a slow start against the click, then a queue of 16-bit
+ * stereo pieces that the DMA sends to the DAC. */
 #include <string.h>
 #include "audio.h"
 #include "player.h"
@@ -9,10 +9,10 @@
 #define DAC(o)     REG(DAC_BASE + (o))
 #define PMU_BASE   0xc0010000
 #define DMA_PEND   REG(0xc0070000)
-#define ADMA       2 /* DMA channel used by stock driver for the DAC */
+#define ADMA       2 /* the DMA channel, as in the original system */
 #define DMAC(o)    REG(0xc0070100 + ADMA * 0x100 + (o))
 
-static void fifo_put(int32_t s)
+AT_START static void fifo_put(int32_t s)
 {
 	for (int i = 0; i < 20000 && !(DAC(0x08) & 0x80); i++) /* a sample takes 20 us */
 		;
@@ -46,7 +46,7 @@ static void pa_ramp_ac(void)
 {
 	int32_t v = 0x7ffff;
 	int n = 30000;
-	static const struct { int until, step; } seg[] = {
+	START_TABLE static const struct { int until, step; } seg[] = {
 		{ 25000, 50 }, { 20000, 45 }, { 15000, 38 }, { 10000, 30 }, { 7000, 26 }, { 5000, 20 }, { 0, 15 },
 	};
 
@@ -95,7 +95,7 @@ void audio_volume(uint32_t vol)
 	DAC(0x18) = (DAC(0x18) & 0xfff00f00u) | 0x33700 | (vol & 0xff);
 }
 
-void audio_init(void)
+AT_START void audio_init(void)
 {
 	audio_power();
 	REG(CMU_BASE + 0x0c) |= 4;
@@ -111,15 +111,16 @@ void audio_init(void)
 /* The sound queue. In reload mode the channel restarts from its registers as soon as a transfer
  * completes (flag 0xc0070000 bit ch), so whatever comes next must be in the registers before then.
  * q[0] is playing, q[1] is in the registers, the rest wait; audio_pump(), run by every wait loop,
- * moves them up. When nothing waits, silence goes in the registers: running late is a short gap,
+ * moves them up, and has the queue filled again. When nothing waits, silence goes in the registers: running late is a short gap,
  * not the last piece over and over.
  * Writing the registers can, very rarely, race with a completion and leave this list one step ahead
  * of the channel; so the piece just finished is left alone for one more turn (AUDIO_BUFS - 2). */
-static struct { const void *pcm; uint32_t bytes; } q[AUDIO_BUFS];
+static struct { const uint32_t *pcm; uint32_t bytes; } q[AUDIO_BUFS];
 static int qn, running, quiet, draining;
-static int due; /* the registers still hold the first piece */
-static uint32_t started, pumped, per_frame; /* cycles */
-NOINIT static uint8_t silence[3584] __attribute__((aligned(4)));
+static int ringing; /* q[0] is a ring that plays by itself, and there is no queue */
+static int soft; /* what begins next is the middle of a sound */
+static uint32_t pumped, per_frame; /* cycles */
+NOINIT static uint32_t silence[896];
 static int (*wait_hook)(void);
 
 uint32_t audio_underruns, audio_timeouts, audio_idle;
@@ -133,71 +134,134 @@ static void dma_set(const void *pcm, uint32_t bytes)
 	DMAC(0x18) = bytes;
 }
 
+/* The channel begins with this. A moment later it has taken it over, and the registers are free for what comes next. */
+static void go(const void *pcm, uint32_t bytes)
+{
+	dma_set(pcm, bytes);
+	DMAC(4) |= 1;
+	uint32_t t = cycles();
+	do
+		DMA_PEND = 1u << ADMA; /* if it is over already, it plays once more */
+	while (cycles() - t < CYCLES_PER_MS);
+}
+
 static void set_next(void)
 {
 	int i = !quiet;
-	due = 0;
 	if (qn > i)
 		dma_set(q[i].pcm, q[i].bytes);
 	else
 		dma_set(silence, sizeof(silence));
 }
 
-void audio_pump(void)
+static void leave(void) /* the first */
 {
-	if (!running)
-		return;
+	qn--;
+	for (int i = 0; i < qn; i++)
+		q[i] = q[i + 1];
+}
+
+static void move_up(void)
+{
 	uint32_t late = cycles() - pumped;
 	pumped += late;
-	if (DONE()) {
-		DMA_PEND = 1u << ADMA;
-		if (!quiet && late > q[0].bytes / 4 * per_frame) /* what was next may have played twice */
+	if (!DONE())
+		return;
+	DMA_PEND = 1u << ADMA;
+	if (!quiet) {
+		leave();
+		if (qn ? late > q[0].bytes / 4 * per_frame : !draining) /* may have played twice; or there is none */
 			REC->underruns = ++audio_underruns;
-		if (due) { /* it started again before anything followed */
-			REC->underruns = ++audio_underruns;
-		} else {
-			if (!quiet) {
-				qn--;
-				for (int i = 0; i < qn; i++)
-					q[i] = q[i + 1];
-				if (!qn && !draining)
-					REC->underruns = ++audio_underruns;
-			}
-			quiet = !qn;
-		}
-		set_next();
-	} else if (due && cycles() - started > CYCLES_PER_MS) {
-		set_next();
 	}
-	if (qn < AUDIO_BUFS - 2 && player_pump)
-		player_pump();
+	quiet = !qn;
+	set_next();
+}
+
+void audio_pump(void)
+{
+	do {
+		if (!running)
+			return;
+		move_up();
+	} while (qn < AUDIO_BUFS - 2 && ((player_pump && player_pump()) || (chime_pump && chime_pump())));
+}
+
+/* A sound that is cut off, or begins in the middle, clicks. So it goes down to silence first, or comes up from it. */
+#define SELDOM __attribute__((noinline, section(".more.fade")))
+#define EDGE  128 /* samples for that: 3 ms */
+#define AHEAD 32  /* the channel may have read so many more than it says */
+
+SELDOM static void slope(const uint32_t *from, uint32_t samples, int down)
+{
+	int16_t *s = (int16_t *)from;
+	for (int i = 0; i < 2 * EDGE && i < 2 * (int)samples; i++, s++) {
+		int k = down ? 2 * EDGE - i : i;
+		*s = (int16_t)(*s * (k * k * (6 * EDGE - 2 * k) >> 9) >> 15); /* a smooth curve up to 32768 */
+	}
+}
+
+/* Before the channel stops, a slope and a little silence. If the piece is nearly over, it is the next one that gets them:
+ * 10 ms at most, at 44.1 kHz. The queue goes on behind them. */
+SELDOM static void fade(void)
+{
+	uint32_t t = cycles(), left;
+	do {
+		left = audio_left() / 4;
+		if (!ringing && DONE()) { /* that was about the piece before */
+			move_up();
+			left = 0;
+		}
+		if (quiet || cycles() - t > 4 * EDGE * per_frame)
+			return;
+	} while (left < AHEAD + EDGE + EDGE / 2 || left > q[0].bytes / 4);
+	left -= AHEAD + EDGE + EDGE / 2;
+	const uint32_t *s = q[0].pcm + q[0].bytes / 4 - left;
+	slope(s - EDGE / 2 - EDGE, EDGE, 1);
+	memset((void *)(s - EDGE / 2), 0, EDGE / 2 * 4);
+	while (audio_left() / 4 > left + EDGE / 4 && cycles() - t < 8 * EDGE * per_frame)
+		;
+	q[0].pcm = s;
+	q[0].bytes = left * 4;
+	while (qn && q[0].bytes < EDGE * 4) /* too short to begin with */
+		leave();
 }
 
 static void begin(void)
 {
-	DMA_PEND = 1u << ADMA;
-	dma_set(q[0].pcm, q[0].bytes);
-	DMAC(4) |= 1;
-	started = pumped = cycles();
-	running = due = 1;
+	if (soft)
+		slope(q[0].pcm, q[0].bytes / 4, 0);
+	soft = 0;
+	go(q[0].pcm, q[0].bytes);
+	pumped = cycles();
+	running = 1;
 	quiet = 0;
+	set_next();
 }
 
-/* Immediate. What was queued is kept for audio_resume(). */
+/* What was queued is kept for audio_resume(). */
 void audio_halt(void)
 {
+	if (running || ringing)
+		fade();
 	DMAC(4) &= ~1u;
 	DMA_PEND = 1u << ADMA;
-	running = 0;
+	running = ringing = 0;
 }
 
 void audio_drop(void)
 {
 	audio_halt();
-	qn = 0;
+	qn = draining = 0;
 }
 
-/* FUN_0d8007f2(0, rate, ch=2, 1, 0): DAC in DMA mode */
+void audio_last(void)
+{
+	draining = 1;
+	if (qn > 1)
+		slope(q[qn - 1].pcm + q[qn - 1].bytes / 4 - EDGE, EDGE, 1);
+}
+
+/* the DAC, fed by DMA */
 static void setup(uint32_t hz)
 {
 	audio_halt();
@@ -207,25 +271,24 @@ static void setup(uint32_t hz)
 	REG(CMU_BASE + 0x88) |= 0x400;
 	DAC(0x00) = (DAC(0x00) & ~0xcu) | 0x100 | 2u << 2 | 3;
 	DAC(0x30) = (DAC(0x30) & 0xf8ff8fffu) | 0x6004000;
-	/* FUN_0d80055c(1) */
 	DAC(0x04) &= ~0x11u;
 	DAC(0x04) |= 1;
 	DAC(0x00) |= 0x10;
 	DAC(0x0c) = 0;
 	DAC(0x04) |= 0x12;
 	DAC(0x04) |= 1u << 7;
-	/* FUN_0d80059c(ch, 1, 0) */
 	DMAC(0x00) = 1u << 20 | 0x40000 | 0x8b00;
 	DMAC(0x10) = DAC_BASE + 0x0c;
 	DMAC(0x08) = 0;
 	DMAC(0x0c) = 0;
 }
 
-void audio_start(uint32_t hz)
+void audio_start(uint32_t hz, int middle)
 {
 	audio_drop();
 	memset(silence, 0, sizeof(silence));
 	setup(hz);
+	soft = middle;
 }
 
 /* Full set-up, as for a new track: a channel halted mid-buffer is not guaranteed to restart from
@@ -233,9 +296,24 @@ void audio_start(uint32_t hz)
 void audio_resume(uint32_t hz)
 {
 	setup(hz);
+	soft = 1;
 	if (qn)
 		begin();
 }
+
+void audio_ring(void *ring, uint32_t bytes, uint32_t from)
+{
+	audio_drop();
+	setup(48000);
+	go((uint8_t *)ring + from, bytes - from);
+	dma_set(ring, bytes); /* this it repeats */
+	q[0].pcm = ring;
+	q[0].bytes = bytes;
+	ringing = 1;
+	quiet = 0;
+}
+
+uint32_t audio_left(void) { return DMAC(0x1c); }
 
 void audio_set_wait_hook(int (*hook)(void))
 {
@@ -278,8 +356,11 @@ static int wait_for(int left)
 			audio_halt();
 			return -2;
 		}
-		for (volatile int i = 0; i < 0x2000 && !DONE(); i++)
+		/* slowly, as in delay(), but no longer than the piece lasts: the next one may be very short */
+		uint32_t speed = on_crystal();
+		for (uint32_t from = cycles(); !DONE() && cycles() - from < CYCLES_PER_MS / 2;)
 			;
+		clock_back(speed);
 	}
 	audio_idle = cycles() - t0;
 	return 0;
@@ -290,14 +371,22 @@ int audio_queue(const void *pcm, uint32_t bytes)
 	int e = running ? wait_for(AUDIO_BUFS - 3) : 0;
 	if (e)
 		return e;
-	audio_pump(); /* a completion now, not between the next lines */
+	effort.sound += bytes / 4 * per_frame;
+	audio_pump();
+	if (running && qn == !quiet) { /* It is late, and goes into the registers at once. If the piece before ended meanwhile, this one would
+	                                * be lost: the channel had taken what was there until then. So an end that is near comes first. */
+		uint32_t t = cycles();
+		while (!DONE() && audio_left() < 2 * AHEAD * 4 && cycles() - t < 2 * AHEAD * per_frame)
+			;
+		move_up();
+	}
 	q[qn].pcm = pcm;
 	q[qn].bytes = bytes;
 	qn++;
 	if (!running) {
 		if (qn >= 2) /* a head start before the sound begins */
 			begin();
-	} else if (!due && qn - 1 == !quiet) {
+	} else if (qn - 1 == !quiet) {
 		set_next();
 	}
 	return 0;

@@ -74,15 +74,31 @@ def sha(b):
     return hashlib.sha256(b).hexdigest()
 
 
+def settle(path):
+    """This file or folder stays as it is even if the computer breaks down the moment after."""
+    f = os.open(path, os.O_RDONLY)
+    try:
+        os.fsync(f)
+    except OSError:  # not every kind of disk can do that
+        pass
+    finally:
+        os.close(f)
+
+
 def save(path, data):
-    """The file is either complete or not there at all."""
+    """The file is either complete or not there at all, and stays there even if the computer breaks down the moment after."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".part")
-    with open(tmp, "wb") as f:
-        f.write(data)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(tmp, path)
+    try:
+        with open(tmp, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:  # a full disk, for instance: half a file would only take more of it
+        tmp.unlink(missing_ok=True)
+        raise
+    settle(path.parent)
 
 
 def load(folder):

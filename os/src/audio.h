@@ -13,19 +13,26 @@ static inline uint32_t audio_divider(uint32_t hz)
 }
 
 void delay(uint32_t units);
-void player_pump(void) __attribute__((weak)); /* player.c: fills the queue during other work */
+/* player.c and chime.c: add to the queue during other work. 0 = nothing (more) to add now */
+int player_pump(void) __attribute__((weak));
+int chime_pump(void) __attribute__((weak));
 void audio_init(void);
-void audio_start(uint32_t hz);  /* new track: empties the queue */
+void audio_start(uint32_t hz, int middle); /* empties the queue. middle: what comes next is the middle of a sound, and rises softly */
 void audio_resume(uint32_t hz); /* after audio_halt(): goes on with what was queued */
 void audio_volume(uint32_t vol);
-/* 16-bit LE stereo interleaved. 0 = queued. Otherwise the output is halted and the buffer was not
- * taken: -1 by the wait hook, -2 because the DMA stopped. */
+/* 16-bit LE stereo interleaved. 0 = queued: a stop may change what is in it. Otherwise the output is halted and the
+ * buffer was not taken: -1 by the wait hook, -2 because the DMA stopped. */
 int audio_queue(const void *pcm, uint32_t bytes);
 const void *audio_playing(uint32_t *bytes); /* what is heard now */
-void audio_halt(void); /* stop DMA output now, keep the queue */
-void audio_drop(void); /* stop DMA output now, empty the queue */
+void audio_pump(void); /* the next piece moves up, and the queue is filled again. wdt_feed() does that */
+void audio_halt(void); /* silence within 10 ms, softly; keep the queue */
+void audio_drop(void); /* ..and empty it */
 void audio_stop(void); /* play what is queued, then stop */
+void audio_last(void); /* nothing more follows: running out is no failure, and the end is soft */
 void audio_set_wait_hook(int (*hook)(void));
+/* Beside the queue: plays `bytes` at `ring` at 48 kHz over and over, from byte `from` on, until audio_halt(). */
+void audio_ring(void *ring, uint32_t bytes, uint32_t from);
+uint32_t audio_left(void); /* bytes until its end */
 extern uint32_t audio_idle; /* cycles the last wait for a free buffer took: spare time */
 extern uint32_t audio_underruns, audio_timeouts; /* timeouts: DMA never completed (halted) */
 

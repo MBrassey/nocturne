@@ -1,41 +1,43 @@
-/* Minimal freestanding C library for A02-OS. */
+/* The few functions of the C library that are needed. */
 #include <stddef.h>
 #include <stdint.h>
 
+/* The processor reads and writes words at any address. The compiler must not know these loops for what they are, or it calls
+ * the function they are in: -fno-tree-loop-distribute-patterns in the Makefile. */
+typedef uint32_t __attribute__((aligned(1), may_alias)) word;
+
 void *memcpy(void *d, const void *s, size_t n)
 {
-	uint8_t *dp = d;
-	const uint8_t *sp = s;
-	if (!(((uintptr_t)dp | (uintptr_t)sp | n) & 3)) {
-		uint32_t *dw = (uint32_t *)dp;
-		const uint32_t *sw = (const uint32_t *)sp;
-		for (n >>= 2; n; n--)
-			*dw++ = *sw++;
-		return d;
-	}
+	uint8_t *to = d;
+	const uint8_t *from = s;
+	for (; n >= 4; n -= 4, to += 4, from += 4)
+		*(word *)to = *(const word *)from;
 	while (n--)
-		*dp++ = *sp++;
+		*to++ = *from++;
 	return d;
 }
 
 void *memmove(void *d, const void *s, size_t n)
 {
-	uint8_t *dp = d;
-	const uint8_t *sp = s;
-	if (dp < sp)
-		while (n--)
-			*dp++ = *sp++;
-	else
-		while (n--)
-			dp[n] = sp[n];
+	uint8_t *to = d;
+	const uint8_t *from = s;
+	if (to <= from)
+		return memcpy(d, s, n);
+	for (; n & 3; n--)
+		to[n - 1] = from[n - 1];
+	for (; n; n -= 4)
+		*(word *)(to + n - 4) = *(const word *)(from + n - 4);
 	return d;
 }
 
 void *memset(void *d, int c, size_t n)
 {
-	uint8_t *dp = d;
+	uint8_t *to = d;
+	uint32_t w = (uint8_t)c * 0x01010101u;
+	for (; n >= 4; n -= 4, to += 4)
+		*(word *)to = w;
 	while (n--)
-		*dp++ = (uint8_t)c;
+		*to++ = (uint8_t)c;
 	return d;
 }
 
@@ -64,6 +66,15 @@ char *strchr(const char *s, int c)
 	return c ? NULL : (char *)s;
 }
 
+char *strrchr(const char *s, int c)
+{
+	const char *last = NULL;
+	for (; *s; s++)
+		if (*s == (char)c)
+			last = s;
+	return (char *)last;
+}
+
 int strcmp(const char *a, const char *b)
 {
 	while (*a && *a == *b)
@@ -87,23 +98,4 @@ char *strncpy(char *d, const char *s, size_t n)
 	for (; i < n; i++)
 		d[i] = 0;
 	return d;
-}
-
-/* last path component for titles ("/" -> "SD CARD") */
-const char *strrchr_last(const char *path)
-{
-	const char *p = path, *last = path;
-	for (; *p; p++)
-		if (*p == '/' && p[1])
-			last = p + 1;
-	return last == path ? "SD CARD" : last;
-}
-
-char *strrchr_last_slash(char *path)
-{
-	char *last = 0;
-	for (; *path; path++)
-		if (*path == '/')
-			last = path;
-	return last;
 }

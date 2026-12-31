@@ -2,18 +2,23 @@
 """Shuffle and repeat in the simulator: which songs play after which, in folders of 1, 2, 5 and 185 songs.
 order_test.py [processes]"""
 import os
+import random
 import re
 import struct
 import subprocess
 import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
+from functools import cmp_to_key
 from pathlib import Path
+
+from rows import IN_SONG
 
 SIM = Path(__file__).resolve().parent / "sim"
 # the byte in the settings file for (shuffle, repeat); 0 to 3 are what older versions wrote
 BYTE = {(0, "off"): 0, (0, "all"): 1, (0, "one"): 2, (1, "all"): 3, (1, "off"): 4, (1, "one"): 5}
 REPEAT = ["off", "all", "one"]
+SEED = int(os.environ.get("SEED", 1))
 D = Path(tempfile.mkdtemp())
 
 
@@ -28,12 +33,13 @@ def titled(mp3, n):
 
 
 def settings(byte, song):
+    """as version 0.6 left them"""
     b = struct.pack("<I16B", 0x41303243, 4, 0, 12, 7, 0, byte, 0, 0, *[0] * 6, 1, 0) + struct.pack("<II", 0, 0)
     b += b"/Music/S".ljust(256, b"\0") + (b"%03d.mp3" % song).ljust(256, b"\0")
     h = 2166136261
     for c in b:
         h = (h ^ c) * 16777619 & 0xffffffff
-    return b + struct.pack("<I", h)
+    return (b + struct.pack("<I", h)).ljust(1024, b"\0")
 
 
 def card(n, secs):
@@ -57,7 +63,7 @@ def run(name, img, byte, song, steps, keep=False):
         sh("cp", "--reflink=auto", img, im)
         (D / f"{im.stem}.cfg").write_bytes(settings(byte, song))
         sh(SIM, im, "put", D / f"{im.stem}.cfg", "/A02OS.CFG")
-    p = subprocess.run([SIM, im, "wait:3500,play," + steps + ",state"], capture_output=True, text=True, timeout=300,
+    p = subprocess.run([SIM, im, "wait:3500,play," + steps + ",state"], capture_output=True, text=True,
                        env={**os.environ, "SONGS": "1", "ASAN_OPTIONS": "detect_leaks=0"})
     if p.returncode:
         raise AssertionError((p.stdout + p.stderr)[-600:])
@@ -114,7 +120,7 @@ def toggled(on):
 
 def chosen():
     """a song picked by hand in the middle of a round starts a new one"""
-    got, _ = run("chosen", card(5, 4), 4, 1, "wait:9500,m,wait:300,m,wait:300,play,wait:900,expect:screen=1,m,wait:300,play,wait:40000,expect:quiet")
+    got, _ = run("chosen", card(5, 4), 4, 1, "wait:9500,m,wait:300," + "down,wait:100," * IN_SONG["folder"] + "play,wait:900,expect:screen=1,m,wait:300,play,wait:40000,expect:quiet")
     assert len(got) == 3 + 5 and sorted(got[3:]) == [1, 2, 3, 4, 5], got
 
 
@@ -134,8 +140,66 @@ def kept(shuffle, repeat):
     both = [data[a:a + 544] for a in (0, 1024) if data[a:a + 4] == b"C20A"]
     new = max(both, key=lambda b: b[18])
     assert new[9] == BYTE[shuffle, repeat], (new[9], shuffle, repeat)
-    got, _ = run(name, None, None, 0, "wait:800" + ",next,wait:800" * 5)
-    assert (got[:5] == [2, 3, 4, 5, 1]) != bool(shuffle) and sorted(got[:5]) == [1, 2, 3, 4, 5], got
+    orders = [run(name, None, None, 0, f"wait:{ms}" + ",next,wait:800" * 5, True)[0][:5] for ms in (800, 870, 930)]  # one may come out in order by chance
+    assert all(sorted(o) == [1, 2, 3, 4, 5] for o in orders) and ([2, 3, 4, 5, 1] in orders and not shuffle or orders.count([2, 3, 4, 5, 1]) < 2 and shuffle), orders
+
+
+def cmp_names(x, y):
+    """as name_cmp() in library.c: numbers by their value, letters in either size"""
+    def parts(s):
+        return [(48, len(p.lstrip("0")), p.lstrip("0")) if p[0].isdigit() else (ord(p.upper()), 0, "") for p in re.findall(r"[0-9]+|.", s, re.A)]
+    a, b = (parts(x), x), (parts(y), y)
+    return (a > b) - (a < b)
+
+
+def beside(seed):
+    """songs beside the folders lie in up to four places, but are one list: that is what plays, in every order"""
+    r, d, songs = random.Random(seed), D / f"beside{seed}", []
+    d.mkdir()
+    img = {"card": d / "card.img", "own": d / "own.img"}
+    for i in img.values():
+        sh("truncate", "-s", "40M", i)
+        sh("mkfs.fat", "-F", "32", "-s", "1", i)
+    names = ["a", "A b", "b", "B", "1", "01", "001", "2 x", "10 x", "9 x", "09 x", "x 2", "x 10", "x 02", "Zoe", "abc", "a_b", "a-b", "100", "X y", "5 five", "05 five"]
+    for s, (i, folder) in enumerate((("card", "/Music/"), ("card", "/"), ("own", "/Music/"), ("own", "/"))):
+        seen = {}
+        for n in r.sample(names, r.choice([0, 1, 1, 2, 4, 7]) + (s == 0)):
+            seen.setdefault(n.lower(), n)
+        for n in seen.values():
+            f = d / f"{len(songs)}.mp3"
+            f.write_bytes(titled((D / "one.mp3").read_bytes(), len(songs)))
+            sh(SIM, img[i], "put", f, folder + n + ".mp3")
+            songs.append((n + ".mp3", s, len(songs)))
+    want = [x[2] for x in sorted(songs, key=cmp_to_key(lambda p, q: cmp_names(p[0], q[0]) or p[1] - q[1]))]
+    n = len(want)
+
+    def played(steps):
+        sh("cp", "--reflink=auto", img["card"], d / "run.img")
+        p = subprocess.run([SIM, d / "run.img", f"wait:3500,play,wait:900,play,wait:900,expect:nent={n}," + steps], capture_output=True, text=True,
+                           env={**os.environ, "SONGS": "1", "SEED": str(seed), "BUILTIN": str(img["own"]), "ASAN_OPTIONS": "detect_leaks=0"})
+        assert not p.returncode, (p.stdout + p.stderr)[-500:]
+        return [int(x) for x in re.findall(r"^song (\d+)$", p.stdout, re.M)]
+
+    long = f"wait:{1500 * n + 4000}"
+    got = played("play," + long)
+    assert got == want, ("in a row", got, want)
+    if n > 1:
+        got = played("m,wait:300,play,wait:500" + ",prev,wait:500" * n)
+        assert got == want[::-1] + want[-1:], ("backwards", got, want)
+        got = played("m,wait:200,play,wait:200,m,wait:200,down,wait:100,play,wait:200,back," + long)
+        assert got[:n + 1] == (want[-1:] + want + want)[:n + 1], ("over and over", got, want)
+        got = played("play,wait:200,m,wait:200,play,wait:200,back," + long)
+        assert sorted(got) == sorted(want) and got[0] == want[0], ("shuffled", got, want)
+
+
+def wound():
+    """winding while paused: the time moves at once, with Play the song goes on there, and after switching off as well"""
+    def said(out):
+        return [int(x) for x in re.findall(r"ms: \d+ (\d+) of", out)]
+    pause = "wait:1000,play,wait:300,state,fwd,wait:300,fwd,wait:300,state,expect:quiet,"
+    for at, now, later in (said(run("wound", card(5, 20), 0, 2, pause + "play,wait:1500")[1]),
+                           said(run("wound off", card(5, 20), 0, 2, pause + "power,wait:900,play,wait:3000", True)[1])[:2] + said(run("wound off", None, None, 0, "wait:1500")[1])):
+        assert now == at + 10 and now < later < now + 4, (at, now, later)
 
 
 def soak():
@@ -144,9 +208,10 @@ def soak():
 
 
 tests = [(ends, n, s, r) for n in (185, 1, 2, 5) for s, r in BYTE] + [(keys, *k) for k in BYTE] + [(kept, *k) for k in BYTE]
-tests += [(back_first, 0), (back_first, 1), (toggled, 0), (toggled, 1), (chosen,), (repeat_changed,), (soak,)]
+tests += [(back_first, 0), (back_first, 1), (toggled, 0), (toggled, 1), (chosen,), (repeat_changed,), (wound,), (soak,)] + [(beside, s) for s in range(SEED * 100, SEED * 100 + 10)]
 for c in ((185, .3), (1, .3), (2, .3), (5, .3), (5, 20), (5, 4), (2, 4)):
     card(*c)
+sh("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=d=1:r=44100", "-map_metadata", "-1", "-write_xing", "0", "-id3v2_version", "0", D / "one.mp3")
 bad = 0
 
 

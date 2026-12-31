@@ -16,9 +16,14 @@ from unicorn.arm_const import (UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_A
                                UC_CPU_ARM_CORTEX_M4)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bootlogo
+from emulator import watch
 import image
+import storage_sim
 
 BREC, READ, CHECK, PRINT, TAG = 0x10E900, 0x11485E, 0x118AE8, 0x115216, 0x57C07100
+REPORTED = 0x20369A  # 0xffff: the original system has not been told yet that a page of the image had to be read from its second copy
+FILL = b"\xaa" * 0x8000
 NOTE = struct.pack("<II", 0x57C0B007, 0x57C0B007 ^ 0xFFFFFFFF)
 
 
@@ -41,9 +46,12 @@ def body(img, name):
 def machine(brec):
     u = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
     u.ctl_set_cpu_model(UC_CPU_ARM_CORTEX_M4)
-    for a, n in ((0, 0x1000), (0x100000, 0x38000), (0x200000, 0x10000), (0xC0000000, 0x1D0000), (0xE000E000, 0x1000), (0xE0001000, 0x1000)):
+    for a, n in ((0, 0x1000), (0x100000, 0x38000), (0x200000, 0x10000), (0x300000, 0x8000), (0xC0000000, 0x1D0000), (0xE000E000, 0x1000),
+                 (0xE0001000, 0x1000)):
         u.mem_map(a, n)
     u.mem_write(0x100000, b"\xa5" * 0x38000)
+    u.mem_write(0x300000, FILL)  # as the boot record leaves it
+    u.mem_write(0x201E00, b"kernel data" * 90)
     u.mem_write(0, u32(0x100100))
     u.mem_write(0x20361C, bytes(4))
     u.mem_write(BREC, brec)
@@ -51,10 +59,11 @@ def machine(brec):
 
 
 def boot(img, brec, good, ladder=835, play=0, notes=bytes(16), clock=1, spoil=None, hang=None):
-    """One start. Returns (outcome, problems, notes left in memory, pictures intact)."""
+    """One start. Returns (outcome, problems, notes left in memory, startup picture intact)."""
     u, bad, st = machine(brec), [], {"end": None, "t": 0xFFFFFF, "reads": 0, "started": False}
     u.mem_write(0x108000, body(good, b"KER_INITBIN"))
     u.mem_write(0x137FF0, notes)
+    u.mem_write(REPORTED, b"\xff\xff")
     for a, v in ((0xC0010064, ladder), (0xC001002C, play * 2), (0xC0001000, clock), (0xC0000110, 16), (0xC003001C, 0x2E)):
         u.mem_write(a, u32(v))
 
@@ -68,6 +77,8 @@ def boot(img, brec, good, ladder=835, play=0, notes=bytes(16), clock=1, spoil=No
             return finish("hang")
         if bytes(uc.mem_read(BREC, len(brec))) != brec:
             bad.append("boot record damaged before a read")
+        if uc.mem_read(REPORTED, 2) == b"\xff\xff":
+            bad.append("if this could not be read, the boot record would call a system that is not there")
         if not 0 < n <= 32 or dst <= 0x104000 < dst + n * 512 or dst < BREC + len(brec) and dst + n * 512 > BREC or not 0x104000 < dst <= 0x137E00 - n * 512:
             bad.append(f"read of {n} to {dst:#x}")
             return finish("bad read")
@@ -89,12 +100,12 @@ def boot(img, brec, good, ladder=835, play=0, notes=bytes(16), clock=1, spoil=No
     u.hook_add(UC_HOOK_CODE, read, begin=READ, end=READ + 1)
     u.hook_add(UC_HOOK_CODE, entered, begin=0x108000, end=0x108001)
     u.hook_add(UC_HOOK_CODE, lambda *_: finish("nocturne"), begin=0x120000, end=0x120001)
-    u.hook_add(UC_HOOK_MEM_READ, tick, begin=0xE000E018, end=0xE000E01B)
-    u.hook_add(UC_HOOK_MEM_WRITE, lambda uc, t, a, n, v, _: finish("recovery") if v == 0x5F else None, begin=0xC003001C, end=0xC003001F)
+    watch(u, UC_HOOK_MEM_READ, tick, 0xE000E018, 0xE000E01B)
+    watch(u, UC_HOOK_MEM_WRITE, lambda uc, t, a, n, v, _: finish("recovery") if v == 0x5F else None, 0xC003001C, 0xC003001F)
     for r, v in ((UC_ARM_REG_SP, 0x101700), (UC_ARM_REG_R0, 0x1234), (UC_ARM_REG_LR, 0x1198B5)):
         u.reg_write(r, v)
     try:
-        u.emu_start(0x108001, 0, timeout=50_000_000, count=400_000_000)
+        u.emu_start(0x108001, 0, count=400_000_000)
     except UcError as e:
         bad.append(f"{e} at {u.reg_read(UC_ARM_REG_PC):#x}")
 
@@ -107,21 +118,22 @@ def boot(img, brec, good, ladder=835, play=0, notes=bytes(16), clock=1, spoil=No
 
     end, art = st["end"], None
     if end == "nocturne":
-        system = body(good, b"A02OS   BIN")
-        want(mem(0x120000, len(system)) == system, "a damaged system was started")
+        for name, at in ((b"A02OS   BIN", 0x120000), (b"NOCMORE BIN", 0x300000), (b"NOCSIDE BIN", 0x200000)):
+            part = body(good, name)
+            want(mem(at, len(part)) == part, "a damaged system was started")
         want(u.reg_read(UC_ARM_REG_SP) == 0x11FF00, "stack")
         want(mem(0xE000ED08, 4) == bytes(4), "vector table")
         want(mem(0xC003001C, 4) == u32(0x1B), "watchdog")
         want(mem(0xC0000114, 4) == u32(0x88), "clock")
-        art = []
-        for name, at in ((b"NOCBOOT ART", 0x10A000), (b"NOCWALL ART", 0x10F600)):
-            p = body(good, name)
-            art.append(mem(at, len(p)) == p)
-            want(art[-1] or mem(at, 4) == bytes(4), "a damaged picture was handed over")
+        p = body(good, b"NOCBOOT ART")
+        art = mem(0x10A000, len(p)) == p
+        want(art or mem(0x10A000, 4) == bytes(4), "a damaged picture was handed over")
     elif end == "original":
         want(mem(0x108000, 0xA00) == body(good, b"KER_INITBIN")[0x800:0x1200], "original start code")
         want([u.reg_read(r) for r in (UC_ARM_REG_R0, UC_ARM_REG_SP, UC_ARM_REG_LR)] == [0x1234, 0x101700, 0x1198B5], "registers")
-        want(mem(BREC, len(brec)) == brec, "boot record changed")
+        want(mem(BREC, len(brec)) == brec and mem(REPORTED, 2) == b"\xff\xff", "boot record changed")
+        want(mem(0x300000, 0x8000) == FILL and mem(0x201E00, 990) == b"kernel data" * 90, "memory of the original system changed")
+        want(mem(0x119F80, 0x4000) == b"\xa5" * 0x4000, "kernel overwritten")
         want(mem(0x137FF0, 16) == bytes(16), "notes not cleared")
         want(mem(0xC003001C, 4)[0] & 0x3E == 0x2E, "watchdog changed")
     elif end == "recovery":
@@ -131,8 +143,8 @@ def boot(img, brec, good, ladder=835, play=0, notes=bytes(16), clock=1, spoil=No
     return end, bad, mem(0x137FF0, 16), art
 
 
-def accepted(img, brec):
-    """The boot record's own check of the whole firmware: 0 = accepted."""
+def accepted(img, brec, sectors=None):
+    """The boot record's own check of the whole firmware: 0 = accepted. sectors: the size that it was made for"""
     u = machine(brec)
 
     def read(uc, *_):
@@ -143,10 +155,42 @@ def accepted(img, brec):
 
     u.hook_add(UC_HOOK_CODE, read, begin=READ, end=READ + 1)
     u.hook_add(UC_HOOK_CODE, lambda uc, *_: uc.reg_write(UC_ARM_REG_PC, uc.reg_read(UC_ARM_REG_LR)), begin=PRINT, end=PRINT + 1)
-    for r, v in ((UC_ARM_REG_SP, 0x101700), (UC_ARM_REG_R0, len(img) // 512), (UC_ARM_REG_R1, 0), (UC_ARM_REG_R2, 0), (UC_ARM_REG_LR, 0x101)):
+    for r, v in ((UC_ARM_REG_SP, 0x101700), (UC_ARM_REG_R0, sectors or len(img) // 512), (UC_ARM_REG_R1, 0), (UC_ARM_REG_R2, 0), (UC_ARM_REG_LR, 0x101)):
         u.reg_write(r, v)
-    u.emu_start(CHECK | 1, 0x100, timeout=50_000_000)
+    u.emu_start(CHECK | 1, 0x100, count=400_000_000)
     return u.reg_read(UC_ARM_REG_R0)
+
+
+def clear(brec, rng):
+    """The boot record's own reading function on a model of the storage: does each part arrive where the loader (os/boot/stub.c)
+    wants it, and does nothing else change in the memory?"""
+    pages_of = 64                                                # in a block, so that the four of the image hold enough
+    f, wrong = storage_sim.factory(16, pages_of, 1, 600, {}, brec), []
+    for at in [(b, p) for b in f.table for p in range(pages_of)]:
+        f.p[at] = rng.randbytes(len(f.p[at][0])), f.p[at][1]
+
+    class Player(storage_sim.Player):
+        def system(self, _):
+            self.w(0x20370C, u32(BREC + 1))
+            self.w(PRINT, b"\x70\x47")
+            pages = b"".join(f.p[b, p][0] for b in f.table for p in range(pages_of))
+            for to, sectors, most in ((0x132000, 15, 1), (0x120000, 190, 32), (0x104200, 64, 24), (0x104200, 24, 24), (0x11A000, 43, 32)):
+                for first in (1, 14, rng.randrange(1000)):
+                    self.w(to, rng.randbytes(sectors * 512))
+                    before = [(a, self.r(a, n)) for a, n in ((0x100000, 0x38000), (0x200000, 0x3000), (0x204800, 0x3800))]
+                    for s in range(0, sectors, most):
+                        n, at = min(most, sectors - s), to + (0 if most == 24 else s * 512)
+                        self.call(READ, storage_sim.IMG_AT + first + s, at, n, 0)
+                        wrong.extend([hex(at)] * (self.r(at, n * 512) != pages[(storage_sim.IMG_AT + first + s) * 512:][:n * 512]))
+                    for a, was in before:
+                        now = self.r(a, len(was))
+                        wrong.extend(hex(a + i) for i in range(0, len(was), 256) if now[i:i + 256] != was[i:i + 256]
+                                     and not to <= a + i < to + sectors * 512 and not storage_sim.STACK - 1024 <= a + i < storage_sim.STACK + 256)
+            raise storage_sim.Off
+    try:
+        Player(f, {}, brec, None, 1, 600)
+    except storage_sim.Off:
+        return wrong
 
 
 def main():
@@ -171,15 +215,16 @@ def main():
         return d
 
     for clock in (1, 3):
-        check(f"normal start, clock source {clock}", boot(img, brec, img, clock=clock), "nocturne", [True, True])
+        check(f"normal start, clock source {clock}", boot(img, brec, img, clock=clock), "nocturne", True)
         check("a button held", boot(img, brec, img, ladder=100, clock=clock), "original")
         check("Play held", boot(img, brec, img, play=1, clock=clock), "recovery")
     check("Original system chosen", boot(img, brec, img, notes=bytes(8) + NOTE), "original")
     check("damaged system", boot(damaged(b"A02OS   BIN", 700), brec, img), "original")
-    check("damaged startup picture", boot(damaged(b"NOCBOOT ART", 700), brec, img), "nocturne", [False, True])
-    check("damaged wallpaper", boot(damaged(b"NOCWALL ART", 700), brec, img), "nocturne", [True, False])
+    check("damaged second part", boot(damaged(b"NOCMORE BIN", 700), brec, img), "original")
+    check("damaged third part", boot(damaged(b"NOCSIDE BIN", 700), brec, img), "original")
+    check("damaged startup picture", boot(damaged(b"NOCBOOT ART", 700), brec, img), "nocturne", False)
     check("unknown boot record", boot(img, brec[:READ - BREC] + bytes(8) + brec[READ - BREC + 8:], img), "original")
-    check("random memory in the notes", boot(img, brec, img, notes=rng.randbytes(16)), "nocturne", [True, True])
+    check("random memory in the notes", boot(img, brec, img, notes=rng.randbytes(16)), "nocturne", True)
 
     notes, seen = bytes(16), []
     for _ in range(8):
@@ -198,13 +243,25 @@ def main():
     ok = seen == ["hang"] * 3 + ["original"]
     failed += not ok
     print("PASS" if ok else "FAIL", "storage that stops answering ->", *seen)
+    wrong = clear(brec, rng)
+    failed += bool(wrong)
+    print("FAIL" if wrong else "PASS", "each part arrives in its waiting place, and nothing else changes in the memory", *wrong[:8])
+    seen = set()
+    for i in range(40):
+        reads = iter(range(1000))
+        r = boot(img, brec, img, spoil=lambda b: rng.randbytes(len(b)) if next(reads) == i else b)
+        seen.add(r[0])
+        failed += bool(r[1])
+    ok = seen == {"nocturne"}
+    failed += not ok
+    print("PASS" if ok else "FAIL", "one read of the storage goes wrong ->", *sorted(seen))
     three = struct.pack("<II", TAG | 3, ~(TAG | 3) & 0xFFFFFFFF) + bytes(8)
     check("a button held after three failures", boot(img, brec, img, notes=three, ladder=100), "original")
     check("Play held after three failures", boot(img, brec, img, notes=three, play=1), "recovery")
 
     count = {}
     for i in range(a.rounds):
-        d, kind = bytearray(img), ("A02OS   BIN", "NOCBOOT ART", "NOCWALL ART", "directory", "reads")[i % 5]
+        d, kind = bytearray(img), ("A02OS   BIN", "NOCMORE BIN", "NOCSIDE BIN", "NOCBOOT ART", "directory", "reads")[i % 6]
         spoil = None
         if kind == "directory":
             at = 0x200 + 32 * rng.randrange(len(image.parse(img)) + 1) if rng.random() < .5 else entry(img, rng.choice([n.encode() for n, *_ in image.ADD]))[0]
@@ -227,12 +284,23 @@ def main():
     print("random damage:", ", ".join(f"{k} -> {e} {n}" for (k, e), n in sorted(count.items())))
 
     checks = [("original", orig, True), ("with Nocturne", img, True)]
-    for name in ("A02OS   BIN", "NOCBOOT ART", "NOCWALL ART", "KER_INITBIN"):
+    for name in ("A02OS   BIN", "NOCMORE BIN", "NOCSIDE BIN", "NOCBOOT ART", "NOCWALL ART", "KER_INITBIN"):
         checks.append((f"{name} damaged", damaged(name.encode(), rng.randrange(1000)), False))
     for what, d, good in checks:
         ok = (accepted(d, brec) == 0) == good
         failed += not ok
         print("PASS" if ok else "FAIL", "boot record's own check:", what, "->", "accepted" if good == ok else "refused")
+    usual = len(orig) // 512
+    for sectors in (usual, usual + 1, bootlogo.MOST, usual - 3000):  # for players that came with another version of the original system
+        d = image.make(orig, sectors, "0123456789abcdef" * 4)
+        ok = [accepted(d, brec, sectors + i) == 0 for i in (-1, 0, 1)] == [False, True, False]
+        failed += not ok
+        print("PASS" if ok else "FAIL", f"an image of {sectors} sectors is accepted where this is the right size, and only there")
+        check("  and it starts", boot(d, brec, d), "nocturne", True)
+    d = image.fitted(orig, usual + 5000)
+    ok = accepted(d, brec) == 0 and body(d, b"KER_INITBIN") == body(orig, b"KER_INITBIN")
+    failed += not ok
+    print("PASS" if ok else "FAIL", "the original system alone in another size is accepted")
     print(f"{failed} failed")
     sys.exit(failed > 0)
 

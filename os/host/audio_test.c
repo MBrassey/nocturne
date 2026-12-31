@@ -1,95 +1,11 @@
-/* Host test of the sound queue (audio.c) on a model of the reload-mode DMA channel. Time passes with
- * every register access, so transfers complete at any point in between. Checks that every piece is
- * played once, in order and unchanged, with nothing but silence between late ones. */
-#include <stdio.h>
-#include <stdlib.h>
+/* Host test of the sound queue (audio.c): every piece is played once, in order and unchanged, with nothing but silence
+ * between late ones; and what is cut off, or begins in the middle, does not click. */
 #include <string.h>
-#include <signal.h>
+#include <math.h>
 #include <unistd.h>
 #include <sys/wait.h>
-#include "audio.h"
-#include "crash.h"
-
-struct record sim_record;
-static int fails;
-#define CHECK(c, m) do { if (!(c)) { printf("FAIL %s:%d %s\n", __FILE__, __LINE__, m); fails++; } } while (0)
-
-static uint64_t t;
-static uint32_t regs[64], src, dst_len, pend, on;
-static uint64_t ends;
-static int hung;
-static uint32_t buf[AUDIO_BUFS][AUDIO_BYTES / 4]; /* word 0 = serial number */
-static uint32_t want = 1, late_silence, repeats;
-static uint32_t cur_id, step;
-
-#define MARK 0x40000000u /* told apart from what the driver writes */
-
-static int which(uint32_t a)
-{
-	for (int i = 0; i < AUDIO_BUFS; i++)
-		if ((uint32_t)(uintptr_t)buf[i] == a)
-			return i;
-	return -1;
-}
-
-static void latch(void)
-{
-	int b = which(regs[2]);
-	src = regs[2];
-	dst_len = regs[6];
-	ends = t + (uint64_t)dst_len / 4 * 2000; /* 48 kHz at 96 MHz */
-	cur_id = b < 0 ? 0 : buf[b][0];
-	if (b < 0) {
-		late_silence++;
-	} else if (cur_id == want) {
-		want++;
-	} else {
-		CHECK(cur_id + 1 == want, "played out of order");
-		repeats++;
-	}
-}
-
-static void hw(void)
-{
-	if ((regs[1] & 1) && !on && !hung) {
-		on = 1;
-		latch();
-	}
-	if (!(regs[1] & 1))
-		on = 0;
-	while (on && !hung && t >= ends) {
-		int b = which(src);
-		CHECK(b < 0 || buf[b][0] == cur_id, "a piece was overwritten while it played");
-		pend = 1;
-		uint64_t now = t;
-		t = ends;
-		latch();
-		t = now;
-	}
-}
-
-volatile uint32_t *sim_reg(uint32_t a)
-{
-	static uint32_t dummy[4], pr;
-	static int i;
-	t += (uint32_t)rand() % step;
-	if (!(pr & MARK) && (pr & 4)) /* written: clears */
-		pend = 0;
-	pr = MARK;
-	hw();
-	if (a == 0xc0070000) {
-		pr = MARK | (pend ? 4 : 0);
-		return &pr;
-	}
-	pr = MARK;
-	if (a >= 0xc0070300 && a < 0xc0070320)
-		return &regs[(a - 0xc0070300) / 4];
-	dummy[i = (i + 1) & 3] = 0;
-	return &dummy[i];
-}
-
-uint32_t cycles(void) { t += 20; return (uint32_t)t; }
-void delay(uint32_t u) { t += u * 100000; }
+#include "dma.h"
+#include "../../sim/limit.h"
 
 static void run(int pieces, uint32_t decode_max, int late_every, int halts, uint32_t st)
 {
@@ -98,12 +14,12 @@ static void run(int pieces, uint32_t decode_max, int late_every, int halts, uint
 	uint32_t id = want;
 	uint32_t u0 = audio_underruns, s0 = late_silence;
 	uint32_t r0 = repeats;
-	audio_start(48000);
+	audio_start(48000, 0);
 	for (int i = 0; i < pieces && fails < 5; i++) {
 		uint32_t len = AUDIO_BYTES;
 		if (i == pieces - 1)
 			len = 400;
-		buf[b][0] = id++;
+		serial[b] = id++;
 		t += (uint32_t)rand() % decode_max;
 		for (int k = rand() % 8; k; k--) /* wait loops elsewhere */
 			wdt_feed();
@@ -132,6 +48,174 @@ static void run(int pieces, uint32_t decode_max, int late_every, int halts, uint
 		CHECK(audio_underruns == u0 && late_silence - s0 <= 2, "gap although the decoder kept up");
 }
 
+/* Drawing, one strip after the other, with nothing but wdt_feed() in between: that alone has to keep the queue full, though a
+ * strip takes nearly as long as a piece lasts, and a piece needs to be decoded too. */
+static int ahead, next_buf;
+static uint32_t next_id, last_id, decode_time;
+int player_pump(void)
+{
+	if (!ahead || next_id == last_id)
+		return 0;
+	ahead = 0;
+	t += decode_time / 2 + (uint32_t)rand() % (decode_time / 2);
+	serial[next_buf] = next_id++;
+	CHECK(!audio_queue(buf[next_buf], AUDIO_BYTES), "queue refused");
+	next_buf = (next_buf + 1) % AUDIO_BUFS;
+	return ahead = 1;
+}
+
+static void drawing(int strips, uint32_t strip, uint32_t decode)
+{
+	uint32_t u0 = audio_underruns, s0 = late_silence, r0 = repeats;
+	next_id = want;
+	last_id = want + 1000000;
+	decode_time = decode;
+	next_buf = 0;
+	audio_start(48000, 0);
+	for (int i = 0; i < 2; i++) {
+		serial[i] = next_id++;
+		CHECK(!audio_queue(buf[i], AUDIO_BYTES), "queue refused");
+	}
+	next_buf = 2;
+	ahead = 1;
+	for (int i = 0; i < strips && fails < 5; i++) {
+		wdt_feed();
+		CHECK(next_id - want >= AUDIO_BUFS - 4, "not filled up"); /* one plays, the next has begun or is about to */
+		t += strip;
+		hw();
+	}
+	last_id = next_id;
+	audio_stop();
+	ahead = 0;
+	hw();
+	CHECK(want == next_id && audio_underruns == u0 && late_silence - s0 <= 2 && repeats == r0, "drawing stops the sound");
+}
+
+/* A deep, loud note, for ever. The other side counts: that tells where in it a sample is from. */
+static uint32_t note(uint32_t i) { return (uint32_t)(uint16_t)(int16_t)lrint(28000 * sin(i * .05)) | (i % 30000 + 1) << 16; }
+static uint32_t noted;
+
+static void add(uint32_t n)
+{
+	static int b;
+	for (uint32_t i = 0; i < n; i++)
+		buf[b][i] = note(noted++);
+	serial[b]++;
+	CHECK(!audio_queue(buf[b], n * 4), "queue refused");
+	b = (b + 1) % AUDIO_BUFS;
+}
+
+static void play(uint32_t samples)
+{
+	for (uint64_t end = t + (uint64_t)samples * sample; t < end; t += 100 * CYCLES_PER_MS / 1000)
+		wdt_feed();
+	hw();
+}
+
+static int left(uint32_t i) { return (int16_t)out[i]; }
+
+/* The converter gets nothing any more after `end` samples: is it silent already? */
+static int soft_end(uint32_t end)
+{
+	int most = 0;
+	for (uint32_t i = end < 16 ? 0 : end - 16; i < end; i++)
+		most = abs(left(i)) > most ? abs(left(i)) : most;
+	return !most;
+}
+
+/* the sharpest one: this note has 4, a click up to 30000 */
+static int corner(void)
+{
+	int most = 0;
+	for (uint32_t i = 3; i < nout; i++) {
+		int v = abs(left(i) - 3 * left(i - 1) + 3 * left(i - 2) - left(i - 3));
+		most = v > most ? v : most;
+	}
+	return most;
+}
+
+/* Begins in the middle, stops at any moment, goes on, is cut off: with a short piece among the others, or with a slow decoder. */
+static void cuts(uint32_t hz, int rounds)
+{
+	static const uint32_t none[64];
+	sample = 96000000 / hz;
+	for (int round = 0; round < rounds && fails < 5; round++) {
+		uint32_t from = noted = (uint32_t)rand() % 100000, cut, n = rand() % 3 ? 1152 : 1024;
+		nout = 0;
+		audio_start(hz, 1);
+		for (int i = 0; i < 4; i++)
+			add(i == 1 && round % 2 ? 32 + (uint32_t)rand() % (n - 32) : n);
+		play((uint32_t)rand() % (2 * n) + 300);
+		audio_halt();
+		hw();
+		cut = nout;
+		CHECK(soft_end(cut), "stopped with a click");
+		CHECK(cut < 700 || out[300] == note(from + 300), "not the note");
+		memcpy(out + nout, none, sizeof(none));
+		nout += 64;
+		uint32_t u0 = audio_underruns;
+		audio_resume(hz);
+		hw();
+		t += round % 2 ? 0 : 18 * CYCLES_PER_MS;
+		for (int i = 0; i < 3; i++)
+			add(n);
+		CHECK(audio_underruns == u0, "too late with the second piece");
+		play(1500);
+		/* on from where it was: nothing twice, and little left out */
+		uint32_t at = cut + 300, lost = ((out[at + 64] >> 16) - 1 + 30000 - (from + at) % 30000) % 30000;
+		CHECK(out[at + 64] == note(from + at + lost) && lost < 500, "goes on at another place");
+		audio_drop();
+		hw();
+		CHECK(soft_end(nout), "cut off with a click");
+		memcpy(out + nout, none, sizeof(none));
+		nout += 64;
+		CHECK(corner() < 60, "a click");
+	}
+	sample = 2000;
+}
+
+/* Should the channel ever not say how far it is: a click then, but it stops, soon, and goes on. */
+static void no_count(void)
+{
+	for (odd = 1; odd < 3; odd++)
+		for (int round = 0; round < 50; round++) {
+			nout = 0;
+			audio_start(48000, 0);
+			for (int i = 0; i < 4; i++)
+				add(1152);
+			play((uint32_t)rand() % 3000);
+			uint64_t t0 = t;
+			audio_halt();
+			CHECK(t - t0 < 25 * CYCLES_PER_MS, "stopping takes long");
+			hw();
+			CHECK(!on, "it does not stop");
+			audio_resume(48000);
+			for (int i = 0; i < 9; i++)
+				add(1152);
+			CHECK(on, "it does not go on");
+			audio_drop();
+			hw();
+		}
+	odd = 0;
+}
+
+static void ring_cut(void)
+{
+	ringing = 1;
+	for (int round = 0; round < 100 && fails < 5; round++) {
+		for (int i = 0; i < 4608; i++)
+			ring[i] = (uint32_t)(uint16_t)(int16_t)lrint(28000 * sin(2 * M_PI * 36 * i / 4608));
+		nout = turns = 0;
+		audio_ring(ring, sizeof(ring), ring_from = (uint32_t)rand() % 36 * 512);
+		play((uint32_t)rand() % 12000);
+		audio_drop();
+		hw();
+		CHECK(soft_end(nout), "the radio stops with a click");
+		CHECK(corner() < 60, "a click in the radio");
+	}
+	ringing = 0;
+}
+
 static void given_up(int s) { (void)s; _exit(audio_timeouts == 10 ? 42 : 1); }
 
 /* A channel that stays dead (once already, in main) although it is set up again must end in a loop that feeds no watchdog. */
@@ -141,9 +225,8 @@ static int dead_for_good(void)
 	pid_t p = fork();
 	if (!p) {
 		audio_timeouts = 0;
-		signal(SIGALRM, given_up);
-		alarm(3);
-		audio_start(44100);
+		limit(5, given_up); /* it gets there within a fifth of one second */
+		audio_start(44100, 0);
 		for (int i = 0; i < 1000; i++)
 			if (audio_queue(buf[i % AUDIO_BUFS], AUDIO_BYTES))
 				audio_resume(44100);
@@ -155,7 +238,8 @@ static int dead_for_good(void)
 
 int main(void)
 {
-	for (int seed = 0; seed < 4; seed++) {
+	int other = getenv("SEED") ? atoi(getenv("SEED")) * 4 : 0;
+	for (int seed = other; seed < other + 4; seed++) {
 		srand((unsigned)seed);
 		repeats = 0;
 		run(600, 1500000, 0, 0, 40);  /* decoding takes 0-16 ms of the 24 ms */
@@ -165,8 +249,40 @@ int main(void)
 		run(1, 1000, 0, 0, 40);
 		run(2, 1000, 0, 0, 40);
 	}
+	/* pieces that go right into the registers, just as the one before ends */
+	for (int seed = 40 + 4 * other; seed < 56 + 4 * other && !fails; seed++) {
+		srand((unsigned)seed);
+		repeats = 0;
+		run(6000, 1500000, 20, 0, 900);
+	}
+	step = 40;
+	drawing(3000, 500000, 800000);   /* strips of 5 ms, up to 8 ms for a piece of 24 */
+	drawing(3000, 1900000, 800000);  /* 20 ms */
+	drawing(3000, 1000000, 1500000); /* 10 ms, and up to 16 ms for a piece */
+	for (ring_from = 0; ring_from < sizeof(ring); ring_from += 512) {
+		turns = 0;
+		ringing = 1;
+		audio_ring(ring, sizeof(ring), ring_from);
+		for (int k = 0; k < 400; k++) {
+			t += 100000;
+			uint32_t left = audio_left();
+			CHECK(left <= sizeof(ring) && !(left & 3), "place in the ring");
+			wdt_feed();
+		}
+		CHECK(turns > 3, "the ring stopped");
+		audio_halt();
+		hw();
+		ringing = 0;
+	}
+	out = malloc(1 << 20);
+	cuts(48000, 400);
+	cuts(8000, 60);
+	no_count();
+	ring_cut();
+	free(out);
+	out = 0;
 	hung = 1; /* a dead channel must come back as an error, not hang */
-	audio_start(44100);
+	audio_start(44100, 0);
 	int e = 0;
 	for (int i = 0; i < 9 && !e; i++)
 		e = audio_queue(buf[i % AUDIO_BUFS], AUDIO_BYTES);

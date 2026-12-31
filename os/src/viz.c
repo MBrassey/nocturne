@@ -15,10 +15,12 @@ static int paper; /* dark on light: colours the page, as light would not show */
 
 static uint32_t spread(uint16_t c) { return (c | (uint32_t)c << 16) & 0x07e0f81f; }
 
-/* loudest sample of each of 64 slices */
+/* loudest sample of each of 64 slices; every other one is looked at */
 void viz_wave(const int16_t *s, int frames)
 {
-	int step = frames / (LCD_W / 2);
+	int step = frames / LCD_W * 2;
+	for (int i = 0; i < LCD_W / 2 && !s; i++)
+		live[i] = 0;
 	for (int i = 0; i < LCD_W / 2 && step; i++) {
 		int m = 0;
 		for (int k = 0; k < step; k += 2, s += 4) {
@@ -112,6 +114,7 @@ void viz_row(int y, uint16_t *p)
 			float a[2] = { (1 - turn) * .5f, (1 + turn) * .5f };
 			for (int s = 0; s < 2; s++) {
 				float at = (a[s] - prog) * 339.0f;
+				at = at > 170 ? at - 339 : at < -170 ? at + 339 : at; /* at the top the orbit begins and ends */
 				float q = g_root(at * at + d * d);
 				l = d < 1 ? (1 - d) * (a[s] < prog ? 20 : 7) : 0;
 				if (q < 3)

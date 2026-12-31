@@ -1,20 +1,23 @@
 # Nocturne
 
-A fast, good-looking replacement system for the **AGPTEK A02** family of small MP3 players
-(Actions ATJ2157 chip, 128×160 screen), built around two things: playing music and easy Bluetooth.
+[![Tests](https://github.com/MBrassey/nocturne/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/MBrassey/nocturne/actions/workflows/test.yml)
 
-![Startup, Home, Now playing and Bluetooth](docs/hero.png)
+Nocturne is a free system for the **AGPTEK A02**, a small music player with a 1.8 inch screen. It plays music over Bluetooth or a cable,
+and has FM radio, a recorder, a clock with an alarm, a step counter, books, photos and videos.
 
-Nocturne is installed for good and starts by itself; the original system stays on the player next to it. It is made for
-the A02 with Bluetooth and its firmware of July 2025. Any other player is recognised and left alone.
+![In teal: Home, folders with covers, a song that plays, the radio, the clock and the steps of a day](docs/hero.png)
 
-> **Before you install:** this page describes the coming release. The newest published one, 0.3.0, is much older: it only
-> runs until the player is switched off. Wait for the next one on the
-> [releases page](https://github.com/MBrassey/nocturne/releases).
+It starts in teal. You can choose eight more colors, or [your own pictures and colors](docs/MANUAL.md#make-it-yours).
 
-## Get it
+![Home and the startup picture in eight more colors: Blue, Purple, Pink, Red, Orange, Yellow, Green and Grey](docs/screens/themes.png)
 
-You need a computer with Linux and a USB cable that also carries data (some only charge). Connect one player at a time.
+**[Install it](#install-it)** · [Put songs on it](#put-songs-on-it) · [What it can do](#what-it-can-do) · [The player](#the-player) ·
+[Limits](#limits) · **[Manual](docs/MANUAL.md)** · [What is new](CHANGELOG.md) · [For developers](docs/DEVELOPING.md)
+
+## Install it
+
+You need the A02 with Bluetooth, a computer with Linux, and a USB cable that also carries data (some only charge). Connect one player at a
+time.
 
 1. Open a terminal, paste this line and press Enter. It asks for your computer password once, to let you use the player
    over USB. If a program is missing, it says what to type.
@@ -23,154 +26,149 @@ You need a computer with Linux and a USB cable that also carries data (some only
    curl -fsSL https://raw.githubusercontent.com/MBrassey/nocturne/main/install.sh | sh
    ```
 
-2. Plug in the player, switch it on, and type:
+2. Plug in the player and switch it on. If it asks what the cable is for, choose **Charge & transfer**. Then type:
 
    ```sh
    nocturne install
    ```
 
-3. Leave the player connected and the computer awake. After a few dark seconds the player shows how far it is. It takes
-   about a minute. When the player restarts by itself, it is done, and you can unplug it.
+3. Leave the player connected and the computer awake. After a few dark seconds the player shows how far it is. It takes a
+   minute or two, and the player may restart in between. The computer says when it is done and you can unplug the player.
 
-It saves a checked copy of the original system on the computer first, then writes, and compares every byte.
+Good to know:
 
-**Upgrading** is the same: `nocturne install` gets the newest version first. (With version 0.3.0, do step 1 again before.)
-The computer cannot see a player that runs Nocturne, so connect the cable and choose on the player **Settings**, then
-**USB recovery** (near the end of the list), then **Yes, go there**. In older versions it is in the power menu: hold
-**Back** for 2 seconds. The screen goes dark; that is right. If the menu cannot be reached, switch the player off, then
-on again, and keep **Play** pressed for 10 seconds while it starts.
+- **Is yours the right one?** A computer shows it as a drive called `AGP-A02T`. Players that look the same can be different inside: these
+  are recognized and left alone. `nocturne check` says what yours is, and changes nothing.
+- **A new version** comes the same way: `nocturne install`. Your settings stay. [Versions before 0.9](docs/MANUAL.md#a-new-version) need
+  one step more.
+- **Back to the original system:** `nocturne restore`. The computer keeps a checked copy of it before it writes anything.
+- **Interrupted, or the screen stays dark?** [The manual](docs/MANUAL.md#if-the-installation-stops) says what to do.
 
-**If something goes wrong**
+## Put songs on it
 
-- **Interrupted** (cable pulled, computer asleep, window closed): connect the player and run the same command again. If
-  writing had begun, the player has no system until then and waits for the computer with a dark screen. Another computer
-  can finish it too.
-- **The screen stays dark, or the number stands still for more than a minute:** pull the cable out, hold **Play** for 30
-  seconds, let go, and connect it again. Do not do that while the player shows "Installing" and the number goes up.
-- **Nocturne freezes:** it restarts by itself within a few seconds. If not, hold **Back** for 8 seconds, then let go.
-  (That only works while Nocturne runs, not in USB recovery.)
-- **Nocturne does not start:** if it fails to run for a minute three times in a row, the player starts the original
-  system by itself.
+1. Connect the player to a computer. The player asks: choose **Copy files**. The computer then shows it like a USB stick.
+2. Copy folders with songs into `Music` on its microSD card. Photos, videos and books have
+   [folders of their own](docs/MANUAL.md#copy-songs-and-other-files).
+3. Eject it on the computer. When the player says **Unplug now**, pull out the cable.
 
-**Other commands and choices**
-
-- **Original system:** hold **M** while switching on, or choose it in Settings. Its settings are reset once.
-- **Removing Nocturne:** `nocturne restore`. **Only trying it**, without changing the player: `nocturne start`.
-  **Versions:** `nocturne status`.
-
-The first installation downloads the maker's official update (64 MB) to prepare the maker's own USB files on your
-computer. For that it needs a C compiler and a program that opens `.rar` files (`bsdtar` or `unrar`), once. Python 3.8 or
-newer, curl and libusb are always needed; most Linux desktops have them. macOS has not been tried, and probably does not
-let go of the player's drive. Windows is not supported.
-
-**Songs** go in a folder called `Music`, on a microSD card or on the player's built-in storage. To copy them, use the
-original system (hold **M** while switching on): both then show up on the computer as drives.
-
-## What it looks like
-
-| | | |
-|:-:|:-:|:-:|
-| ![](docs/screens/home.png) | ![](docs/screens/btfind.png) | ![](docs/screens/btok.png) |
-| **Home.** Everything is one press away | **Bluetooth.** Searches by itself and highlights what it finds | **Connected.** One press on Play |
-| ![](docs/screens/folders.png) | ![](docs/screens/playing.png) | ![](docs/screens/homeplay.png) |
-| **Music.** Folders with covers, songs inside | **Now playing.** A visualizer driven by the sound | **Keeps playing** while you do other things |
-| ![](docs/screens/recorder.png) | ![](docs/screens/style.png) | ![](docs/screens/settings.png) |
-| **Recorder.** Pause, continue, add marks | **Style.** Seven themes | **Settings** |
-
-## Buttons
-
-| Button | Menus | Now playing |
-|---|---|---|
-| **M** | up (hold: faster) | song options: shuffle, repeat, sleep timer, show in folder; louder on players without volume buttons |
-| **VOL** | down (hold: faster) | quieter |
-| **Next** | open (Home and folder pictures: right; Bluetooth device: options) | next song (hold: wind forward) |
-| **Previous** | back (Home and folder pictures: left) | start of song, then previous song (hold: wind back) |
-| **Play** | open, connect | pause |
-| **Back** | back | back to the list, music keeps playing |
-| **Hold Back** 2 s | power menu | power menu |
-
-**Shuffle and repeat** are two settings, in the song options and in Settings. Now playing always shows both, left of
-the song's number, dim when off: straight or crossed arrows, and a loop with a × (off), plain (all) or with a 1 (one).
-
-| | Repeat off | Repeat all | Repeat one |
-|---|---|---|---|
-| **Shuffle off** | to the end of the folder, then stops | the folder over and over | the same song again |
-| **Shuffle on** | every song once, then stops | every song once, then again, without end | the same song again |
-
-Next and Previous always move on, in the order that is set. Choosing a song or switching shuffle starts a new round.
-
-## Make it yours
-
-Put your own pictures and colors on the card, in a folder called `Style`:
-
-| File | What |
-|---|---|
-| `boot.bmp` | startup picture, 128×160, 24-bit |
-| `wallpaper.bmp` | behind Home, 128×160, 24-bit |
-| `theme.txt` | colors and name, for example `accent = #ff8800` and `title = Kitchen Pod` |
-
-`mkstyle.py` makes these from any pictures. It needs Pillow for Python (Debian/Ubuntu: `python3-pil`):
+Or let the computer do it, for songs, photos, videos, books and playlists. One command puts them into the right folders, and
+[converts what the player cannot use](docs/MANUAL.md#one-command-for-everything), such as MP4, HEIC, Opus or EPUB:
 
 ```sh
-python3 ~/.local/share/nocturne/current/tools/mkstyle.py /path/to/card --boot photo.jpg --wallpaper sky.png --title "Kitchen Pod" --color accent=#ff8800
+nocturne add holiday.mp4
 ```
 
-## Specifications
+**Both ways need a microSD card for now,** as Nocturne does not write to the player's own storage yet. Without a card,
+[the original system](docs/MANUAL.md#without-a-card) opens that storage for the computer, and Nocturne plays what you put there.
 
-**Music**
+## What it can do
 
-| | |
-|---|---|
-| Formats | MP3 at any constant or variable bitrate; WAV, 16-bit, mono or stereo, the usual sample rates from 8 to 96 kHz |
-| Titles | song and artist from ID3 tags, otherwise the file name; accented letters are shown |
-| Order | in order or shuffled, each with repeat off, all or one |
-| Playback | winding in steps of 5 seconds, sleep timer of 15, 30 or 60 minutes, goes on where it stopped after switching off |
-| Library | folders in folders, thousands of songs in one folder, a picture for each folder (`cover.bmp`, 96×96, 24-bit) |
-| Listening | Bluetooth, wired headphones, built-in speaker; pauses when headphones are unplugged or lost |
+<!-- The titles of these tables end with no-break spaces: so all first columns are about equally wide. -->
 
-**Bluetooth**
+| It has                      | |
+|:---|:---|
+| **Music** | folders with the covers of your albums; all songs by artist, album and genre, and a search; playlists and your favorites; lyrics in time with the song; in order, shuffled, repeated |
+| **Sound** | Bluetooth headphones and loudspeakers, found again when you switch the player on; headphones with a cable, the loudspeaker inside; an equalizer with ten sounds and one of your own; a limit for the volume, for children |
+| **FM radio** | 87.5 to 108 MHz, or the channels of America or Japan, in stereo; finds the stations by itself, shows their names and texts, keeps 40 of them, and records what you hear |
+| **Recorder** | for voices and sounds, as WAV files; with pause, and marks to find a place again |
+| **Clock** | an alarm that also switches the player on, a stopwatch, a timer, and a calendar with the moon |
+| **Steps** | counts all day; day, week, month, your goal, and single walks |
+| **Books** | open where you stopped; chapters, bookmarks, three sizes of letters |
+| **Photos** | nine at a time side by side, then each on the whole screen; turned, enlarged, or as a slideshow |
+| **Videos** | fill the screen, or show the whole picture; go on where you stopped |
+| **Files** | copies, moves and deletes without a computer; checks and formats a card |
+| **Battery** | the player switches itself off when it is left alone, or when you fall asleep, and goes on with your song where it stopped |
 
-| | |
-|---|---|
-| Devices | headphones and speakers; shows up to 10, remembers paired ones and connects to the last one by itself |
-| Control | play, pause, next, previous and volume from the headphones |
-| Lost connection | the music pauses, never jumps to the speaker, and the player tries 4 times to get the headphones back |
+| It plays and shows | |
+|:---|:---|
+| **Songs** | MP3, MP2, AAC and M4A, OGG, WMA; FLAC, APE and WAV up to 24 bits and 96 kHz. [What plays exactly](docs/MANUAL.md#kinds-of-songs) |
+| **Covers** | JPEG, PNG and BMP beside the songs, or the picture inside a song |
+| **Playlists** | M3U, M3U8 and PLS from a computer |
+| **Lyrics** | LRC files beside the songs |
+| **Books** | text files |
+| **Photos** | JPEG, BMP and GIF of any size, also moving ones |
+| **Videos** | AVI with JPEG pictures, and AMV |
+| **With a computer** | `nocturne add` [converts most others](docs/MANUAL.md#one-command-for-everything): Opus, Apple Lossless, AIFF; PNG, WebP, HEIC, raw files; MP4, MKV, MOV, WebM; EPUB, PDF, Word |
+| **Names** | in Latin, Cyrillic, Greek, Armenian, Georgian, Hebrew, Arabic, Chinese, Japanese, Korean and Thai letters |
+| **Cards** | microSD up to 2 TB, with FAT16, FAT32 or exFAT |
 
-**Storage**
+## The player
 
-| | |
-|---|---|
-| microSD | FAT16, FAT32 and exFAT; used on a real player with 512 GB, simulated from 1 GB to 1.5 TB |
-| Built-in storage | played from when no card is in; reading only, so settings, the place in a song and recordings need a card |
-| Copying songs | through the original system (hold **M** while switching on), which shows both as drives |
+The maker publishes no data sheet. This is what is inside; [the hardware](docs/HARDWARE.md) has much more, and says where each line comes
+from.
 
-**Everything else**
+| Hardware                 | |
+|:---|:---|
+| **Size and weight** | 90 × 39 × 8 mm, 30 g, says the maker |
+| **Screen** | 1.8 inch, 128 × 160 pixels, 65,536 colors in use (262,144 possible) |
+| **Main chip** | Actions ATJ2157: ARM Cortex-M4 with floating point numbers |
+| **Speed** | 96, 144 or 192 MHz with Nocturne, as much as a song, a film or a photo needs, and 24 while it waits; 3 to 300 MHz with the original system |
+| **Working memory** | 320 KB |
+| **Storage** | 64 GB in the player that was measured; the maker's manual names 8 and 16 GB |
+| **Card** | microSD, 4 data lines at 24 MHz |
+| **Sound** | stereo, 16 or 24 bits, 8 to 96 kHz; Nocturne uses 16 bits and up to 48 kHz |
+| **Headphones** | 3.5 mm jack; the player notices the plug |
+| **Built in** | one loudspeaker, one microphone |
+| **Bluetooth** | 5.3, a chip of its own (Actions ATS2851): sends sound to headphones and loudspeakers |
+| **Radio** | RDA5807FP: 50 to 115 MHz, stereo, RDS |
+| **Battery** | built in, lithium; 420 mAh, charged in 2 hours, says the maker. How long it lasts with Nocturne has not been measured |
+| **Clock** | goes on while the player is off, and can switch it on |
+| **Buttons** | eight, two of them only for the volume. Other versions have none for it, or a slide switch as well |
+| **USB** | 2.0 with 480 Mbit/s; for charging and copying, not for USB sticks |
+| **Motion sensor** | for three directions, of the family MiraMEMS DA217; for the step counter. Not every version of the player has one |
+| **Not inside** | Wi-Fi, camera, touch screen |
 
-| | |
-|---|---|
-| Recorder | WAV, 16-bit mono, 24 kHz, with pause and marks |
-| Screen | 128×160, seven themes plus your own, visualizer driven by the sound, adjustable brightness, switches off by itself |
-| Safety | restarts by itself after a freeze and keeps a record of it; settings survive a power loss while saving |
-| Size | under 100 KB, without Linux or any other system underneath |
-| Player | AGPTEK A02 with Bluetooth, Actions ATJ2157 (ARM Cortex-M4), drive name `AGP-A02T`; `nocturne` checks this first and stops otherwise |
+## Limits
 
-**Not supported:** FLAC, AAC, OGG, Opus and WMA, playlist files, browsing by artist, album art inside songs, FM radio,
-video, photos, e-books, copying files over USB while Nocturne runs.
+**For now Nocturne never writes to the player's own storage.** Songs there play, and your settings are kept. But recordings, favorites,
+and moving or deleting files need a microSD card. Without one the player also [forgets some things](docs/MANUAL.md#without-a-card) when it
+is switched off.
 
-**How far it is tested**
+| It cannot                  | |
+|:---|:---|
+| **Songs** | play them faster or slower; repeat a part; play those with copy protection |
+| **Other kinds of files** | play or show MP4, HEIC, PNG, Opus or EPUB before [a computer has changed them](docs/MANUAL.md#one-command-for-everything) |
+| **Radio** | play without a cable in the headphone jack: that is the antenna; digital radio (DAB) |
+| **Recorder** | record as MP3 |
+| **Files** | give new names, or make new folders |
+| **Menus** | speak another language than English |
+| **Installing** | with Windows; with macOS nobody has tried it |
 
-| | |
-|---|---|
-| On a real player | installing, startup logo, a 512 GB exFAT card, music over Bluetooth, visualizer, menus and settings |
-| Not thoroughly on a real player | wired headphones, recorder |
-| In the simulator only | other card sizes, installation interrupted at every step |
+In some of this [the original system can do more](docs/MANUAL.md#compared-with-nocturne).
 
-## Building
+## How far it is tested
 
-See [docs/DEVELOPING.md](docs/DEVELOPING.md): firmware build, the PC simulator that runs the real interface, and
-how releases are made.
+Every part has tests that run on a computer. A simulator runs the same code, with cards and with models of the built-in storage, the
+radio, the Bluetooth chip and the USB controller: with power cuts, cards that are pulled out, slow cards, damaged files, and buttons
+pressed at random. That says much, but it is not the player. So this is what has been seen on a real one:
+
+| Seen on a real player | |
+|:---|:---|
+| **Installing and upgrading** | over USB, with every byte read back. An upgrade took 34 to 40 seconds. Two installations were broken off on the computer, one after its first requests to write, one right before the last step: the same command, run again, finished them |
+| **185 MP3 songs** in the built-in storage | read back and compared with the originals, byte by byte. All that is on it, 830 MB, took three minutes |
+| **Other kinds of songs** | twelve, among them FLAC with 24 bits and 96 kHz, APE, OGG, WMA, AAC and MP2: no gap in the sound |
+| **All menus, settings and programs,** and the radio | 15 runs through them while songs play, and 14 minutes with 1,277 buttons at random: no gap in the sound |
+| **The screen** dark and lit again with music | ten times, without a gap |
+| **All screens** | read out of the display's own memory and compared with the simulator's |
+| **Videos** | one with 24 pictures a second, filling the screen and whole: 23.9 to 24.1 were shown. One with 30: none of about 1,000 was left out. No gap in the sound |
+| **Photos and books** | a photo of 12 megapixels, a folder with nine beside each other, the bars of a slideshow; text files, also in Chinese |
+| **The buttons** | act after 10 to 40 ms, in the dark after 22 to 48. The next screen is there after 20 to 180 ms |
+| **As a drive at a computer** | 31 files, 108.6 MB, read twice with the same contents, 2.5 MB a second; ejected, broken off and begun again, many times over |
+| **Also** | the startup picture; switching off, and on again with **Play**; the computer sends the running player into USB recovery by itself |
+
+- **Used by its owner:** music over Bluetooth and from the loudspeaker; the picture that moves with the sound; the sounds at the start and
+  at the end; a 512 GB card with exFAT.
+- **Works on a real player, not yet judged by ear:** the radio (its chip answers, stations are searched); the equalizer; the limit for the
+  volume.
+- **Only in the simulator so far:** the recorder; how exactly steps are counted; an alarm that switches the player on; copying onto a card
+  from a computer; other cards from 1 GB to 2 TB; headphones with a cable; an installation during which the cable is pulled out.
+- **Not switched on yet:** writing to the built-in storage. Songs there are only read. The settings are kept all the same, with a card or
+  without.
 
 ## Credits and license
+
+**Something does not work?** [Tell us](https://github.com/MBrassey/nocturne/issues/new/choose). [How to take part](CONTRIBUTING.md) ·
+[Security](SECURITY.md)
 
 MIT. Built on the excellent [A02-OS](https://github.com/TheWirelessPhoenix/a02-os); see [NOTICE.md](NOTICE.md).
 Not affiliated with AGPTEK or Actions Semiconductor. Use at your own risk.

@@ -7,6 +7,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+import ape
+from rows import AT_RECORDER, RECORDER, ROW
 
 SIM = Path(__file__).resolve().parent / "sim"
 T = tempfile.TemporaryDirectory()
@@ -18,8 +20,8 @@ def wav(secs):
     return b"RIFF" + struct.pack("<I", n + 36) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, 22050, 44100, 2, 16) + b"data" + struct.pack("<I", n) + bytes(n)
 
 
-def bmp(w, h, keep=1.0):
-    px = bytes([40, 200, 90]) * (w * h)
+def bmp(w, h, keep=1.0, color=(40, 200, 90)):
+    px = bytes(color) * (w * h)
     return b"BM" + struct.pack("<IIIIiiHHIIiiII", 54 + len(px), 0, 54, 40, w, h, 1, 24, 0, len(px), 0, 0, 0, 0) + px[:int(len(px) * keep)]
 
 
@@ -39,8 +41,8 @@ def run(steps, files=None, ok=True, first=3500, **env):
             subprocess.run([SIM, img, "put", *a], check=True, stdout=subprocess.DEVNULL, env={**os.environ, "ASAN_OPTIONS": "detect_leaks=0"})
     for p in D.glob("*.ppm"):
         p.unlink()
-    p = subprocess.run([SIM, img, f"wait:{first}," + re.sub(r"shot:(\w+)", rf"shot:{D}/\1.ppm", steps)], capture_output=True, text=True, timeout=200,
-                       env={**os.environ, "ASAN_OPTIONS": "detect_leaks=0", "REDRAW": "1", **env} if env.get("REDRAW") != "" else {**os.environ, "ASAN_OPTIONS": "detect_leaks=0"})
+    p = subprocess.run([SIM, img, f"wait:{first}," + re.sub(r"shot:(\w+)", rf"shot:{D}/\1.ppm", steps)], capture_output=True, text=True,
+                       env={k: v for k, v in {**os.environ, "ASAN_OPTIONS": "detect_leaks=0", "REDRAW": "1", **env}.items() if v})
     assert not ok or not p.returncode, (p.stdout + p.stderr)[-400:]
     pics = {}
     for f in D.glob("*.ppm"):
@@ -56,12 +58,25 @@ def part(pic, x, y, w, h):
 DOWN = "down,wait:150,"
 SETTINGS = "down,wait:150,down,wait:150,next,wait:150,next,wait:150,play,wait:300,expect:screen=6,"
 SONG = {"/Music/A/one.wav": wav(40), "/Music/B/two.wav": wav(1)}
+REC = "down,wait:150,down,wait:150," + RECORDER + "wait:500,expect:screen=12,"
 PLAY = "play,wait:300,play,wait:300,play,wait:400,expect:screen=100,"
 
 
 def battery_row():
     """Settings: the battery's value follows"""
-    run(SETTINGS + DOWN * 7 + "wait:500,battery:850,wait:4000,battery:650,wait:4000", SONG)
+    run(SETTINGS + DOWN * ROW["battery"] + "wait:500,battery:850,wait:4000,battery:650,wait:4000", SONG)
+
+
+def battery_after_a_dip():
+    """A battery that recovers a little shows that, and does not stay at 0 %"""
+    run(SETTINGS + DOWN * ROW["battery"] + "battery:650,wait:3000,expect:text=0%,battery:755,wait:3000,expect:text=20%,battery:760,wait:3000,expect:text=40%", SONG)
+
+
+def battery_in_the_recorder():
+    """The battery sign follows during a recording, and while one is played"""
+    p, _ = run("battery:850," + REC + "play,wait:2500,shot:a,battery:650,wait:3000,shot:b,back,wait:500,battery:850,wait:2000,play,wait:500,shot:c,battery:650,wait:1300,shot:d", SONG, REDRAW="")
+    red = [any(r > 150 > 120 > g for row in part(p[k], 103, 4, 20, 10) for r, g, b in row) for k in "abcd"]  # what is behind the sign differs
+    assert red == [False, True, False, True], "the sign stands still"
 
 
 def bluetooth_tile():
@@ -69,7 +84,7 @@ def bluetooth_tile():
     run("next,play,wait:700,back,wait:4000", SONG, BTFAIL="1", BTPAIRED="1")
     dead, _ = run("next,play,wait:20000,expect:bt=6,back,wait:500,shot:a", SONG, BTDEAD="1")
     on, _ = run("next,play,wait:14000,expect:bt=2,back,wait:500,shot:a", SONG)
-    assert part(dead["a"], 62, 63, 62, 15) != part(on["a"], 62, 63, 62, 15), "says On"
+    assert part(dead["a"], 63, 77, 64, 15) != part(on["a"], 63, 77, 64, 15), "says nothing of it"
 
 
 def broken_pictures():
@@ -79,7 +94,7 @@ def broken_pictures():
         cut, _ = run("shot:home", {**SONG, "/Style/wallpaper.bmp": bmp(128, 160, keep), "/Style/boot.bmp": bmp(128, 160, keep)})
         assert cut["home"] == plain["home"], keep
     p, _ = run(",".join(f"wait:90,shot:s{i}" for i in range(38)) + ",wait:90", {**SONG, "/Style/boot.bmp": bmp(128, 160, .5)}, first=0)
-    assert not any(c[1] > c[0] + 90 for q in p.values() for row in q for c in row), "half a startup picture"
+    assert not any(c[1] > max(c[0], c[2]) + 90 for q in p.values() for row in q for c in row), "half a startup picture"
 
 
 def wallpaper_lost():
@@ -99,17 +114,24 @@ def jump_box():
 
 def scrollbar():
     """the bar stays beside the list at the end of a folder that is read in windows"""
-    p, _ = run("play,wait:300,play,wait:500," + "down,wait:250," * 31 + "wait:1500,expect:nent=3,shot:a",
+    p, _ = run("play,wait:300,play,wait:500," + "down,wait:250," * 31 + "wait:1500,expect:nent=4,shot:a",
                {**{f"/Music/A/{i:02}{'x' * 230}.wav": b"x" for i in range(32)}, "/Music/B/1.wav": b"x"})
-    col = [row[124] for row in p["a"]]
+    col = [row[126] for row in p["a"]]
     inside, below = col[21:157], col[157:]
     dim = max(set(inside), key=lambda c: sum(c))
     assert inside.count(dim) >= 12 and dim not in below, (inside.count(dim), below)
 
 
+def many_folders():
+    """Music opens at once, however many folders lie beside it"""
+    _, out = run("state,play,wait:60,state,expect:screen=1", {f"/Artist {i:03} - Album/{i}.wav": b"x" for i in range(300)})
+    a, b = [int(x) for x in re.findall(r"^(\d+) ms", out, re.M)]
+    assert b - a < 1200, b - a
+
+
 def no_card_for_recorder():
-    """Home follows when the recorder finds that the card is gone"""
-    run("down,down,wait:300,cardout,play,wait:200,play,wait:3000", {"/Music/x.wav": b"x", "/Music/A/one.wav": b"x", **{f"/{i}{'x' * 200}/a": b"" for i in range(40)}})
+    """More follows when it is found that the card is gone"""
+    run("down,down,wait:300," + AT_RECORDER + "cardout,play,wait:200,play,wait:3000", {"/Music/x.wav": b"x", "/Music/A/one.wav": b"x", **{f"/{i}{'x' * 200}/a": b"" for i in range(40)}})
 
 
 def low_battery_in_the_dark():
@@ -118,11 +140,11 @@ def low_battery_in_the_dark():
 
 
 def sleep_and_recorder():
-    """the sleep timer stands still in the recorder instead of switching off on the way out"""
-    _, out = run(SETTINGS + DOWN * 2 + "play,wait:300,back,wait:300,prev,wait:200,prev,wait:200,expect:sel=3,play,wait:1000,expect:screen=4,wait:1000000,back,wait:3000,expect:screen=0",
+    """the sleep timer stands still while something is recorded instead of switching off on the way out"""
+    _, out = run(SETTINGS + DOWN * ROW["sleep"] + "play,wait:300,back,wait:300,back,wait:300,prev,wait:200,prev,wait:200,expect:sel=3," + RECORDER + "wait:1000,play,wait:1000,expect:screen=4,wait:1000000,voldn,back,wait:3000,expect:screen=12",
                  SONG)
     assert "POWER" not in out, out
-    _, out = run(SETTINGS + DOWN * 2 + "play,wait:300,back,wait:300,prev,wait:200,prev,wait:200,play,wait:1000,wait:100000,back,wait:905000,expect:screen=0", SONG)
+    _, out = run(SETTINGS + DOWN * ROW["sleep"] + "play,wait:300,back,wait:300,back,wait:300,prev,wait:200,prev,wait:200," + RECORDER + "wait:1000,play,wait:100000,voldn,back,wait:905000,expect:screen=12", SONG)
     assert "POWER OFF" in out, out
 
 
@@ -138,17 +160,62 @@ def theme_file():
     """theme.txt as different editors write it"""
     want, _ = run("shot:a", {**SONG, "/Style/theme.txt": b"accent = #00ff00\ntitle = X\n"})
     plain, _ = run("shot:a", SONG)
-    settings = SETTINGS.replace("next,wait:150,next,", "next,").replace("screen=6", "screen=5") + "m,wait:300,play,wait:300,back,wait:500,shot:a"
+    settings = SETTINGS + DOWN * ROW["style"] + "play,wait:300,expect:screen=5,m,wait:300,play,wait:300,back,wait:300,back,wait:300,back,wait:500,expect:screen=0,shot:a"
     want, _ = run(settings, {**SONG, "/Style/theme.txt": b"accent = #00ff00\ntitle = X\n"})
     for t in (b"\xef\xbb\xbfaccent = #00ff00\r\ntitle = X\r\n", b"  accent\t=\t#00ff00 \r\n\r\n\ttitle=X", b"title = X\naccent=00FF00\nbackground = #12\npanel = blue\n=\n = \n# = #\n"):
         got, _ = run(settings, {**SONG, "/Style/theme.txt": t})
         assert got["a"] == want["a"] != plain["a"], t
 
 
+def own_storage(files):
+    """what the player holds without a card, as a value for BUILTIN"""
+    own = D / "own.img"
+    own.unlink(missing_ok=True)
+    subprocess.run(["truncate", "-s", "100M", own], check=True)
+    subprocess.run(["mkfs.fat", "-F", "32", "-S", "1024", own], check=True, stdout=subprocess.DEVNULL)
+    folders = {path[:i] for path in files for i, c in enumerate(path) if c == "/" and i}
+    subprocess.run(["mmd", "-i", own, *("::" + f for f in sorted(folders))], check=True)
+    for path, data in files.items():
+        subprocess.run(["mcopy", "-i", own, "-", "::" + path], input=data, check=True)
+    return str(own)
+
+
+def pictures_without_card():
+    """wallpaper and startup picture from the player's own storage; those on a card come first"""
+    look = "shot:home,down,wait:60,shot:way,wait:400,shot:b"
+    a, b = ({"/Style/wallpaper.bmp": bmp(128, 160, color=c), "/Style/boot.bmp": bmp(128, 160, color=c)} for c in ([40, 200, 90], [200, 30, 60]))
+    plain, _ = run(look, {"/Style/x": b"x"})
+    card, _ = run(look, a)
+    own, _ = run(look, BUILTIN=own_storage(a))
+    differ = [(x, y) for y in range(20, 160) for x in range(128) if own["home"][y][x] != card["home"][y][x]]
+    assert card["home"] != plain["home"] and {y for _, y in differ} < set(range(60, 80)), sorted({y for _, y in differ})  # Music: Built-in, SD card
+    both, _ = run(look, a, BUILTIN=own_storage(b))
+    assert part(both["home"], 0, 80, 128, 80) == part(card["home"], 0, 80, 128, 80), "the card's comes first"
+    start = {}
+    for name, files, env in ("none", None, {}), ("card", a, {}), ("own", None, {"BUILTIN": own_storage(a)}):
+        start[name] = run("shot:boot", files, first=1300, **env)[0]["boot"]
+    assert start["own"] == start["card"] != start["none"], "startup picture"
+    pulled, _ = run("cardout,wait:4500,shot:home", b, BUILTIN=own_storage(a))
+    assert part(pulled["home"], 0, 80, 128, 80) == part(own["home"], 0, 80, 128, 80), "without the card its own comes back"
+
+
+def theme_without_card():
+    """the player's own storage may hold a theme.txt, too; one background color is the same from top to bottom"""
+    look = SETTINGS + DOWN * ROW["style"] + "play,wait:300,expect:screen=5,m,wait:300,play,wait:300,shot:a"
+    theme = b"background = #ffeedd\ntext = #000000\ntitle = X\n"
+    want, _ = run(look, {**SONG, "/Style/theme.txt": theme + b"background2 = #ffeedd\n"})
+    got, _ = run(look, {**SONG, "/Style/theme.txt": theme})
+    assert got["a"] == want["a"], "a second background"
+    edge = [row[0] for row in got["a"][19:128]]  # above the light, which lies on the last row
+    assert min(min(c) for c in edge) > 180, edge
+    without, _ = run(look, BUILTIN=own_storage({"/Style/theme.txt": theme}))
+    assert part(without["a"], 0, 100, 128, 60) == part(got["a"], 0, 100, 128, 60), "not the player's own"
+
+
 def own_second_color():
     """the player's picture uses a theme's second color also when it has the first in common with the theme before"""
     f = {"/Music/A/one.wav": wav(40), "/Style/theme.txt": b"accent2 = #00ff00\ntext = #00ff00\n"}
-    style = "back,wait:200,back,wait:200,back,wait:200,down,wait:200,down,wait:200,next,wait:200,play,wait:300,expect:screen=5,m,wait:300,play,wait:300,back,wait:300,back,wait:3000,expect:screen=100,"
+    style = "back,wait:200," * 3 + SETTINGS + DOWN * ROW["style"] + "play,wait:300,expect:screen=5,m,wait:300,play,wait:300,back,wait:300,back,wait:300,back,wait:300,back,wait:3000,expect:screen=100,"
     a, _ = run(PLAY + style + "shot:a", f)
     b, _ = run(style.split("back,wait:200,", 3)[3].replace("back,wait:3000,expect:screen=100,", "m,wait:200,m,wait:200," + PLAY) + "wait:3000,shot:a", f)
     bright = [max(c[1] - c[0] for row in part(p["a"], 0, 60, 128, 26) for c in row) for p in (a, b)]
@@ -168,17 +235,30 @@ def long_folder_name():
 
 
 def long_song():
-    """the times of a song of two hours stay clear of the signs between them"""
+    """the times of a song of two hours stay clear of the sign between them; there is no room for the other two"""
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=d=7300:r=8000", "-b:a", "8k", D / "long.mp3"], check=True)
     seen = []
     for song in ({"/Music/A/x.wav": wav(40)}, {"/Music/A/x.mp3": (D / "long.mp3").read_bytes()}):
         p, _ = run(PLAY + "fwd,wait:20," * 700 * len(seen) + "play,wait:500,shot:a", song)
-        seen.append([part(p["a"], x, 145, 1, 13) for x in (40, 41, 87)])
+        seen.append(part(p["a"], 53, 145, 22, 13))
     assert seen[0] == seen[1]
 
 
-tests = [battery_row, bluetooth_tile, broken_pictures, wallpaper_lost, jump_box, scrollbar, no_card_for_recorder, low_battery_in_the_dark,
-         sleep_and_recorder, card_pulled, theme_file, own_second_color, long_folder_name, long_song]
+def winding_by_frames():
+    """a song that can only go on every seven seconds shows the time of the place where it does, up to its end"""
+    song = ape.ape([0] * 2 * 294912, 44100, level=4000, per=294912, times=14)  # silence, but of the kind that takes longest
+    files, frame, end = {"/Music/A/one.ape": song, "/Music/B/two.wav": b"x"}, 294912 / 44100, 93
+    steps = PLAY + "fwd,wait:700,state," * 6 + "rwd,wait:700,state," * 4
+    times = [int(x) for x in re.findall(rf"(\d+) of {end}", run(steps + "wait:1", files)[1])]
+    assert len(times) == 10 and all((t + 1) % frame < 2 for t in times), times
+    assert all(a < b for a, b in zip(times[:6], times[1:6])) and all(a > b for a, b in zip(times[5:], times[6:])), times
+    left = (end - times[-1]) * 1000
+    _, out = run(steps + f"wait:{left - 2000},state,wait:4000,state", files)
+    assert re.findall(r"of \d+ s, .*, (\w+)", out)[-2:] == ["playing", "stopped"], out  # the next folder has nothing that can be played
+
+
+tests = [battery_row, battery_after_a_dip, battery_in_the_recorder, bluetooth_tile, broken_pictures, wallpaper_lost, jump_box, scrollbar, many_folders, no_card_for_recorder, low_battery_in_the_dark,
+         sleep_and_recorder, card_pulled, theme_file, theme_without_card, pictures_without_card, own_second_color, long_folder_name, long_song, winding_by_frames]
 bad = 0
 for t in tests:
     if len(sys.argv) > 1 and t.__name__ not in sys.argv[1:]:

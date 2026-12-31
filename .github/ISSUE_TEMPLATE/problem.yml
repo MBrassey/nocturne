@@ -1,0 +1,62 @@
+name: Something does not work
+description: On the player, or while installing
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Many answers are in the [manual](https://github.com/MBrassey/nocturne/blob/main/docs/MANUAL.md#when-something-goes-wrong).
+        Is it about security? Then please [report it here](https://github.com/MBrassey/nocturne/security/advisories/new) instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what came instead? Which words were on the display? A photo of it helps.
+    validations:
+      required: true
+  - type: dropdown
+    id: again
+    attributes:
+      label: Does it happen again?
+      options: [Every time, Now and then, Once so far]
+    validations:
+      required: true
+  - type: textarea
+    id: status
+    attributes:
+      label: Output of "nocturne status"
+      description: Connect the player to the computer, type this in a terminal, and copy what it says.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version on the player
+      description: On the player in Settings, System, Version
+      placeholder: "0.9.0"
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Model
+      description: As printed on the back of the player or on its box. Does it have volume buttons of its own?
+      placeholder: "AGPTEK A02, no volume buttons"
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: What else may play a part?
+      description: |
+        A card and how large it is; the kind of the song, photo, book or video; the model of the headphones. If it is about installing: which
+        Linux, and everything that the terminal says. If Nocturne does not know the player, it has written a file "Unknown player" into the
+        folder Nocturne in your documents: please attach it.
+        Please attach nothing of the maker's (firmware, copies of the player's storage), and no songs or books that are not yours.
+  - type: checkboxes
+    id: newest
+    attributes:
+      label: Before you send it
+      options:
+        - label: It is the newest version (`nocturne install` gets it)

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Make a Style folder for the player's microSD card: startup picture, home wallpaper, colors, name.
+"""Make a Style folder for the player: startup picture, home wallpaper, colors, name.
 
   tools/mkstyle.py OUT [--boot picture] [--wallpaper picture] [--dim 0..100] [--title "My Player"]
                    [--color name=#rrggbb ...]
-OUT is the card (or any folder); the files go to OUT/Style. Pictures of any size are cropped to 128x160.
+OUT is the drive: the player's own or its microSD card (or any folder); the files go to OUT/Style. Pictures of any size are cropped to 128x160.
 Color names: background, background2, panel, text, dim, accent, accent2, "accent text".
 """
 import argparse

@@ -1,4 +1,4 @@
-@ Boot stub entry (0x108000), stock trampoline and A02-OS hand-off. See stub.c.
+@ The boot loader's entry (0x108000), and the ways to the original system and to Nocturne. See stub.c.
 	.syntax unified
 	.arch armv7e-m
 	.thumb
@@ -10,14 +10,14 @@ _start:					@ called by BREC: blx 0x108001, r0 = *(u32 *)0
 	push	{r0-r12, lr}
 	ldr	r0, =saved_sp
 	str	sp, [r0]
-	ldr	r1, =0xe000e010		@ remember SysTick (the stub uses it; stock gets it back)
+	ldr	r1, =0xe000e010		@ remember SysTick (used here; the original system gets it back)
 	ldr	r2, [r1]
 	str	r2, [r0, #4]
 	ldr	r2, [r1, #4]
 	str	r2, [r0, #8]
 	bl	stub_main		@ never returns
 
-	.section .tramp, "ax", %progbits	@ 0x109200: never overwritten by the stock copy
+	.section .tramp, "ax", %progbits	@ 0x109200: never overwritten by the copy of the original
 	.global stock_boot
 	.type stock_boot, %function
 stock_boot:				@ put the original KER_INIT back at 0x108000 and run it
@@ -49,7 +49,7 @@ stock_boot:				@ put the original KER_INIT back at 0x108000 and run it
 	.type enter_a02os, %function
 enter_a02os:
 	cpsid	i
-	ldr	r0, =0xe000e180		@ NVIC ICER0..7 / ICPR0..7: nothing can interrupt A02-OS
+	ldr	r0, =0xe000e180		@ NVIC ICER0..7 / ICPR0..7: nothing can interrupt Nocturne
 	mvn	r1, #0
 	movs	r2, #8
 2:	str	r1, [r0], #4
@@ -70,7 +70,7 @@ enter_a02os:
 	bic	r1, r1, #0x2e
 	orr	r1, r1, #0x1b
 	str	r1, [r0]
-	ldr	r0, =fallback_start	@ copy the fallback to 0x11fe00 (A02-OS never touches 0x118000-0x11ffff)
+	ldr	r0, =fallback_start	@ copy the fallback to 0x11fe00 (not used before main() runs)
 	ldr	r1, =0x11fe00
 	ldr	r2, =fallback_end
 4:	ldr	r3, [r0], #4
@@ -81,7 +81,7 @@ enter_a02os:
 	isb
 	ldr	r0, =0x11ff00
 	mov	sp, r0
-	ldr	lr, =0x11fe01		@ if A02-OS's main ever returns: USB recovery
+	ldr	lr, =0x11fe01		@ if main() ever returns: USB recovery
 	ldr	r0, =0x120001
 	bx	r0
 	.ltorg
