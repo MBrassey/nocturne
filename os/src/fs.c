@@ -1,8 +1,68 @@
 /* FatFs as it is published (lib/fatfs/ff.c), and what only its inner functions can do. See fs.h. */
+#include "ff.h"
+#include "hw.h"
+#include "library.h" /* rare_code() */
+#include "player.h"
+#include "keys.h"
+
+/* It goes through a folder of thousands, or looks for room on a card that is nearly full, in one go. So between two sectors of these it lets the
+ * song read on: that only takes the window (FATFS.win), which is then loaded anew. A recording would write in the midst of it, and has to wait. */
+static void turn(void)
+{
+	if (!fill_also)
+		player_turn();
+	wait_sign();
+}
+
+/* Where the search for a free cluster goes on, after so many sectors of the table. The card itself says where to begin, but that may be missing, or taken by now:
+ * to go through the table of a large one that is half full can take a minute. So after each 128 sectors it looks at 64 places all over the card, too, each time
+ * in the middle between those of before, and goes on at the first that is free. At most that takes a quarter of the long way, which is left after it. */
+static DWORD get_fat(FFOBJID *obj, DWORD clst);
+static DWORD leap(FFOBJID *obj, DWORD at, UINT sectors)
+{
+	DWORD all = obj->fs->n_fatent, part = all / 64, half = part / 2, round = sectors / 128, to = 0, is = 1;
+	turn();
+	if (sectors % 128 || round > all >> 18)
+		return at;
+	for (; round; round >>= 1, half /= 2)
+		to += round & 1 ? half : 0;
+	for (; to < all && is != 0xffffffff; to += part) { /* if the card fails, the search meets that next */
+		if (!(is = get_fat(obj, to)))
+			return to;
+		turn();
+	}
+	return at;
+}
+AT_SETTINGS FRESULT f_rename(const TCHAR *from, const TCHAR *to); /* only for the wallpaper (style.c) */
+static BYTE born = AM_ARC; /* what a new file is: see f_draft() */
+/* This one is AT_RARE. If that cannot be read from the player's own system, no storage is at fault: FatFs itself never says so */
+#define RARELY(call) (rare_code() ? (FRESULT)rare_over((int)(call)) : FR_NOT_ENOUGH_CORE)
 #include "../lib/fatfs/ff.c"
 #include "fs.h"
 
+FRESULT f_unlink(const TCHAR *path) { return RARELY(unlink_now(path)); }
+FRESULT f_mkdir(const TCHAR *path) { return RARELY(mkdir_now(path)); }
+
 FRESULT f_goto(DIR *d, DWORD at) { return dir_sdi(d, at); }
+
+void f_soon(const DIR *d)
+{
+	const FATFS *fs = d->obj.fs;
+	struct place it = { d->obj.sclust, fs->id, fs->fs_type == FS_EXFAT ? ld_16(fs->dirbuf + XDIR_NameHash) : xname_sum(fs->lfnbuf), d->blk_ofs };
+	if (it.ofs != 0xFFFFFFFF) /* one with only a short name is quickly found */
+		found_first(&it);
+}
+
+AT_SETTINGS FRESULT f_forget(const char *path)
+{
+	FATFS *fs;
+	DIR d;
+	FRESULT r = mount_volume(&path, &fs, FA_WRITE);
+	d.obj.fs = fs;
+	r = r ? r : follow_path(&d, path);
+	r = r ? r : dir_remove(&d);
+	return r ? r : sync_fs(fs);
+}
 
 void f_drop(int drive)
 {
@@ -11,6 +71,11 @@ void f_drop(int drive)
 		return;
 	fs->wflag = 0;
 	fs->winsect = (LBA_t)0 - 1;
+}
+
+AT_FIGURE int f_free_mb(int drive)
+{
+	return free_mb(FatFs[drive]);
 }
 
 int f_found(DIR *d, FIL *f)
@@ -38,12 +103,69 @@ int f_found(DIR *d, FIL *f)
 	return f->obj.sclust >= 2;
 }
 
+FRESULT f_seen(const char *path) /* linked with updateapp.c, which alone uses it (link.ld) */
+{
+	FATFS *fs;
+	DIR d;
+	DEF_NAMEBUFF
+	FRESULT r = mount_volume(&path, &fs, FA_WRITE);
+	if (r != FR_OK)
+		return r;
+	d.obj.fs = fs;
+	INIT_NAMEBUFF(fs);
+	r = follow_path(&d, path);
+	if (r != FR_OK)
+		return r;
+	if (fs->fs_type == FS_EXFAT) {
+		fs->dirbuf[XDIR_Attr] &= (BYTE)~AM_ARC;
+		r = store_xdir(&d);
+	} else {
+		d.dir[DIR_Attr] &= (BYTE)~AM_ARC;
+		fs->wflag = 1;
+	}
+	return r == FR_OK ? sync_fs(fs) : r;
+}
+
+/* These two are linked with clipapp.c, which alone uses them */
+FRESULT f_draft(FIL *f, const char *path)
+{
+	born = AM_ARC | AM_HID | AM_SYS;
+	FRESULT r = f_open(f, path, FA_CREATE_NEW | FA_WRITE);
+	born = AM_ARC;
+	return r;
+}
+
+FRESULT f_show(FIL *f)
+{
+	FATFS *fs;
+	DIR d;
+	DEF_NAMEBUFF
+	FRESULT r = validate(&f->obj, &fs);
+	if (r != FR_OK)
+		return r;
+	if (fs->fs_type == FS_EXFAT) {
+		INIT_NAMEBUFF(fs);
+		r = load_obj_xdir(&d, &f->obj);
+		if (r == FR_OK) {
+			fs->dirbuf[XDIR_Attr] = AM_ARC;
+			r = store_xdir(&d);
+		}
+	} else {
+		r = move_window(fs, f->dir_sect);
+		if (r == FR_OK) {
+			f->dir_ptr[DIR_Attr] = AM_ARC;
+			fs->wflag = 1;
+		}
+	}
+	return r == FR_OK ? sync_fs(fs) : r;
+}
+
 /* ---------- the changes that Files makes: linked with filejob.c, which alone uses them (link.ld) ---------- */
 
 static inline DWORD place_of(const DIR *d) { return d->blk_ofs != 0xFFFFFFFF ? d->blk_ofs : d->dptr; } /* what d is at */
 
 /* The entry at this place of a folder: d is at the last part of it, and obj is what it stands for. */
-static __attribute__((noinline)) FRESULT entry_at(DIR *d, DWORD place, FFOBJID *obj)
+static inline __attribute__((always_inline)) FRESULT entry(DIR *d, DWORD place, FFOBJID *obj)
 {
 	FATFS *fs;
 	FRESULT r = validate(&d->obj, &fs);
@@ -68,6 +190,8 @@ static __attribute__((noinline)) FRESULT entry_at(DIR *d, DWORD place, FFOBJID *
 	}
 	return r;
 }
+
+static __attribute__((noinline)) FRESULT entry_at(DIR *d, DWORD place, FFOBJID *obj) { return entry(d, place, obj); }
 
 FRESULT f_openat(DIR *d, DWORD place, FIL *f)
 {
@@ -154,13 +278,13 @@ FRESULT f_remove(DIR *d, DWORD place, DWORD (*run)[2], UINT runs)
 	return r == FR_OK && c ? FR_TIMEOUT : r;
 }
 
-FRESULT f_moveat(DIR *d, DWORD place, const char *path)
+static inline __attribute__((always_inline)) FRESULT moved(DIR *d, DWORD place, const char *path, int alone)
 {
 	FFOBJID obj;
 	DIR to;
 	FATFS *fs = d->obj.fs;
 	BYTE old[SZDIRE * 2];
-	FRESULT r = entry_at(d, place, &obj);
+	FRESULT r = alone ? entry(d, place, &obj) : entry_at(d, place, &obj);
 	if (r != FR_OK)
 		return r;
 	int exfat = fs->fs_type == FS_EXFAT;
@@ -168,9 +292,9 @@ FRESULT f_moveat(DIR *d, DWORD place, const char *path)
 	get_ldnumber(&path); /* goes on behind the drive's number */
 	to.obj.fs = fs;
 	r = follow_path(&to, path);
-	if (r == FR_OK)
+	if (r == FR_OK && !(alone && to.obj.sclust == d->obj.sclust && place_of(&to) == place)) /* else it differs in nothing but its capitals */
 		return FR_EXIST;
-	if (r == FR_NO_FILE)
+	if (r == FR_OK || r == FR_NO_FILE)
 		r = dir_register(&to);
 	if (r != FR_OK)
 		return r;
@@ -196,9 +320,87 @@ FRESULT f_moveat(DIR *d, DWORD place, const char *path)
 		r = dir_remove(d);
 	return r == FR_OK ? sync_fs(fs) : r;
 }
+FRESULT f_moveat(DIR *d, DWORD place, const char *path) { return moved(d, place, path, 0); }
+FRESULT f_newname(DIR *d, DWORD place, const char *path) { return moved(d, place, path, 1); }
+
+/* Only the end of a name is looked at, where it lies. Making letters of the whole name of a song takes longer than reading it. */
+int f_pass(DIR *d, const char *ends)
+{
+	FATFS *fs = d->obj.fs;
+	DIR begin = *d;       /* of the entry, which has several parts */
+	int more = 0, n = 0, last = 1;
+	for (unsigned parts = 0; d->sect; parts++) {
+		const BYTE *e = d->dir;
+		int is = 0;
+		if (!more)
+			begin = *d;
+		if (move_window(fs, d->sect) != FR_OK) /* f_readdir() tries it once more, and says so if it fails again */
+			break;
+		if (!*e)
+			return 0;
+		if (parts > 4000 && !more)
+			return -1;
+		if (fs->fs_type == FS_EXFAT) {
+			if (*e == ET_FILEDIR) {
+				begin = *d;
+				more = e[XDIR_NumSec] + 1;
+				last = 0;
+				is = e[XDIR_Attr] & AM_DIR;
+			} else if (*e == ET_STREAM) {
+				n = e[XDIR_NumName - SZDIRE];
+			} else if (*e == ET_FILENAME && n) {
+				last = e[2 + (n - 1) % 15 * 2];
+			}
+			is |= more && !--more && strchr(ends, last);
+		} else if (*e == DDEM || *e == '.') {
+			more = 0;
+		} else if ((e[DIR_Attr] & AM_MASK) == AM_LFN) {
+			if (*e & LLEF) { /* the end of a long name comes first */
+				begin = *d;
+				more = 1;
+				for (n = 0; n < 13 && ld_16(e + LfnOfs[n]); n++)
+					last = e[LfnOfs[n]];
+			}
+		} else {
+			is = e[DIR_Attr] & AM_DIR || strchr(ends, e[DIR_Name + 10]) || (more && strchr(ends, last));
+			more = 0;
+		}
+		if (is)
+			break;
+		FRESULT r = dir_next(d, 0);
+		if (r == FR_NO_FILE)
+			return 0;
+		if (r != FR_OK)
+			break;
+	}
+	*d = begin;
+	return d->sect != 0;
+}
 
 FRESULT f_settle(FATFS *fs) { return sync_fs(fs); }
 FRESULT f_unload(FATFS *fs) { return sync_window(fs); }
+
+/* What goes wrong here does so in f_write() as well, and that tells of it. */
+void f_ahead(FIL *f, void (*between)(FATFS *fs))
+{
+	FATFS *fs;
+	DWORD n = f->clust + 1;
+	if (validate(&f->obj, &fs) != FR_OK || fs->fs_type == FS_EXFAT || !f->fptr || (DWORD)f->fptr & (fs->csize * SS(fs) - 1) || get_fat(&f->obj, n - 1) < fs->n_fatent)
+		return;
+	if (!get_fat(&f->obj, n)) { /* the next one is free */
+		if (n & 127) /* and in the same sector */
+			return;
+		fs->last_clst = n - 1; /* the search begins behind that */
+	}
+	n = create_chain(&f->obj, 0);
+	if (n < 2 || n >= fs->n_fatent)
+		return;
+	between(fs);
+	if (validate(&f->obj, &fs) == FR_OK) { /* it may be another card by now */
+		put_fat(fs, f->clust, n);
+		between(fs);
+	}
+}
 
 FRESULT f_done(FIL *f, FSIZE_t was)
 {
@@ -265,3 +467,5 @@ void f_name(DIR *d, char *name)
 	}
 	*name = 0;
 }
+
+#include "claim.h"

@@ -16,14 +16,13 @@ LISTS_END struct block cover_blocks[CSLOTS * SMALL_BLOCKS];
 _Static_assert(COVER_SONG % CSLOTS == CSLOTS - 1, "the cover of a song is the last one: link.ld");
 struct covers covers;
 uint8_t cover_part, covers_wait;
-char covers_line[CSLOTS][16];
+char covers_line[CSLOTS][32];
 const char *cover_of[2];
 struct box cover_at;
 static uint8_t broken; /* no part can be loaded: the system was started over USB, or its image is damaged. Then only what is remembered is shown */
 
 void covers_drop(void)
 {
-	cover_part = 0;
 	memset(&covers, 0, sizeof(covers)); /* a program may do anything to the file */
 }
 
@@ -181,11 +180,10 @@ void covers_look(int top)
 {
 	int song = top >= COVER_SONG, end = song ? top + 1 : ntiles;
 	uint32_t size = song ? cover_at.w : ntiles > 1 ? SMALL : COVER, now = (folder_rev + store_rev) * 128 + size;
-	if ((unsigned)top >= COVER_BOOK) { /* no covers. coverbook.c has the place of the wallpaper, too */
-		if (top < 0 && cover_part && !app)
-			wall_back();
+	if (top != THE_VIZ && (cover_part == A_VIZ || (top < 0 && cover_part && !app))) /* a part has the place of the wallpaper */
+		wall_back();
+	if (top < 0) /* no covers */
 		return;
-	}
 	if (app_under)
 		app_under = 2;
 	covers_ready();
@@ -214,7 +212,7 @@ void covers_look(int top)
 			s->save = 0;
 			if (s->entry != i + 1 || s->is != COVER_THERE) /* the next song has often the same: until that is known, it stays */
 				s->is = key ? COVER_READING : COVER_NONE;
-			if (key && top < COVER_FILM)
+			if (key)
 				remember(s, &cover_blocks[n * SMALL_BLOCKS]);
 		}
 		s->entry = (int16_t)(i + 1);
@@ -226,21 +224,15 @@ const struct cover_part *sim_cover(int which); /* sim.c: what is loaded, and its
 static const struct cover_part *part;
 static int bring(int which) { return (part = sim_cover(which)) != 0; }
 #else
-extern uint8_t art_wall[], __cover_most[]; /* link.ld */
+extern uint8_t art_wall[], __cover_room[]; /* link.ld */
 #define part ((const struct cover_part *)(const void *)art_wall)
 static int bring(int which)
 {
 	static char name[] = "NOCCOVE0APP";
 	name[7] = (char)('0' + which);
-	return load(name, art_wall, (uint32_t)__cover_most) && part->magic == COVER_MAGIC;
+	return load(name, art_wall, (uint32_t)__cover_room) && part->magic == COVER_MAGIC;
 }
 #endif
-
-void cover_tell(int top)
-{
-	if (cover_part == BOOK)
-		part->work(~top);
-}
 
 int cover_step(int top)
 {
@@ -248,12 +240,14 @@ int cover_step(int top)
 	uint32_t t0 = clock_ms();
 	int r = GO;
 	covers_look(top);
-	if (top < 0 || broken)
+	if (broken || (top < 0 && top != THE_VIZ))
 		return -1;
 	if (!cover_part) { /* something else was there */
 		covers.job = 0;
 		next = FIND;
 	}
+	if (top < 0)
+		next = VIZ;
 	disk_watch = beside;
 	do {
 		player_fill(); /* nothing begins while the song is short of data */

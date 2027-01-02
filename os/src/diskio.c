@@ -5,6 +5,8 @@
 #include "sd.h"
 #include "nand.h"
 #include "library.h" /* CARD, OWN */
+#include "load.h"
+#include "hw.h"
 #include "player.h"
 #include "bits.h"
 #include <string.h>
@@ -21,16 +23,74 @@ uint8_t store_state[STORES];
  * card or AHEAD_MS, which is less than it takes to change a card. */
 #define AHEAD    8
 #define AHEAD_MS 200
-static uint32_t ahead[AHEAD * 128] LOWBSS __attribute__((aligned(4))); /* words: DMA; also for odd addresses */
-static int whose;   /* the drive it is from */
+uint32_t disk_ahead[AHEAD * 128]; /* words: DMA; also for odd addresses */
+#define ahead disk_ahead
+static int whose;   /* the drive it is from, or: */
+#define LENT -1     /* what somebody else has put there, and `held` says what */
 static LBA_t first; /* the sector in ahead[0] */
 static UINT held, ahead_n = AHEAD;
 static uint32_t held_t;
 
+/* What only takes a storage into use, or makes or deletes a file or folder (AT_RARE in hw.h), is a file of the firmware image, and read whenever somebody asks for
+ * it, to behind the first two of these sectors. The read-ahead has just these until the last one is through with it: a song reads on meanwhile. If its card fails
+ * just then and has to be started anew, that asks, too. Then the code is there, or the same bytes come to the same place once more. */
+#define KEPT 2
+_Static_assert(RARE_BYTES == (AHEAD - KEPT) * 512, "load.h says how much there is");
+static uint8_t rare_users, rare_there; /* what is there: */
+enum { RARE = 1, RIPPLE };
+
+static __attribute__((noinline)) int bring(int what)
+{
+	uint32_t *to = ahead + KEPT * 128;
+	if (rare_there != what) {
+		held = 0;
+		if (ahead_n > KEPT)
+			ahead_n = KEPT;
+		if (what == RARE ? load_rare(to) : (int)load("NOCRIPPLCOD", to, RARE_BYTES))
+			rare_there = (uint8_t)what;
+		else
+			ripple_gone();
+	}
+	return rare_there;
+}
+
+int rare_code(void)
+{
+	rare_users++;
+	int there = bring(RARE);
+	return there ? there : rare_over(0);
+}
+
+int rare_over(int result)
+{
+	if (!--rare_users)
+		ripple_gone();
+	return result;
+}
+
+/* The rings of light (shell/ripple.c) take the same place, but nobody waits for them: they are read again after whatever was there in between */
+int ripple_code(void) { return rare_users ? 0 : bring(RIPPLE); }
+
+void ripple_gone(void)
+{
+	rare_there = 0;
+	if (ahead_n == KEPT)
+		ahead_n = AHEAD;
+}
+
 void *disk_lend(void)
 {
 	held = 0;
+	rare_there = 0;
 	return ahead;
+}
+int disk_holds(int what)
+{
+	if (what) {
+		whose = LENT;
+		held = (UINT)what;
+	}
+	return whose == LENT ? (int)held : 0;
 }
 _Static_assert(sizeof(ahead) == DISK_LENT, "library.h says how much there is");
 
@@ -46,8 +106,9 @@ static int direct(const void *p)
 
 /* FatFs knows the usual partition table, but not the newer kind (GPT) that some computers give a card. There the file
  * system gets to see the first partition with something like FAT in it, as if the card began with it. */
-static void partition(void)
+static WITH_RARE void partition(void)
 {
+	static const char newer[] RARE_TABLE = "EFI PART";
 	uint8_t *b = (uint8_t *)ahead, *boot = b + 512;
 	begin = 0;
 	if (sd_read(0, 1, b))
@@ -56,7 +117,7 @@ static void partition(void)
 	first = 0;
 	held_t = clock_ms();
 	held = b[450] != 0xee; /* FatFs reads the same one next */
-	if (held || sd_read(1, 1, b) || memcmp(b, "EFI PART", 8))
+	if (held || sd_read(1, 1, b) || memcmp(b, newer, 8))
 		return;
 	uint32_t at = le32(b + 72), size = le32(b + 84);
 	if (size != 128)
@@ -68,7 +129,7 @@ static void partition(void)
 		uint32_t kind = le32(entry), from = le32(entry + 32);
 		if (!kind || kind == 0xc12a7328 || le32(entry + 36)) /* none, the computer's own small one, beyond 2 TB */
 			continue;
-		if (!sd_read(from, 1, boot) && (boot[0] == 0xeb || boot[0] == 0xe9) && boot[510] == 0x55 && boot[511] == 0xaa && memcmp(boot + 3, "NTFS", 4)) {
+		if (!sd_read(from, 1, boot) && (boot[0] == 0xeb || boot[0] == 0xe9) && boot[510] == 0x55 && boot[511] == 0xaa && le32(boot + 3) != 0x5346544e /* NTFS */) {
 			begin = from;
 			return;
 		}
@@ -82,13 +143,13 @@ DSTATUS disk_status(BYTE d)
 	return d >= STORES || !ready[d] ? STA_NOINIT : can_write(d) ? 0 : STA_PROTECT;
 }
 
-DSTATUS disk_initialize(BYTE d)
+AT_RARE DSTATUS disk_initialize(BYTE d)
 {
 	if (d < STORES && !ready[d]) {
-		ready[d] = d == OWN ? nand_sectors && nand_closed() < 2 : !sd_init();
+		ready[d] = d == OWN ? nand_sectors > 0 : !sd_init();
 		store_state[d] = UNSEEN;
-		held = 0;
-		ahead_n = AHEAD;
+		held = 0; /* what a song has read on meanwhile */
+		ahead_n = KEPT;
 		if (d == CARD) {
 			mounted = sd_id;
 			if (ready[d])
@@ -108,9 +169,9 @@ static DRESULT done(int d, int err, int wrote)
 {
 	if (!err)
 		return RES_OK;
-	if (d == OWN && nand_closed() == 1)
+	if (d == OWN && nand_closed())
 		f_drop(d);
-	else if (d == CARD || wrote || nand_closed())
+	else if (d == CARD || wrote)
 		ready[d] = 0;
 	return RES_ERROR;
 }
@@ -120,6 +181,21 @@ static uint32_t sectors(int d) { return d == OWN ? nand_sectors : sd_sectors > b
 static int get(int d, uint32_t sector, uint32_t count, void *buf)
 {
 	return d == OWN ? nand_read(sector, count, buf) : sd_read(begin + sector, count, buf);
+}
+
+/* FAT32 keeps two tables of its files, side by side, and whatever changes goes into both (ff.c), as it does with the maker's system and with computers. In front of
+ * them the own storage has its first page, without which nothing could be found there, a copy of that in the next one, and then empty ones, up to where the
+ * tables begin, somewhere in a page: there the page before is as good. What was known of the storage stays known while a computer has it. */
+uint8_t disk_copy;
+uint32_t disk_twin(uint32_t sector)
+{
+	const FATFS *fs = &store_fs[OWN];
+	uint32_t one = fs->ssize / 512, tables = (uint32_t)fs->fatbase * one, n = fs->fsize * one, at = sector - tables;
+	if (fs->n_fats == 2 && at < 2 * n)
+		return at < n ? sector + n : sector - n;
+	if (!disk_copy)
+		return 0;
+	return sector < NAND_PAGE ? sector + NAND_PAGE : sector < tables ? sector - NAND_PAGE : 0; /* the first page also while it is not known yet where they are */
 }
 
 /* While a page of a recording waits in memory (chain.h), what is written to other files goes past it, as pieces of 1 KB do (nand.h):
@@ -134,26 +210,37 @@ static int put(int d, uint32_t sector, uint32_t count, const void *buf)
 		n = page_waits && count > 2 ? 2 : count;
 		if (nand_write(sector, n, p))
 			return -1;
+		wdt_feed(); /* it left no room on the stack to decode: that is made up for before the next one */
 	}
 	return 0;
 }
 
 /* 0 = none. 1 = as it was, even if it failed for a moment. 2 = its file system is to be read first: it is another
  * one, or it was out, and a computer may have changed it meanwhile. */
-int disk_card(void)
+static int card_is(int given_up)
 {
-	int here = sd_here();
+	int here = sd_here(), is = 0;
 	if (ready[CARD] && here)
 		return 1;
 	held = 0;
 	ready[CARD] = 0; /* what goes on while it is started (player_fill()) must not use it: a recording waits */
-	int in = !sd_init();
+	if (!sd_init())
+		is = here && sd_id == mounted ? 1 : 2;
 	if (!here)
 		mounted = ~sd_id;
-	ready[CARD] = in && sd_id == mounted;
-	player_fill();
-	return in ? 2 - ready[CARD] : 0;
+	ready[CARD] = is == 1;
+	if (given_up && ready[CARD] && store_fs[CARD].wflag)
+		f_mount(&store_fs[CARD], "", 1);
+	player_fill(); /* the song may find out that the card has failed again */
+	return is;
 }
+
+/* What the card has refused, FatFs would try once more before it reads anything else, and fail again. So whoever reads next would fail. Here that is
+ * given up, and its file system read anew. */
+int disk_card(void) { return card_is(1); }
+
+/* The same for a recording: its file stays open, and it tries again itself. */
+int disk_again(void) { return card_is(0); }
 
 /* The first who reads or writes after a storage was started, whoever that is, finds out whether something is to be undone there. */
 void store_look(int d)
@@ -224,7 +311,7 @@ DRESULT disk_write(BYTE d, const BYTE *buff, LBA_t sector, UINT count)
 	if (direct(buff))
 		return done(d, put(d, (uint32_t)sector, count, buff), 1);
 	while (count && !err) {
-		UINT n = count < AHEAD ? count : AHEAD;
+		UINT room = rare_there ? KEPT : AHEAD, n = count < room ? count : room;
 		memcpy(ahead, buff, n * 512);
 		err = put(d, (uint32_t)sector, n, ahead);
 		sector += n;

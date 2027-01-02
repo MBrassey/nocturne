@@ -1,8 +1,10 @@
-/* The look: themes, rows, bars and text (main.c has the screens). */
+/* The look: themes, rows, bars and text (the screens are in shell/). */
 #include <string.h>
 #include "ui.h"
+#include "lang.h"
 #include "bt.h"
 #include "kept.h"
+#include "alarm.h"
 #include "tapes.h"
 #ifdef SIM
 void sim_must(int ok, const char *what);
@@ -36,20 +38,12 @@ void ui_set_theme(int idx)
 	ui_show(idx);
 }
 
+const char custom_name[] = "Custom";
 struct theme custom_theme;
-static int have_custom;
+int have_custom;
 
 int ui_nthemes(void) { return NTHEMES + have_custom; }
 const struct theme *ui_theme(int i) { return i < NTHEMES ? &themes[i] : &custom_theme; }
-
-void ui_custom(int on)
-{
-	if (!on) { /* start from the default look: the file only needs the colors it changes */
-		custom_theme = themes[0];
-		custom_theme.name = "Custom";
-	}
-	have_custom = on;
-}
 
 void ui_custom_done(void) /* the card has no look of its own (any more) */
 {
@@ -75,21 +69,20 @@ void num_str(char *s, uint32_t v)
 }
 
 /* 0:06, 12:06, 1:12:06 */
-void time_str(char *s, uint32_t secs)
+char *time_str(char *s, uint32_t secs)
 {
-	if (secs >= 3600) {
-		num_str(s, secs / 3600);
-		s += strlen(s);
+	uint32_t mins = secs / 60;
+	int hours = mins >= 60;
+	num_str(s, hours ? mins / 60 : mins);
+	for (; hours >= 0; hours--) {
+		uint32_t v = (hours ? mins : secs) % 60;
+		s = strchr(s, 0);
 		*s++ = ':';
-		if ((secs %= 3600) < 600)
-			*s++ = '0';
+		*s++ = (char)('0' + v / 10);
+		*s++ = (char)('0' + v % 10);
+		*s = 0;
 	}
-	num_str(s, secs / 60);
-	s += strlen(s);
-	*s++ = ':';
-	*s++ = (char)('0' + secs % 60 / 10);
-	*s++ = (char)('0' + secs % 10);
-	*s = 0;
+	return s;
 }
 
 /* The battery's voltage, 10 bits. The levels are those of the original system: the highest one whose value is reached. */
@@ -133,19 +126,22 @@ int battery_look(void)
 	return battery_now != was;
 }
 
-/* The emptier, the redder: first what is left, and when nothing is, all of it. While it charges a lightning lies on it */
+/* It is filled with light, and the slanted front of that is as bright as words. When little is left it is red, and with nothing left there is a
+ * mark in it instead. While it charges a lightning lies on it, and once it is charged all of it shines */
 static void battery(int x, int y)
 {
-	static const uint8_t wide[2][6] = { { 0, 3, 5, 8, 11, 14 }, { 0, 3, 5, 11, 13, 14 } }; /* the lightning hides what is in the middle */
-	int l = battery_now >> 1, usb = battery_now & 1;
-	uint16_t line = l || usb ? g_mix(T->bg, T->text, 7) : T->rec;
-	g_rrect(x, y, 18, 10, 3, line);
-	g_rrect(x + 1, y + 1, 16, 8, 2, T->bg);
-	g_rrect(x + 2, y + 2, wide[usb][l], 6, 1, usb ? T->accent : l <= 1 ? T->rec : T->text);
+	static const uint8_t wide[2][6] = { { 0, 3, 5, 8, 11, 14 }, { 0, 3, 5, 11, 13 } }; /* the lightning hides what is in the middle */
+	int l = battery_now >> 1, usb = battery_now & 1, n = wide[usb][l], low = l < 2 && !usb, full = usb && l == 5;
+	uint16_t c = low ? T->rec : T->accent, line = low || full ? c : g_mix(T->bg, g_mix(c, T->text, 8), 8);
 	g_rect(x + 18, y + 3, 2, 4, line);
-	if (usb && l == 5)
-		g_icon(&s_check, x + 3, y - 1, T->bg);
-	else if (usb) {
+	g_lit(x, y, 18, 10, 3, line, full ? 2 : 3);
+	if (full)
+		return;
+	g_rrect(x + 1, y + 1, 16, 8, 2, T->bg);
+	for (int j = 0; n && j < 6; j++)
+		for (int i = 0, end = n + (n < 14 ? 1 - j / 2 : 0); i < end; i++)
+			g_rect(x + 2 + i, y + 2 + j, 1, 1, usb ? c : i > end - 2 ? T->text : g_mix(T->bg, c, 7 + 8 * i / n));
+	if (usb) {
 		for (int i = 0; i < 4; i++)
 			g_icon(&s_bolt, x + 3 + (i & 1 ? i - 2 : 0), y - 1 + (i & 1 ? 0 : i - 1), T->bg);
 		g_icon(&s_bolt, x + 3, y - 1, T->text);
@@ -160,6 +156,10 @@ int ui_scroll;
 
 int ui_text(const struct font *f, int x, int y, int w, const char *s, uint16_t c, int moving)
 {
+#ifdef SIM
+	sim_fit(f, s, w, moving);
+#endif
+	s = tr(s); /* once for all that follows */
 	int tw = g_width(f, s), off = 0, span = tw + 24, left = g_leftward(s), at = x;
 	if (!g_hit(y - 3, f->height + 6))
 		return tw > w;
@@ -190,10 +190,24 @@ int ui_middle(int y, const struct font *f, const char *s, uint16_t c, int moving
 }
 void ui_center(int y, const struct font *f, const char *s, uint16_t c) { ui_middle(y, f, s, c, 0); }
 
-static int ends(const char *e) { return *e == ' ' && (e[-1] == '.' || e[-1] == '?'); } /* a sentence, with others behind it */
+static int ends(const char *e) { return *e == ' ' && strchr(".?;", e[-1]); } /* a sentence, with others behind it; Greek asks with a ; */
+
+/* May a line end here, in front of this letter? Chinese, Japanese and Korean lines end anywhere, but not before a comma or a period. Thai has no
+ * spaces between its words either: five of its vowels only stand where a syllable begins. */
+MORE int ui_ends(const char *s)
+{
+	const uint8_t *p = (const uint8_t *)s;
+	if (strchr(" -_/", p[-1]))
+		return 1;
+	if (*p == 0xe0)
+		return p[1] == 0xb9 && p[2] < 0x85;
+	if (*p == 0xee || *p == 0xef || (*p == 0xe3 && p[1] == 0x80)) /* our own signs (gfx.h), and such commas */
+		return 0;
+	return *p >= 0xe3 || ((p[-1] & 0xc0) == 0x80 && (p[-2] & 0xc0) == 0x80 && p[-3] >= 0xe3 && p[-3] != 0xee);
+}
 
 /* A text in lines of w pixels at the most, the first of them at y; c < 0: they are only counted. Returns how many there are. Each sentence
- * begins a new one. Chinese, Japanese and Korean have no spaces. */
+ * begins a new one. */
 static MORE int fold(int y, const char *s, int w, int c)
 {
 	int n = 0;
@@ -202,7 +216,7 @@ static MORE int fold(int y, const char *s, int w, int c)
 		do {
 			do
 				e++;
-			while (*e && *e != ' ' && e[-1] != '-' && (uint8_t)*e < 0xe3);
+			while (*e && *e != ' ' && (e[-1] == ' ' || !ui_ends(e)));
 			if (cut > s && g_part(&f_body, s, e) > w)
 				break;
 			cut = e;
@@ -212,6 +226,7 @@ static MORE int fold(int y, const char *s, int w, int c)
 			size_t k = (size_t)(cut - s);
 #ifdef SIM
 			sim_must(k < sizeof(b) && g_part(&f_body, s, cut) <= LCD_W - 8, s);
+			sim_line(b, 1); /* the place of the whole text is measured: FIT_LINES() */
 #endif
 			memcpy(b, s, k);
 			b[k] = 0;
@@ -226,6 +241,7 @@ static MORE int fold(int y, const char *s, int w, int c)
  * left alone in the last one. y: the first line; c < 0: they are only counted */
 MORE int ui_lines(int y, const char *s, int c)
 {
+	s = tr(s);
 	int n = fold(0, s, LCD_W - 8, -1), w = g_width(&f_body, s) / (n + !n);
 	if (c < 0 || !g_hit(y, 16 * n))
 		return n;
@@ -241,38 +257,50 @@ MORE int ui_lines(int y, const char *s, int c)
 MORE int ui_page(int y, const struct icon *sign, const char *name, const char *text)
 {
 	g_sign(sign, (LCD_W - sign->w) / 2, y - sign->h / 2, T->accent);
+	FIT_LINES(text, y > 70 ? 2 : 3);
 	ui_lines(y + 37, text, T->dim);
 	return ui_middle(y + 19, &f_bold, name, T->text, 1);
 }
 
-/* Below a list of n rows: what the chosen one does, down to the edge of the display, or to the last line, which has what Play and Next do
- * with it (0: the same as everywhere). Where there is no room for two sentences, the first goes: the second says what to do. With one or
- * two rows there is room for the sign of what they are about, too. */
-MORE void ui_below(int n, const struct icon *sign, const char *text, const char *play, const char *next)
+/* Below a list of n rows: what is to be said of the chosen one, if anything, down to the edge of the display, or to the last line, which has what
+ * Play and Next do with it (0: the same as everywhere). Where there is no room for two sentences, the first goes: the second says what to do. With one
+ * or two rows there is room for the sign of what they are about, too. With three or four of them there may be room for a picture of the chosen one:
+ * returns where its middle is. 0 = the sentence needs the room */
+MORE int ui_below(int n, const struct icon *sign, const char *text, const char *play, const char *next)
 {
-	int top = ROW_Y0 + n * ROW_H, y = 0;
-	if (n < 3)
-		g_sign(sign, (LCD_W - sign->w) / 2, 88 - sign->h / 2, T->accent);
+	int top = ROW_Y0 + n * ROW_H, end = play || next ? KEY_Y - 1 : LCD_H - 2, y = end, low = n < 4 ? LCD_H - 34 : LCD_H - 18; /* two lines begin there, or one */
 	if (play)
 		ui_button(next ? 3 : 0, KEY_Y, &k_play, play);
 	if (next)
 		ui_button(play ? -3 : 0, KEY_Y, &k_next, next);
-	while (*text && ((y = (play || next ? KEY_Y - 1 : LCD_H - 2) - 16 * ui_lines(0, text, -1)) < top || y < SAY_Y)) {
+	if (play && next) {
+		FIT_BOTH(&f_body, play, next, 78);
+	}
+	FIT_LINES(text, (end - (top > SAY_Y ? top : SAY_Y)) / 16);
+	text = tr(text);
+	while (*text && ((y = end - 16 * ui_lines(0, text, -1)) < top || y < SAY_Y)) {
 		do
 			text++;
 		while (*text && !ends(text));
 		text += *text == ' ';
 	}
-	ui_lines(y, text, T->dim);
+	if (*text)
+		ui_lines(y, text, T->dim);
+	else
+		low = y = n == 3 ? low : end; /* the picture stays where it is for the others of these three. Four have no words, or hardly ever */
+	if (sign && n < 3)
+		g_sign(sign, (LCD_W - sign->w) / 2, (*text ? 88 : (top + end) / 2) - sign->h / 2, T->accent);
+	return y < low || n > 4 ? 0 : (top + low) / 2;
 }
 
-char ui_note[8];
+char ui_note[16];
 const char *ui_says;
 int ui_free;
+static uint8_t named;
 
 int ui_status(const char *title, uint16_t c)
 {
-	int x = LCD_W - 25;
+	int x = LCD_W - 25, bt, note, dot, less;
 	if (!g_hit(0, HDR_H))
 		return x;
 	if ((ui_free = ui_told()))
@@ -283,15 +311,37 @@ int ui_status(const char *title, uint16_t c)
 			g_text(&f_body, 6, 2, ui_says, T->text);
 		return x - 4;
 	}
-	if (bt_state != BT_OFF && bt_state != BT_ERROR)
+	dot = tape_on && title && *title ? 12 : 0; /* the radio is recorded, wherever one is now; its own page says for how long */
+	note = alarm_near + (ui_note[0] ? g_width(&f_body, ui_note) + 3 : 0);
+	bt = bt_state != BT_OFF && bt_state != BT_ERROR ? 14 : 0;
+	less = x - 10 - dot - (title ? g_width(&f_body, title) : 0); /* the room that the title leaves for the two */
+	if (less < 0 && !named)
+		dot = 0; /* a long word comes first: the name of a month */
+	if (less < bt + note && !named)
+		bt = 0;
+	if (less < bt + note)
+		note = 0;
+	if (bt)
 		g_icon(&s_bt, x -= 14, 3, bt_state == BT_CONNECTED ? T->accent : g_mix(T->bg, T->text, 7));
-	if (tape_on && title && *title) /* the radio is recorded, wherever one is now; its own page says for how long */
-		g_rrect(x -= 12, 5, 9, 9, 4, ui_rec());
-	if (ui_note[0])
-		g_text(&f_body, x -= g_width(&f_body, ui_note) + 3, 2, ui_note, T->accent);
+	if (dot)
+		g_rrect(x -= dot, 5, 9, 9, 4, ui_rec());
+	if (note) {
+		x -= note;
+		if (alarm_near)
+			g_icon(&s_bell, x, 3, T->accent);
+		g_text(&f_body, x + alarm_near, 2, ui_note, T->accent);
+	}
 	if (title)
 		ui_text(&f_body, 6, 2, x - 10, title, c, 0);
 	return x - 4;
+}
+
+int ui_names(const char *name, uint16_t c)
+{
+	named = 1;
+	int x = ui_status(name, c);
+	named = 0;
+	return x;
 }
 
 void ui_message(const char *s) { ui_center(2, &f_body, s, T->text); }
@@ -313,14 +363,16 @@ void ui_message_now(const char *s)
 int ui_button(int x, int y, const struct icon *sign, const char *word)
 {
 	int room = LCD_W - 17 - (word ? 3 + g_width(&f_body, word) : 0);
+	if (word) {
+		FIT(&f_body, word, LCD_W - 24);
+	}
 	if (x <= 0)
 		x = x ? x + room : room / 2;
 	if (sign) {
 		g_icon(&k_ring, x, y, T->accent);
 		g_icon(sign, x + 8 - sign->w / 2, y + 8 - sign->h / 2, T->text);
 	} else {
-		for (int shine = 2; shine--;)
-			g_lit(x, y, 17, 17, 8, ui_rec(), shine);
+		g_lit(x, y, 17, 17, 8, ui_rec(), 2);
 		g_rrect(x + 5, y + 5, 7, 7, 3, 0xffff);
 	}
 	return word ? g_text(&f_body, x + 20, y + 1, word, T->text) : x + 17;
@@ -328,14 +380,26 @@ int ui_button(int x, int y, const struct icon *sign, const char *word)
 
 /* The light in which the chosen thing lies, and its shine around it: before the words in it and beside it. Whoever moves it draws GLOW
  * pixels more on every side. */
+uint16_t ui_ink;
+void ui_lit(int x, int y, int w, int h, int r, uint16_t c)
+{
+	int glass = GLASS < 100 && h > 26;
+	ui_ink = glass ? ON_GLASS : T->sel_text;
+	g_lit(x, y, w, h, r, c, glass ? G_GLASS(GLASS) : 2);
+}
+
 void ui_light(int x, int y, int w, int h)
 {
-	for (int shine = 2; shine--;)
-		g_lit(x, y, w, h, h > 26 ? 12 : h, T->sel, shine);
+	ui_lit(x, y, w, h, h > 26 ? 12 : h, T->sel);
 }
 
 /* Rows have the same edges as tiles, 3 and 125, and their contents begin and end 8 pixels further in. */
-void ui_mark(int y) { ui_light(3, y, 122, 21); }
+uint8_t ui_ways;
+void ui_mark(int y)
+{
+	ui_ways = 1;
+	ui_light(3, y, 122, 21);
+}
 
 /* icon, name, value; the value keeps its room */
 int ui_runs;
@@ -346,7 +410,8 @@ void ui_row(int y, const struct icon *icon, const char *label, const char *meta,
 		return;
 	if (icon)
 		g_icon(icon, 11, y + 4, s ? T->sel_text : icon == &s_bin ? T->rec : T->accent);
-	int runs = ui_text(&f_body, x, y + 2, (mw ? 113 - mw : 121) - x, label, s ? T->sel_text : T->text, s);
+	FIT_BOTH(&f_body, label, meta, 115 - x);
+	int runs = ui_text(&f_body, x, y + 2, (mw ? 115 - mw : 121) - x, label, s ? T->sel_text : T->text, s);
 	if (s)
 		ui_runs = runs ? y : 0;
 	g_text(&f_body, 117 - mw, y + 2, meta, s ? T->sel_text : T->dim);

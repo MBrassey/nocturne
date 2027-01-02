@@ -124,11 +124,12 @@ def _filtered(rows, bpp, how):
 PASSES = ((0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4), (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2))
 
 
-def png(im, kind=2, bits=8, laced=0, how=None, idat=8192, level=6, strategy=0, window=15, clear=False, before=b""):
+def png(im, kind=2, bits=8, laced=0, how=None, idat=8192, level=6, strategy=0, window=15, clear=False, before=b"", on=(0, 0, 0)):
     """kind: as in the file: 0 grey, 2 colours, 3 with a table of them, 4 grey and 6 colours with how much each pixel covers.
-    Returns the file and what it shows on black."""
+    clear: some colours of the table cover little, or with kind 0 and 2 one covers nothing. Returns the file and what it shows on such a ground."""
     im = im.convert("RGB")
     a, (w, h) = np.asarray(im).astype(int), im.size
+    on = np.array(on)
     covers = np.clip(np.hypot(*np.meshgrid(np.linspace(-1, 1, w), np.linspace(-1, 1, h))) * -255 + 380, 0, 255).astype(int)[..., None]
     table, most, up = b"", (1 << bits) - 1, 257 if bits == 16 else 1
     if kind in (2, 6):
@@ -144,10 +145,14 @@ def png(im, kind=2, bits=8, laced=0, how=None, idat=8192, level=6, strategy=0, w
         table = chunk(b"PLTE", colours.astype(np.uint8).tobytes())
         if clear:
             of = np.linspace(255, 0, len(colours)).astype(int)
-            see = see * (of[n[..., 0]][..., None] / 255)
+            see = on + (see - on) * (of[n[..., 0]][..., None] / 255)
             table += chunk(b"tRNS", of.astype(np.uint8).tobytes())
     if kind >= 4:
-        n, see = np.concatenate([n, covers * up], 2), see * (covers / 255)
+        n, see = np.concatenate([n, covers * up], 2), on + (see - on) * (covers / 255)
+    if kind in (0, 2) and clear:  # the colour that most of its pixels have, or one of those
+        one = max(map(tuple, n.reshape(-1, n.shape[2])[::97]), key=[tuple(v) for v in n.reshape(-1, n.shape[2])[::97]].count)
+        see = np.where((n == one).all(-1)[..., None], on, see)
+        table = chunk(b"tRNS", struct.pack(f">{len(one)}H", *one))
     bpp = max(1, bits * n.shape[2] // 8)
     raw = b"".join(_filtered(_bytes(n[y::dy, x::dx], bits), bpp, how) for x, y, dx, dy in (PASSES if laced else ((0, 0, 1, 1),)) if n[y::dy, x::dx].size)
     z = zlib.compressobj(level, 8, window, 9, strategy)

@@ -6,12 +6,16 @@ ONLY=whole books_test.py [seed | FILE...]    long books, or these, from the firs
                                              pages.c, as without -fsanitize it is three times as fast"""
 import io, os, random, re, struct, subprocess, sys, tempfile, textwrap, unicodedata, zipfile
 from concurrent.futures import ThreadPoolExecutor
+from itertools import pairwise, takewhile
 from pathlib import Path
+from typing import NamedTuple
 import reader
 import tape_test
-from rows import ENTRY
+from rows import APP, ENTRY, ROW
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "tools"))
+import cover, image, kept
 JOBS = min(int(os.environ.get("JOBS", 4)), 8)
 given = [Path(x).resolve() for x in sys.argv[1:] if not x.isdigit()]
 seed, texts = int(sys.argv[1]) if len(sys.argv) > 1 and not given else int(os.environ.get("SEED", 1)), int(sys.argv[2]) if len(sys.argv) > 2 and not given else 60
@@ -73,7 +77,7 @@ def edges(r, words, width, kind):
         lambda: ["a\u2028b", "\u2028a", "\u2028\u2028\u2028 b\u2028", "ab\u2028 "],
         lambda: ["", "", "", "Глава i", "", "", "", "Глава вторая", "", "", "Teil eins", "", "", "Part One", "", "", ""],
         lambda: ["Z" + "\u0301" * r.randint(20, 70) + " a" * r.randint(1, 40) + "\u0302" * 30],
-        lambda: ["第" + r.choice(["一", "二十", "123", "一百二十三万四"]) + r.choice("章回节卷天") + r.choice(["", " 中国", "，中国", "。", "　" + "国" * r.randint(50, 64)]) for _ in range(3)] + ["中国。" * 40],
+        lambda: ["第" + r.choice(["一", "二十", "123", "一百二十三万四"]) + r.choice("章回节卷天") + r.choice(["", " 中国", "，中国", "。", "（上）", " 你是谁？", "(2)", "　" + "国" * r.randint(50, 64)]) for _ in range(3)] + ["中国。" * 40],
         lambda: ["ÉPILOGUE", "", "", "Část první", "", "", "", "ΚΕΦΑΛΑΙΟ", "", "", "", "Przedmowa", "", "", "", "Żółć", ""],
         lambda: ["a" + "\u200c\u200d\u200e" * r.randint(1, 60) + "\u0301 \u0301 b", "\u0301", " \u0301 "],
         lambda: ["😀" * r.randint(1, 60), "é" * 90, long(70)],
@@ -94,7 +98,7 @@ def text(r):
         out.append("# " + sentence(r, words, r.randint(1, 6)).strip(" -–—"))
         out.append("Somebody")
     for c in range(r.randint(1, 12)):
-        name = sentence(r, words, r.randint(1, 5))
+        name = sentence(r, words, r.choice([1, 2, 3, 4, 5, 9, 15]) if kind == "marked" else r.randint(1, 5))
         if kind == "marked":
             out += ["#" * r.choice([1, 1, 1, 2, 2, 3]) + " " + name.replace("\u200b", "")]
         elif kind in ("wrapped", "spaced"):
@@ -135,22 +139,36 @@ def tongues(d, r):
     return [d / f"{lang}.book" for lang in texts]
 
 
-def glyphs(d, more=""):
-    """What is written for every character, and how wide it is: asked of the real fonts"""
-    chars = sorted({ord(reader.plain(c)) for c in "".join(chr(i) for i in range(32, 0x600)) + "".join(WORDS.values()) + "".join(chr(i) for i in range(0x1e00, 0x2700)) + Path(__file__).read_text() + more if reader.plain(c) not in ("\n", "\ufeff")})
+class Letter(NamedTuple):
+    wide: tuple    # in each of the three fonts of a size
+    high: bool     # a capital, or no letter at all
+    plain: str     # without accents
+    beside: int    # where the text begins beside it, if it is a large first letter; 0 = it never is
+    written: str   # what stands for it on a page
+
+
+class Letters(dict):
+    """Those of one size. How high the fonts are, and from line to line"""
+    height = line = ()
+
+
+def letters(d, more=""):
+    """What is written for every character, and how wide it is, in each size: asked of the real fonts"""
+    chars = sorted({ord(reader.plain(c)) for c in "".join(chr(i) for i in range(32, 0x600)) + "".join(WORDS.values()) + "".join(chr(i) for i in range(0x1e00, 0x2700)) + "".join(sum(reader.LOOKS.values(), [])) + Path(__file__).read_text() + more} - {ord(reader.END), ord(reader.GONE)})
     f = d / f"letters{len(more)}"
     f.write_text("\n".join(map(str, chars)))
-    status, out, err = pages("letters", f)
-    assert not status, err
-    g = {}
-    for line in out.split("\n"):
-        w = line.split(" ", 5)
-        if w[0] == "height":
-            g["height", False], g["height", True] = map(int, w[1:])
-        elif len(w) == 6:  # Russian letters are known by the last byte
+    sizes = []
+    for size in range(6):
+        status, out, err = pages("letters", size, f)
+        assert not status, err
+        first, *lines = out.split("\n")
+        g, n = Letters(), [int(x) for x in first.split()]
+        g.height, g.line = n[::2], n[1::2]
+        for w in (line.split(" ", 7) for line in lines if line):  # Russian letters are known by the last byte
             c = chr(int(w[0]))
-            g[c] = (int(w[1]), int(w[2]), w[3] == "1", chr(int(w[4]) + (0x400 if "\u0400" <= c < "\u0500" else 0)), w[5])
-    return g
+            g[c] = Letter(tuple(map(int, w[1:4])), w[4] != "0", chr(int(w[5]) + (0x400 if "\u0400" <= c < "\u0500" else 0)), int(w[6]), w[7])
+        sizes.append(g)
+    return sizes
 
 
 def parse(out):
@@ -169,17 +187,26 @@ def parse(out):
     return head, found, chapters
 
 
-def nearly_empty(found, size):
+def nearly_empty(found, line):
     """Pages with three lines or less on them; the first one may be a title. The last one, too, if it is all there is of a chapter, or if
-    the page before has nothing to give: that keeps two lines of text below its last heading. And one behind a heading that is a single
-    word of more than a page"""
-    bad = []
+    the page before has nothing to give: that keeps two lines of text below its last heading, and gives no more lines than make a page nearly empty. And one behind a heading that is a single
+    word of more than a page, or that fills its page to the last line and has only a word below it. Elsewhere the next heading follows on the
+    same page then, but not if it is a chapter, or has no room there, nor where a segment ends; and that ends there only if it finds no paragraph of
+    250 letters in 4 KB"""
+    bad, headings = [], (reader.CHAPTER, reader.SECTION, reader.NUMBER)
+    step = lambda kind: line[reader.HEAD if kind in (reader.CHAPTER, reader.SECTION) else reader.BODY]  # so high is a line of it
+    most = ((reader.BOTTOM - reader.NEARLY_EMPTY) // line[reader.BODY] - 1) * line[reader.BODY]  # so much of a page is given to the last one
     for i, (_, _, rows) in enumerate(found):
-        if i and (not rows or rows[-1][2] + (15, 19, 14)[size] <= reader.NEARLY_EMPTY):
-            alone = rows and rows[0][0] in (reader.CHAPTER, reader.SECTION)
+        if i and (not rows or rows[-1][2] + step(rows[-1][0]) <= reader.NEARLY_EMPTY):
+            alone = rows and rows[0][0] in headings
             headed = any(row[0] for row in found[i - 1][2][-3:])
+            given = found[i - 1][2] and reader.BOTTOM - found[i - 1][2][-1][2] - step(found[i - 1][2][-1][0]) >= most
             endless = found[i - 1][2] and found[i - 1][2][-1][0] == reader.CHAPTER and found[i - 1][2][-1][4].endswith("-")
-            if not endless and (i < len(found) - 1 or not (alone or headed)):
+            filled = found[i - 1][2] and found[i - 1][2][-1][2] > reader.BOTTOM - 2 * line[reader.HEAD] and all(row[0] in headings for row in found[i - 1][2])
+            after = list(takewhile(lambda row: row[0] in headings or reader.PART <= row[0] < reader.RULE, found[i + 1][2])) if i < len(found) - 1 else []
+            high = after[-1][2] + step(after[-1][0]) + (45 if after[-1][0] != reader.NUMBER else 0) - after[0][2] if after else 0  # the heading on the next page, and two lines below it
+            tall = rows and rows[-1][2] + step(rows[-1][0]) + 8 + high > reader.BOTTOM
+            if not endless and not filled and not tall and not (after and after[0][0] in (reader.CHAPTER, reader.NUMBER)) and (i < len(found) - 1 or not (alone or headed or given)):
                 bad.append(i)
     return bad
 
@@ -190,6 +217,13 @@ def front(r, marks):
     out = [f"# {line(r.randint(1, 9))}"] + [f"#### {line(r.randint(1, 6))}"] * (r.random() < .7) if marks else [line(r.randint(1, 9))]
     out += [line(r.choice([1, 2, 5, 12])) for _ in range(r.choice([0, 0, 1, 2, 3, 5]))] + ["* * *"] * (r.random() < .1)
     return out + r.choice([["# Chapter 1"], ["## 1"], []] if marks else [["", "", "", "CHAPTER 1", ""], ["", "", "Kapitel 1", ""], [""]])
+
+
+def by_hand(s, width, lang):
+    """How many of the lines, of 1, end only because the next word had no room any more. One that is further in than the one before begins a paragraph.
+    The Chinese break between any two letters: a text of theirs that has spaces and ends its lines there is not one of those"""
+    pairs = [(a, b.split()[0]) for a, b in pairwise(s.split("\n")) if a.strip() and b.strip() and len(b) - len(b.lstrip()) <= len(a) - len(a.lstrip())]
+    return sum(len(a) <= width < len(a) + 1 + (1 if lang == "zh" else len(b)) for a, b in pairs) / max(1, len(pairs))
 
 
 titled = []  # texts that begin with a title page
@@ -207,7 +241,7 @@ def compare(job):
         s, pure = "\n".join((front(r, marks) if r.random() < .5 else ["# A chapter"] * marks) + lines[at:at + r.randint(2, 25)] + ["", "", "", "THE END"] * (r.random() < .1)), False
         s = s if s.strip() else "nothing"
     codes = [c for c in CODES if c in ("utf-8", "utf-16-le", "utf-16-be") or c == "cp1252" and lang in ("en", "de", "fr") or c == "cp1251" and lang in ("ru", "uk")]
-    code, end, size = r.choice(codes), r.choice(["\n", "\r\n", "\n", "\r"]), r.randrange(3)
+    code, end, size = r.choice(codes), r.choice(["\n", "\r\n", "\n", "\r"]), r.randrange(6)  # from number 3 on they are in the letters of the player
     data = s.replace("\n", end).encode(code, "ignore")
     bom = code.startswith("utf") and (r.random() < .5 or n >= texts)
     if bom:
@@ -220,17 +254,20 @@ def compare(job):
         return f"{what}: {out[-400:]} {err[:600]}"
     head, found, chapters = parse(out)
     if head is None:
+        if code.startswith("utf-16") and not bom and (s.count(" ") + s.count("\n")) * 100 < len(s):
+            return None  # hardly anything but one endless word: only spaces and ends of lines tell such a file from one that is no text
         return f"{what}: refused"
     if head[0] != CODES[code] and (bom or pure and not data.isascii() and len(data) > 3000):
         return f"{what}: taken for {list(CODES)[head[0]]}"
     if marks and not head[3]:
         return f"{what}: headings not seen"
-    if pure and width and len(s) > 6000 and max(map(len, s.split("\n"))) > width - 8 and not width - 8 <= head[1] <= width + 3:  # else it has only short lines
+    # else it has only short lines. Thai has spaces only between its sentences: broken there, the lines are of any length and stay paragraphs
+    if pure and width and lang != "th" and len(s) > 6000 and by_hand(s, width, lang) > .7 and not width - 8 <= head[1] <= width + 3:
         return f"{what}: its lines are {width} long, not {head[1]}"
     if pure and not width and head[1] and len(s) > 6000:
         return f"{what}: its lines are no longer paragraphs ({head[1]})"
     code = list(CODES)[head[0]]
-    book = reader.Book(data, code, head[4], head[5], head[1], head[2], head[3], g, size)
+    book = reader.Book(data, code, head[4], head[5], head[1], head[2], head[3], g[size])
     want = book.pages()
     for i, (a, b) in enumerate(zip(want, found)):
         if a[0] != b[0] or a[1] != b[1] or a[2] != b[2]:
@@ -241,7 +278,7 @@ def compare(job):
         return f"{what}: chapters {chapters}, not {book.chapters}"
     if any(row[0] == reader.QUIET for row in found[0][2]):
         titled.append(n)
-    if thin := nearly_empty(found, size):
+    if thin := nearly_empty(found, g[size].line):
         return f"{what}: nearly empty is page {thin[0]} of {len(found)}: {found[thin[0]]}, after {found[thin[0] - 1]}"
     return None
 
@@ -250,7 +287,7 @@ def whole(f, code, g, status, out):
     """Is everything in the text also on the pages, and nothing twice?"""
     kept = lambda t: "".join(c for c in t if c.isalnum())
     begin, end = parse(out)[0][4:6]
-    want = kept("".join(g[c][4] for _, c in reader.decode(f.read_bytes(), code, begin, end) if c not in (reader.END, reader.GONE, "\u2028", "\xad", "\u200b")))
+    want = kept("".join(g[0][c].written for _, c in reader.decode(f.read_bytes(), code, begin, end) if c not in (reader.END, reader.GONE, "\u2028", "\xad", "\u200b")))
     got = kept("".join(r[4] for p in parse(out)[1] for r in p[2] if r[0] != reader.RULE))
     if status or want != got:
         n = next((i for i, (a, b) in enumerate(zip(want, got)) if a != b), min(len(want), len(got)))
@@ -258,8 +295,8 @@ def whole(f, code, g, status, out):
 
 
 def verses(d):
-    """A poem, or who says what in a play: a few words in each line and an empty one after it, and no longer paragraph for many pages. The words are
-    short enough for a line: long ones get a hyphen"""
+    """A poem, or who says what in a play: a few words in each line and an empty one after it, and no longer paragraph for many pages. A word
+    is divided only where its line would be nearly empty else, and then it has a hyphen"""
     r, f, bad = random.Random(seed), d / "verses.txt", []
     known = {"utf-8": "the sea was calm and a light wind came from the west", "cp1251": "белеет парус одинокий в тумане моря голубом",
              "utf-16-le": "der Mond ist auf die Sterne stehen am Himmel hell und klar"}
@@ -267,11 +304,73 @@ def verses(d):
         unit, text = len("a".encode(code)), "\n\n".join(" ".join(r.choices(words.split(), k=r.randint(1, 5))) for _ in range(4000))
         f.write_bytes(text.encode(code))
         for size in range(3):
-            ends = [to // unit for _, to, _ in parse(pages("show", size, f)[1])[1][:-1]]
-            torn = [text[i - 9:i] + "|" + text[i:i + 9] for i in ends if text[i - 1].isalnum() and text[i].isalnum()]
+            ends = [(to // unit, rows[-1][4]) for _, to, rows in parse(pages("show", size, f)[1])[1][:-1]]
+            torn = [text[i - 9:i] + "|" + text[i:i + 9] for i, last in ends if text[i - 1].isalnum() and text[i].isalnum() and last[-1:] != "-"]
             if torn or len(ends) < 200:
                 bad.append(f"{code}, size {size}, {len(ends) + 1} pages: {torn}")
     return "; ".join(bad)
+
+
+def each_a_line(d):
+    """Verses are about as long as each other, as if somebody had broken them at some width. In a book that tools/book.py or the player has made they stay lines, and
+    no chapter is lost. In a text of somebody else's, with an empty line below its title, they do so if nearly all of them begin with a capital letter. Of lines that
+    somebody has broken less than half begin like that, also in German, or all letters are capitals"""
+    r, f, bad = random.Random(seed), d / "lines.txt", []
+    lines = textwrap.wrap(sentence(r, [w for w in WORDS["en"].split(" ") if w.isalpha()], 3000), 60)
+
+    def chapter(i, stanza, how):
+        return f"# {i + 1}\n" + "".join(how(k, x) + "\n" * (1 + (k % stanza == stanza - 1)) for k, x in enumerate(lines[i * 20:i * 20 + 20]))
+    made, other = "# A book\n#### Somebody\n", "# A book\n\n"
+    for what, title, stanza, how, joined in [
+            ("without a gap", made, 99, lambda k, x: x, False),
+            ("with stanzas", made, 4, lambda k, x: x, False),
+            ("without an author", "# A book\n", 4, lambda k, x: x, False),
+            ("of somebody else's", other, 20, lambda k, x: x, True),
+            ("German", other, 20, lambda k, x: x.capitalize() if k % 2 else x, True),
+            ("in capitals", other, 20, lambda k, x: x.upper(), True),
+            ("a poem of somebody else's", other, 4, lambda k, x: x.capitalize() if k % 10 else x, False),
+            ("a poem in which people talk", other, 4, lambda k, x: "“" * (k % 3 == 0) + x.capitalize(), False)]:
+        f.write_text(title + "".join(chapter(i, stanza, how) for i in range(9)))
+        head, _, chapters = parse(pages("show", 0, f)[1])
+        if bool(head[1]) != joined or (not joined and len(chapters) != 10):
+            bad.append(f"{what}: taken for broken at {head[1]}, {len(chapters)} chapters")
+    return "; ".join(bad)
+
+
+def spaced(d):
+    """Words set with spaces between their letters, as on old title pages: their lines are as full as others"""
+    f, bad = d / "spaced.txt", []
+    f.write_text(" ".join("THESEAROAD" * 400))
+    for size in range(3):
+        n = len(parse(pages("show", size, f)[1])[1])
+        if not 20 < n < 4000 // 45:
+            bad.append(f"size {size}: 4000 letters on {n} pages")
+    return "; ".join(bad)
+
+
+def open_ends(d):
+    """Paragraphs that end with a word of one letter and a space: that space is no part of their last line, which would be too wide with it (pages.c looks at each line)"""
+    f, r, few = d / "ends.txt", random.Random(seed), [w for w in WORDS["en"].split(" ") if w.isalpha() and len(w) < 13]
+    f.write_text("".join(sentence(r, few, r.randint(3, 6)).rstrip(".") + f" {r.choice('aIyeo')} \n" for _ in range(3000)))
+    return "; ".join(out[-200:] for size in range(3) for status, out, _ in [pages("show", size, f)] if status)
+
+
+def ends_of_lines(d):
+    """What closes a word stays on its line, also behind a dash or three points, and beside letters that have no space between them; what opens one stays
+    with what follows. Small words with a hyphen and years are not divided, and no word is before an "ed" or "es" at its end"""
+    divided = "remembered exclaimed interrupted adventures circumstances unharnessed discouraged verschiedenes".split()
+    whole = ["e-mail", "1914/18", "(1914–1918)", "“—and then", "I—I"] + [f"mad{dash}{sign}" for dash in "—…–" for sign in ("”", '"', "’”", "?”", ")", "\xa0»")]
+    dense = ("나", "학생입니다. (책), “네?” 하고!"), ("国", "，“你好。”他说（好）！‘好？’"), ("の", "、「はい。」と（彼）は"), ("ก", "ไป (ข้อ)ก! “ครับ”นะ")
+    lines = [f"{'i' * n} {w} and so on" for n in range(1, 30) for w in divided + whole] + [sign * n + rest for n in range(1, 30) for sign, rest in dense]
+    f = d / "ends.txt"
+    f.write_text("# Ends\n" + "\n".join(lines) + "\n")
+    first, last, parted = set('”’"?)»\xa0.,!。、，！？）」'), set("(“‘（「"), re.compile("\\be-$|14.$|“—$|\\bI—$|[^aeiouy]-\n[^aeiouy]e[ds]\\b")
+    bad, n = [], 0
+    for size in range(6):
+        rows = [t for _, _, page in parse(pages("show", size, f)[1])[1] for *_, t in page]
+        bad += [f"{a} / {b}" for a, b in zip(rows, rows[1:]) if b[:1] in first or a[-1:] in last or parted.search(a) or parted.search(f"{a}\n{b}")]
+        n += sum(a.endswith("-") for a in rows)
+    return "; ".join(bad[:5]) or ("" if n > 100 else f"only {n} words are divided")
 
 
 def odd_files(d, g):
@@ -331,6 +430,48 @@ MARKED = {  # only # tells that these are headings
 }
 
 
+def headings(d):
+    """All of a heading is on one page, its number above it and two lines of text below it. Only one that is longer than a page goes on, and as a heading"""
+    r, f, divided = random.Random(seed), d / "headings.txt", 0
+    words = [w for w in WORDS["en"].split(" ") if w.isalpha()]
+    name = lambda: " ".join(r.choices(words, k=r.choice([1, 3, 5, 9, 15, 30])))[:98].strip()
+    kinds = lambda: r.choice([f"# CHAPTER {r.randint(1, 50)}\n### {name()}", f"# {name()}", f"## {name()}", f"#### {name()}"])
+    s = "# A book\n#### Somebody\n" + "".join(f"{kinds()}\n" + "".join(" ".join(r.choices(words, k=r.randint(3, 40))) + "\n" for _ in range(r.randint(1, 4))) for _ in range(400))
+    f.write_text(s)
+    for size in range(3):
+        status, out, _ = pages("show", size, f)
+        found = parse(out)[1]
+        for i, ((_, to, rows), (_, _, next_)) in enumerate(pairwise(found)):
+            inside, text = s[to] != "\n" and s[s.rfind("\n", 0, to) + 1] == "#", any(not row[0] for row in rows)
+            divided += inside
+            if inside and (text or not next_[0][0]) or rows[-1][0] not in (reader.TEXT, reader.QUIET) and text:
+                return f"size {size}, page {i + 1}: {rows}, and then {next_}"
+    return "" if not status and divided > 9 else f"{divided} of them are longer than a page; {out[-200:] if status else ''}"
+
+
+def orders(job):
+    """Two headings right after another, in every order of their ranks and with first ones of every length, against the slow reader. The first one may take
+    smaller letters, and be longer than a page: then the other one is below what is left of it on the next page"""
+    d, size, g = job
+    r, f = random.Random(seed * 10 + size), d / f"orders{size}.txt"
+    words = [w for w in WORDS["en"].split(" ") if w.isalpha()] + ["incomprehensibilities"]
+    name = lambda n: " ".join(r.choices(words, k=n))[:n].strip()
+    pairs = [(1, 3, n) for n in range(1, 99)] + [(a, b, n) for a in range(1, 7) for b in range(1, 7) for n in r.sample(range(1, 99), 3)]
+    s = "# A book\n#### Somebody\n" + "".join(f"{'#' * a} {name(n)}\n{'#' * b} {name(r.choice([5, 20, 50, 98]))}\n{name(r.randint(5, 300))}\n" for a, b, n in r.sample(pairs, len(pairs)))
+    f.write_text(s)
+    status, out, err = pages("show", size, f)
+    if status:
+        return f"size {size}: {out[-300:]} {err[:600]}"
+    head, found, _ = parse(out)
+    want = reader.Book(s.encode(), list(CODES)[head[0]], head[4], head[5], head[1], head[2], head[3], g[size]).pages()
+    for i, (a, b) in enumerate(zip(want, found)):
+        if a[:3] != b[:3]:
+            return f"size {size}, page {i}:\n  should be {a}\n  is        {b}"
+    small = sum([row[0] for row in rows].count(reader.NUMBER) > 5 for _, _, rows in found)
+    rest = sum(s[a] != "\n" and s[s.rfind("\n", 0, a) + 1] == "#" and rows[0][0] == reader.NUMBER for a, _, rows in found[1:])
+    return "" if len(want) == len(found) and small > 3 and (rest or size != 1) else f"size {size}: {len(found)} pages, not {len(want)}; {small} long ones above a name, {rest} of them from the page before"
+
+
 def names(d):
     """What the lists of chapters and bookmarks say: a number first, and nothing is cut that tells one chapter from the other"""
     text = "Nothing much happened here. " * 5 + "The end of it."
@@ -345,7 +486,7 @@ def names(d):
         want = ["A book", *all_.values()]
         if status or got != want:
             bad.append(f"{what}: {got} for {want} {err[-300:]}")
-        elif [m for m in marks if m in want] != want or not any(m.startswith("Nothing much happened here. Nothing") for m in marks) or any(not m or m[0] in "#*" for m in marks):
+        elif [m for m in marks if m in want] != want or not any("Nothing much happened here. Nothing" in m for m in marks) or any(not m or m[0] in "#*" for m in marks):
             bad.append(f"{what}, bookmarks: {marks}")
     return "; ".join(bad)
 
@@ -435,7 +576,7 @@ def read_whole(job):
             del rows[1:-3]  # the first and the last three say how full it is
             if rows[-1][0] != reader.RULE:
                 said.append(w[4])
-    if thin := nearly_empty(found, size):
+    if thin := nearly_empty(found, g[size].line):
         return len(found), f"nearly empty is page {thin[0] + 1}, and {len(thin) - 1} others"
     got = re.sub(r"[\W_]+", "", "".join(said))
     if got != want:
@@ -452,9 +593,9 @@ def whole_books(d, pool):
         head = next((line.split(" ") for line in pages("show", 0, f)[1].split("\n", 2) if line.startswith("text ")), None) if len(data) < 1 << 20 else None
         code = list(CODES)[int(head[1])] if head else "utf-8"
         s = data.decode(code, "replace")[data.startswith((b"\xff\xfe", b"\xfe\xff", b"\xef\xbb\xbf")):]
-        g = glyphs(d, "".join(sorted(set(s))))
+        g = letters(d, "".join(sorted(set(s))))
         seen = {c: reader.plain(c) for c in set(s)}
-        want = re.sub(r"[\W_]+", "", s.translate({ord(c): "" if p in (reader.END, reader.GONE, "\u2028", "\xad", "\u200b") else g[p][4] for c, p in seen.items()}))
+        want = re.sub(r"[\W_]+", "", s.translate({ord(c): "" if p in (reader.END, reader.GONE, "\u2028", "\xad", "\u200b") else g[0][p].written for c, p in seen.items()}))
         jobs += [(f, size, g, want) for size in range(3)]
     done = list(pool.map(read_whole, jobs))
     for i, f in enumerate(files):
@@ -462,23 +603,28 @@ def whole_books(d, pool):
         report(f"{f.stem}, {f.stat().st_size >> 10} KB: {', '.join(f'{n:,}' for n, _ in three)} pages, medium, large and small", "; ".join(f"size {k}: {bad}" for k, (_, bad) in enumerate(three) if bad))
 
 
-def readable():
-    """How clearly texts stand out from the paper in each look (contrast as in WCAG)"""
+def contrast(a, b):
+    """How clearly one colour stands out from the other, as in WCAG: 1 to 21"""
     def light(c):
         r, g, b = [x / 255 / 12.92 if x <= 10 else ((x / 255 + .055) / 1.055) ** 2.4 for x in c]
         return .2126 * r + .7152 * g + .0722 * b + .05
+    a, b = sorted((light(a), light(b)))
+    return b / a
 
+
+def readable():
+    """How clearly texts stand out from the paper in each look"""
     source = (HERE.parent / "os/src/books.c").read_text()
     pale = int(re.findall(r"BLEND\((\d+), paper, ink\)", source)[3])
-    looks = re.findall(r'COLOURS\("(\w+)", RGB3\((.*?)\), RGB3\((.*?)\), RGB\((.*?)\)\)', source)
-    bad = [] if len(looks) == 5 else [f"{len(looks)} looks"]
+    looks = re.findall(r'COLOURS\("(\w+)", RGB3\((.*?)\), RGB3\((.*?)\), RGB\((.*?)\), RGB\((.*?)\)\)', source)
+    bad = [] if len(looks) == 6 else [f"{len(looks)} looks"]
     for name, *colours in looks:
-        paper, ink, accent = ([int(v, 16) for v in c.split(",")] for c in colours)
+        paper, ink, shade, red = ([int(v, 16) for v in c.split(",")] for c in colours)
         mixed = lambda k: [p + (q - p) * k / 16 for p, q in zip(paper, ink)]
-        for what, a, b, least in ("text", ink, paper, 7), ("text on a panel", ink, mixed(2), 7), ("pale text", mixed(pale), paper, 4.5), ("a heading", accent, paper, 4.5):
-            a, b = sorted((light(a), light(b)))
-            if b / a < least:
-                bad.append(f"{name}: {what} {b / a:.1f}")
+        for what, a, b, least in ("text", ink, paper, 7), ("text on a panel", ink, mixed(2), 7), ("pale text", mixed(pale), paper, 4.5), ("what is chosen", ink, shade, 7), ("the first letter", red, paper, 4.5), \
+                ("the number of the page", mixed(9), paper, 3):
+            if (is_ := contrast(a, b)) < least:
+                bad.append(f"{name}: {what} {is_:.1f}")
     return ", ".join(bad)
 
 
@@ -496,14 +642,14 @@ def do(key, n=1, wait=200):
 
 
 def way(ms):
-    """From Home over More to the list of books"""
-    return do("down", 2, ms) + f"play,wait:{3 * ms},expect:screen=11," + do("next", ENTRY["books"], ms) + f"play,wait:{6 * ms},expect:screen=1,"
+    """From Home over More to the shelf of books"""
+    return do("down", 2, ms) + f"play,wait:{3 * ms},expect:screen=11," + do("next", ENTRY["books"], ms) + f"play,wait:{6 * ms},expect:screen=12,"
 
 
 LIST = "wait:3500," + way(120)
 # A song, then Home and a book
 SONG = "wait:3500,play,wait:500,play,wait:500,play,wait:3000,expect:speaker," + do("back", 3, 900) + "wait:1500,expect:screen=0," + way(400) + "play,wait:600,"
-ROWS = ["Go to", "Chapters", "Bookmarks", "Size", "Colors", "Auto turn", "Brightness", "Delete"]
+ROWS = ["Go to", "Chapters", "Bookmarks", "Font", "Size", "Colors", "Auto turn", "Brightness", "Delete"]
 
 
 class Menu:
@@ -523,11 +669,11 @@ def sim(image, steps, **env):
     return "" if not r.returncode and "done:" in out else (out[-300:] + err[:700] or f"it ended with {r.returncode}")
 
 
-def card(d, name, files, mb=60, cluster=1):
+def card(d, name, files, mb=60, cluster=1, fat=32):
     img = d / f"{name}.img"
     with open(img, "wb") as f:
         f.truncate(mb << 20)
-    subprocess.run(["mkfs.fat", "-F", "32", "-s", str(cluster), img], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(["mkfs.fat", "-F", str(fat), "-s", str(cluster), img], check=True, stdout=subprocess.DEVNULL)
     subprocess.run([HERE / "sim", img, "put", *(str(x) for pair in files for x in pair)], check=True, stdout=subprocess.DEVNULL, env=ENV)
     return img
 
@@ -552,6 +698,13 @@ def font(f):
     """A font file as the original system has it (os/src/glyphs.c): each letter is a box, as wide as it may be"""
     letter = lambda c: (b"\0\0" * 3 + b"\x7f\xf0" * 9 + b"\0\0" * 4 + b"\x0e" if 0x3041 <= c < 0xd7a4 else bytes(4) + b"\x7c" * 9 + bytes(19) + bytes([6 + c % 3]))
     f.write_bytes(bytes(512) + struct.pack("<11s5xII8x", b"UNICODE FON", 16, 33 << 16).ljust(15 * 512, b"\0") + b"".join(map(letter, range(1 << 16))) + bytes(512))
+    return f
+
+
+def our_letters(f):
+    """An image of the system with our own letters, as pages.c has them, and nothing else: without them those of headings are boxes, and some take another line"""
+    art = (HERE.parent / "os/art/letters.art").read_bytes()
+    f.write_bytes(bytes(512) + struct.pack("<11s5xII8x", b"NOCLETTRART", 16, len(art)).ljust(15 * 512, b"\0") + art + bytes(512 + -len(art) % 512))
     return f
 
 
@@ -604,12 +757,14 @@ def power_cut(d, book):
 def in_itself(d, book):
     """Without a card the player keeps the place in itself. If saving fails for good at any moment, nothing else there suffers"""
     base = builtin(d, "itself", (book, "Books/A book.txt"), (book, "Other/keep.dat"))
-    read = LIST + "play,wait:2500," + "".join(do("next", 1 + k % 3) + "wait:2200," for k in range(5)) + Menu()("Bookmarks") + "play,wait:2500,expect:notext=There is no card.$,back,wait:900,wait:60"
+    read = LIST + "play,wait:2500," + "".join(do("next", 1 + k % 3) + "wait:2200," for k in range(5)) + Menu()("Bookmarks") + "play,wait:2500,"
+    # the page has said that its place is kept until the player is switched off. So then that does not start anew by itself, and the place is known
+    later = "back,wait:900,wait:90000,expect:dark,play,wait:500,play,wait:1500,play,wait:300,expect:text=10$"
     run, before = d / "itselfrun.own", -1
-    for n in [*range(1, 30), 0]:  # how many writes work; 0: all
+    for n in [*range(1, 30), 0]:  # with which write the storage closes, 0: never
         subprocess.run(["cp", "--sparse=always", base, run], check=True)
-        r = subprocess.run(["nice", HERE / "sim", "none", read], env={**ENV, "BUILTIN": str(run), "BUILTIN_WRITE": str(n)}, capture_output=True, text=True, cwd=HERE)
-        closed = "RESTART" in r.stdout.upper()
+        r = subprocess.run(["nice", HERE / "sim", "none", read + ("" if n else "expect:notext=Your page is kept$,") + later], env={**ENV, "BUILTIN": str(run), "BUILTIN_WRITE": str(n)}, capture_output=True, text=True, cwd=HERE)
+        closed = "RESTART" in r.stdout.upper() or "storage is closed" in r.stdout
         if r.returncode or not (closed or "done:" in r.stdout):
             return f"write {n}: {r.stdout[-300:]} {r.stderr[:500]}"
         now, length = places(run)
@@ -666,22 +821,46 @@ def filed(w):
     return struct.pack("<128I", *w[:127], h)
 
 
-def short_list(d, book, other):
-    """Below a short list is the page of the chosen book, the same that "Go to" tells, or that it is new"""
-    size, part = book.stat().st_size, 12
+def shown(image, steps, **env):
+    """The texts on the display after these steps"""
+    r = subprocess.run(["nice", HERE / "sim", image, steps + "expect:text=what stands there"], env={**ENV, **{k: str(v) for k, v in env.items()}}, capture_output=True, cwd=HERE)
+    return r.stdout.decode("utf-8", "replace").partition("FAILED at")[0].splitlines()[-1].split("|")
+
+
+FULL = 9, 7, 10  # lines on a page with letters of each size
+
+
+def takes(lines, pace, begun=True):
+    """How the shelf says how long that takes, at so many ms for a line"""
+    m, left = int(lines * pace / 60000 + .99), " left" * begun
+    return f"{m} min{left}" if m < 60 else f"{(m + 30) // 60} h{left}" if m >= 600 and begun else f"{m // 60} h {m % 60} min{left}"
+
+
+def on_shelf(d, book, other):
+    """The shelf tells how long a book still takes: a new one at a usual pace, and one that has been begun by the pages that are left, at the pace of who reads it.
+    It begins with the one that was read last, or with what follows if that is over"""
+    part = 12
     page = lambda found, at: next(i + 1 for i, (a, b, _) in enumerate(found) if a <= at < b)
     medium, large, others = (parse(pages("show", n, f)[1])[1] for n, f in ((0, book), (1, book), (1, other)))
-    there = size // 100 * part + size % 100 * part // 100
-    n, m = page(medium, there), page(large, medium[page(medium, there) - 1][0])
+    size = book.stat().st_size
+    n = page(medium, size // 100 * part + size % 100 * part // 100)
+    m = page(large, medium[n - 1][0])
     told = lambda s: f"expect:text={s}$,"
-    nothing = "expect:notext=Page,expect:notext=read$,"
-    fresh = told("New") + nothing
     (card_, new), own, menu = (card(d, k, [(book, "/Books/A.txt"), (other, "/Books/B.txt")]) for k in ("few", "new")), builtin(d, "few"), Menu()
-    bad = sim(card_, LIST + "wait:1200," + fresh + "play,wait:4000,back,wait:900," + fresh  # who only looks into a book leaves nothing behind
-              + "play,wait:900," + menu("Go to") + do("down", part, 90) + "wait:5000," + told(f"Page {n} of {len(medium)}") + "play,wait:2500,back,wait:200," + told(f"Page {n} of {len(medium)}")
-              + "down,wait:300," + fresh + "wait:1200," + fresh + "play,wait:900," + Menu()("Size") + "back,wait:300," + do("next", 5) + "wait:5000,back,wait:200," + told(f"Page 6 of {len(others)}")
-              + "m,wait:300,expect:notext=Page," + told(f"{part}% read") + "down,wait:900," + told(f"Page 6 of {len(others)}")  # the pages of the first were counted with other letters
-              + "m,wait:900,play,wait:6000,back,wait:200," + told(f"Page {m} of {len(large)}"), REDRAW=1)
+    for steps, found in ("", medium), ("down,wait:900,", parse(pages("show", 0, other)[1])[1]):  # a new one: about as long as its lines take
+        hours, least = next((re.fullmatch(r"(?:(\d+) h )?(\d+) min", x) for x in shown(new, LIST + "wait:900," + steps) if re.fullmatch(r"(?:\d+ h )?\d+ min", x))).groups()
+        says, true = int(hours or 0) * 60 + int(least), sum(len(p[2]) for p in found) * 1100 / 60000
+        if not .88 * true < says < 1.12 * true + 1:
+            return f"a book of {true:.0f} minutes is said to take {says}"
+    # who only looks into a book leaves nothing behind
+    fresh = "expect:notext=* left$,expect:notext=* read$,"
+    # each page is turned at once: that is no reading, so the pace stays the usual one
+    first, second, again = (takes((len(f) - k) * FULL[kind] + 1, 1100) for f, k, kind in ((medium, n, 0), (others, 6, 1), (large, m, 1)))
+    bad = sim(card_, LIST + "wait:1200," + fresh + "play,wait:4000,back,wait:900," + fresh
+              + "play,wait:900," + menu("Go to") + do("down", part, 90) + "wait:5000," + told(f"Page {n} of {len(medium)}") + "play,wait:2500,back,wait:900," + told(first)
+              + "down,wait:900," + fresh + "play,wait:900," + Menu()("Size") + "back,wait:300," + do("next", 5) + "wait:5000,back,wait:900," + told(second)
+              + "m,wait:900," + told(first)  # the pages of the first were counted with other letters
+              + "play,wait:6000,back,wait:900," + told(again), REDRAW=1)
     if bad:
         return bad
     file = subprocess.run([HERE / "sim", card_, "get", "/A02BOOKS.CFG"], capture_output=True, env=ENV).stdout
@@ -692,23 +871,27 @@ def short_list(d, book, other):
     all_ = [filed([1000 + i // 2, 7, 5000, i + 1, 0, 30] + [0] * 100 + [2, 90, 1] + [0] * 18) for i in range(252)] + [filed([*w[:3], w[3] and w[3] + 1000, *w[4:]]) for w in mine]
     all_[100] = bytes(512)
     (d / "few.cfg").write_bytes(b"".join(all_))
-    full, more, changed = (d / f"few{k}.img" for k in ("full", "more", "changed"))
-    for img, files in (full, [d / "few.cfg", "/A02BOOKS.CFG"]), (more, [x for i in range(3) for x in (other, f"/Books/C{i}.txt")]), (changed, [other, "/Books/A.txt"]):
+    full, changed = (d / f"few{k}.img" for k in ("full", "changed"))
+    for img, files in (full, [d / "few.cfg", "/A02BOOKS.CFG"]), (changed, [other, "/Books/A.txt"]):
         subprocess.run(["cp", "--sparse=always", card_, img], check=True)
         subprocess.run([HERE / "sim", img, "put", *map(str, files)], check=True, stdout=subprocess.DEVNULL, env=ENV)
-    both = told(f"Page {m} of {len(large)}") + "down,wait:1000," + told(f"Page 6 of {len(others)}")
+    both = told(again) + "down,wait:1000," + told(second)
     slow = {"DRAW": 14000, "SECTOR": 4000}
+    end = "play,wait:900," + Menu()("Go to") + do("down", 100, 90) + "play,wait:900,next,wait:2500,back,wait:1500,"  # not as long as somebody would read it
+    one_on = takes((len(large) - m - 1) * FULL[1] + 1, 1100)
     for img, steps, env in (
-            (full, "wait:900," + both, {}), (full, "wait:2500," + both.replace("1000", "2500"), slow),
-            (changed, "wait:900,expect:notext=Page," + told(f"{part}% read"), {}),  # it has other pages now
-            (more, "reads:9999,wait:1500,reads:0,expect:notext=New$," + nothing, {}),  # there is no room below five rows, and nothing is looked for
+            (full, "wait:900," + both, {}), (full, "wait:4000," + both.replace("1000", "2500"), slow),
+            (changed, f"wait:900,expect:notext={again},expect:text=* left$,", {}),  # it has other pages now
+            (new, f"wait:900,{fresh}card:{card_},wait:4000,{both}card:{new},wait:4000,forget,m,wait:900,{fresh}forget,down,wait:900,{fresh}", {}),  # each card knows its own
             # the player keeps places in itself; those on the card are known as long as there are no others
-            (card_, "wait:900," + both + "m,wait:900,play,wait:900,next,wait:6000,back,wait:200," + told(f"Page {m + 1} of {len(large)}"), {"BUILTIN": own, "BUILTIN_WRITE": 0}),
-            (new, "wait:900," + fresh + "play,wait:900,next,wait:6000,back,wait:200," + told(f"Page 2 of {len(medium)}"), {"BUILTIN": own, "BUILTIN_WRITE": 0}),
-            (card_, "wait:900," + told(f"Page 2 of {len(medium)}"), {"BUILTIN": own, "BUILTIN_WRITE": 0}),
-            (card_, "wait:900," + told(f"Page {m + 1} of {len(large)}"), {"BUILTIN": own}),  # it cannot write there, so those on the card count
-            (card_, "readonly:2,cardout,wait:900,cardin,wait:4000," + told(f"Page {m + 1} of {len(large)}"), {}),  # also if it is locked
-            (new, "readonly:1,wait:900," + "play,wait:900," + menu("Go to") + do("down", 9, 90) + "play,wait:2500,back,wait:900,expect:notext=Page," + told("9% read") + "down,wait:900," + fresh, {}),  # only in memory
+            (card_, "wait:900," + both + "m,wait:900,play,wait:900,next,wait:6000,back,wait:900," + told(one_on), {"BUILTIN": own, "BUILTIN_WRITE": 0}),
+            (new, "wait:900," + fresh + "play,wait:900,next,wait:6000,back,wait:900," + told(takes((len(medium) - 2) * FULL[0] + 1, 1100)), {"BUILTIN": own, "BUILTIN_WRITE": 0}),
+            (card_, "wait:900," + told(takes((len(medium) - 2) * FULL[0] + 1, 1100)), {"BUILTIN": own, "BUILTIN_WRITE": 0}),
+            (card_, "wait:900," + told(one_on), {"BUILTIN": own}),  # it cannot write there, so those on the card count
+            (card_, "readonly:2,cardout,wait:900,cardin,wait:4000," + told(one_on), {}),  # also if it is locked
+            (new, "readonly:1,wait:900," + "play,wait:900," + menu("Go to") + do("down", 9, 90) + "play,wait:2500,back,wait:900,expect:text=* left$," + "down,wait:900," + fresh, {}),  # only in memory
+            (card_, end + told("100% read") + "back,wait:900,play,wait:1500,expect:text=B$," + told(second) + "m,wait:900," + told("100% read"), {}),  # it is over: the next one
+            (card_, "wait:900,expect:text=B$," + end + told("100% read") + "back,wait:900,play,wait:1500,expect:text=B$," + told("100% read"), {}),  # there is none
             *((full, f"down,wait:{ms},cardout,wait:900,cardin,wait:4000,expect:light,", slow) for ms in range(40, 1500, 160))):
         if bad := sim(img, LIST + steps, REDRAW=1, **env):
             return f"{img.name} {env}: {bad}"
@@ -716,7 +899,7 @@ def short_list(d, book, other):
 
 
 def authors(d, book):
-    """Below a short list is who has written the chosen book, as the beginning of its file says it; or in a folder, how much is in it. Damaged files show nothing worse"""
+    """The shelf tells who has written a book, as the beginning of its file says it; or of a folder, how much is in it. Damaged files show nothing worse"""
     r = random.Random(seed)
     tale = sentence(r, WORDS["en"].split(" ")[:30], 60) + "\n" + sentence(r, WORDS["en"].split(" ")[:30], 40) + "\n"
     gutenberg = ("The Project Gutenberg eBook of The Sea Road\n    \nThis ebook is for the use of anyone anywhere in the United States and\nmost other parts of the world at no cost and with almost no restrictions\n"
@@ -726,13 +909,13 @@ def authors(d, book):
         [("Anna Lindqvist", "", "# The Sea Road\n#### Anna Lindqvist\n# CHAPTER I\n" + tale, "utf-8"), ("Lewis Carroll", "", gutenberg.replace("\n", "\r\n") + tale, "utf-8-sig"),
          ("Franz Kafka", "", "DIE VERWANDLUNG\n\nVON\n\nFRANZ KAFKA\n\nI.\n\n" + tale, "utf-16"), ("Лев Толстой", "", "ВОЙНА И МИР\n\nАвтор: ЛЕВ ТОЛСТОЙ\n\n" + sentence(r, WORDS["ru"].split(" "), 90), "cp1251")],
         [("Victor Hugo", "", "Les Misérables\n\npar Victor Hugo (1802-1885),\n\nLivre premier\n" + tale, "cp1252"), ("O. Henry", "", "The Gift\n\nby O. Henry\n\n" + tale, "utf-16-be"),
-         ("Jörg Müller-Lüdenscheidt", "", "DER WEG\nVON JÖRG MÜLLER-LÜDENSCHEIDT\n" + tale, "cp1252"), ("鲁迅", "", "呐喊\n作者：鲁迅\n" + "我是中国人。这是一个很长的句子" * 30, "utf-8")],
+         ("J. Müller-Lüdenscheidt", "", "DER WEG\nVON JÖRG MÜLLER-LÜDENSCHEIDT\n" + tale, "cp1252"), ("鲁迅", "", "呐喊\n作者：鲁迅\n" + "我是中国人。这是一个很长的句子" * 30, "utf-8")],
         # without a word before it: below the title, and then the text begins
         [("Bram Stoker", "", "Dracula\n\nBram Stoker\n\n1897\n\nCHAPTER I\n\n" + tale, "utf-8"), ("Charles IV", "", "1348\nCHARLES IV\n" + tale, "utf-8"),
          ("New", "Table", "The Sea Road\nTable of Contents\nChapter 1\nChapter 2\n" + tale, "utf-8"), ("New", "York", "Notes\nYork Office\n- one\n- two\n- three\n- four\n" + tale, "utf-8")],
         [("New", "The Storm", "The Sea Road\nIII. The Storm\n" + tale, "utf-8"), ("New", "Wind", "By the Sea\nBy the Wind\nBy the sea wall she waited, by Tuesday Morning\n" + tale, "utf-8"),
          ("New", "Gothic", "CHAPTER ONE\nGothic Tales\n" + tale, "utf-8"), ("New", "Author", "The Sea Road\nAuthor:", "utf-8")],
-        [("Gabriel García Márquez y Mercedes Barcha Pardo de la Concordia", "", "# X\n#### Gabriel García Márquez y Mercedes Barcha Pardo de la Concordia, con un prólogo de otros autores\n" + tale, "utf-8"),
+        [("Gabriel García Márquez y Mercedes Barcha Pardo de la Concordia", "", "# Letters\n#### Gabriel García Márquez y Mercedes Barcha Pardo de la Concordia, con un prólogo de otros autores\n" + tale, "utf-8"),
          ("New", "a", "a", "utf-8"), ("New", "PNG", "\x89PNG\r\n" + "\x00\x01\x02\x03" * 200, "latin-1"), ("New", "Genre", "The Sea Road\nGenre: Sea Novel\n" + tale, "utf-8")],
         # nothing behind "Author:". What follows may be the name, or the next thing that is told of the book
         [("New", "Release", gutenberg.replace(" Lewis Carroll\n", "") + tale, "utf-8"), ("New", "Год", "Море\nАвтор:\nГод: 1890\n" + sentence(r, WORDS["ru"].split(" "), 90), "cp1251"),
@@ -743,17 +926,19 @@ def authors(d, book):
         f.write_bytes(data)
         files.append((f, "/Books/" + name))
     for i, shelf in enumerate(shelves):
-        steps += do("next", i > 0) + "play,wait:1500,"
+        steps += do("down", i > 0) + "wait:900," + told(f"{len(shelf)} books") + "play,wait:1500,"
         for k, (who, not_so, text, code) in enumerate(shelf):
             put(f"{i}/{k}.txt", text.encode(code))
-            steps += do("down", k > 0) + told("" if len(who) > 40 else who) + ("expect:text=Gabriel Garc,wait:5000," if len(who) > 40 else "") + told("New") + (f"expect:notext={not_so}," if not_so else "")
+            title = text[2:].split("\n")[0] if text.startswith("# ") else str(k)
+            steps += do("down", k > 0, 900) + told(title) + (told(who) if len(who) <= 40 and who != "New" else "") + ("expect:text=Gabriel Garc,wait:5000," if len(who) > 40 else "")
+            steps += f"expect:notext={not_so}," if not_so and not_so not in title else ""
         steps += "back,wait:300,"
     for name in "A/1", "A/2", "B/C/1", "B/D/1", "C/1", "D":  # folders beside a book, but not at the top
         put(f"8/{name}.txt", tale.encode())
-    steps += do("next") + "play,wait:1500," + "down,wait:200,".join(map(told, ("2 books", "2 folders", "1 book", "New"))) + "back,wait:300,"
+    steps += do("down") + "play,wait:1500," + "down,wait:900,".join(("expect:text=D$,expect:text=1 min$,", "expect:text=A$," + told("2 books"), "expect:text=B$,expect:notext=book,", "expect:text=C$," + told("1 book"))) + "back,wait:300,"
     if bad := sim(card(d, "who", files), steps, REDRAW=1):
         return bad
-    if bad := sim(card(d, "who", files), steps, DRAW=9000, SECTOR=2500):
+    if bad := sim(card(d, "who", files), steps.replace("wait:900,", "wait:2500,").replace("wait:1500,", "wait:4000,"), DRAW=9000, SECTOR=2500):
         return "slowly: " + bad
     whole, files, steps = [t.encode(c) for shelf in shelves for _, _, t, c in shelf], [], LIST
     for i in range(24):
@@ -763,8 +948,112 @@ def authors(d, book):
                 at = r.randrange(len(b))
                 b[at:at + r.choice((0, 1, 1, 1, 30))] = r.choice((b"\n", b"\0", b" ", bytes([r.randrange(256)]), b"\r\n", b"by ", "é".encode(), b"\xf0\x9f"))
             put(f"{i:02}/{k}.txt", bytes(b))
-        steps += do("next", i > 0) + "play,wait:900," + do("down", 3) + "back,wait:300,"
+        steps += do("down", i > 0) + "play,wait:900," + do("down", 3, 600) + "back,wait:300,"
     return sim(card(d, "damaged", files), steps, REDRAW=1)
+
+
+def covered(d, book):
+    """What stands over a cover can be read whatever that is like, in every theme: each row of the letters of a title has 7 to 1 at least against what is behind it, smaller ones 4.5.
+    A long title has smaller letters too, and then the name below it has another color"""
+    files, themes, worst = [], 9, []
+    titles = {"Night": "Night", "Night2": "Night falls on the narrow old harbor", "Snow": "Snow", "Snow2": "Snow falls on the narrow old harbor"}
+    for name, title in titles.items():
+        (d / f"{name}.cvr").write_bytes(cover.beside(cover.blocks([(255 * (title[0] == "S"),) * 3] * (cover.ACROSS * cover.MOST))))
+        (d / f"{name}.txt").write_text(f"# {title}\n#### Ida Moor\n# 1\n" + sentence(random.Random(seed), WORDS["en"].split(" "), 900))
+        files += [(d / f"{name}.{end}", f"/Books/{name}.{end}") for end in ("txt", "cvr")]
+    steps = "wait:3500," + do("next", 5, 120) + "play,wait:300,expect:screen=6,"
+    for i in range(themes):
+        steps += "down,wait:120," * ROW["style"] + "play,wait:300,expect:screen=5,down,wait:120,play,wait:900," + do("back", 3, 300) + "expect:screen=0," + do("prev", 2, 300) + "play,wait:600,expect:screen=11,"
+        steps += (do("next", ENTRY["books"], 120) if not i else "") + "play,wait:2500," + "".join(f"expect:text={title[:11]}{'$' * name.isalpha()},shot:{d}/{name}{i}.ppm,down,wait:2500," for name, title in titles.items())
+        steps += do("back", 2, 300) + "expect:screen=0," + do("next", 2, 300) + "play,wait:300,expect:screen=6,"
+    if bad := sim(card(d, "covered", files), steps):
+        return bad
+    for i in range(themes):
+        for name in titles:
+            p = (d / f"{name}{i}.ppm").read_bytes()[-128 * 160 * 3:]
+            at = lambda x, y: tuple(p[(y * 128 + x) * 3:][:3])
+            title = [("the title", 103, 120, 7)] if name.isalpha() else [("its first line", 87, 103, 4.5), ("its second one", 104, 120, 4.5)]
+            for what, y0, y1, least in ("what the page is called", 2, 18, 4.5), *title, ("who has written it", 121, 137, 4.5), ("how long it takes", 138, 154, 4.5):
+                rows = [[at(x, y) for x in range(100)] for y in range(y0, y1)]  # behind that are the sign of Play and the bar
+                behind = [max(set(row), key=row.count) for row in rows]
+                ink = max((c for row in rows for c in row), key=lambda c: contrast(c, behind[8]))
+                worst.append((min(contrast(ink, b) for b, row in zip(behind, rows) if len(set(row)) > 1) / least, f"{what} on {name}, theme {i}"))
+    return "" if min(worst)[0] >= 1 else f"{min(worst)[0]:.2f} of what it needs: {min(worst)[1]}"
+
+
+def long_names(d, book):
+    """A title has two lines at most, whatever it is, and only the end of the second one may fade out. An author who is too wide gets initials and keeps the surname:
+    but not several people, an office, letters without capitals, and nobody in Hungarian, where the surname comes first"""
+    who = {"Robert Louis Stevenson": "R. Louis Stevenson", "Gabriel García Márquez": "G. García Márquez", "Antoine de Saint-Exupéry": "A. de Saint-Exupéry", "Jean-Jacques Rousseau": "J.-J. Rousseau",
+           "Johann Wolfgang von Goethe": "J. W. von Goethe", "Miguel de Cervantes Saavedra": "M. de Cervantes Saavedra", "Hans Jakob Christoffel von Grimmelshausen": "H. J. C. von Grimmelshausen",
+           "Фёдор Михайлович Достоевский": "Ф. М. Достоевский", "Theodora O Quincannon-Whitlock": "T. O Quincannon-Whitlock",
+           **dict.fromkeys(["Ursula K. Le Guin", "J. R. R. Tolkien", "Thich Nhat Hanh", "Terry Pratchett & Neil Gaiman", "Jean-Baptiste Alphonse Karr, Ida Moor", "Jacob und Wilhelm Grimm aus Hanau",
+                            "Department of Agriculture and Fisheries", "نجيب محفوظ عبد العزيز إبراهيم أحمد الباشا", "ガブリエル・ガルシア＝マルケスと 仲間たちの長い名前", "Wolfeschlegelsteinhausenbergerdorff", ""])}
+    titles = ["Le Petit Prince", "Alice's Adventures in Wonderland", "The Strange Case of Dr. Jekyll and Mr. Hyde", "The Importance of Being Earnest: A Trivial Comedy for Serious People", "Der abenteuerliche Simplicissimus",
+              "Ο Χριστός ξανασταυρώνεται", "銀河鉄道の夜と風の又三郎と注文の多い料理店", "Dế Mèn phiêu lưu ký"]
+    files, r = [], random.Random(seed)
+    books = [(r.choice(titles), name) for name in who]
+    for i, (title, name) in enumerate(books):
+        f = d / f"named{i}.txt"
+        f.write_text(f"# {title}\n" + f"#### {name}\n" * bool(name) + "# 1\n" + sentence(r, WORDS["en"].split(" "), 2000) + "\n")
+        files.append((f, f"/Books/{i:02}.txt"))
+    img, steps, bare = card(d, "named", files), LIST + "wait:3000," + "".join("texts,forget,down,wait:3000," for _ in books), lambda lines: "".join(lines).replace(" ", "")
+    for code in "en", "hu":
+        (d / "speaks").write_bytes(struct.pack("<4I", *kept.pack({"language": image.LANGUAGES.index(code)}, kept.NEWEST)))
+        out = subprocess.run(["nice", HERE / "sim", img, steps], env={**ENV, "KEPT": str(d / "speaks")}, capture_output=True, text=True, errors="replace", cwd=HERE).stdout
+        pages = [[x for x in line[6:].split("|") if x] for line in out.split("\n") if line.startswith("texts ")]
+        if len(pages) != len(books):
+            return f"{len(pages)} pages instead of {len(books)}: {out[-300:]}"
+        for texts, (title, name) in zip(pages, books):
+            short, lines = code == "en" and who[name] or name, texts[:len(texts) - 1 - bool(name)]
+            if not texts[-1].endswith(" min") or name and texts[-2] != short or bare([title]) not in (bare(lines[-1:]), bare(lines[-2:])):
+                return f"{title!r} of {name!r} in {code}: {texts[-5:]}"
+    return ""
+
+
+def file_names(d, book):
+    """Most books are copied as they are. Then the name of the file says title and author, whichever comes first, if only one of them can be somebody's name: else that is the last one, as `nocturne add` has it"""
+    said = {"Jane Austen - Emma": ("Emma", "Jane Austen"), "Jane Austen - Pride and Prejudice": ("Pride and Prejudice", "Jane Austen"), "Sanditon - Jane Austen": ("Sanditon", "Jane Austen"), "J. R. R. Tolkien - The Hobbit": ("The Hobbit", "J. R. R. Tolkien"),
+            "J. K. Rowling - Harry Potter 01 - The Philosopher's Stone": ("Harry Potter 01 - The Philosopher's Stone", "J. K. Rowling"), "Good Omens - Terry Pratchett & Neil Gaiman": ("Good Omens", "Terry Pratchett & Neil Gaiman"),
+            "Moby Dick - Herman Melville (1819-1891)": ("Moby Dick", "Herman Melville"), "George Orwell - 1984": ("1984", "George Orwell"), "Лев Толстой - Война и мир": ("Война и мир", "Лев Толстой"), "Annette von Droste-Hülshoff - Gedichte": ("Gedichte", "A. von Droste-Hülshoff"),
+            "Candide - Voltaire": ("Candide - Voltaire", ""), "村上春樹 - ノルウェイの森": ("村上春樹 - ノルウェイの森", ""), "War and Peace - Part One": ("War and Peace - Part One", ""), "a - b": ("a - b", ""), "Das Kapital": ("Das Kapital", ""),
+            # four digits are a title, or belong to it; all else is the number of a song
+            "2666 - Roberto Bolaño": ("2666", "Roberto Bolaño"), "1793 - Der Roman": ("1793 - Der Roman", ""), "2001 - A Space Odyssey - Arthur C. Clarke": ("2001 - A Space Odyssey", "Arthur C. Clarke"),
+            "03 - Hamlet": ("Hamlet", ""), "12345 - Macbeth": ("Macbeth", "")}
+    f = d / "nameless.txt"
+    f.write_text("It was a long way to the sea and back again. " * 300 + "\n")
+    steps = LIST + "wait:3000," + "".join("forget,down,wait:3000,texts," for _ in said)  # before them comes " - "
+    out = subprocess.run(["nice", HERE / "sim", card(d, "called", [(f, f"/Books/{name}.txt") for name in [" - ", *said]]), steps], env=ENV, capture_output=True, text=True, errors="replace", cwd=HERE).stdout
+    bare = lambda lines: "".join(lines).replace(" ", "")
+    pages = {bare([x for x in line[6:].split("|") if x][-4:-1]) for line in out.split("\n") if line.startswith("texts ")}
+    missing = [name for name, (title, who) in said.items() if not any(page.endswith(bare([title, who])) and (who or bare(["Books", title]) in "Books" + page) for page in pages)]
+    if missing or len(pages) != len(said):
+        return f"{missing}: {sorted(pages)}"
+    return sim(card(d, "year", [(f, "/Books/1984 - George Orwell.txt")]), LIST + "wait:900,expect:text=1984$,expect:text=George Orwell$,play,wait:900,play,wait:300,expect:text=1984 - George Orwell$,")
+
+
+def fails_once(d, book):
+    """A single reading that fails, as it may happen with any card: in the end everything is shown as without that, and nobody is told. The card has clusters of 32 KB, as others have"""
+    r, files = random.Random(seed), [(book, "/Books/A.txt"), (book, "/Books/C/D.txt"), (book, "/Books/C/E.txt")]
+    for name in "A", "C/D":
+        f = d / f"once-{name[-1]}.cvr"
+        f.write_bytes(cover.beside(cover.blocks([(x * 2, y, 200 - 12 * len(name)) for y in range(cover.MOST) for x in range(cover.ACROSS)])))
+        files.append((f, f"/Books/{name}.cvr"))
+    img, begun = card(d, "once", files, 200, 64, 16), LIST + "down,wait:900,play,wait:900,next,wait:900,next,wait:3000,back,wait:900,"
+    ways = {"the shelf opens": (begun + "back,wait:900,", "play,wait:6000,expect:text=A book$,"), "a folder is chosen": (begun, "m,wait:6000,expect:text=C$,expect:text=2 books$,"),
+            "another book is chosen": (begun + "m,wait:3000,", "down,wait:6000,expect:text=A book$,"), "a book opens where somebody was": (begun + "wait:3000,", "play,wait:3000,"),
+            "pages are turned": (begun + "play,wait:3000,", do("next", 9, 600) + "wait:3000,")}
+    for what, (before, then) in ways.items():
+        shots = set()
+        for k in range(60) if os.environ.get("EVERY", "") and os.environ["EVERY"] in what else [0, *r.sample(range(1, 40), 6)]:
+            now = d / "once-now.img"
+            subprocess.run(["cp", "--sparse=always", img, now], check=True)
+            if bad := sim(now, before + (f"once:{k}," if k else "") + then + f"expect:notext=Can't,expect:notext=Insert,shot:{d}/once.ppm,", SECTOR=300):
+                return f"{what}, the {k}th: {bad}"
+            shots.add((d / "once.ppm").read_bytes())
+        if len(shots) > 1:
+            return f"{what}: {len(shots)} different pictures"
+    return ""
 
 
 def on_air(d, book):
@@ -779,6 +1068,11 @@ def on_air(d, book):
         if bad:
             return "; ".join(map(str, bad))[-700:]
     return ""
+
+
+def foot(n):
+    """This is the number at the foot of the page, in small figures"""
+    return "expect:text=" + "".join(chr(0xe010 + int(x)) for x in str(n)) + "$,"
 
 
 def system(d, book, wrapped):
@@ -808,29 +1102,44 @@ def system(d, book, wrapped):
     subprocess.run(["cp", music["mp3"], d / "used.img"], check=True)
     (d / "none.cfg").write_bytes(bytes(256 * 512))
     subprocess.run([HERE / "sim", d / "used.img", "put", d / "none.cfg", "/A02BOOKS.CFG"], check=True, stdout=subprocess.DEVNULL, env=ENV)
+    (d / "quiet.mp3").write_bytes(bytes(9))
+    beside = card(d, "beside", [(d / "quiet.mp3", f"/Artist {i:02}/Album {j}/1.mp3") for i in range(30) for j in range(3)] + [(book, "/Books/A book.txt")], 300, 8)
     menu = Menu()
     fly = do("next", 30, 90) + "wait:1500," + do("prev", 30, 90) + "wait:1500,"
-    tour = "".join((do("next", 8, 150), menu("Chapters"), "wait:3500,", do("down", 9, 90), do("play", wait=300), menu("Colors"), do("play", 6, 300), "back,wait:300,", menu("Size"), do("play", 3, 700), "back,wait:300,",
+    tour = "".join((do("next", 8, 150), menu("Chapters"), "wait:3500,", do("down", 9, 90), do("play", wait=300), menu("Colors"), do("play", 7, 300), "back,wait:300,", menu("Size"), do("play", 3, 700), "back,wait:300,", menu("Font"), "back,wait:300,",
         menu("Bookmarks"), do("play", wait=300), menu("Go to"), do("down", 12, 90), do("next", 9, 90), do("m", 5, 90), do("play", wait=300), fly, do("next", 5, 2000), menu("Bookmarks"), do("down", 2, 1500), do("play", wait=300),
         menu("Brightness"), do("play", 3), "back,wait:800,", menu("Auto turn"), "back,wait:9000,", menu("Auto turn"), do("play", 6), "back,wait:300,", menu("Delete"), "back,wait:300,back,wait:300,", do("next", 3)))
     found = parse(pages("show", 0, book)[1])[1]
-    far, last = next((i, "\u034f" + p[2][-1][4]) for i, p in enumerate(found) if i > 1 and len(p[2]) > 9 and re.fullmatch("[A-Za-z ]+", p[2][-1][4]))  # that sign tells the direction of a line
+    far, last = next((i, "\u034f" + p[2][-1][4]) for i, p in enumerate(found) if i > 1 and len(p[2]) == FULL[0] and re.fullmatch("[A-Za-z ]+", p[2][-1][4]))  # that sign tells the direction of a line
     slow, late = {"DRAW": 14000, "SECTOR": 4000, "WRITE": 60000, "GAPLOG": 1}, re.sub("expect:text=[^,]*,", "", tour)  # what is to be seen comes later then
+    looks = Menu()
+    other, later = Menu(), Menu()  # it begins at the top again when the book is opened the next time
     jobs = {
+        "the letters of the player for a book: in all sizes, and the next time, too": (one, LIST + "play,wait:600," + other("Font") + "expect:text=Sans$,back,wait:300," + do("next", 3) + other("Size") + "expect:text=Large$,back,wait:300,"
+            + do("next", 3) + "wait:2500,back,wait:900,play,wait:1500," + do("prev", 2) + later("Size") + "expect:text=Small$,expect:text=Sans$,back,wait:300," + do("next", 3) + later("Font") + "expect:text=Serif$,expect:text=Small$,", {"REDRAW": 1}),
         "every screen, drawn in parts as in one": (one, LIST + "play,wait:600," + tour, {"REDRAW": 1}),
         "the same without a card": ("none", LIST + "play,wait:600," + tour, {"REDRAW": 1, **itself}),
         "the same with a book of broken lines": (one, LIST + "down,wait:200,play,wait:600," + tour, {"REDRAW": 1}),
-        "which button opens the menu: told on the title page, and for two seconds when a book is opened": (one, LIST + "play,wait:600,expect:text=\u034fSomebody$,expect:text=Menu$,wait:2500,next,wait:300,expect:notext=Menu$,prev,wait:300,"
-                                                + "expect:text=Menu$," + do("next", far, 400) + f"wait:2500,back,wait:900,play,wait:900,expect:text=Menu$,expect:notext={last}$,wait:1800,expect:text={last}$,", {"REDRAW": 1}),
+        "which button opens the menu: told on the title page, and nowhere else": (one, LIST + "play,wait:600,expect:text=\u034fSomebody$,expect:text=Menu$,wait:2500,next,wait:300,expect:notext=Menu$,prev,wait:300,"
+                                                + "expect:text=Menu$," + do("next", far, 400) + f"wait:2500,back,wait:900,play,wait:900,expect:notext=Menu$,expect:text={last}$,", {"REDRAW": 1}),
+        "a leaf is turned, and nobody waits for it: five quick presses are five pages": (one, LIST + "play,wait:600,next,wait:600," + foot(2) + do("next", 5, 60) + "wait:600," + foot(7) + do("prev", 3, 60)
+                                                + "wait:600," + foot(4) + "next,wait:40,play,wait:300,expect:text=Go to$,back,wait:600," + foot(5), {"DRAW": 700}),
         "names of 230 letters and of other scripts": (one, LIST + do("down", 2) + "play,wait:600,expect:screen=12,play,wait:300,expect:text=Go to$,back,wait:300,back,wait:500,down,wait:200,play,wait:600,expect:screen=12,play,wait:300,expect:text=Go to$,", {"REDRAW": 1}),
-        "no place to keep anything, and it says so once": ("none", LIST + "play,wait:600,next,wait:2500,expect:text=There is no card.$,wait:7000,next,wait:2500,expect:notext=There is no card.$,"
-                                                + "back,wait:500,play,wait:700,next,wait:2500,expect:notext=There is no card.$,", {"BUILTIN": own, "REDRAW": 1}),
+        "no place to keep anything, and it says so once": ("none", LIST + "play,wait:600,next,wait:2500,expect:text=Insert an SD card$,wait:7000,next,wait:2500,expect:notext=Insert an SD card$,"
+                                                + "back,wait:500,play,wait:700,next,wait:2500,expect:notext=Insert an SD card$,", {"BUILTIN": own, "REDRAW": 1}),
+        "..once it stood long enough to be read": ("none", LIST + "play,wait:600,next,wait:1700,expect:text=Insert an SD card$,forget,next,wait:300,expect:notext=Insert an SD card$,wait:1700,expect:text=Insert an SD card$,"
+                                                  "wait:2500,forget,next,wait:2500,expect:notext=Insert an SD card$,", {"BUILTIN": own}),
+        "..or when the book is left, and never again": ("none", LIST + "play,wait:600,next,wait:300,forget,back,wait:300,expect:text=Insert an SD card$,wait:2500,forget,play,wait:600,next,wait:2500,back,wait:600,expect:notext=Insert an SD card$,",
+                                                        {"BUILTIN": own}),
+        "..but not to somebody who only looks around": ("none", LIST + "play,wait:600," + looks("Go to") + "back,wait:300," + looks("Chapters") + "back,wait:300,back,wait:300," + looks("Bookmarks")
+                                                        + "back,wait:300,back,wait:2500,back,wait:600,expect:notext=Insert an SD card$,", {"BUILTIN": own}),
         "the card is pulled out while reading from it": (one, LIST + "play,wait:600,next,wait:300,cardout,wait:300," + do("next", 30, 300) + "wait:3000,cardin,wait:4000,expect:light,", {}),
-        "the card comes and goes, the book is the player's own": ("none", LIST + "play,wait:600,next,wait:2500,cardout,wait:1500,next,wait:2500,expect:screen=12,cardin,wait:2500,next,wait:2500,expect:screen=12,expect:notext=There is no card.$,", itself),
+        "the card comes and goes, the book is the player's own": ("none", LIST + "play,wait:600,next,wait:2500,cardout,wait:1500,next,wait:2500,expect:screen=12,cardin,wait:2500,next,wait:2500,expect:screen=12,expect:notext=Insert an SD card$,", itself),
+        "a card that comes while the book asks something: the light stays on": (one, "wait:3500,cardout,wait:4000," + way(120) + "play,wait:600," + Menu()("Delete") + "expect:screen=9,cardin,until:text=Card ready$,wait:2000,expect:light,", itself),
         "a card that fails now and then": (one, LIST + "play,wait:600,err:9," + do("next", 40, 300) + "err:0,wait:500,next,wait:900,", {}),
-        "deleting a book": (one, LIST + do("down", 2) + "play,wait:600," + Menu()("Delete") + "expect:text=Are you sure?$,play,wait:300,expect:text=Delete$,play,wait:300,down,wait:200,play,wait:1500,expect:screen=1,expect:nent=3,", {}),
-        "one that can only be read has no Delete": ("none", LIST + "expect:nent=3,play,wait:600,play,wait:300,m,wait:300,expect:text=Brightness$,expect:notext=Delete,", {"BUILTIN": own}),
-        "deleting one of the player's own": ("none", LIST + "expect:nent=3,play,wait:600," + Menu()("Delete") + "down,wait:200,play,wait:1500,expect:screen=1,expect:nent=2,", itself),
+        "deleting a book": (one, LIST + do("down", 2) + "play,wait:600," + Menu()("Delete") + "expect:text=Are you sure?$,play,wait:300,expect:text=Delete$,play,wait:300,down,wait:200,play,wait:3500,expect:text=xx," + "down,wait:900,expect:notext=xx," * 2 + "down,wait:900,expect:text=xx,", {}),
+        "one that can only be read has no Delete": ("none", LIST + "play,wait:600,play,wait:300,m,wait:300,expect:text=Brightness$,expect:notext=Delete,", {"BUILTIN": own}),
+        "deleting one of the player's own": ("none", LIST + "play,wait:600," + Menu()("Delete") + "down,wait:200,play,wait:1500,expect:text=B wrapped$,down,wait:900,expect:text=C script$,down,wait:900,expect:text=B wrapped$,", itself),
         "the screen stays on for a page, not for the night": (one, LIST + "play,wait:600,wait:70000,expect:light,next,wait:60000,expect:light,wait:120000,expect:dark,next,wait:300,expect:light,", {}),
         "pages turn by themselves, and stop at night": (one, LIST + "play,wait:600," + Menu()("Auto turn") + "expect:text=6 s$,back,wait:900000,expect:light,wait:900000,expect:dark,", {}),
         "holding the power button and changing one's mind": (one, LIST + "play,wait:600,power,wait:900,back,wait:600,next,wait:300,expect:screen=12,", {"REDRAW": 1}),
@@ -839,14 +1148,18 @@ def system(d, book, wrapped):
         "a song goes on, with letters from the font file": (d / "script.img", SONG + do("next", 40, 400) + do("prev", 12, 90) + "wait:900,play,wait:500,down,wait:300,down,wait:300,play,wait:300,play,wait:900,play,wait:500,play,wait:900,back,wait:300,back,wait:300,"
                                                              + do("next", 9, 700) + "expect:screen=12,expect:speaker,gaps:0,", {"SYSTEM": font(d / "font.img")}),
         "a song goes on, slow card and screen": (music["mp3"], SONG + late, slow),
+        "Now playing over the shelf, and back: its title is still there": (music["mp3"], SONG + "back,wait:900,playflag:1300,wait:2400,back,wait:900,expect:text=Books$,wait:4000,", {"REDRAW": 1}),
         "a FLAC song goes on": (music["flac"], SONG + tour + "expect:speaker,gaps:0,", {}),
         "a FLAC song goes on, slow card and screen": (music["flac"], SONG + late, slow),
         "an Ogg song goes on, slow card and screen": (music["ogg"], SONG + late, slow),
         "short FLAC songs one after the other, slow card and screen": (music["short"], SONG + do("next", 9, 4000) + "expect:speaker,gaps:0,", slow),
-        "a FLAC song goes on while the list tells the pages": (d / "two.img", SONG + do("next", 3, 900) + "back,wait:900," + do("down", 25, 900) + do("m", 9, 610) + "expect:speaker,gaps:0,", {}),
+        "a FLAC song goes on while the shelf looks into the books": (d / "two.img", SONG + do("next", 3, 900) + "back,wait:900," + do("down", 25, 900) + do("m", 9, 610) + "expect:speaker,gaps:0,", {}),
         "the card stops for a fifth of a second": (d / "used.img", SONG + late, {"STALL": 200, "GAPLOG": 1}),
         "the card stops for a while when the file for the places is made": (music["mp3"], SONG + late, {"STALL": 150, "GAPLOG": 1}),
     }
+    for ms in 20, 200, 500, 900:
+        jobs[f"Play {ms} ms after Books was chosen counts, though thirty folders beside are still read"] = (
+            beside, LIST.removesuffix("wait:720,expect:screen=12,") + f"wait:{ms},play,wait:6000,expect:app={APP['books']},", {"SECTOR": 3000})
     for i in range(4):
         jobs[f"any key at any time {i}"] = (one, LIST + do("down", i) + "play,wait:600,rand:500,wait:3000,", {"REDRAW": 1, "EVENTS": 1, "SEED": seed * 10 + i, **itself, "BUILTIN_WRITE": i * 7 % 21})
         jobs[f"any key in the reader {i}"] = (one, LIST + do("down", i) + "play,wait:600,rand:500,wait:3000,", {"REDRAW": 1, "CARD": 0, "SEED": seed * 10 + i, "KEYS": "1,1,2,4,4,3,6,6,1,5"})
@@ -858,9 +1171,9 @@ def one_system(job):
     if only and only not in name:
         return name, None
     copies = {}
-    for image in {img, env.get("BUILTIN", "none")} - {"none"}:
-        copies[image] = d / f"run{n}{image.suffix}"
-        subprocess.run(["cp", "--sparse=always", image, copies[image]], check=True)
+    for store in {img, env.get("BUILTIN", "none")} - {"none"}:
+        copies[store] = d / f"run{n}{store.suffix}"
+        subprocess.run(["cp", "--sparse=always", store, copies[store]], check=True)
     bad = sim(copies.get(img, img), steps, **{**env, **({"BUILTIN": copies[env["BUILTIN"]]} if "BUILTIN" in env else {})})
     for f in copies.values():
         f.unlink()
@@ -874,14 +1187,15 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as d, ThreadPoolE
     if only == "whole":
         whole_books(d, pool)
         sys.exit(failed > 0)
-    g = glyphs(d)
+    ENV["SYSTEM"] = str(our_letters(d / "system.img"))
+    g = letters(d)
     books = d / "book.txt", d / "wrapped.txt"
     r = random.Random(seed)
     para = lambda lang="en": sentence(r, WORDS[lang].split(" "), r.randint(5, 120))
     books[0].write_text("# A book\nSomebody\n" + "\n".join((f"# {i // 40 + 1}. {sentence(r, WORDS['en'].split(' ')[:30], 4)}\n" if i % 40 == 0 else "") + para() for i in range(1600)))
     books[1].write_text("\n\n".join((f"\n\nCHAPTER {i // 30 + 1}.\n\nThe name of it\n\n" if i % 30 == 0 else "") + textwrap.fill(para(), 70) for i in range(300)))
     (d / "crowded").write_text("# All of it\n\n" + "\n".join(f"{'##' if i % 5 else '#'} {i + 1}. {sentence(r, WORDS['en'].split(' ')[:30], 3)}\n{sentence(r, WORDS['en'].split(' '), 6)}\n" for i in range(1700)))
-    first = [pool.submit(readable), pool.submit(large, d), pool.submit(driver, "fuzz", "150x", seed, *books, *tongues(d, r)), pool.submit(driver, "crowded", d / "crowded"), pool.submit(driver, "trouble", books[1]), pool.submit(slow, d, *books), pool.submit(driver, "power", seed), pool.submit(driver, "places"), pool.submit(odd_files, d, g), pool.submit(names, d), pool.submit(power_cut, d, books[1]), pool.submit(in_itself, d, books[1]), pool.submit(busy, d, books[0]), pool.submit(on_air, d, books[0]), pool.submit(held, d, books[0]), pool.submit(short_list, d, *books), pool.submit(authors, d, books[0])] if not only else []
+    first = [pool.submit(readable), pool.submit(large, d), pool.submit(driver, "fuzz", "150x", seed, *books, *tongues(d, r)), pool.submit(driver, "crowded", d / "crowded"), pool.submit(driver, "trouble", books[1]), pool.submit(slow, d, *books), pool.submit(driver, "power", seed), pool.submit(driver, "places"), pool.submit(odd_files, d, g), pool.submit(names, d), pool.submit(power_cut, d, books[1]), pool.submit(in_itself, d, books[1]), pool.submit(busy, d, books[0]), pool.submit(on_air, d, books[0]), pool.submit(held, d, books[0]), pool.submit(on_shelf, d, *books), pool.submit(authors, d, books[0]), pool.submit(covered, d, books[0]), pool.submit(long_names, d, books[0]), pool.submit(file_names, d, books[0]), pool.submit(fails_once, d, books[0])] if not only else []
     jobs = [] if only == "pages" else [pool.submit(one_system, (d, n, j)) for n, j in enumerate(system(d, *books).items())]
     if not only or only == "pages":
         bad = [x for x in pool.map(compare, [(d, n, g) for n in range(3 * texts)]) if x]
@@ -890,9 +1204,15 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as d, ThreadPoolE
         bad = [x for x in pool.map(nothing_lost, [(d, n, g) for n in range(len(WORDS))]) if x]
         report("every letter is on one page, in all scripts", "; ".join(bad))
         report("verses with an empty line after each: no word is torn between two pages", verses(d))
+        report("verses of one length in a book that was made for the player stay lines", each_a_line(d))
+        report("w o r d s  set with spaces fill their lines", spaced(d))
+        report("a space at the end of a paragraph is no part of its last line", open_ends(d))
+        report("no line begins with what closes a word, and none with a syllable that is not spoken", ends_of_lines(d))
+        report("a heading is on one page as a whole, with what belongs to it", headings(d))
+        report("two headings in any order, the first one as long as it likes", "; ".join(x for x in pool.map(orders, [(d, size, g) for size in range(6)]) if x))
     for f, what in zip(first, ("all colours are easy to read", "books of 50 MB, a line of 10 MB", "", "", "", "it answers soon, also in a million spaces", "", "", "empty files, old encodings, files that are no text", "the names of chapters, their numbers first", "the card after every sector written", "the player keeps the place in itself, whenever a write fails",
                               "a song goes on while saving would take long, and the place is known after switching off", "the radio is recorded while somebody reads",
-                              "a button held down is one press in a list, and turns many pages", "a short list of books tells the page of each", "and who has written it")):
+                              "a button held down is one press in a list, and turns many pages", "the shelf tells how long a book still takes, and begins with the one that was read last", "and who has written it", "over any cover, and in every theme, that can be read", "a title has two lines at most, and an author keeps the surname", "the name of a file says both", "one reading that fails changes nothing")):
         if what or f.result():
             report(what or "driver", f.result())
     for f in jobs:

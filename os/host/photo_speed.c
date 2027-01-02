@@ -1,5 +1,5 @@
 /* What a photo costs the player's processor: the program Photos on an emulated one that counts its instructions.
- *   make -C os photo-speed FILE=photo.jpg
+ *   make -C os photo-speed FILE=photo.jpg [BESIDE=mp3]
  * On the player an instruction takes about two cycles (measured there with MP3 and AAC; 1.6 with FLAC), so 48 million of them are a
  * second at 96 MHz. What the storage and the display need for themselves is not in it. Its folder has twelve photos, all like this one: they are
  * shown one by one, and then beside each other. */
@@ -39,13 +39,14 @@ void delay(uint32_t ms) { (void)ms; }
 
 /* ---------- the system around it ---------- */
 
-#define DATA ((uint8_t *)0x21000000)
+#define ALL_OF_IT ((uint8_t *)0x21000000)
 static uint32_t size, reads, blits, drawing;
 volatile uint32_t key_inject;
 struct settings set;
 char file_dir[256], file_name[256] = "photo 5", cwd[256] = "/Photos";
 FILINFO fno;
 int bt_state, tape_on, stores = 3;
+uint8_t alarm_near;
 uint16_t app_next;
 uint8_t app_page = PHOTO_OPEN, ringing;
 uint32_t store_rev;
@@ -54,7 +55,14 @@ int same_name(const char *a, const char *b) { return !strcmp(a, b); }
 const char *folder_name(void) { return "Photos"; }
 void scroll_bar(int at, int sight, int all) { (void)sight; g_rrect(LCD_W - 2, 21 + 100 * at / all, 2, 30, 1, T->dim); }
 int ui_told(void) { return 0; }
-int keys_poll(void) { return KEY_NONE; }
+static uint32_t pictures; /* of something that moves: between two looks at the buttons something has been sent */
+int keys_poll(void)
+{
+	static uint32_t sent;
+	pictures += blits != sent;
+	sent = blits;
+	return KEY_NONE;
+}
 void settings_save(void) {}
 uint8_t next_value(int v, int n) { return (uint8_t)((v + 1) % n); }
 void backlight_on(uint8_t level) { (void)level; }
@@ -81,22 +89,78 @@ void pretty_name(char *o, int cap, const char *n) { (void)cap; strcpy(o, n); }
 int can_write(int s) { return s == CARD; }
 int nand_system(uint32_t at, uint32_t n, void *to) { (void)at, (void)n, (void)to; return -1; }
 uint32_t load(const char *name, void *to, uint32_t room) { (void)name, (void)to; return room; } /* all parts are there */
+uint32_t image_file(const char *name, uint32_t bytes) { (void)name, (void)bytes; return 0; } /* but no letters of other scripts, */
+int image_read(uint32_t at, void *to, uint32_t n) { (void)at, (void)to, (void)n; return 0; }
+const char *tr(const char *s) { return s; } /* and no languages */
+char *tr_num(char *to, const char *text, uint32_t n)
+{
+	char was[TR_ROOM], *gap = strchr(strcpy(was, text), '_');
+	*gap = 0;
+	num_str(strcpy(to, was) + strlen(was), n);
+	strcpy(to + strlen(to), gap + 1);
+	return to + strlen(to);
+}
 FRESULT f_opendir(DIR *d, const char *p) { (void)p; memset(d, 0, sizeof(*d)); return FR_OK; }
 FRESULT f_closedir(DIR *d) { (void)d; return FR_OK; }
 FRESULT f_unlink(const char *p) { (void)p; return FR_OK; }
 FRESULT f_close(FIL *f) { (void)f; return FR_OK; }
+FRESULT f_mkdir(const char *p) { (void)p; return FR_OK; }
+FRESULT f_write(FIL *f, const void *p, UINT n, UINT *done) { (void)f, (void)p; *done = n; return FR_OK; }
 FRESULT f_open(FIL *f, const char *p, BYTE m) { (void)p, (void)m; memset(f, 0, sizeof(*f)); f->obj.objsize = size; return FR_OK; }
 FRESULT f_lseek(FIL *f, FSIZE_t to) { f->fptr = to > size ? size : to; return FR_OK; }
 FRESULT f_read(FIL *f, void *to, UINT n, UINT *got)
 {
 	uint32_t left = size - (uint32_t)f->fptr;
 	*got = n > left ? left : n;
-	memcpy(to, DATA + (uint32_t)f->fptr, *got);
+	memcpy(to, ALL_OF_IT + (uint32_t)f->fptr, *got);
 	f->fptr += *got;
 	reads++;
 	return FR_OK;
 }
 void app_awake(void) {}
+struct pace pace = { .there = AWAKE, .lies = ~0u }; /* it has a sensor, and is held upright: so each step asks for that (turned.h) */
+int wires(int id, const uint8_t *out, int n, uint8_t *in, int m) { (void)id, (void)out, (void)n, (void)in, (void)m; return 1; }
+uint8_t keys_again;
+void keys_anew(void) {}
+int have_wall;
+int settings_code(void) { return 1; }
+int style_take_wall(int store) { (void)store; return 1; }
+void style_drop_wall(int store) { (void)store; }
+int style_own_wall(void) { return 0; }
+char toast[40];
+int sounding(void) { return song.codec != 0; }
+int np_bar[NBANDS];
+
+/* What PNG borrows (photo_room.h): in silence all that a song needs, beside one as much as that leaves */
+struct song song;
+FIL song_file;
+uint8_t song_in[INBUF + AFTER], more_buf[MORE_BUF + sizeof(song_wide)], codec_place[CODEC_PLACE];
+uint32_t codec_mem[CODEC_MEM / 4], codec_more[CODEC_MORE / 4];
+int on_air, chime_n = -1, np_paused, cut_song;
+void codec_lend(void) {}
+void app_song(int on) { (void)on; song_file.obj.fs = 0; }
+static uint32_t leaves_us[SPARE_MOST];
+static int its_spare(struct spare *s)
+{
+	static uint8_t at[SPARE_MOST][CODEC_MEM] __attribute__((aligned(4)));
+	int n = 0;
+	for (; n < SPARE_MOST && leaves_us[n]; n++)
+		s[n] = (struct spare){ at[n], leaves_us[n] };
+	return n;
+}
+static void a_song(const char *kind)
+{
+	static struct codec codec = { .spare = its_spare };
+	static const struct { const char *name; uint32_t bytes[SPARE_MOST]; } leaves_[] = { { "wav", { CODEC_MEM, CODEC_MORE, 13200 } }, { "ape", { 16928, 2800 } },
+		{ "mp3", { 12533, CODEC_MORE, 3836 } }, { "mp2", { 4096, CODEC_MORE - 32, 13200 } }, { "flac", { 16, CODEC_MORE, 7300 } }, { "aac", { 1612, 7000 } } };
+	for (int i = 0; i < 6; i++)
+		if (!strcmp(kind, leaves_[i].name)) {
+			memcpy(leaves_us, leaves_[i].bytes, sizeof(leaves_us));
+			song.codec = &codec;
+			song.hz = 44100;
+			song_file.obj.fs = (void *)&song;
+		}
+}
 void app_ask(const struct icon *sign, const char *name, const char *line, const char *deed) { (void)sign, (void)name, (void)line, (void)deed; }
 void app_say(const char *t) { say(t); say("\n"); }
 void app_draw(int y, int h)
@@ -177,6 +241,17 @@ static void open_and_show(void)
 	figure(drawing, "instructions for a whole screen from the copy");
 }
 
+/* It takes its time whatever a picture costs: how many of them are there? */
+static void line_of_light(void)
+{
+	uint32_t t = instructions();
+	pictures = blits = 0;
+	cross();
+	figure(instructions() - t, "the line of light");
+	figure(pictures, "   pictures of it");
+	figure(blits, "   pieces sent to the display");
+}
+
 /* All of them beside each other */
 static void to_the_end(const char *what)
 {
@@ -229,7 +304,11 @@ static void read_file(void)
 	static char line[1024];
 	uint32_t ask[2] = { (uint32_t)line, sizeof(line) }, n;
 	host(0x15, ask);
-	char *name = strchr(line, ' ') + 1;
+	char *name = strchr(line, ' ') + 1, *kind = strchr(name, ' ');
+	if (kind) { /* the third word: what plays beside it */
+		*kind = 0;
+		a_song(kind + 1);
+	}
 	for (n = 0; name[n]; n++)
 		;
 	uint32_t open_[3] = { (uint32_t)name, 1, n }, h = host(1, open_);
@@ -238,7 +317,7 @@ static void read_file(void)
 		end("photo_speed");
 	}
 	size = host(0xc, &h);
-	uint32_t read_[3] = { h, (uint32_t)DATA, size };
+	uint32_t read_[3] = { h, (uint32_t)ALL_OF_IT, size };
 	host(6, read_);
 	figure(size, "bytes");
 }
@@ -273,6 +352,7 @@ void main(void)
 		press(KEY_PLAY, "enlarged once more");
 		press(KEY_NEXT, "moved");
 		press(KEY_BACK, "the whole photo again");
+		line_of_light();
 	}
 	if (!why && !is_gif())
 		beside_each_other();

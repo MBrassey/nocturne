@@ -10,6 +10,7 @@ FIL song_file;
 uint8_t song_in[INBUF + AFTER] APART;
 uint32_t codec_mem[CODEC_MEM / 4] APART, codec_more[CODEC_MORE / 4] APART;
 char player_title[128], player_artist[40];
+uint8_t codec_place[16], ape_end[16]; /* nothing asks here what is behind the decoder */
 uint32_t player_total_secs;
 void tag_id3(void) {}
 void tag_text(char *dst, int cap, const uint8_t *p, uint32_t len) { (void)dst; (void)cap; (void)p; (void)len; }

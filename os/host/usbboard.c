@@ -32,7 +32,7 @@ void board_start(void)
 	memset(board_sys, 0, sizeof(board_sys));
 	board_us = board_fed = board_wd = board_active = 0;
 	board_tick = clock_runs = 0;
-	uh_power(0);
+	uh_restart();
 }
 
 /* "2026-12-30 06:59:50 07:00 2": the time, the alarm's, and its bits (rtc.h) */

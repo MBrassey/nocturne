@@ -3,7 +3,9 @@
  *   wire          the computer's clock in microseconds, and spend(us), which lets it go on
  *   address       the number that it has given the player, and high_speed
  *   cut()         called before each packet of a transfer: 1 = the computer does not go on with it. broken: that has happened
- *   CHECK(is, what) */
+ *   CHECK(is, what)
+ * and, if something else on the computer asks the player as well,
+ *   ONLY_ONE()    there is one control pipe: called before each request, so that whatever else was being asked ends */
 #ifndef USBPC_H
 #define USBPC_H
 #include <stdint.h>
@@ -14,6 +16,9 @@
 enum { LATE = -10, SHORT = -11 };
 static int toggle_to, toggle_from;
 static double patience = 3e6;
+#ifndef ONLY_ONE
+#define ONLY_ONE() ((void)0)
+#endif
 
 static int ask(int type, int number, int value, int index, int length, uint8_t *to)
 {
@@ -21,6 +26,7 @@ static int ask(int type, int number, int value, int index, int length, uint8_t *
 		(uint8_t)(length >> 8) }, b[64];
 	int got = 0, one = 1, in = type & 0x80 && length, r;
 	double end = wire + 500000;
+	ONLY_ONE();
 	spend(3);
 	if (uh_setup(address, p) == UH_NONE)
 		return UH_NONE;
@@ -48,6 +54,7 @@ static int ask(int type, int number, int value, int index, int length, uint8_t *
 }
 
 static int halted; /* the last one ended with a halt */
+static __attribute__((unused)) uint32_t so_far; /* for cut(): the bytes of this transfer that have gone */
 
 /* How many bytes went through; negative: halted at once, nobody there, too late */
 static int bulk_out(const uint8_t *p, uint32_t n)
@@ -57,6 +64,7 @@ static int bulk_out(const uint8_t *p, uint32_t n)
 	do {
 		uint32_t k = n - done < size ? n - done : size;
 		int was = toggle_to, r;
+		so_far = done;
 		if (cut())
 			return LATE;
 		r = uh_out(address, 2, &toggle_to, p + done, (int)k);
@@ -89,6 +97,7 @@ static int bulk_in(uint8_t *p, uint32_t n)
 	uint32_t size = high_speed ? 512 : 64, done = 0;
 	double t = wire;
 	while (done < n) {
+		so_far = done;
 		if (cut())
 			return LATE;
 		int r = uh_in(address, 1, &toggle_from, b);
@@ -203,6 +212,10 @@ static int command(int unit, const uint8_t *c, int n, int in, uint32_t len, uint
 		residue = rest;
 		return s == DEAD ? DEAD : BAD;
 	}
+#ifdef CERTAIN
+	if (r == GOOD && (c[0] == 0x35 || ((c[0] == 0x1b || c[0] == 0x1e) && !(c[4] & 1)) || ((c[0] & 0x7f) == 0x2a && c[1] & 8)))
+		CERTAIN();
+#endif
 	return r;
 }
 

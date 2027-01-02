@@ -4,10 +4,14 @@ player itself, and on both; in order and shuffled, by itself and with the keys; 
 folders_test.py. ONLY=text: just the tests with that in their name. SEED=N: other random numbers, JOBS=N: so many at a time"""
 import random
 import re
+import sys
 from functools import cmp_to_key
+from pathlib import Path
 
+sys.path.insert(1, str(Path(__file__).resolve().parent.parent / "tools"))
 from cards import BYTE, D, DELETE, SEED, card, every, heard, own, put, run, settings, song, titles
 from rows import ENTRY
+from storage import LEVELS, legal, legal_folders
 
 NAMES = ["a", "A b", "b", "Zoe", "1", "01 x", "2 x", "10 x", "9 x", "x 2", "x 10", "abc", "100", "X y", "Music", "REC", "Style", "Ünïcödé", "Éa", "books", "Photos", "Videos"]
 
@@ -204,6 +208,38 @@ def long_paths(shift):
     assert got == ([1, 2, 3, 4] if len(f"/Music/2/{a}/{b}") < 256 else [1, 3, 4]), (got, len(f"/Music/2/{a}/{b}"))
 
 
+def longest(what):
+    """names of 255 letters, the most that a card can have, of songs, folders or playlists, more than have room at once: every row can be reached"""
+    def name(n, end=""):
+        return f"{n:04} ".ljust(255 - len(end), "x") + end
+    many = 60
+    t = Folders({"/Music/A": [1], **({f"/Music/{name(n)}": [n] for n in range(2, many)} if what == "folders" else {})})
+    if what == "songs":
+        t.songs |= {f"/Music/A/{name(n, '.mp3')}": n for n in range(2, many)}
+    c, env = storages(f"longest{what}", t, 20, {f"/Music/{name(n, '.m3u')}": b"A/01.mp3" for n in range(2, many)} if what == "lists" else {})
+    inside = "play,wait:900," if what == "songs" else ""  # there "01" comes first, else the folder A behind all others
+    then = "expect:screen=1," if what == "folders" else "play,wait:900,play,wait:900,expect:screen=100,"  # the path would be too long
+    out = run(c, f"wait:3500,play,wait:900,expect:screen=1,{inside}texts" + ",down,wait:300,texts" * (many + 2) + ",m,wait:300,texts" * (many + 2)
+              + f",play,wait:900,{then}gaps:0", **env)
+    seen = {int(n) for n in re.findall(r"\b00(\d\d) x", out)}
+    assert seen == set(range(2, many)), (sorted(set(range(2, many)) - seen), out[-1500:])
+
+
+def deepest(drive):
+    """as many folders in each other as a computer makes when it adds songs, with names as long as it makes them (tools/storage.py), and a song in each:
+    all have their turn, by themselves, shuffled and with the keys"""
+    t, folders = Folders({}), legal_folders([f"{n} " + "folder " * 30 for n in range(LEVELS)])
+    t.songs = {"/".join((f"{drive}/Music", *folders[:n + 1], legal(f"{n} " + "a long name " * 20))) + ".mp3": n for n in range(LEVELS)}
+    assert max(map(len, t.songs)) > 255
+    c, env = storages(f"deepest{drive[:1]}", t, .3)
+    for shuffle in 0, 1:
+        got, _ = play(t, 0, (shuffle, "off"), c, env, f"wait:{LEVELS * 900 + 6000},expect:quiet")
+        assert got == [*range(LEVELS)], (shuffle, got)
+    c, env = storages(f"deepkeys{drive[:1]}", t, 20)
+    got, _ = play(t, 0, (0, "off"), c, env, "wait:900" + ",next,wait:900" * (LEVELS - 1) + ",prev,wait:900" * (LEVELS - 1) + ",gaps:0")
+    assert got == [*range(LEVELS), *range(LEVELS - 1)[::-1]], got
+
+
 def nothing_more(n):
     """behind the last song there are only folders with other things, many of them: the search for another one ends soon"""
     t = Folders({"/Music/A": [1], "/DCIM": []})
@@ -253,6 +289,17 @@ def memos():
     assert got == [1, 3], got
 
 
+def memos_tile(where):
+    """"Memos" stands beside the folders if there is a recording, in whichever storage. That is seen while the root is read, also behind a thousand other files"""
+    rest = {f"/Some other file with a rather long name {i:04}.dat": b"-" for i in range(1000)}
+    there = {"/REC/MEMO0001.WAV": song(2, 1)} if where in ("card", "both") else {"/REC/notes.txt": b"-"} if where == "empty" else {}
+    c, b = D / f"memos{where}.img", D / f"memos{where}.own"
+    card(c, {"/Music/A/1.mp3": song(1, 1)} | rest | there, "fat32", 300)
+    own(b, {"1:/Music/B/3.mp3": song(3, 1)} | ({"1:/REC/MEMO0001.WAV": song(4, 1)} if where in ("own", "both") else {}))
+    out = run(c, "wait:6000,play,wait:1500,expect:screen=1,expect:text=A$,texts", BUILTIN=b, BUILTIN_WRITE=0)
+    assert ("|Memos|" in re.search("^texts (.*)$", out, re.M)[1]) == (where in ("card", "own", "both")), out[-300:]
+
+
 def back(where):
     """Back leads from the song to the folder where it is now, and to the right page of a long list"""
     drive = "1:" if where == "own" else ""
@@ -271,13 +318,20 @@ def back(where):
 
 def other_tiles(kind):
     """what lies beside the folders has a tile with a name of our own, which has to be there whole: the simulator stops at one that is too
-    wide. The card with the only folder is pulled out: then it is alone"""
+    wide. The card with the only folder is pulled out: then it is alone. Videos and Books have shelves instead (shelf.h): there the films and the books
+    themselves stand beside the folders, and what is said of each of them has to fit"""
     ending = {"songs": "mp3", "photos": "jpg", "videos": "avi", "books": "txt"}[kind]
     way = "" if kind == "songs" else "next,wait:120," * 3 + "play,wait:300,expect:screen=11," + "next,wait:120," * ENTRY[kind]
     files = {f"/One folder/1.{ending}": song(1, 1), f"1:/2.{ending}": song(2, 1), f"1:/3.{ending}": song(3, 1), "1:/REC/MEMO0001.WAV": song(4, 1)}
     c, b = D / f"tiles{kind}.img", D / f"tiles{kind}.own"
     card(c, {p: d for p, d in files.items() if p[1] != ":"}, "fat32")
     own(b, {p: d for p, d in files.items() if p[1] == ":"})
+    if kind in ("videos", "books"):
+        says = {"videos": "Can't play this", "books": "New"}[kind]
+        two = "".join(f"expect:text={n}$,expect:text={says}$,down,wait:600," for n in (2, 3))
+        run(c, f"wait:3500,{way}play,wait:900,expect:screen=12,expect:text=One folder$,expect:text=1 {kind[:-1]}$,down,wait:600,{two}expect:text=One folder$,cardout,wait:2500,"
+               f"expect:screen=12,{two}expect:notext=One folder$,expect:text=2$", BUILTIN=b, BUILTIN_WRITE=0)
+        return
     out = run(c, f"wait:3500,{way}play,wait:900,expect:screen=1,texts,cardout,wait:2500,expect:screen=1,texts", BUILTIN=b, BUILTIN_WRITE=0)
     for shown, name in zip(re.findall("^texts (.*)$", out, re.M), ("Others", f"All {kind}")):
         assert f"|{name}|" in shown and ("|Memos|" in shown) == (kind == "songs"), (name, shown)
@@ -294,8 +348,10 @@ def repeated(shuffle, repeat):
 
 tests = [(f, s, w) for f in (goes_on, with_keys, shuffled) for s in range(SEED * 100, SEED * 100 + 4) for w in ("card", "own", "both")]
 tests += [(repeated, s, r) for s in (0, 1) for r in ("all", "one")] + [(shuffled_keys, w) for w in ("card", "own", "both")]
-tests += [(pulled, ms) for ms in (2000, 4500, 5000, 5300, 5600, 5900, 6000, 6100, 6300)] + [(deleted, 0), (deleted, 1), (damaged,), (memos,)] + [(long_paths, n) for n in (0, 1, 5, 6, 7, 40)]
+tests += [(pulled, ms) for ms in (2000, 4500, 5000, 5300, 5600, 5900, 6000, 6100, 6300)] + [(deleted, 0), (deleted, 1), (damaged,), (memos,)] + [(long_paths, n) for n in (0, 1, 5, 6, 7, 40)] + [(longest, what) for what in ("songs", "folders", "lists")]
+tests += [(deepest, ""), (deepest, "1:")]
 tests += [(nothing_more, 200), (nothing_more, 3000), (passed_by, 50), (passed_by, 1500), (own_places, ""), (own_places, "1:"), (back, "card"), (back, "own")]
+tests += [(memos_tile, where) for where in ("card", "own", "both", "empty", "none")]
 tests += [(other_tiles, kind) for kind in ("songs", "photos", "videos", "books")]
 
 if __name__ == "__main__":

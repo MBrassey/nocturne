@@ -8,15 +8,13 @@
 #include "player.h"
 #include "settings.h"
 #include "tapes.h"
+#include "tilt.h"
 #include "wires.h"
 #include "hw.h"
 #include "fs.h"
 
 #ifdef SIM
-#define SELDOM
 struct steps steps;
-#else
-#define SELDOM __attribute__((noinline, section(".more")))
 #endif
 
 struct pace pace EXTRA;
@@ -72,7 +70,7 @@ static __attribute__((noinline)) void judge(void)
 	if (step > LONG && strength * step * step > HIGHER)
 		step >>= 1;
 	if (step > LEAST && best + 2 * (strength < ENOUGH ? strength : ENOUGH) + WALKING * STILL >= LIKE) {
-		pace.period = step;
+		pace.period = (uint16_t)step;
 		pace.sure = pace.sure < 2 ? pace.sure + 1 : 7; /* three times in a row, and it is walking.. */
 	} else {
 		pace.sure = pace.sure > 3 ? pace.sure - 1 : 0; /* ..until it was not for five times */
@@ -83,7 +81,7 @@ static __attribute__((noinline)) void judge(void)
 	else if (pace.wait < EARLY)
 		pace.wait++;
 	if (WALKING) {
-		uint32_t n = pace.wait * (256u * EVERY * PERIOD) / (uint32_t)pace.period;
+		uint32_t n = pace.wait * (256u * EVERY * PERIOD) / pace.period;
 		steps.today.steps += n;
 		steps.today.walk_steps += n;
 		steps.today.time += pace.wait;
@@ -97,13 +95,30 @@ static __attribute__((noinline)) void judge(void)
 	}
 }
 
+/* How the player is held, for pages that turn with it: as in turned.h + 1. 0 = it is on its head, or that is not clear: it points more than 32 degrees
+ * to the side, or 27 if it is raised by 45 from lying flat, or 19 if by 30; and below 18 nothing is clear */
+static void note_how(void)
+{
+	enum { CLEAR = 1280 };
+	int right = tilt(pace.raw, 0), down = tilt(pace.raw, 1), a = down - right, b = down + right; /* both above 0: upright; one of them: on that side */
+	pace.lies <<= 2;
+	if ((uint32_t)(a + CLEAR) > 2 * CLEAR && (uint32_t)(b + CLEAR) > 2 * CLEAR)
+		pace.lies |= (uint32_t)(3 + (b >> 31) * 2 + (a >> 31)); /* >> 31: -1 if it is below 0 */
+}
+
 void steps_poll(void)
 {
 	uint32_t t = clock_ms(), square = 0;
-	if (pace.there != AWAKE || (int32_t)(t - pace.due) < 0)
+	if ((int32_t)(t - pace.due) < 0)
+		return;
+	pace.due = t + GRID; /* also while it sleeps: after 25 days this would seem to lie ahead */
+	if (!(pace.there & AWAKE)) /* LENT, too */
 		return;
 	pace.raw[3] = 2; /* where they begin */
 	wires(SENSOR, (uint8_t *)&pace.raw[3], 1, (uint8_t *)pace.raw, 6); /* no answer: as if nothing moved */
+	note_how();
+	if (pace.there == LENT) /* that is all that was wanted */
+		return;
 	for (int i = 0; i < 3; i++)
 		square += (uint32_t)(pace.raw[i] * pace.raw[i]);
 	int m = (int)g_root((float)square);
@@ -128,67 +143,4 @@ uint32_t steps_late(void)
 {
 	uint32_t date = REG(CLOCK_DATE);
 	return pace.there == AWAKE && clock_now() >= 0 && date != steps.today.date ? date : 0;
-}
-
-/* A new one is filled with zeros at once: otherwise it would hold what was there before, even the days of somebody else. */
-SELDOM int steps_open(FIL *f)
-{
-	struct day d[512 / sizeof(struct day)] = { 0 }; /* a sector */
-	UINT n;
-	const char *path = own_file(STEPS_FILE);
-	if (!path || f_open(f, path, FA_READ | FA_WRITE | FA_OPEN_APPEND) != FR_OK)
-		return 0;
-	uint32_t was = (uint32_t)f_size(f);
-	while ((uint32_t)f_size(f) < 2 * STEPS_HALF) {
-		if (write_well(f, d, sizeof(d), &n) != FR_OK) { /* no more room */
-			f_close(f);
-			return 0;
-		}
-	}
-	return was >= 2 * STEPS_HALF || f_sync(f) == FR_OK; /* from now on it stays as long as it is */
-}
-
-SELDOM void steps_day(void)
-{
-	FIL f;
-	struct day d, *now = &steps.today;
-	UINT n;
-	uint32_t date = 0;
-	do {
-		if (pace.there && now->date && (date || now->steps != pace.kept) && steps_open(&f)) {
-			int bad = 0, i = 0;
-			for (; i < 4 && !bad; i++) { /* first both places are read, then written */
-				f_lseek(&f, (STEPS_AT(now->date) + (uint32_t)i % 2 * PLACES) * sizeof(d));
-				if (i < 2) {
-					bad = f_read(&f, &d, sizeof(d), &n);
-					int more = (int)(d.steps - pace.kept);
-					if (!bad && d.date == now->date && d.sum == steps_sum(&d) && more >= 0) {
-						/* more than none if the clock is back on a day that had begun, or this is another card */
-						now->steps += (uint32_t)more;
-						now->time += d.time - pace.kept_time;
-						pace.kept = d.steps;
-						pace.kept_time = d.time;
-					}
-				} else {
-					now->sum = steps_sum(now);
-					bad = f_write(&f, now, sizeof(d), &n);
-				}
-				player_fill();
-			}
-			bad |= f_done(&f, f_size(&f));
-			if (i > 2) { /* else something may be there that is not known yet */
-				/* If that went wrong it may be there all the same: it is written once more, but not counted twice */
-				pace.kept = now->steps - (uint32_t)bad;
-				pace.kept_time = now->time;
-			}
-		}
-		date = steps_late();
-		if (date) {
-			if (now->date) /* what came before the clock was set is today's */
-				now->steps = now->time = 0;
-			pace.kept = pace.kept_time = 0;
-			now->date = date;
-			now->sum = steps_sum(now);
-		}
-	} while (date);
 }

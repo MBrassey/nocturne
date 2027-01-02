@@ -2,6 +2,7 @@
 #include <string.h>
 #include "codec.h"
 #include "bits.h"
+#include "halve.h"
 #include "player.h"
 #include "audio.h"
 
@@ -30,6 +31,7 @@ static int wav_open(void)
 			song.exact = 1;
 			song.kbps = song.hz * size / 125;
 			player_total_secs = (song.end - at) / (song.hz * size);
+			halve_open();
 			return 1;
 		}
 		if (!memcmp(h, "fmt ", 4)) {
@@ -67,14 +69,16 @@ static int16_t number(const uint8_t *p)
 
 static int wav_frame(int16_t *to)
 {
-	uint32_t n = song.fill / size;
-	const uint8_t *p = song_in + song.at;
-	n = n < PIECE - made ? n : PIECE - made;
-	to += made * song.channels;
-	for (uint32_t i = n * song.channels; i--; p += wide)
-		*to++ = number(p);
-	song_used(n * size);
-	made += n;
+	uint32_t n;
+	do {
+		int16_t *at = to + made * song.channels;
+		const uint8_t *p = song_in + song.at;
+		n = song.fill / size < PIECE - made ? song.fill / size : PIECE - made;
+		for (uint32_t i = 0; i < n * song.channels; i++, p += wide)
+			at[i] = number(p);
+		song_used(n * size);
+		made += halve(at, n);
+	} while (n && made < PIECE);
 	if (made < PIECE && song.pos < song.end)
 		return 0;
 	n = made;
@@ -85,7 +89,16 @@ static int wav_frame(int16_t *to)
 static uint32_t wav_find(uint32_t t)
 {
 	made = 0;
-	return song.start + t * song.hz * size;
+	halve_afresh();
+	return song.start + t * FILE_HZ * size;
 }
 
-const struct codec codec_wav = { 600, wav_open, wav_whole, wav_frame, wav_find, 1, 0 };
+static int wav_spare(struct spare *s)
+{
+	s[0] = (struct spare){ (uint8_t *)codec_mem, CODEC_MEM };
+	s[1] = (struct spare){ (uint8_t *)codec_more, CODEC_MORE };
+	s[2] = (struct spare)BEHIND(mp2_end, 13200);
+	return 3;
+}
+
+const struct codec codec_wav = { 600, wav_open, wav_whole, wav_frame, wav_find, 1, 0, wav_spare };

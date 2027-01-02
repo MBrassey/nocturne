@@ -6,7 +6,7 @@
 |---|---|
 | `bt.c` | the driver: messages, devices, connections |
 | `bt_hw.c` | the serial port, its DMA, and the module's power |
-| `main.c` | `bt_tick()`: what a connection means for the song, the radio and the screens |
+| `shell/phones.c` | the page for them, and `bt_tick()`: what a connection means for the song, the radio and the screens |
 
 ## The module
 
@@ -45,8 +45,8 @@ a command is sent again, three times in all.
 | `29`, `2A` | a try was called off; a paired device |
 
 The second byte of a message about a connection means nothing to the original system either. `bt_log` keeps it (kind 3), as it may tell
-why a connection ended. That log has the last 48 messages of both directions; `bt_stat` counts bytes, messages and errors, and is part of
-what `tools/player.py` shows.
+why a connection ended. That log has the last 48 messages of both directions; `bt_stat` counts bytes, messages and errors:
+`tools/player.py peek bt_stat 8`.
 
 ## Connections
 
@@ -61,7 +61,7 @@ what `tools/player.py` shows.
   looked for. `set.bt_auto` says so, and `bt_events()` keeps it up to date. Only what somebody does clears it, not a lost connection or
   the end of the search. The player knows the last device by 12 bits made of its address (`bt_sum()`). All of that fits into the registers
   where settings are kept ([storage](storage.md#settings)).
-- **While headphones are missing** nothing plays from the loudspeaker unasked: `ask_where()` in `main.c` stands in front of everything
+- **While headphones are missing** nothing plays from the loudspeaker unasked: `ask_where()` in `shell/phones.c` stands in front of everything
   that would. `bt_away` tells why they are missing: `BTA_LAST` since the start, `BTA_LOST` they were lost, `BTA_MOVED` the sound was moved
   on purpose. After a start nothing is said about them, as nothing has been lost yet. If the module knows nobody, the search ends at once,
   and the next Play still asks.

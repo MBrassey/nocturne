@@ -100,7 +100,6 @@ static struct leaves *const leaf = (struct leaves *)codec_more;
 _Static_assert(sizeof(struct leaves) <= CODEC_MORE && ((2 << LINE_BITS) + (2 << FEW_BITS)) * 2 <= sizeof(song_wide), "size");
 
 static uint32_t least(uint32_t a, uint32_t b) { return a < b ? a : b; }
-static uint32_t le16(const uint8_t *p) { return p[0] | (uint32_t)p[1] << 8; }
 
 /* ---------- the file ---------- */
 
@@ -535,6 +534,53 @@ static inline void on(struct turn *t)
 	t->s -= t->alpha * t->s - t->beta * c;
 }
 
+/* Each of the n complex numbers at x goes to the place whose number has the same bits in the opposite order */
+__attribute__((optimize("O2"))) static void shuffle(float *x, uint32_t n)
+{
+	for (uint32_t i = 1, j = 0; i < n; i++) {
+		uint32_t bit = n >> 1;
+		for (; j & bit; bit >>= 1)
+			j ^= bit;
+		j ^= bit;
+		if (i < j) {
+			float re = x[2 * i], im = x[2 * i + 1];
+			x[2 * i] = x[2 * j];
+			x[2 * i + 1] = x[2 * j + 1];
+			x[2 * j] = re;
+			x[2 * j + 1] = im;
+		}
+	}
+}
+
+/* A step of the Fourier transform: out of every four groups of q complex numbers, one. n floats in all */
+__attribute__((optimize("O2"))) static void four(float *x, uint32_t n, uint32_t q)
+{
+	struct turn t = turning(0, .5f / (float)q);
+	for (uint32_t k = 0; k < q; k++) {
+		float c = t.c, s = t.s, c2 = c * c - s * s, s2 = 2 * c * s, c3 = c2 * c - s2 * s, s3 = s2 * c + c2 * s;
+		for (float *p = x + 2 * k; p < x + n; p += 8 * q) {
+			float *p1 = p + 2 * q, *p2 = p1 + 2 * q, *p3 = p2 + 2 * q;
+			float r1 = p1[0] * c2 + p1[1] * s2, i1 = p1[1] * c2 - p1[0] * s2;
+			float r2 = p2[0] * c + p2[1] * s, i2 = p2[1] * c - p2[0] * s;
+			float r3 = p3[0] * c3 + p3[1] * s3, i3 = p3[1] * c3 - p3[0] * s3;
+			float r = p[0] + r1, i = p[1] + i1, dr = p[0] - r1, di = p[1] - i1;
+			r1 = r2 + r3;
+			i1 = i2 + i3;
+			r3 = r2 - r3;
+			i3 = i2 - i3;
+			p[0] = r + r1;
+			p[1] = i + i1;
+			p1[0] = dr + i3;
+			p1[1] = di - r3;
+			p2[0] = r - r1;
+			p2[1] = i - i1;
+			p3[0] = dr - i3;
+			p3[1] = di + r3;
+		}
+		on(&t);
+	}
+}
+
 /* The transform from n lines to n samples, which stand for 2n, in place: DCT-IV by way of a complex Fourier transform of half the
  * length. */
 __attribute__((optimize("O2"))) static void transform(float *x, uint32_t n)
@@ -550,19 +596,7 @@ __attribute__((optimize("O2"))) static void transform(float *x, uint32_t n)
 		b[1] = bi * t.s - br * t.c;
 		on(&t);
 	}
-	for (uint32_t i = 1, j = 0; i < half; i++) {
-		uint32_t bit = half >> 1;
-		for (; j & bit; bit >>= 1)
-			j ^= bit;
-		j ^= bit;
-		if (i < j) {
-			float re = x[2 * i], im = x[2 * i + 1];
-			x[2 * i] = x[2 * j];
-			x[2 * i + 1] = x[2 * j + 1];
-			x[2 * j] = re;
-			x[2 * j + 1] = im;
-		}
-	}
+	shuffle(x, half);
 	if (__builtin_ctz(half) & 1) {
 		for (float *p = x; p < x + n; p += 4) {
 			float re = p[2], im = p[3];
@@ -573,32 +607,8 @@ __attribute__((optimize("O2"))) static void transform(float *x, uint32_t n)
 		}
 		q = 2;
 	}
-	for (; q < half; q *= 4) {
-		t = turning(0, .5f / (float)q);
-		for (uint32_t k = 0; k < q; k++) {
-			float c = t.c, s = t.s, c2 = c * c - s * s, s2 = 2 * c * s, c3 = c2 * c - s2 * s, s3 = s2 * c + c2 * s;
-			for (float *p = x + 2 * k; p < x + n; p += 8 * q) {
-				float *p1 = p + 2 * q, *p2 = p1 + 2 * q, *p3 = p2 + 2 * q;
-				float r1 = p1[0] * c2 + p1[1] * s2, i1 = p1[1] * c2 - p1[0] * s2;
-				float r2 = p2[0] * c + p2[1] * s, i2 = p2[1] * c - p2[0] * s;
-				float r3 = p3[0] * c3 + p3[1] * s3, i3 = p3[1] * c3 - p3[0] * s3;
-				float r = p[0] + r1, i = p[1] + i1, dr = p[0] - r1, di = p[1] - i1;
-				r1 = r2 + r3;
-				i1 = i2 + i3;
-				r3 = r2 - r3;
-				i3 = i2 - i3;
-				p[0] = r + r1;
-				p[1] = i + i1;
-				p1[0] = dr + i3;
-				p1[1] = di - r3;
-				p2[0] = r - r1;
-				p2[1] = i - i1;
-				p3[0] = dr - i3;
-				p3[1] = di + r3;
-			}
-			on(&t);
-		}
-	}
+	for (; q < half; q *= 4)
+		four(x, n, q);
 	t = turning(0, 1.f / (float)n);
 	for (uint32_t i = 0; i < half; i += 2) {
 		float *a = x + i, *b = x + n - 2 - i, ar = a[0], ai = a[1], br = b[0], bi = b[1];
@@ -1309,11 +1319,39 @@ static void set_bands(int b, uint32_t percent)
 	}
 }
 
+/* The lower the rate, the more of the highest tones are only noise: from how many percent of the lines on. w->noise: its measure, 0 = there is none.
+ * each, both: the bits for a sample of one channel, and about that for both, as they have much in common */
+static uint32_t noise_begins(uint32_t hz, float each, float both)
+{
+	uint32_t like = hz, percent;
+	if (w->version == 2)
+		like = hz >= 44100 ? 44100 : hz >= 22050 ? 22050 : hz >= 16000 ? 16000 : hz >= 11025 ? 11025 : 8000;
+	w->noise = 1;
+	if (like == 44100) {
+		percent = 40;
+		w->noise = both < .61f;
+	} else if (like == 22050) {
+		percent = both >= .72f ? 70 : 60;
+		w->noise = both < 1.16f;
+	} else if (like == 16000) {
+		percent = each > .5f ? 50 : 30;
+	} else if (like == 11025) {
+		percent = 70;
+	} else if (like == 8000) {
+		percent = each <= .625f ? 50 : 65;
+		w->noise = each <= .75f;
+	} else {
+		percent = each >= .8f ? 75 : each >= .6f ? 60 : 50;
+	}
+	w->noise *= (w->curved ? .04f : .02f) * 1.73205081f / 2147483648.f;
+	return percent;
+}
+
 /* Everything that follows from the description of the stream at this place: the bytes of a second, 0 = it cannot be played */
 static uint32_t set_up(uint32_t at)
 {
 	const uint8_t *p = look(at) + 78, *mix = p + least(le32(p - 14), 190);
-	uint32_t kind = le16(p), hz = le32(p + 4), rate = le32(p + 8), extra = le16(p + 16), flags = 0, percent = 50, bits;
+	uint32_t kind = le16(p), hz = le32(p + 4), rate = le32(p + 8), extra = le16(p + 16), flags = 0, bits;
 	w->stream = p[-6] & 127;
 	w->rows = 1;
 	if (le32(p - 38) == 0xbfc3cd50 && *mix > 1 && le16(mix + 3)) {
@@ -1347,28 +1385,7 @@ static uint32_t set_up(uint32_t at)
 		return 0;
 	if (w->rows > 1 && (w->reservoir || w->rows > 16 || *mix * w->chunk % w->align))
 		return 0;
-	/* the lower the rate, the more of the highest tones are only noise */
-	uint32_t like = hz;
-	if (w->version == 2)
-		like = hz >= 44100 ? 44100 : hz >= 22050 ? 22050 : hz >= 16000 ? 16000 : hz >= 11025 ? 11025 : 8000;
-	w->noise = 1;
-	if (like == 44100) {
-		percent = 40;
-		w->noise = both < .61f;
-	} else if (like == 22050) {
-		percent = both >= .72f ? 70 : 60;
-		w->noise = both < 1.16f;
-	} else if (like == 16000) {
-		percent = each > .5f ? 50 : 30;
-	} else if (like == 11025) {
-		percent = 70;
-	} else if (like == 8000) {
-		percent = each <= .625f ? 50 : 65;
-		w->noise = each <= .75f;
-	} else {
-		percent = each >= .8f ? 75 : each >= .6f ? 60 : 50;
-	}
-	w->noise *= (w->curved ? .04f : .02f) * 1.73205081f / 2147483648.f;
+	uint32_t percent = noise_begins(hz, each, both);
 	memset(w->highs, 0, sizeof(w->highs));
 	for (int b = 0; b < w->sizes; b++)
 		set_bands(b, percent);
@@ -1377,25 +1394,27 @@ static uint32_t set_up(uint32_t at)
 	return rate;
 }
 
-static int wma_open(void)
+struct header {
+	uint32_t end;        /* behind it are the packets */
+	uint32_t formats[8]; /* where streams of sound are described */
+	uint32_t n;          /* so many */
+	uint64_t play;       /* how long it plays, in units of 100 ns; 0 = that is not known */
+};
+
+/* All objects of the header; some have others inside. 0 = nothing that can be played */
+static int read_header(struct header *h)
 {
-	uint32_t size = (uint32_t)f_size(&song_file);
-	uint32_t at = 30, end, formats[8], best = 0, rate = 0, before = 0, n = 0;
-	uint64_t play = 0, lead;
-	const uint8_t *p;
-	memset(w, 0, offsetof(struct wma, line));
-	w->looks = 1000;
-	w->looked = 0xffffffff; /* nothing */
-	w->align = 1;
-	song.end = size;
-	p = look(0);
-	end = le32(p + 16);
-	if (le32(p) != 0x75b22630 || le32(p + 20) || end > size)
+	uint32_t at = 30, len;
+	const uint8_t *p = look(0);
+	h->end = le32(p + 16);
+	if (le32(p) != 0x75b22630 || le32(p + 20) || h->end > song.end)
 		return 0;
-	for (int i = 0; at + 24 <= end && i < 500; i++) { /* the objects of the header; some have others inside */
+	for (int i = 0; at + 24 <= h->end && i < 500; i++, at += len) {
 		p = look(at);
-		uint32_t len = le32(p + 16), texts = le16(p + 24), names;
-		if (len < 24 || len > end - at)
+		len = le32(p + 16);
+		uint32_t texts = le16(p + 24), names;
+		uint64_t lead;
+		if (len < 24 || len > h->end - at)
 			break;
 		switch (le32(p)) {
 		case 0x5fbf03b5:
@@ -1408,13 +1427,13 @@ static int wma_open(void)
 			return 0;
 		case 0x8cabdca1:
 			w->packet = le32(p + 96);
-			play = (uint64_t)le32(p + 68) << 32 | le32(p + 64);
+			h->play = (uint64_t)le32(p + 68) << 32 | le32(p + 64);
 			lead = (uint64_t)le32(p + 80) * 10000;
-			play = p[88] & 1 || play < lead ? 0 : play - lead; /* 0 = it was not known */
+			h->play = p[88] & 1 || h->play < lead ? 0 : h->play - lead;
 			break;
 		case 0xb7dc0791:
-			if (le32(p + 24) == 0xf8699e40 && !(p[73] & 0x80) && n < 8)
-				formats[n++] = at;
+			if (le32(p + 24) == 0xf8699e40 && !(p[73] & 0x80) && h->n < 8)
+				h->formats[h->n++] = at;
 			break;
 		case 0x75b22633:
 			names = le16(p + 26);
@@ -1426,11 +1445,16 @@ static int wma_open(void)
 			album_artist(at, at + len);
 			break;
 		}
-		at += len;
 	}
-	if (w->packet < 64 || w->packet > 1 << 17)
-		return 0;
-	for (at = end;; at += le32(p + 16)) { /* the packets */
+	return w->packet >= 64 && w->packet <= 1 << 17;
+}
+
+/* The object with the packets, from `at` on; 0 = there is none */
+static int find_packets(uint32_t at)
+{
+	uint32_t size = song.end;
+	const uint8_t *p;
+	for (;; at += le32(p + 16)) {
 		p = look(at);
 		if (size - at <= 50)
 			return 0;
@@ -1444,23 +1468,34 @@ static int wma_open(void)
 	if (!le32(p + 20) && le32(p + 16) >= 50 + w->packet && le32(p + 16) <= size - at)
 		song.end = at + le32(p + 16);
 	w->packets = (song.end - song.start + w->packet - 1) / w->packet;
-	for (uint32_t i = 0; i < n; i++) { /* the best of what is there: some files describe streams that they do not have */
-		uint32_t is;
+	return 1;
+}
+
+/* Takes the best stream of those that are there, as some files describe others that they do not have. Returns its bytes a second, or 0 */
+static uint32_t best_stream(const struct header *h)
+{
+	uint32_t best = 0, rate = 0;
+	for (uint32_t i = 0; i < h->n; i++) {
 		w->looks = 40;
-		is = set_up(formats[i]);
+		uint32_t is = set_up(h->formats[i]);
 		begin(song.start, 0);
-		if (is > rate && (n == 1 || object())) {
+		if (is > rate && (h->n == 1 || object())) {
 			rate = is;
-			best = formats[i];
+			best = h->formats[i];
 		}
 	}
-	if (!best)
-		return 0;
-	w->looks = 100;
-	set_up(best);
-	/* how times and frames go together */
+	if (best) {
+		w->looks = 100;
+		set_up(best);
+	}
+	return rate;
+}
+
+/* How times and frames go together, by the first nine pieces. Returns by how much the times are off, in 64ths of a frame, or -1: there are no pieces */
+static int32_t timing(void)
+{
 	int32_t least_shift = 0, most_shift = 0;
-	uint32_t each = 0, same = !w->reservoir, frames = 0, mask = 0, timed = 0;
+	uint32_t before = 0, each = 0, same = !w->reservoir, frames = 0, mask = 0, timed = 0;
 	int i = 0;
 	begin(song.start, 0);
 	for (; i < 9 && object(); i++) {
@@ -1488,15 +1523,21 @@ static int wma_open(void)
 		frames += in;
 	}
 	if (!i)
-		return 0;
+		return -1;
 	/* A frame's time is where the window of its first block begins, half a frame later at most if that is a short one. Where
 	 * more is between them, the times only say how much of the file has passed. */
 	int32_t range = most_shift - least_shift;
 	w->shift = most_shift - (range > 32 ? range / 2 : 15);
 	w->mask = mask;
 	w->each = same && mask && i > 2 ? each : 0;
+	return range;
+}
+
+/* How many frames there are: the last packets that can be read tell it */
+static void count_frames(void)
+{
 	w->looks = 200;
-	for (uint32_t back = 1; back < 1000 && !w->all; back *= 2) { /* and how many there are */
+	for (uint32_t back = 1; back < 1000 && !w->all; back *= 2) {
 		begin(song.start + (w->packets > back ? w->packets - back : 0) * w->packet, 0);
 		while (object()) {
 			uint32_t first = frame_at();
@@ -1505,18 +1546,38 @@ static int wma_open(void)
 	}
 	if (w->all / 15 > (song.end - song.start) / w->align)
 		w->all = 0;
-	uint64_t told = (play * song.hz + 5000000) / 10000000, samples = (uint64_t)w->all * w->len;
-	w->limit = ~0ull;
-	if (told && told <= samples && samples - told < 3 * w->len && range <= 64)
-		w->limit = samples = told;
-	player_total_secs = w->all ? (uint32_t)(samples / song.hz) : (song.end - song.start) / rate;
-	song.exact = 1;
+}
+
+static void unpack_books(void)
+{
 	uint32_t used = unpack(w->level_bits, book, LINE_BITS, 0);
 	used = unpack(w->level_bits + 1, book + (1 << LINE_BITS), LINE_BITS, used);
 	used = unpack(0, SCALES, FEW_BITS, used);
 	unpack(1, LOUD, FEW_BITS, used);
+}
+
+static int wma_open(void)
+{
+	struct header h = { 0 };
+	uint32_t rate;
+	int32_t off;
+	memset(w, 0, offsetof(struct wma, line));
+	w->looks = 1000;
+	w->looked = 0xffffffff; /* nothing */
+	w->align = 1;
+	song.end = (uint32_t)f_size(&song_file);
+	if (!read_header(&h) || !find_packets(h.end) || !(rate = best_stream(&h)) || (off = timing()) < 0)
+		return 0;
+	count_frames();
+	uint64_t told = (h.play * song.hz + 5000000) / 10000000, samples = (uint64_t)w->all * w->len;
+	w->limit = ~0ull;
+	if (told && told <= samples && samples - told < 3 * w->len && off <= 64)
+		w->limit = samples = told;
+	player_total_secs = w->all ? (uint32_t)(samples / song.hz) : (song.end - song.start) / rate;
+	song.exact = 1;
+	unpack_books();
 	wma_find(0);
 	return 1;
 }
 
-const struct codec codec_wma = { 9600, wma_open, wma_whole, wma_frame, wma_find, 1, 0 };
+const struct codec codec_wma = { 9600, wma_open, wma_whole, wma_frame, wma_find, 1, 0, 0 };

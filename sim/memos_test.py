@@ -13,15 +13,18 @@ import subprocess
 
 import fat
 from cards import D, ENV, SEED, SIM, Broken, every, hard, settings, sh, song
-from rows import ENTRY, RECORDER, ROW
+from rows import ENTRY, IN_SONG, RECORDER, ROW
+from wakes import chip
 
 RATE, HEAD = 24000, 16384
+GOOD, SMALL, WAV, TO_PLAYER = 0, 1, 2, 4  # how to record, and where (os/src/settings.h). If a test does not say it: WAV, for that shows every sample
 NOW = "2026-12-30 14:32:10"
 HOME = "wait:3500,down,wait:120,down,wait:120,"  # More is highlighted
 LIST = HOME + RECORDER + "wait:900,expect:screen=12,"
 DOWN, UP = "down,wait:200,", "m,wait:200,"
-DELETE = "next,wait:300,expect:text=Are you sure?$,down,wait:200,play,"
-AT_DISC = "expect:notext=Delete$,"  # the button to record is highlighted, and there is nothing to delete
+ASK = "next,wait:200,expect:text=New name$,m,wait:100,play,"  # the menu of a recording: Delete is the last row, and the first is another voice (voices_test.py)
+DELETE = ASK + "wait:300,expect:text=Are you sure?$,down,wait:200,play,"
+AT_DISC = "expect:notext=Menu$,"  # the button to record is highlighted, and there is nothing to delete
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 
 # ---------- storages with recordings ----------
@@ -42,13 +45,29 @@ def wav(secs, channels=1, head=HEAD, cut=False, only_head=False):
     return b + b"data" + struct.pack("<I", said) + (b"" if only_head else (b"\x10\x20\x30\x40" * (n // 4 + 1))[:n])
 
 
-class Rec:
-    """One of them. bare, or a long one: only its header is written, and there is room for the rest"""
+RATES = (0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160)  # kbit/s of MPEG 2; those of MPEG 1 are
+RATES_1 = (0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320)
 
-    def __init__(self, name, date="", secs=2.0, channels=1, head=HEAD, cut=False, marks=None, data=None, attr=None, store=0, bare=False):
+
+def mp3(secs, kbps=96, stereo=False, cut=False, only_head=False):
+    """The same as MP3, 24 ms in each frame: 24 kHz and one channel, for the radio 48 kHz and two. Nothing is to be heard in it. kbps: or several, in turn, as in
+    one with more bytes for what is loud. cut: its first frame does not say how many there are"""
+    rates, n = kbps if isinstance(kbps, tuple) else (kbps,), round(secs / .024)
+    begins = [bytes([255, 251 if stereo else 243, (RATES_1 if stereo else RATES).index(k) << 4 | 4, 68 if stereo else 196]) for k in rates]
+    frames = [b.ljust(k * 3, b"\0") for b, k in zip(begins, rates)]
+    sound = b"" if only_head else (b"".join(frames) * (n // len(rates) + 1))[:sum(len(frames[i % len(rates)]) for i in range(n))]
+    says = b"" if cut else bytes(32 if stereo else 9) + b"Info" + struct.pack(">III", 3, n, len(frames[0]) + (len(sound) or n * rates[0] * 3))
+    size = HEAD - 10 - len(frames[0])
+    return b"ID3\3" + bytes(4) + bytes([size >> 7, size & 127]) + bytes(size) + (begins[0] + says).ljust(len(frames[0]), b"\0") + sound
+
+
+class Rec:
+    """One of them: a WAV file, or an MP3 file of kbps. bare, or a long one: only its header is written, and there is room for the rest"""
+
+    def __init__(self, name, date="", secs=2.0, channels=1, head=HEAD, cut=False, marks=None, data=None, attr=None, store=0, bare=False, kbps=0):
         self.name, self.date, self.secs, self.channels, self.marks, self.attr, self.store = name, date, secs, channels, marks, attr, store
-        self.size = head + int(secs * RATE) * 2 * channels if data is None and (bare or secs >= 60) else None
-        self.data = data if data is not None else wav(secs, channels, head, cut, self.size is not None)
+        self.size = (HEAD + round(secs / .024) * kbps * 3 if kbps else head + int(secs * RATE) * 2 * channels) if data is None and (bare or secs >= 60) else None
+        self.data = data if data is not None else mp3(secs, kbps, channels > 1, cut, self.size is not None) if kbps else wav(secs, channels, head, cut, self.size is not None)
 
     def title(self):
         m = re.match(r"(?:MEMO|LECT)(\d{4})\.", self.name)
@@ -102,11 +121,11 @@ def in_order(img, but=()):
     assert not wrong, f"{img.name}: {wrong[:4]}"
 
 
-def room(img, own=False):
-    """for how long there is room on it, as it is said below the button to record"""
+def room(img, own=False, second=RATE * 2):
+    """for how long there is room on it, as it is said below the button to record; second: the bytes for one"""
     v = fat.Volume(fat.Sparse(img))
     v.check()  # counts it
-    n = (v.free * v.size - (8 << 20) * own >> 10) // (RATE * 2 * 60 // 1024 + 1)
+    n = (v.free * v.size - (8 << 20) * own >> 10) // (second * 60 // 1024 + 1)
     return f"{n} min free" if n < 120 else f"{n // 60} hours free"
 
 
@@ -125,9 +144,9 @@ def run(img, steps, own=None, writable=True, known=False, **env):
     """the simulator's output; an error if it stops"""
     for i in filter(None, (img, own)) if not known else ():
         forget(i)
-    env = {"SONGS": 1, "CLOCK": NOW, **({"BUILTIN": own} if own else {}), **({"BUILTIN_WRITE": 0} if own and writable else {}), **env}
+    env = {"SONGS": 1, "CLOCK": NOW, "HOURS": 24, "QUALITY": WAV, **({"BUILTIN": own} if own else {}), **({"BUILTIN_WRITE": 0} if own and writable else {}), **env}
     steps = re.sub(r"\b(m|down|next|prev)\*(\d+)", lambda m: ",".join([m[1], "wait:170"] * int(m[2])), steps).strip(",")
-    p = subprocess.run(["nice", SIM, str(img or "none"), steps], capture_output=True, text=True, env={**ENV, **{k: str(v) for k, v in env.items() if v is not None}})
+    p = subprocess.run(["nice", SIM, str(img or "none"), steps], capture_output=True, text=True, errors="replace", env={**ENV, **{k: str(v) for k, v in env.items() if v is not None}})
     if p.returncode or not re.search("^(done:|POWER OFF|RESTART)", p.stdout, re.M):
         raise Broken((p.stdout + p.stderr)[-int(os.environ.get("TAIL", 900)):])
     return p.stdout
@@ -163,7 +182,7 @@ def places(img):
 
 def day_of(page):
     """the second line of the row that is highlighted, and its place on the page: its length and its name stand before it"""
-    return next((i, w) for i, w in enumerate(page) if re.match(r"(Today|Yesterday|\d+ [A-Z][a-z][a-z]) \d|(In the player|On the SD card|Just now)$", w))
+    return next((i, w) for i, w in enumerate(page) if re.match(r"(Today|Yesterday|[A-Z][a-z][a-z] \d+,?) \d|(In the player|On the SD card|Just now)$", w))
 
 
 def walk(img, titles, **env):
@@ -180,6 +199,7 @@ def newest_first(seed):
     names = [f"MEMO{n:04}.WAV" for n in r.sample(range(1, 400), 14)] + [f"LECT{n:04}.WAV" for n in r.sample(range(400, 800), 4)] + [f"Station {n} 1.WAV" for n in r.sample(range(1, 99), 12)]
     r.shuffle(names)
     files = [Rec(n, r.choice(dates), 1 + r.random(), 2 if n[0] == "S" else 1, r.choice((HEAD, 4096, 44)), r.random() < .3, store=r.random() < .4) for n in names]
+    files = [f if n % 3 or f.name[0] == "L" else Rec(f.name[:-3] + "MP3", f.date, f.secs, f.channels, cut=n % 2, store=f.store, kbps=128 if f.channels > 1 else 48) for n, f in enumerate(files)]
     imgs = [storage(f"{s}.img", [f for f in files if f.store == s], own=s) for s in (0, 1)]
     for f in files:  # one from a year before the clock could be set says nothing
         f.date = "" if f.date.startswith("2025") else f.date
@@ -190,27 +210,53 @@ def newest_first(seed):
 
 def rows():
     """name and length of each; of the one that is highlighted the day and the marks, and what can be done; and how much room there is"""
-    files = [Rec("MEMO0001.WAV", "2025-12-24 09:05", 754), Rec("MEMO0002.WAV", "2026-12-28 18:07", 36), Rec("MOON 88 (2).WAV", "2026-12-29 20:15", 3730, 2),
+    files = [Rec("MEMO0001.WAV", "2025-12-24 09:05", 754), Rec("MEMO0002.WAV", "2026-12-28 18:07", 36), Rec("WAVE 88 (2).WAV", "2026-12-29 20:15", 3730, 2),
              Rec("MEMO0003.WAV", "2026-12-29 22:59", 62.4), Rec("MEMO0004.WAV", "2026-12-30 07:45", 5025, marks=marks(5)), Rec("MEMO0005.WAV", "2026-12-30 14:30", 12, marks=marks(1, 2, 3)),
              Rec("LECT0006.WAV", "2026-11-03 00:00", 61, head=44), Rec("Old one.wav", "2026-02-01 12:30", 95, head=4096, cut=True)]
     img = storage("a.img", files)
     first, *steps = said(run(img, LIST + "texts," + "down,wait:900,texts," * 8 + "down,wait:900,texts"))
     assert first[first.index(room(img)):] == [room(img), "0:12", "Memo 5", "1:23:45", "Memo 4", "1:02", "Memo 3"], first
     # one of a year in which the clock was never set has no day
-    want = [("0:12", "Memo 5", "Today 14:30", "3"), ("1:23:45", "Memo 4", "Today 7:45", "1"), ("1:02", "Memo 3", "Yesterday 22:59"), ("1:02:10", "MOON 88 (2)", "Yesterday 20:15"),
-            ("0:36", "Memo 2", "28 Dec 18:07"), ("1:01", "Memo 6", "3 Nov 0:00"), ("1:35", "Old one", "1 Feb 12:30"), ("12:34", "Memo 1", "On the SD card")]
+    want = [("0:12", "Memo 5", "Today 14:30", "3"), ("1:23:45", "Memo 4", "Today 7:45", "1"), ("1:02", "Memo 3", "Yesterday 22:59"), ("1:02:10", "WAVE 88 (2)", "Yesterday 20:15"),
+            ("0:36", "Memo 2", "Dec 28 18:07"), ("1:01", "Memo 6", "Nov 3 0:00"), ("1:35", "Old one", "Feb 1 12:30"), ("12:34", "Memo 1", "On the SD card")]
     for page, (secs, name, day, *n) in zip(steps, want):
         i, said_day = day_of(page)
-        assert page[i - 2:i] == [secs, name] and said_day == day and [w for w in page if w.isdigit()] == n and page.index("Play") < page.index("Delete"), f"{page}\ninstead of {secs} {name} {day} {n}"
-    assert "Delete" not in steps[8] and room(img) in steps[8], steps[8]  # once around
+        assert page[i - 2:i] == [secs, name] and said_day == day and [w for w in page if w.isdigit()] == n and page.index("Play") < page.index("Menu"), f"{page}\ninstead of {secs} {name} {day} {n}"
+    assert "Menu" not in steps[8] and room(img) in steps[8], steps[8]  # once around
+
+
+def mp3_rows():
+    """The length of an MP3 file is what its first frame says, or else what its size does, as after a cut; the sign of both kinds of files stands beside the disc"""
+    files = [Rec("MEMO0001.MP3", "2026-12-24 09:05", 754, kbps=96), Rec("MEMO0002.MP3", "2026-12-28 18:07", 36, kbps=48, cut=True), Rec("WAVE 88.MP3", "2026-12-29 20:15", 3730, 2, kbps=192),
+             Rec("WAVE 88 (2).MP3", "2026-12-29 21:15", 62.4, 2, kbps=128, cut=True), Rec("MEMO0004.MP3", "2026-12-30 07:45", 5025, kbps=48, marks=marks(5)), Rec("MEMO0005.WAV", "2026-12-30 14:30", 12)]
+    img = storage("a.img", files)
+    want = [("0:12", "Memo 5"), ("1:23:45", "Memo 4"), ("1:02", "WAVE 88 (2)"), ("1:02:10", "WAVE 88"), ("0:36", "Memo 2"), ("12:34", "Memo 1")]
+    for how, second in (GOOD, 12000), (SMALL, 6000), (WAV, 48000):
+        first, *steps = said(run(img, LIST + "texts," + "down,wait:900,texts," * 6, QUALITY=how))
+        assert room(img, second=second) in first and ("WAV" if how == WAV else "MP3") in first, first
+        for page, (secs, name) in zip(steps, want):
+            i, _ = day_of(page)
+            assert page[i - 2:i] == [secs, name], f"{page}\ninstead of {secs} {name}"
+
+
+def mp3_plays():
+    """from mark to mark, to its end, beside a cut one, and is deleted with its marks"""
+    img = storage("a.img", [Rec("MEMO0001.MP3", "2026-12-28 09:05", 8, kbps=96, cut=True), Rec("MEMO0002.MP3", "2026-12-28 18:07", 20, kbps=48, marks=marks(4, 9, 15)), Rec("MEMO0003.WAV", "2026-12-30 09:05", 6)])
+    out = run(img, LIST + "down*2,wait:900,expect:text=3$,play,wait:900," + ON + "expect:text=0:20$,next,wait:300,expect:text=Mark 1$,wait:300,state,next,wait:300,expect:text=Mark 2$,wait:300,state,"
+              "prev,wait:300,expect:text=Mark 1$,wait:300,state,wait:17000," + OFF + "down,wait:300,play,wait:900," + ON + "expect:text=Memo 1$,expect:text=0:0,wait:9000," + OFF, QUALITY=GOOD)
+    at = [int(x) for x in re.findall(r"(\d+) of 20 s", out)]
+    assert len(at) == 3 and all(a <= b <= a + 1 for a, b in zip((4, 9, 4), at)), at
+    run(img, LIST + "down*2,wait:300,expect:text=Memo 2$," + DELETE + "wait:900,expect:text=Deleted$,expect:notext=Memo 2$", QUALITY=GOOD)
+    assert sorted(small(img)) == ["MEMO0001.MP3", "MEMO0003.WAV"], small(img).keys()
+    in_order(img)
 
 
 def days():
     """how a day is said: with another clock, without one, in another year"""
     files = [Rec("MEMO0001.WAV", "2026-12-31 00:10"), Rec("MEMO0002.WAV", "2027-01-01 12:00"), Rec("MEMO0003.WAV", "2027-01-01 23:59")]
     img = storage("a.img", files)
-    for clock, want in (("2027-01-01 23:59:00", ["Today 23:59", "Today 12:00", "Yesterday 0:10"]), ("2027-01-02 00:00:00", ["Yesterday 23:59", "Yesterday 12:00", "31 Dec 2026"]),
-                        ("2027-02-03 10:00:00", ["1 Jan 23:59", "1 Jan 12:00", "31 Dec 2026"]), (None, ["1 Jan 2027"] * 2 + ["31 Dec 2026"]), ("2026-06-06 06:06:06", ["1 Jan 2027"] * 2 + ["31 Dec 0:10"])):
+    for clock, want in (("2027-01-01 23:59:00", ["Today 23:59", "Today 12:00", "Yesterday 0:10"]), ("2027-01-02 00:00:00", ["Yesterday 23:59", "Yesterday 12:00", "Dec 31, 2026"]),
+                        ("2027-02-03 10:00:00", ["Jan 1 23:59", "Jan 1 12:00", "Dec 31, 2026"]), (None, ["Jan 1, 2027"] * 2 + ["Dec 31, 2026"]), ("2026-06-06 06:06:06", ["Jan 1, 2027"] * 2 + ["Dec 31 0:10"])):
         got = [day_of(p)[1] for p in said(run(img, LIST + "down,wait:200,texts," * 3, CLOCK=clock))]
         assert got == want, f"at {clock}: {got}"
     # midnight comes while it is open
@@ -229,22 +275,36 @@ def just_now():
 
 # the list, with a clock that says am and pm: this is chosen where it is set. CLOCK=None
 IN_12_HOURS = HOME + "play,wait:300,expect:screen=11," + "next,wait:120," * ENTRY["clock"] + "play,wait:500,play,wait:400,expect:text=Set the time$,next,next,wait:200,expect:text=24 hours$,m,wait:200," \
-    f"expect:text=am and pm$,play,wait:400,play,wait:400,back,wait:400,back,wait:400,clock:{NOW},wait:200,play,wait:300,prev,wait:200,play,wait:900,expect:text=Recorder$,"
+    f"expect:text=12 hours$,play,wait:400,play,wait:400,back,wait:400,back,wait:400,clock:{NOW},wait:200,play,wait:300,prev,wait:200,play,wait:900,expect:text=Recorder$,"
 
 
 def twelve_hours():
-    """with am and pm; there is no room for "Yesterday" then"""
-    img = storage("a.img", [Rec("MEMO0001.WAV", "2026-12-28 00:05"), Rec("MEMO0002.WAV", "2026-12-29 12:32"), Rec("MEMO0003.WAV", "2026-12-30 11:59"), Rec("MEMO0004.WAV", "2026-12-30 23:01")])
-    out = run(img, IN_12_HOURS + "down,wait:200,texts," * 4, CLOCK=None)
+    """with am and pm; there is no room for "Yesterday" then, and in the widest date of all none for the space before them"""
+    img = storage("a.img", [Rec("MEMO0005.WAV", "2026-05-31 12:58"), Rec("MEMO0001.WAV", "2026-12-28 00:05"), Rec("MEMO0002.WAV", "2026-12-29 12:32"), Rec("MEMO0003.WAV", "2026-12-30 11:59"),
+                            Rec("MEMO0004.WAV", "2026-12-30 23:01")])
+    out = run(img, IN_12_HOURS + "down,wait:200,texts," * 5, CLOCK=None)
     got = [day_of(p)[1] for p in said(out)]
-    assert got == ["Today 11:01pm", "Today 11:59am", "29 Dec 12:32pm", "28 Dec 12:05am"], got
+    assert got == ["Today 11:01 pm", "Today 11:59 am", "Dec 29 12:32 pm", "Dec 28 12:05 am", "May 31 12:58pm"], got
+
+
+def a_name_that_fits():
+    """A name for which there is room between the edges stands still in the menu of its recording, and a longer one runs through"""
+    img = storage("a.img", [Rec("Home by Dawn.WAV", "2026-12-29 12:32"), Rec("Home by Dawn at last.WAV", "2026-12-28 12:32")])
+    for i, name in (1, "Home by Dawn"), (2, "Home by Dawn at last"):
+        run(img, LIST + f"down*{i},wait:300,next,wait:300,expect:text=New name$,expect:text={name}$,shot:{D / 'a'},wait:2500,shot:{D / 'b'}")
+        a, b = (rows_of(x, 50, 20) for x in "ab")
+        assert (a == b) == (i == 1), f"{name}: {'moves' if a != b else 'stands still'}"
+
+
+def rows_of(pic, y, h):
+    return (D / pic).read_bytes()[-128 * 160 * 3:][128 * 3 * y:128 * 3 * (y + h)]
 
 
 def second_line(pic):
     """of the row that lies in light: how many of the 11 pixels are dark in each column from its text to its edge"""
     b = (D / pic).read_bytes()[-128 * 160 * 3:]
     green = lambda x, y: b[(128 * y + x) * 3 + 1]  # noqa: E731
-    light = [y for y in range(18, 141) if green(5, y) > 150]
+    light = [y for y in range(18, 141) if green(5, y) > 190]
     y = (light[0] + light[-1] + 1) // 2 - 18
     return [sum(green(x, k) < 90 for k in range(y + 19, y + 30)) for x in range(11, 121)]
 
@@ -277,12 +337,14 @@ def odd_ones():
     """names that no memo has, and what is no recording"""
     long, wide, tail = "L" * 251, "\U0001f3b5" * 62, "ß" * 125
     files = [Rec(f"{long}.wav", "2026-12-20 10:00"), Rec(f"{wide}.WAV", "2026-12-19 10:00"), Rec(f"{tail}.WaV", "2026-12-18 10:00"), Rec("memo0007.wav", "2026-12-17 10:00"), Rec("MEMO12.WAV", "2026-12-16 10:00"),
-             Rec("MEMO0008x.WAV", "2026-12-15 10:00"), Rec("07 - Song.wav", "2026-12-14 10:00"), Rec("a.b.c.wav", "2026-12-13 10:00"), Rec("%s%n.wav", "2026-12-12 10:00")]
+             Rec("MEMO0008x.WAV", "2026-12-15 10:00"), Rec("07 - Song.wav", "2026-12-14 10:00"), Rec("a.b.c.wav", "2026-12-13 10:00"), Rec("%s%n.wav", "2026-12-12 10:00"),
+             Rec("x.mp3", "2026-12-11 10:00", kbps=96)]
     no = [Rec("MEMO0001.WAV", "2026-12-30 10:00", data=b""), Rec("MEMO0002.WAV", "2026-12-30 10:00", data=wav(0)), Rec(".hidden.wav", "2026-12-30 10:00"), Rec("Hidden.wav", "2026-12-30 10:00", attr=fat.HID | fat.ARC),
-          Rec("System.wav", "2026-12-30 10:00", attr=fat.SYS | fat.ARC), Rec("MEMO0003.TXT", "2026-12-30 10:00"), Rec("MEMO0004", "2026-12-30 10:00"), Rec("wav", "2026-12-30 10:00"), Rec("x.mp3", "2026-12-30 10:00")]
+          Rec("System.wav", "2026-12-30 10:00", attr=fat.SYS | fat.ARC), Rec("MEMO0003.TXT", "2026-12-30 10:00"), Rec("MEMO0004", "2026-12-30 10:00"), Rec("wav", "2026-12-30 10:00"), Rec("x.ogg", "2026-12-30 10:00"),
+          Rec("MEMO0005.MP3", "2026-12-30 10:00", data=b""), Rec("MEMO0006.MP3", "2026-12-30 10:00", data=mp3(0, cut=True))]
     img = storage("a.img", no[:5] + files + no[5:])
     fat.Volume(fat.Sparse(img)).add("/REC/Folder.WAV")
-    want = [long[:83], wide[:20], tail[:41], "memo0007", "MEMO12", "MEMO0008x", "Song", "a.b.c", "%s%n"]
+    want = [long[:83], wide[:20], tail[:41], "memo0007", "MEMO12", "MEMO0008x", "Song", "a.b.c", "%s%n", "x"]
     assert walk(img, want) == want
     # each of them plays, and the longest name can be read whole while its row is highlighted
     run(img, LIST + "".join(f"down,wait:300,play,wait:900,expect:screen=100,expect:text={w[:40]},back,wait:300,expect:screen=12," for w in want))
@@ -308,17 +370,25 @@ def plays_and_leads_back():
     assert out.count("song ") == 2, out
 
 
+def its_menu_stays_below(own):
+    """The small menu of a recording is open when Play is held: Now playing lies over it, and what is opened from there is all that is on show"""
+    img = three()
+    run(None if own else img, LIST + "down*3,play,wait:900," + ON + "back,wait:300,expect:screen=12,next,wait:200,expect:text=New name$,playflag:900,wait:1700," + ON
+        + "m,wait:300,expect:screen=8," + "down,wait:120," * IN_SONG["tone"] + "next,wait:700,expect:text=Off$,back,wait:400,expect:screen=8,back,wait:400," + ON
+        + "back,wait:400,expect:screen=11", REDRAW=1, **({"own": img} if own else {}))
+
+
 def what_the_buttons_do():
     """is said below the list: Play, or Show for the one that plays. What was said about Next in Now playing is over with it, for here it deletes"""
-    here, disc = "expect:text=Play$,expect:text=Delete$,expect:notext=Show,", "expect:notext=Play$,expect:notext=Delete$,expect:notext=Show,"
-    shows, title = "expect:text=Show$,expect:text=Delete$,expect:notext=Play$,", "expect:text=Recorder$,"
-    run(three(marks=marks(4)), LIST + disc + "down*2,wait:300," + here + "down,wait:300," + here + "play,wait:500,expect:text=\ue003 Next mark$,back,wait:200," + title + shows
+    here, disc = "expect:text=Play$,expect:text=Menu$,expect:notext=Show,", "expect:notext=Play$,expect:notext=Menu$,expect:notext=Show,"
+    shows, title = "expect:text=Show$,expect:text=Menu$,expect:notext=Play$,", "expect:text=Recorder$,"
+    run(three(marks=marks(4)), LIST + disc + "down*2,wait:300," + here + "down,wait:300," + here + "play,wait:500,back,wait:200," + title + shows
         + "down,wait:300," + here + "m,wait:300," + shows + "play,wait:900," + ON + "play,wait:300,expect:quiet,back,wait:300," + title + shows + "m*3,wait:300," + disc)
 
 
 def after_switching_off():
     """The memo that played goes on from Home as it would have gone on: with its list, so with its marks, and Next leads on in that. Nothing
-    follows after its end. One that is gone meanwhile leads to the list."""
+    follows after its end. One that is gone meanwhile is not offered: Home begins at Music."""
     names = ["Memo 3", "Radio 7 1", "Memo 2", "Memo 1"]
     at = lambda i: ON + f"expect:text={names[i % 4]}$,expect:text={i % 4 + 1} / 4$,"  # noqa: E731
     again = "wait:3500,expect:screen=0,play,wait:1800,"
@@ -335,7 +405,7 @@ def after_switching_off():
     run(img, again + ON + "expect:text=1$,back,wait:300,expect:screen=0", known=True)
     img = three()
     fat.Volume(fat.Sparse(img)).add("/A02OS.CFG", settings(1, "/REC/MEMO0007.WAV", secs=3))
-    run(img, again + "expect:screen=12,expect:text=Recorder$,expect:text=Memo 3$,expect:quiet,down,wait:300,play,wait:900," + ON + "expect:text=Memo 3$", known=True)
+    run(img, "wait:3500,expect:screen=0,expect:text=Choose a song$,play,wait:1800,expect:screen=1,expect:quiet", known=True)
 
 
 def in_the_order_of_the_list():
@@ -406,7 +476,7 @@ def asked_and_overtaken(own):
     in the same one, or if it is a song from elsewhere that plays, the question stays. What is deleted is always what it was about"""
     air = "wait:3500,next,play,wait:4500,expect:bt=5,back,wait:300,prev,wait:200,"
     opens = "down,wait:200,down,wait:200," + RECORDER + "wait:900,expect:screen=12,down*3,"
-    asked = "wait:500,expect:screen=12,expect:text=Memo 2$,next,wait:300,expect:screen=9,expect:text=Memo 2$,expect:text=Are you sure?$,"
+    asked = "wait:500,expect:screen=12,expect:text=Memo 2$," + ASK + "wait:300,expect:screen=9,expect:text=Memo 2$,expect:text=Are you sure?$,"
     plays, yes = "play,wait:2600,expect:headphones,back,", "expect:screen=9,down,wait:200,play,wait:2500,expect:screen=12,expect:text=Deleted$,"
     leads_to = lambda name: f"wait:900,expect:screen=100,expect:headphones,expect:text={name}$,back,wait:500,expect:screen=12,expect:notext=Are you sure,expect:text={name}$,"  # noqa: E731
     for steps, gone, more in (
@@ -444,7 +514,7 @@ def its_menu_goes_with_it(own):
 def from_mark_to_mark():
     img = three("2026-12-28 18:07", marks=marks(4, 9, 15))
     where = "wait:300,state,"
-    out = run(img, LIST + "down*3,wait:900,expect:text=3$,play,wait:500,expect:text=\ue003 Next mark$,wait:1000,"
+    out = run(img, LIST + "down*3,wait:900,expect:text=3$,play,wait:500,wait:1000,"
               "next,wait:200,expect:text=Mark 1$," + where + "next,wait:200,expect:text=Mark 2$," + where + "next,wait:200,expect:text=Mark 3$," + where +
               "prev,wait:200,expect:text=Mark 2$," + where + "prev,wait:200,expect:text=Mark 1$," + where + "prev,wait:200,expect:text=Beginning$," + where +
               "expect:text=Memo 2$,forget,wait:200,expect:notext=Mark,prev,wait:900,expect:text=Radio 7 1$")
@@ -456,17 +526,17 @@ def from_mark_to_mark():
 
 def the_end_under_a_button():
     """A memo ends just while somebody presses a button: that was for its page. The list, which nobody has seen yet, does not take it. Back would lead out of
-    the Recorder, Play begin the memo again, Next ask whether to delete it. A moment later they do"""
-    img, ends = three(), LIST + "down*4,wait:300,expect:text=28 Dec 9:05$,play,wait:900," + ON + "until:screen=12,wait:{},{},wait:300,"
+    the Recorder, Play begin the memo again, Next open its menu. A moment later they do"""
+    img, ends = three(), LIST + "down*4,wait:300,expect:text=Dec 28 9:05$,play,wait:900," + ON + "until:screen=12,wait:{},{},wait:300,"
     above = "m,wait:300,expect:screen=12,expect:text=Yesterday 18:07$,"  # so the last one was highlighted before
     for late in (0, 150, 400):
         for key in ("back", "play", "next", "m", "down"):
             run(img, ends.format(late, key) + OFF + "wait:300," + above)
-    for key, then in ("back", "expect:screen=11"), ("play", ON), ("next", "expect:screen=9"), ("m", "expect:text=Yesterday 18:07$"):
+    for key, then in ("back", "expect:screen=11"), ("play", ON), ("next", "expect:text=New name$"), ("m", "expect:text=Yesterday 18:07$"):
         run(img, ends.format(600, key) + then)
     # not when the list was there all the time, or only a question has gone
     run(img, LIST + "down*4,play,wait:900,back,wait:300,expect:speaker,until:quiet," + above)
-    run(img, LIST + "down*4,next,wait:900,play,wait:60," + above)
+    run(img, LIST + "down*4," + ASK + "wait:900,play,wait:60," + above)
 
 
 def marks_while_it_is_paused():
@@ -511,7 +581,7 @@ def spoiled_marks(seed):
 
 # ---------- a new one ----------
 
-EMPTY = "expect:text=Press Play to record$,"  # then for how long there is room
+EMPTY = "expect:text=Record$,"  # then for how long there is room
 BEGIN = "play,wait:400,expect:screen=4,expect:text=Save$,expect:text=Mark$,"
 SAVED = "back,wait:700,expect:screen=12,expect:text=Saved$,"
 
@@ -538,18 +608,18 @@ def only_play_records():
     for look in (EMPTY, "expect:text=Memo 3$,expect:notext=Press Play,"):
         img = storage("a.img") if look == EMPTY else three()
         had = small(img)
-        run(img, LIST + look + "next,wait:900,expect:screen=12,fwd,wait:300,rwd,wait:300,volup,wait:300,voldn,wait:300,m,wait:900,down,wait:900,expect:screen=12,power,wait:500,back,wait:500,expect:screen=12,"
+        run(img, LIST + look + HOW + "wait:900,back,wait:900,expect:screen=12," + look + "fwd,wait:300,rwd,wait:300,volup,wait:300,voldn,wait:300,m,wait:900,down,wait:900,expect:screen=12,power,wait:500,back,wait:500,expect:screen=12,"
                  "prev,wait:600,expect:screen=11,play,wait:900,expect:screen=12,back,wait:600,expect:screen=11,back,wait:300,expect:screen=0")
         assert small(img) == had, small(img).keys()
         in_order(img)
 
 
-def begins_plays_and_goes(where):
+def begins_plays_and_goes(where, how=WAV):
     """the whole way of a memo, without its name and without Files"""
     card, own = (None if where == "own" else storage("a.img")), (storage("own.img", own=True) if where != "card" else None)
     run(card, LIST + EMPTY + BEGIN + "expect:text=Memo 1$,wait:2500,m,wait:2900," + SAVED + "expect:text=Memo 1$,expect:text=Today 14:32$,expect:text=0:05$,"
         "wait:900,expect:text=1$,play,wait:900," + ON + "expect:text=Memo 1$,expect:notext=Recording,wait:3000,expect:text=1 / 1$,wait:4000," + OFF
-        + DELETE + "wait:900,expect:text=Deleted$," + EMPTY + "back,wait:300,expect:screen=11,play,wait:900," + EMPTY + "down,wait:200,expect:sel=0", own=own)
+        + DELETE + "wait:900,expect:text=Deleted$," + EMPTY + "back,wait:300,expect:screen=11,play,wait:900," + EMPTY + "down,wait:200,expect:sel=0", own=own, QUALITY=how)
     for img in filter(None, (card, own)):
         assert not small(img), small(img).keys()
         in_order(img)
@@ -572,7 +642,7 @@ def one_decoder_after_another(slow):
 
 def its_decoder_cannot_be_read():
     """It comes with the one for MP2. That is said, the list stays as it is, and the next Play tries again"""
-    run(three(), LIST + "down*4,wait:300,expect:text=28 Dec 9:05$,set:NOPART=MP2,play,wait:300,expect:text=Can't open: try again$," + OFF + "wait:2500,set:NOPART=,play,wait:900," + ON + "expect:text=Memo 1$")
+    run(three(), LIST + "down*4,wait:300,expect:text=Dec 28 9:05$,set:NOPART=MP2,play,wait:300,expect:text=Can't open: try again$," + OFF + "wait:2500,set:NOPART=,play,wait:900," + ON + "expect:text=Memo 1$")
 
 
 def too_short():
@@ -592,7 +662,7 @@ def the_new_one_is_highlighted():
     """whatever the clock said when it was made: the next key can already play it"""
     for clock, before in ((NOW, "2026-12-28 09:05"), (None, "2026-12-28 09:05"), ("2026-06-01 12:00:00", "2026-12-28 09:05"), (None, "")):
         img = storage("a.img", [Rec(f"MEMO{n:04}.WAV", before) for n in (3, 1, 2, 8, 7)] + [Rec("Radio 1.WAV", "2026-12-29 10:00", 5, 2)])
-        run(img, LIST + BEGIN + "wait:1500," + SAVED + "expect:text=Memo 9$,play,wait:600," + ON + "expect:text=Memo 9$,back,wait:300,next,wait:300,expect:text=Are you sure?$,expect:text=Memo 9$", CLOCK=clock)
+        run(img, LIST + BEGIN + "wait:1500," + SAVED + "expect:text=Memo 9$,play,wait:600," + ON + "expect:text=Memo 9$,back,wait:300," + ASK + "wait:300,expect:text=Are you sure?$,expect:text=Memo 9$", CLOCK=clock)
 
 
 def where_it_goes():
@@ -602,19 +672,101 @@ def where_it_goes():
     assert on != in_it
     run(card, LIST + on + "cardout,wait:2500," + in_it + BEGIN + "wait:1500," + SAVED + "expect:text=Memo 1$,cardin,wait:2500,m,wait:300," + on + BEGIN + "expect:text=Memo 2$,wait:1500," + SAVED, own=own)
     assert list(small(own)) == ["MEMO0001.WAV"] and list(small(card)) == ["MEMO0002.WAV"], (small(own).keys(), small(card).keys())
-    run(card, "readonly:2,cardout,wait:900,cardin,wait:900," + LIST + f"expect:text={room(own, True)}$," + BEGIN + "wait:1500," + SAVED + "expect:text=Memo 3$", own=own)
+    run(card, "readonly:2,cardout,wait:900,cardin,wait:900," + LIST + f"expect:text={room(own, True)}$," + BEGIN + "wait:1500," + SAVED.replace("Saved", "Saved in the player") + "expect:text=Memo 3$", own=own)
     assert "MEMO0003.WAV" in small(own)
     for img, how, says, cure in ((None, {}, "Insert an SD card$", "Insert an SD card$"), (None, {"own": own, "writable": False}, "Insert an SD card$", "Insert an SD card$"),
                                  (card, {"own": own, "writable": False}, "Card is locked$", "Try another card$")):
         run(img, "readonly:2,cardout,wait:900,cardin,wait:900," * bool(img) + LIST + f"expect:text={says},play,wait:500,expect:screen=12,expect:text={cure},play,wait:500,expect:screen=12", **how)
 
 
+HOW = "next,wait:600,expect:text=Quality$,expect:text=Save to$,"  # from the disc
+FREE = "expect:text=%s$,"
+
+
+def how_it_is_recorded():
+    """How good it is to sound and where it goes: that counts for the next recording, and is still there after a new start, whatever the clock has kept"""
+    card, own, kept = storage("a.img"), storage("own.img", own=True, mb=200), D / "kept"
+    kept.unlink(missing_ok=True)
+    run(card, LIST + FREE % room(card, second=12000) + "expect:text=MP3$," + HOW + "expect:text=Good$,expect:text=43 MB an hour$,expect:text=SD card$,"
+        "play,wait:300,expect:text=Best$,expect:text=173 MB an hour$,expect:text=WAV$,next,wait:300,expect:text=Small$,expect:text=22 MB an hour$,expect:text=MP3$,next,wait:300,expect:text=Good$,"
+        "prev,wait:300,expect:text=Small$,back,wait:900,expect:screen=12," + AT_DISC + FREE % room(card, second=6000) + BEGIN + "expect:text=MP3$,wait:1500," + SAVED, own=own, QUALITY=None, KEPT=kept)
+    assert list(small(card)) == ["MEMO0001.MP3"] and mp3(1, 48)[HEAD:HEAD + 4] == small(card)["MEMO0001.MP3"][HEAD:HEAD + 4], small(card).keys()
+    for more in {"KEPT": kept}, {}:
+        run(card, LIST + HOW + "expect:text=Small$,expect:text=SD card$", own=own, known=True, QUALITY=None, **more)
+    small_card, small_own = room(card, second=6000), room(own, True, 6000)
+    assert small_card != small_own
+    run(card, LIST + HOW + "down,wait:300," + FREE % small_card + "play,wait:300,expect:text=Player$," + FREE % small_own + "back,wait:900," + AT_DISC + FREE % small_own + BEGIN + "wait:1500," + SAVED
+        + "expect:text=Memo 2$,expect:text=Today 14:32$", own=own, known=True, QUALITY=None)
+    assert list(small(own)) == ["MEMO0002.MP3"] and list(small(card)) == ["MEMO0001.MP3"], (small(own).keys(), small(card).keys())
+    run(card, LIST + HOW + "expect:text=Player$,down,wait:300,play,wait:300,expect:text=SD card$,m,wait:300,play,wait:300,expect:text=Good$", own=own, known=True, QUALITY=None)
+    for img in card, own:
+        in_order(img)
+
+
+def the_noise_filter():
+    """It is off at first. What is chosen counts from the next recording on, and is still there after a new start"""
+    for own in None, storage("own.img", own=True, mb=200):
+        card, heard, at = own or storage("a.img"), D / "heard", LIST + HOW + "m,wait:300,expect:text=Noise filter$,"
+        off, on = "expect:text=Off$,expect:text=All sounds stay$,", "expect:text=On$,expect:text=Voices stand out$,"
+        def record(steps, **env):
+            for f in heard.parent.glob("heard*"): f.unlink()
+            run(None if own else card, at + steps + "back,wait:900," + AT_DISC + BEGIN + "wait:2500," + SAVED, own=own, QUALITY=None, HEARD=heard, **env)
+            return heard.with_name("heard0.raw").exists()
+        assert not record(off), "it was at work"
+        assert record(off + "play,wait:300," + on, known=True), "it was not at work"
+        assert record(on, known=True), "it was not at work after a new start"
+        assert not record(on + "next,wait:300," + off, known=True), "it was still at work"
+        assert list(small(card)) == [f"MEMO000{n}.MP3" for n in range(1, 5)], small(card).keys()
+        in_order(card)
+
+
+def where_it_could_go():
+    """The card is pulled out and comes back while that page is open; and there is nothing to choose, or nothing at all: then it says what is missing, and stays as it was"""
+    card, own = storage("a.img"), storage("own.img", own=True, mb=200)
+    on, in_it, again = FREE % room(card, second=12000), FREE % room(own, True, 12000), "wait:2500,m,wait:200,down,wait:300,"  # what was said has gone, and all is written once more
+    run(card, LIST + HOW + "down,wait:300,expect:text=SD card$," + on + "cardout,wait:2500,expect:text=Player$," + in_it + "play,wait:300,expect:text=Insert an SD card$," + again + "expect:text=Player$,"
+        "cardin,wait:2500,expect:text=SD card$," + on + "play,wait:300,expect:text=Player$," + in_it + "play,wait:300,expect:text=SD card$", own=own, QUALITY=GOOD)
+    run(card, LIST + HOW + "down,wait:300," + on + "next,wait:300,expect:text=Can't save there$," + again + "expect:text=SD card$," + on, own=own, writable=False, QUALITY=GOOD)
+    run(card, LIST + HOW + "down,wait:300,expect:text=SD card$," + on, own=own, writable=False, QUALITY=TO_PLAYER)  # as it was wished, but not possible any more
+    run(None, LIST + HOW + "down,wait:300,expect:text=SD card$,expect:text=No card$,play,wait:300,expect:text=Insert an SD card$," + again + "expect:text=SD card$,expect:text=No card$", QUALITY=GOOD)
+    run(None, LIST + HOW + "down,wait:300,expect:text=Player$," + in_it, own=own, QUALITY=GOOD)
+    run(card, LIST + HOW + "wait:2500,down,wait:900,play,wait:900,m,wait:900,play,wait:900,cardout,wait:2500,m,wait:900,back,wait:900,expect:screen=12", own=own, QUALITY=GOOD, REDRAW=1)
+
+
+def pressed_on_the_way(where):
+    """Play comes while the light is still on its way to a row, and to write takes long: what has changed is seen first and written then. And whatever is pressed how
+    quickly, no line lies over another one as long as that takes (the simulator says so)"""
+    img, own = storage("a.img", own=where == "own", mb=200), where == "own"
+    there = dict(own=img if own else None, QUALITY=GOOD)
+    slow = "set:NANDWRITE=250000," if own else "set:WRITE=150000,"
+    for first, at in ("", 0), ("down,", 1), ("m,", 2):
+        for k, d in ("m", -1), ("down", 1):
+            film, top = D / f"{at}{k}", 73 + (at + d) % 3 * 21
+            run(None if own else img, LIST + HOW + f"{first}wait:2500,{slow}film:{film}:40:60,{k},play,wait:3000", **there)
+            shots = [(D / f"{at}{k}{n:03}.ppm").read_bytes()[-160 * 384:] for n in range(60)]
+            light = [[b[y * 384 + 18:y * 384 + 366] for y in range(top + 3, top + 33)] for b in shots]  # what is in the highlighted row
+            since = light.index(light[-1]) * 40
+            assert since < 500, f"{first}{k}, play: what is new was only to be seen after {since} ms"
+    run(None if own else img, LIST + HOW + f"wait:2500,{slow}rand:600,wait:900,expect:screen=12", CARD=0, KEYS="3,4,6,3,4,1", DRAW=5000, SEED=SEED, **there)
+
+
+def each_press_counts(where):
+    """To write takes half a second, and no button is noticed meanwhile: so it is done a second after the last one, or when the page is left"""
+    own, slow = where == "own", "set:NANDWRITE=150000," if where == "own" else "set:WRITE=80000,"
+    for after, then in (60, "wait:2500"), (150, "back,wait:2500"), (240, "wait:2500"):
+        img = storage("a.img", own=own, mb=200)
+        there = dict(own=img if own else None)
+        run(None if own else img, LIST + HOW + f"wait:2500,{slow}playflag:100@{after},play,wait:900,expect:text=Small$,{then}", QUALITY=GOOD, **there)
+        run(None if own else img, LIST + HOW + "expect:text=Small$", QUALITY=None, known=True, **there)
+
+
 def marks_while_recording():
-    """One is set at once, also while the recording is paused, but only one in the same place. They are where they were set."""
+    """One is set at once, also while the recording is paused, but only one in the same place, and one as long as M stays down. They are where they were set."""
     img = storage("a.img")
-    run(img, LIST + BEGIN + "wait:2500,m,wait:2000,play,wait:300,expect:text=Paused$,m,wait:300,m,wait:3000,m,wait:300,play,wait:300,expect:notext=Paused,wait:2000,m,wait:900," + SAVED + "wait:900,expect:text=3$")
+    run(img, LIST + BEGIN + "wait:2500,m,wait:2000,play,wait:300,expect:text=Paused$,m,wait:300,m,wait:3000,m,wait:300,play,wait:300,expect:notext=Paused,wait:2000,m,wait:900,"
+        + "ladder:300,wait:3000,ladder:837,wait:900,m,wait:900," + SAVED + "wait:900,expect:text=5$")
     at = [int(x) for x in re.findall(rb"^0:00:(\d+) MARK \d$", small(img)["MEMO0001.MRK"], re.M)]
-    assert len(at) == 3 and all(a <= b <= a + 1 for a, b in zip((2, 5, 7), at)), at
+    assert len(at) == 5 and all(a <= b <= a + 1 for a, b in zip((2, 5, 7, 8, 12), at)), at
 
 
 # ---------- deleting ----------
@@ -675,19 +827,31 @@ def deletes_what_plays():
         in_order(img)
 
 
+def chosen_in_haste():
+    """Play while the light is still on its way from the disc to the row: Now playing lies over that, and leads back to a list that stands, without the words of the disc"""
+    for ms in (10, 20, 40):
+        run(three(), LIST + f"down,wait:{ms},play,wait:900," + ON + "m,wait:300,m,wait:300,expect:text=Delete memo$,play,wait:300,expect:text=Are you sure?$,down,wait:200,play,wait:1500,expect:text=Deleted$,expect:text=Radio 7 1$,expect:notext=WAV$", DRAW=100)
+
+
 def deletes_from_its_menu():
-    """in Now playing: it is called what it is, and its marks go as well; those of another one, or of a song, stay"""
+    """in Now playing: it is called what it is, whatever its name, and has the sign of that; its marks go as well, and those of another one, or of a song, stay"""
     menu = "wait:900," + ON + "m,wait:300,expect:screen=8,m,wait:300,expect:text={}$,"
     yes = "play,wait:300,expect:text=Are you sure?$,down,wait:200,play,wait:1500,expect:text=Deleted$,"
-    files = [Rec("MEMO0001.WAV", "2026-12-28 09:05", 9, marks=marks(1)), Rec("LECT0002.WAV", "2026-12-27 09:05", 9, marks=marks(2)), Rec("Radio 7 1.WAV", "2026-12-26 08:15", 9, 2, marks=marks(3)), Rec("MEMO0004.WAV", "2026-12-25 09:05", 9, marks=marks(4))]
+    memo, other, fine = "Delete memo", "Delete it", bytearray(wav(9, 2))
+    fine[24:32] = struct.pack("<II", 44100, 176400)  # of Pulse
+    kinds = [("MEMO0001.WAV", memo, {}), ("Lecture.WAV", memo, {}), ("Memo 1 Hall.WAV", memo, {"channels": 2}), ("Talk.MP3", memo, {"kbps": 96}), ("Small talk.MP3", memo, {"kbps": 48}),
+             *((f"Radio 7 {k}.MP3", other, {"channels": 2, "kbps": k}) for k in (128, 192, 224)), ("Beat.WAV", other, {"data": fine})]
+    files = [Rec(name, f"2026-12-28 {20 - i:02}:05", 9, marks=marks(i + 1), **how) for i, (name, _, how) in enumerate([*kinds, ("MEMO0004.WAV", memo, {})])]
     img = storage("a.img", files, others=[(f"/Music/{n}.mp3", song(n)) for n in (1, 2)] + [("/Music/1.MRK", b"another")])
-    left = held(img)
-    for name, says in ("MEMO0001", "Delete memo"), ("LECT0002", "Delete it"), ("Radio 7 1", "Delete it"):
-        run(img, LIST + "down,wait:200,play," + menu.format(says) + yes + "expect:screen=12,wait:900,expect:quiet,expect:notext=Continue")
-        for end in ".WAV", ".MRK":
-            left.pop(f"/REC/{name}{end}")
+    left, sign, rows = held(img), {}, slice(24 * 384, 56 * 384)
+    for name, says, _ in kinds:
+        run(img, LIST + "down,wait:200,play," + menu.format(says) + yes.replace("down,", f"shot:{D / 'asked'},down,") + "expect:screen=12,wait:900,expect:quiet,expect:notext=Continue")
+        sign.setdefault(name.split()[0] if says == other else memo, set()).add((D / "asked").read_bytes()[-3 * 128 * 160:][rows])
+        for end in name[-4:], ".MRK":
+            left.pop(f"/REC/{name[:-4]}{end}")
         assert held(img) == left, f"{name}: {sorted(set(left) ^ set(held(img)))}"
         in_order(img)
+    assert len(sign) == len(set.union(*sign.values())) == 3, {k: len(v) for k, v in sign.items()}  # one each, and no two the same
     run(img, "wait:3500," + "play,wait:600," * 3 + menu.format("Delete song") + yes + "expect:speaker")
     left.pop("/Music/1.mp3")
     assert held(img) == left, sorted(set(left) ^ set(held(img)))
@@ -697,7 +861,7 @@ def keeps():
     """every other answer"""
     img = three(marks=marks(4))
     had = small(img)
-    ask = "next,wait:300,expect:text=Are you sure?$,expect:text=Memo 2$,expect:text=Keep it$,expect:text=Delete it$,"
+    ask = ASK + "wait:300,expect:text=Are you sure?$,expect:text=Memo 2$,expect:text=Keep it$,expect:text=Delete it$,"
     run(img, LIST + "down*3," + "".join(ask + no + "wait:700,expect:screen=12,expect:text=Memo 2$,expect:text=Radio 7 1$,expect:notext=Deleted," for no in
                                         ("play,", "back,", "prev,", "down,wait:150,back,", "down,wait:150,prev,", "down,wait:150,m,wait:150,play,", "down,wait:150,down,wait:150,play,", "m,wait:150,m,wait:150,play,"))
         + ask + "next,wait:300,next,wait:300,volup,wait:300,power,wait:600,back,wait:600,expect:text=Are you sure?$,down,wait:200,power,wait:600,back,wait:600,expect:text=Are you sure?$,"
@@ -709,14 +873,14 @@ def where_nothing_can_be_deleted():
     """a locked card, one that refuses to be written, and a storage that only a computer can write"""
     img = three()
     had = small(img)
-    run(img, "readonly:2,cardout,wait:900,cardin,wait:900," + LIST + "down*2,next,wait:500,expect:text=Card is locked$,expect:notext=Are you sure?,play,wait:900," + ON)
+    run(img, "readonly:2,cardout,wait:900,cardin,wait:900," + LIST + "down*2,next,wait:500,expect:text=Card is locked$,expect:notext=New name,play,wait:900," + ON)
     run(img, LIST + "down*2,readonly:1," + DELETE + "wait:2500,expect:screen=12,expect:text=Can't delete it$,expect:text=Memo 3$,expect:text=Radio 7 1$,expect:text=Memo 2$,wait:900,play,wait:900," + ON + "expect:text=Radio 7 1$,back,wait:300,"
              "readonly:0," + DELETE + "wait:2500,expect:text=Deleted$")
     had.pop("Radio 7 1.WAV")
     assert small(img) == had, small(img).keys()
     in_order(img)
     img = storage("own.img", [Rec("MEMO0001.WAV", "2026-12-28 09:05", 8)], own=True)
-    run(None, LIST + "down,wait:200,next,wait:500,expect:text=Needs a computer$,expect:notext=Are you sure?,play,wait:900," + ON, own=img, writable=False)
+    run(None, LIST + "down,wait:200,next,wait:500,expect:text=Needs a computer$,expect:notext=New name,play,wait:900," + ON, own=img, writable=False)
 
 
 def cut_off_at_any_write(kind):
@@ -751,10 +915,10 @@ def beside_many_signs():
     """Bluetooth, the sleep timer and the battery stand in the title line as well. There a new memo is only called by its number, and a pause has
     a sign instead of its word. (The simulator stops when a text is too wide.)"""
     img = storage("a.img", [Rec("MEMO1232.WAV", "2026-12-28 09:05", 30), Rec("MEMO1233.WAV", "2026-12-29 09:05", 30)])
-    signs = "wait:3500,next,play,wait:4500,expect:bt=5,back,wait:300," + "next,wait:120," * 4 + "play,wait:300,expect:screen=6," + "down,wait:120," * ROW["sleep"] + "play,wait:200," * 3 + "expect:text=Off in 60 min$,back,wait:300,back,wait:300,"
+    signs = "wait:3500,next,play,wait:4500,expect:bt=5,back,wait:300," + "next,wait:120," * 4 + "play,wait:300,expect:screen=6," + "down,wait:120," * ROW["sleep"] + "play,wait:200," * 3 + "expect:on=60 min$,back,wait:300,back,wait:300,"
     run(img, signs + "prev,wait:120,prev,wait:120," + RECORDER + "wait:2500,expect:screen=12,expect:text=60m$,expect:text=Recorder$," + BEGIN + "expect:text=1234$,expect:notext=Memo 1234,wait:2500,m,wait:900,"
              "play,wait:900,power,wait:300,back,wait:300,expect:screen=4,expect:text=60m$,expect:notext=1234,expect:notext=Paused,play,wait:900,expect:text=1234$," + SAVED + "wait:2500,expect:text=Memo 1234$,"
-             "down,wait:300,play,wait:1500,expect:headphones,back,wait:300,next,wait:300,expect:text=Memo 1233$,down,wait:200,play,wait:2500,expect:screen=12,expect:text=Memo 1232$", BTPAIRED=1, REDRAW=1)
+             "down,wait:300,play,wait:1500,expect:headphones,back,wait:300," + ASK + "wait:300,expect:text=Memo 1233$,down,wait:200,play,wait:2500,expect:screen=12,expect:text=Memo 1232$", BTPAIRED=1, REDRAW=1)
     assert "MEMO1233.WAV" not in small(img), small(img).keys()
 
 
@@ -773,6 +937,13 @@ def it_gets_ready():
         + "wait:900,expect:speaker," + ready + "wait:4000,expect:speaker," + ready + "until:text=Getting ready$,expect:quiet,wait:9000," + ready, own=own, NANDDUE=3, REDRAW=1)
 
 
+def it_gets_ready_while_a_drop_sounds():
+    """The sound of something that is plugged in is made in the memory where the list looks for a place: first the one, then the other"""
+    own = storage("own.img", own=True)
+    for ms in 150, 250, 350:
+        run(None, HOME + RECORDER + f"wait:{ms},usb:1,wait:1500,expect:screen=12", own=own)
+
+
 def every_number_is_taken():
     """9999 memos: there cannot be another. One is deleted, and the next one gets its number"""
     img = storage("a.img", [Rec("MEMO0001.WAV", "", 1)], mb=400)
@@ -783,7 +954,7 @@ def every_number_is_taken():
     had = set(small(img))
     run(img, LIST + "play,wait:2500,expect:screen=4,expect:text=Too many$,expect:text=recordings$,expect:text=Delete old ones$,expect:notext=Recording stopped,wait:20000,expect:screen=4,back,wait:2500,expect:screen=12,expect:text=Memo 9999$")
     assert set(small(img)) == had, had ^ set(small(img))
-    run(img, LIST + "down*2,expect:text=Memo 9998$,next,wait:300,down,wait:200,play,wait:2500,expect:text=Memo 9997$,m*2," + AT_DISC + "play,wait:2500,expect:screen=4,expect:text=Memo 9998$,wait:3000," + SAVED + "expect:text=Memo 9998$")
+    run(img, LIST + "down*2,expect:text=Memo 9998$," + DELETE + "wait:2500,expect:text=Memo 9997$,m*2," + AT_DISC + "play,wait:2500,expect:screen=4,expect:text=Memo 9998$,wait:3000," + SAVED + "expect:text=Memo 9998$")
     assert set(small(img)) == had, had ^ set(small(img))
     in_order(img)
 
@@ -797,7 +968,7 @@ def out_and_in():
         "cardin,wait:2500,expect:speaker,down,wait:200,expect:text=Memo 2$,m,wait:300,play,wait:300,expect:screen=100,expect:text=Memo 4$", own=own)
     run(card, LIST + "down*2,expect:text=Radio 7 1$,cardout,wait:1500,expect:text=Insert an SD card$,expect:notext=Press Play," + f"cardin,wait:2500,expect:text={room(card)}$," + "down*2,expect:notext=Press Play,play,wait:900," + ON + "expect:text=Radio 7 1$")
     # while the question is on show, or what has just been answered: nothing is deleted, here or there
-    for img, steps in ((card, "next,wait:300,down,wait:200,cardout,wait:1500,play,wait:900,expect:notext=Deleted"), (card, "next,wait:300,down,wait:200,cardout,play,wait:1500,expect:notext=Deleted,cardin,wait:2500,expect:text=Memo 2$")):
+    for img, steps in ((card, ASK + "wait:300,down,wait:200,cardout,wait:1500,play,wait:900,expect:notext=Deleted"), (card, ASK + "wait:300,down,wait:200,cardout,play,wait:1500,expect:notext=Deleted,cardin,wait:2500,expect:text=Memo 2$")):
         had = small(img)
         run(img, LIST + "down*3," + steps)
         assert small(img) == had, small(img).keys()
@@ -809,8 +980,8 @@ def another_card():
     first = three(marks=marks(4))
     first = first.rename(D / "first.img")
     a, b, had = D / "a.img", D / "second.img", small(first)
-    for steps in ("next,wait:300,down,wait:200,card:{},play,wait:2500,expect:notext=Deleted", "next,wait:300,down,wait:200,play,card:{},wait:2500", "play,wait:900,back,wait:200,next,wait:300,down,wait:200,play,card:{},wait:2500",
-                  "next,wait:300,card:{},wait:1500,expect:screen=12,expect:text=Memo 3$,m,wait:300,expect:notext=Keep it,play,wait:900"):
+    for steps in (ASK + "wait:300,down,wait:200,card:{},play,wait:2500,expect:notext=Deleted", DELETE + "card:{},wait:2500", "play,wait:900,back,wait:200," + DELETE + "card:{},wait:2500",
+                  ASK + "wait:300,card:{},wait:1500,expect:screen=12,expect:text=Memo 3$,m,wait:300,expect:notext=Keep it,play,wait:900"):
         shutil.copy(first, a)
         shutil.copy(first, b)
         run(a, LIST + "down*3," + steps.format(b))
@@ -824,7 +995,7 @@ def bad_contact(n):
     img = three("2026-12-28 18:07", marks=marks(4, 9))
     all_three = "".join(f"expect:text={t}$," for t in ("Memo 3", "Radio 7 1", "Memo 2"))
     if n < 100:
-        run(img, f"err:{n}," + LIST + all_three + "down,wait:900," + ("play,wait:2500," + ON + "back,wait:300,") * (n > 9) + "down,next,wait:300,down,wait:200,play,wait:2500,expect:screen=12,err:0,wait:1500,back,wait:500,play,wait:900,expect:screen=12,expect:text=Memo 3$,"
+        run(img, f"err:{n}," + LIST + all_three + "down,wait:900," + ("play,wait:2500," + ON + "back,wait:300,") * (n > 9) + "down," + ASK.replace("expect:text=New name$,", "") + "wait:300,down,wait:200,play,wait:2500,expect:screen=12,err:0,wait:1500,back,wait:500,play,wait:900,expect:screen=12,expect:text=Memo 3$,"
                  + "down,wait:200," * (n < 9) + "play,wait:900," + ON + "expect:text=Memo 3$")  # what has played is highlighted
     else:
         for i in range(n % 100, 60, 10):
@@ -913,11 +1084,12 @@ def spoiled_recordings(seed):
     r = random.Random(SEED * 1000 + seed)
     files = []
     for n in range(1, 401):
-        b = bytearray(wav(r.random() * .1, r.choice((1, 2)), r.choice((44, 4096, HEAD)), r.random() < .5))
+        coded = n % 4 == 1
+        b = bytearray(mp3(r.random() * .1, r.choice((48, 96)), False, r.random() < .5) if coded else wav(r.random() * .1, r.choice((1, 2)), r.choice((44, 4096, HEAD)), r.random() < .5))
         for _ in range(r.randint(1, 6)):
-            k = r.randrange(min(len(b), 60))
-            b[k:k + 4] = r.choice((r.randbytes(4), b"\0\0\0\0", b"\xff\xff\xff\xff", struct.pack("<I", 0x7FFFFFFF), struct.pack("<I", r.randrange(1 << 17)), b"JUNK", b"data", b""))
-        files.append(Rec(f"MEMO{n:04}.WAV" if n % 3 else f"Radio {n}.wav", "2026-12-28 09:05", data=bytes(b[:r.choice((None, None, None, r.randrange(1, 60)))])))
+            k = r.randrange(min(len(b), 60)) if not coded or r.random() < .3 else HEAD - 288 + r.randrange(60)
+            b[k:k + 4] = r.choice((r.randbytes(4), b"\0\0\0\0", b"\xff\xff\xff\xff", struct.pack("<I", 0x7FFFFFFF), struct.pack("<I", r.randrange(1 << 17)), b"JUNK", b"data", b"Info", b"\xff\xf3\xa4\xc4", b""))
+        files.append(Rec((f"MEMO{n:04}." if n % 3 else f"Radio {n}.") + ("mp3" if coded else "WAV"), "2026-12-28 09:05", data=bytes(b[:r.choice((None, None, None, r.randrange(1, 60)))])))
     img = storage("a.img", files)
     run(img, LIST + "down,wait:60," * 400, SECTOR=100)
     run(img, LIST + f"down*{seed + 1}," + "down,wait:60,play,wait:1300,expect:screen=12," * 50, SECTOR=100)
@@ -936,7 +1108,7 @@ def spoiled_folder(seed):
         for _ in range(r.randint(1, 12)):
             k = r.choice(at) + r.randrange(32)
             v.put(k, r.choice((r.randbytes(1), r.randbytes(4), b"\xff" * 4, b"\0" * 4, b"\0" * 32, b"\xe5")))
-        run(img, LIST + "down*3,wait:600," + "play,wait:900,back,wait:300," + "down*3,next,wait:300,down,wait:200,play,wait:1500,m*2,play,wait:900,back,wait:300,back,wait:300,back,wait:300")
+        run(img, LIST + "down*3,wait:600," + "play,wait:900,back,wait:300," + "down*3," + ASK.replace("expect:text=New name$,", "") + "wait:300,down,wait:200,play,wait:1500,m*2,play,wait:900,back,wait:300,back,wait:300,back,wait:300")
 
 
 # ---------- with all else that goes on ----------
@@ -947,10 +1119,10 @@ def drawn_in_parts(which):
     w = "wait:2600,"  # only what is wrong for up to 2.1 seconds is called wrong
     named = [Rec("Ein sehr langer Name einer Aufnahme 1.wav", "2026-12-20 10:00", 5, 2, marks=marks(1)), Rec("MEMO0009.WAV", "", 5)]
     files, steps, more = {
-        "one": ([Rec("MEMO0001.WAV", "2026-12-28 09:05", 8)], f"down,{w}m,{w}down,wait:30,m,{w}down,wait:20,down,{w}next,{w}down,{w}down,{w}back,{w}play,{w}back,{w}", {}),
-        "two": (named, f"down,{w}down,{w}down,{w}m,{w}next,{w}down,wait:30,m,{w}down,{w}back,{w}down,{w}down,{w}next,{w}back,{w}play,{w}back,{w}", {}),
-        "more": (None, f"down,{w}" * 5 + f"m,{w}m,{w}m,{w}next,{w}down,{w}play,{w}volup,{w}volup,wait:200,down,{w}{w}next,wait:200,volup,wait:200,down,{w}{w}", {}),
-        "none": ([], f"{w}play,wait:9000,m,wait:400,m,wait:3000,play,wait:4000,play,wait:3000,back,{w}next,{w}down,{w}play,{w}", {"MIC": 2}),
+        "one": ([Rec("MEMO0001.WAV", "2026-12-28 09:05", 8)], f"down,{w}m,{w}down,wait:30,m,{w}down,wait:20,down,{w}next,{w}down,wait:30,m,{w}m,{w}play,{w}down,{w}down,{w}back,{w}play,{w}back,{w}", {}),
+        "two": (named, f"down,{w}down,{w}down,{w}m,{w}next,{w}down,wait:30,m,{w}m,{w}play,{w}down,wait:30,m,{w}down,{w}back,{w}down,{w}down,{w}next,{w}{w}back,{w}play,{w}back,{w}", {}),
+        "more": (None, f"down,{w}" * 5 + f"m,{w}m,{w}m,{w}next,{w}m,{w}play,{w}down,{w}play,{w}volup,{w}volup,wait:200,down,{w}{w}next,wait:200,volup,wait:200,down,{w}{w}", {}),
+        "none": ([], f"{w}play,wait:9000,m,wait:400,m,wait:3000,play,wait:4000,play,wait:3000,back,{w}next,{w}m,{w}play,{w}", {"MIC": 2}),
         "dark": ([], "play,wait:70000,expect:dark,voldn,wait:3000,expect:light,back,wait:900,expect:text=Saved$,", {"MIC": 1}),
         "out": ([], f"play,wait:3500,cardout,wait:4000,expect:text=Card removed$,back,{w}cardin,wait:4000,", {"MIC": 2}),
         "unseen": ([Rec(f"MEMO{n:04}.WAV", f"2026-12-{n + 10} 09:05", 9) for n in range(1, 9)],
@@ -961,21 +1133,57 @@ def drawn_in_parts(which):
     return re.search(r"\d+ checks", out)[0]
 
 
+def comes_to_its_end(what):
+    """The light that is on its way from the disc to a recording arrives there, whatever takes its time then: the card, when Play opens that one at once, when it has lost its contact
+    just as the player looks for it (a song of it is paused), or when it is read slowly for the song that plays. Nor is the line below the disc ever written over the first
+    row: the simulator stops when that stays. And that look still comes when the card is pulled out: as soon as ever while nobody presses anything, and after five seconds at
+    most while a button is held"""
+    shown = lambda name: (D / name).read_bytes()[-128 * 140 * 3:]  # all but the title line  # noqa: E731
+    rest, img = f"down,wait:900,shot:{D / 'rest'},m,wait:900,shot:{D / 'disc'},", three()
+    plays = HOME.replace("wait:3500,", "wait:3500,play,wait:300,play,wait:300,play,wait:900,expect:screen=100,=PAUSE" + "back,wait:300," * 3 + "expect:screen=0,") + LIST.removeprefix(HOME)
+    if what == "opens":
+        for late in range(0, 100, 20):  # sooner after VOL than any thumb: that is told after 6 ms, and the light needs 60
+            run(img, LIST + rest + f"set:SECTOR=150000,film:{D / 'f'}:400:2,ladder:400:40@0,wait:{10 + late},play,wait:5000,expect:screen=100")
+            assert shown("f001.ppm") == shown("rest"), f"it stands still halfway while the recording is opened, {late} ms later"
+    elif what == "looks":
+        for late in range(0, 1500, 100):
+            run(img, plays.replace("=PAUSE", "play,wait:300,expect:quiet,") + rest + f"wait:{late},film:{D / 'f'}:400:2,knock:649,down,wait:2500,expect:screen=12")
+            assert shown("f001.ppm") in (shown("rest"), shown("disc")), f"it stands still halfway while the card is looked for, {late} ms later"
+    elif what == "slow":
+        img = storage("a.img", [Rec(f"MEMO{n:04}.WAV", f"2026-12-{27 + n} 09:05", 6) for n in (1, 2, 3)], others=[("/Music/1.mp3", song(1, 200))])
+        for us in 100000, 200000:
+            run(img, plays.replace("=PAUSE", "") + f"wait:900,set:SECTOR={us}," + "down,wait:370,m,wait:430," * 12 + "set:SECTOR=,wait:2500,expect:screen=12,expect:playing=1")
+    else:
+        took = {}
+        for hold, most in ("", 1800), ("ladder:400,", 5300):
+            for late in range(0, 1500, 300):
+                out = run(img, LIST + f"wait:{1500 + late},{hold}wait:900,cardout,state,until:text=Card removed$,state,ladder:837,wait:900")
+                begin, end = map(int, re.findall(r"^(\d+) ms: ", out, re.M)[-2:])
+                took[hold, late] = end - begin
+                assert end - begin <= most, f"it is noticed only after {end - begin} ms, {hold or 'nobody presses anything'}"
+        return " ".join(map(str, took.values())) + " ms"
+
+
 def its_menu():
-    """The menu of what plays has a sign where a cover would be: a memo and one from the radio their own. A song has it, too, if the menu
-    lies over a program, which has the memory of the covers"""
-    img = storage("a.img", [Rec("MEMO0001.WAV", "2026-12-28 09:05", 30), Rec("MOON 88.WAV", "2026-12-20 10:00", 30, 2)], others=[("/Music/1.mp3", song(1))])
+    """The menu of what plays has a sign where a cover would be: a memo and one from the radio their own, however many bytes the frame that plays just now has. A
+    song has it, too, if the menu lies over a program, which has the memory of the covers. Below a short list in Music all recordings have the one of their folder"""
     menu = ON + "m,wait:2600,expect:screen=8,shot:%s,"
+    img = storage("b.img", [Rec("Talk.MP3", "2026-12-28 09:05", 30, kbps=(96,) * 50 + (160,) * 50), Rec("WAVE 88.MP3", "2026-12-20 10:00", 30, 2, kbps=(192,) * 50 + (48,) * 50)])
+    run(img, LIST + "".join("down,wait:300,play,wait:900," + menu % (D / n) + "back,wait:300,back,wait:300," for n in ("talk", "waves")), REDRAW=1)
+    img = storage("a.img", [Rec("MEMO0001.WAV", "2026-12-28 09:05", 30), Rec("WAVE 88.MP3", "2026-12-20 10:00", 30, 2, kbps=192)], others=[("/Music/1.mp3", song(1))])
     run(img, LIST + "down,wait:300,play,wait:900," + menu % (D / "memo") + "back,wait:300,back,wait:300,down,wait:300,play,wait:900," + menu % (D / "radio"), REDRAW=1)
     files = "down,wait:120,down,wait:120,play,wait:300,expect:screen=11," + "next,wait:120," * ENTRY["files"] + "play,wait:900,expect:screen=12,"
     run(img, "wait:3500," + "play,wait:600," * 3 + menu % (D / "song") + "back,wait:300," * 4 + "expect:screen=0," + files + "playflag:900,wait:1500," + menu % (D / "over"), REDRAW=1)
+    run(img, f"wait:3500,play,wait:600,next,wait:200,play,wait:900,expect:text=Memo 1$,expect:text=WAVE 88$,shot:{D / 'first'},down,wait:600,shot:{D / 'second'}")
     seen = {}
-    for n in ("memo", "radio", "song", "over"):
+    for n, left, down in [(n, 0, 0) for n in ("memo", "talk", "radio", "waves", "song", "over")] + [(n, 37, 89) for n in ("first", "second")]:
         pic = (D / n).read_bytes()[-128 * 160 * 3:]
-        at = [(x, y) for y in range(2, 48) for x in range(4, 50)]
-        seen[n] = {(x, y) for x, y in at if pic[(128 * y + x) * 3] < 120 and pic[(128 * y + x) * 3 + 1] > 170}  # the accent, without its glow
+        at = [(x, y, (128 * (y + down) + x + left) * 3) for y in range(2, 48) for x in range(4, 50)]
+        seen[n] = {(x, y) for x, y, i in at if pic[i] < 120 and pic[i + 1] > 170}  # the accent, without its glow
     size = {n: len(s) for n, s in seen.items()}
     assert min(size.values()) > 300 and len(seen["song"] ^ seen["over"]) < 20 < len(seen["memo"] ^ seen["radio"]), size
+    assert len(seen["memo"] ^ seen["talk"]) < 20 and len(seen["radio"] ^ seen["waves"]) < 20, size
+    assert all(len(seen["memo"] ^ seen[n]) < 20 for n in ("first", "second")), size
 
 
 def nothing_stops_the_music(kind):
@@ -983,18 +1191,18 @@ def nothing_stops_the_music(kind):
     files = [Rec(f"MEMO{n:04}.WAV", f"2026-12-{1 + n % 28:02} 10:{n % 60:02}", 60 + n, marks=marks(3, 7, 30)) for n in range(1, 300)]
     img = storage("a.img", files, others=[(f"/Music/1.{kind}", hard(kind))])
     run(img, "wait:3500,play,wait:300,play,wait:300,play,wait:3000,expect:screen=100,back,wait:300,back,wait:300,back,wait:300,down,wait:120,down,wait:120," + RECORDER + "wait:900,expect:screen=12,"
-        + "down,wait:300," * 9 + "ladder:400,wait:4000,ladder:837,wait:900,m,wait:300,m,wait:900,next,wait:500,down,wait:300,m,wait:300,play,wait:500,back,wait:900,play,wait:1500,expect:screen=12,expect:speaker,gaps:0", DRAW=1500, SECTOR=1000)
+        + "down,wait:300," * 9 + "ladder:400,wait:4000,ladder:837,wait:900,m,wait:300,m,wait:900," + ASK + "wait:500,down,wait:300,m,wait:300,play,wait:500,back,wait:900,play,wait:1500,expect:screen=12,expect:speaker,gaps:0", DRAW=1500, SECTOR=1000)
 
 
 def alarms():
     """it comes in the midst of the list, of a memo, of the question, and of a new recording. What it has cut short goes on then"""
-    at = {"CLOCK": "2026-12-30 06:59:44 07:00 2"}
+    at = {"CLOCK": "2026-12-30 06:59:44" + chip("2026-12-30 07:00", 0)}
     rings = "until:rings=1,wait:3000,back,wait:5000,expect:rings=0,"
     img = three(marks=marks(4))
     had = small(img)
     run(img, LIST + "down*3," + rings + "expect:screen=12," + AT_DISC + "expect:text=Memo 3$", **at)
     run(img, LIST + "down*3,play,wait:900," + ON + rings + "wait:900," + ON + "expect:text=Memo 2$,expect:text=3 / 4$,back,wait:300,expect:screen=12,expect:text=Memo 2$,wait:20000," + OFF.rstrip(","), **at)
-    run(img, LIST + "down*3,next,wait:300,expect:text=Are you sure?$,down,wait:300," + rings + "expect:screen=12,expect:notext=Deleted,down*3,expect:text=Memo 2$", **at)
+    run(img, LIST + "down*3," + ASK + "wait:300,expect:text=Are you sure?$,down,wait:300," + rings + "expect:screen=12,expect:notext=Deleted,down*3,expect:text=Memo 2$", **at)
     assert small(img) == had, small(img).keys()
     run(img, LIST + BEGIN + rings + "wait:1500,expect:screen=4,expect:text=Memo 5$,wait:1500," + SAVED + "expect:text=Memo 5$,down,wait:300,expect:text=Memo 4$", **at)
     assert {"MEMO0004.WAV", "MEMO0005.WAV"} < set(small(img)), small(img).keys()
@@ -1005,13 +1213,13 @@ def beside_the_radio():
     """while it records there is no second recording, and nothing is deleted. Its own is in the list afterwards."""
     img = three()
     on = "wait:3500,ladder:700," + "next,wait:120," * 4 + "play,wait:300,expect:screen=10,wait:7000,expect:khz=88300,m,wait:150,down,wait:150,play,wait:1200,expect:text=0:01$,"
-    out = run(img, on + "back,wait:500,next,wait:200," + RECORDER + f"wait:900,expect:screen=12,expect:text=Radio is recording$,shot:{D / 'a'},play,wait:300,expect:text=Stop it in Radio$,down*2,next,wait:300,expect:text=Radio is recording$,expect:notext=Are you sure?,expect:screen=12,wait:3000,"
+    out = run(img, on + "back,wait:500,next,wait:200," + RECORDER + f"wait:900,expect:screen=12,expect:text=Radio is recording$,shot:{D / 'a'},play,wait:300,expect:text=Stop it in Radio$,down*2,next,wait:300,expect:text=Radio is recording$,expect:notext=New name,expect:screen=12,wait:3000,"
         f"m*2,ladder:837,wait:2500,forget,down,wait:300,m,wait:600,expect:notext=Radio is recording,texts,shot:{D / 'b'}")
     assert lit("a", "b") == [False, True], lit("a", "b")
     page = said(out)[0]
-    assert re.fullmatch(r"0:[01]\d", page[page.index("MOON 88") - 1]), page  # its length is drawn before its name
+    assert re.fullmatch(r"0:[01]\d", page[page.index("WAVE 88") - 1]), page  # its length is drawn before its name
     left = small(img)
-    assert len(left) == 5 and "MOON 88.WAV" in left, left.keys()
+    assert len(left) == 5 and "WAVE 88.MP3" in left, left.keys()
 
 
 def the_radio_before():
@@ -1038,12 +1246,12 @@ def any_key(seed):
         in_order(img, but=("free: ", "belong to nothing", "the two tables differ", "clusters instead of", "in use"))
 
 
-TESTS = [(newest_first, n) for n in range(6)] + [(rows,), (days,), (just_now,), (twelve_hours,), (flag_and_number,), (odd_ones,), (plays_and_leads_back,), (what_the_buttons_do,), (more_than_an_hour,), (after_switching_off,), (in_the_order_of_the_list,), (the_song_before,), (with_repeat,), (in_headphones,), (beside_another_song,), (asked_and_overtaken, 0), (asked_and_overtaken, 1), (its_menu_goes_with_it, 0), (its_menu_goes_with_it, 1),
+TESTS = [(newest_first, n) for n in range(6)] + [(rows,), (mp3_rows,), (mp3_plays,), (days,), (just_now,), (twelve_hours,), (a_name_that_fits,), (flag_and_number,), (odd_ones,), (plays_and_leads_back,), (its_menu_stays_below, False), (its_menu_stays_below, True), (what_the_buttons_do,), (more_than_an_hour,), (after_switching_off,), (in_the_order_of_the_list,), (the_song_before,), (with_repeat,), (in_headphones,), (beside_another_song,), (asked_and_overtaken, 0), (asked_and_overtaken, 1), (its_menu_goes_with_it, 0), (its_menu_goes_with_it, 1),
                                                  (from_mark_to_mark,), (the_end_under_a_button,), (marks_while_it_is_paused,), (odd_marks,), (marks_of_another,), (marks_while_recording,), (spoiled_marks, 0), (spoiled_marks, 1),
-                                                 (only_play_records,), (begins_plays_and_goes, "card"), (begins_plays_and_goes, "own"), (begins_plays_and_goes, "both"), (one_decoder_after_another, 0), (one_decoder_after_another, 1), (its_decoder_cannot_be_read,), (too_short,), (the_new_one_is_highlighted,), (where_it_goes,), (beside_many_signs,), (it_gets_ready,), (light_says_it_records,), (every_number_is_taken,)] + \
-    [(deletes, *k) for k in KINDS] + [(deletes_beside_a_song, *k) for k in KINDS] + [(deletes_what_plays,), (deletes_from_its_menu,), (keeps,), (where_nothing_can_be_deleted,)] + [(cut_off_at_any_write, k) for k in ("fat16", "fat32", "exfat")] + \
+                                                 (only_play_records,), (how_it_is_recorded,), (where_it_could_go,), (pressed_on_the_way, "card"), (pressed_on_the_way, "own"), (each_press_counts, "card"), (each_press_counts, "own"), (the_noise_filter,), (begins_plays_and_goes, "card"), (begins_plays_and_goes, "own"), (begins_plays_and_goes, "both"), (begins_plays_and_goes, "card", SMALL), (begins_plays_and_goes, "both", GOOD | TO_PLAYER), (one_decoder_after_another, 0), (one_decoder_after_another, 1), (its_decoder_cannot_be_read,), (too_short,), (the_new_one_is_highlighted,), (where_it_goes,), (beside_many_signs,), (it_gets_ready,), (it_gets_ready_while_a_drop_sounds,), (light_says_it_records,), (every_number_is_taken,)] + \
+    [(deletes, *k) for k in KINDS] + [(deletes_beside_a_song, *k) for k in KINDS] + [(deletes_what_plays,), (chosen_in_haste,), (deletes_from_its_menu,), (keeps,), (where_nothing_can_be_deleted,)] + [(cut_off_at_any_write, k) for k in ("fat16", "fat32", "exfat")] + \
     [(out_and_in,), (another_card,)] + [(bad_contact, n) for n in (3, 5, 7, 11, *range(100, 110))] + [(full,), (says_too_little,)] + [(says_it_is_full, own, says) for own in (0, 1) for says in (0, 100)] + [(brimful, k) for k in ("fat16", "fat32", "exfat")] + [(thousands, 1300, 0), (thousands, 5000, 0), (thousands, 3000, 1)] + \
-    [(spoiled_recordings, n) for n in range(5)] + [(spoiled_folder, n) for n in range(6)] + [(drawn_in_parts, k) for k in ("one", "two", "more", "none", "dark", "out", "unseen", "headphones")] + [(nothing_stops_the_music, k) for k in ("mp3", "flac")] + [(its_menu,), (alarms,), (beside_the_radio,), (the_radio_before,)] + [(any_key, n) for n in range(20)]
+    [(spoiled_recordings, n) for n in range(5)] + [(spoiled_folder, n) for n in range(6)] + [(drawn_in_parts, k) for k in ("one", "two", "more", "none", "dark", "out", "unseen", "headphones")] + [(comes_to_its_end, k) for k in ("opens", "looks", "slow", "pulled")] + [(nothing_stops_the_music, k) for k in ("mp3", "flac")] + [(its_menu,), (alarms,), (beside_the_radio,), (the_radio_before,)] + [(any_key, n) for n in range(20)]
 
 if __name__ == "__main__":
     every(TESTS)

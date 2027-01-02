@@ -35,124 +35,90 @@ PART(VIEW) static void take_light(const struct copy *c)
 	lit = 1;
 }
 
-/* The light from one edge, d pixels away from it: a row or column of pixels, from its beginning to its end and as far beyond them.
- * deep: the room beside the photo and above it */
-ALSO(VIEW) static void ray(int16_t (*ring)[3], const int *deep, int edge, int d)
-{
-	uint16_t *to = g_line(g_y0) - g_y0 * LCD_W;
-	int tall = edge & 1, len = view.size[tall], at = edge % 3 ? view.size[!tall] - 1 + d : -d, back = edge > 1 ? -1 : 1, step = (16 << 16) / view.all[tall];
-	int a = sight[tall][0] > tall - d ? sight[tall][0] : tall - d, b = sight[tall][1] < len + d - tall ? sight[tall][1] : len + d - tall;
-	if (at < sight[!tall][0] || at >= sight[!tall][1])
-		return;
-	while (a < b) { /* one field after the other: the brightness is the same all along the edge. Behind the corner one pixel after the other */
-		int beyond = a < 0 ? -a : a >= len ? a - len + 1 : 0, end = beyond ? a + 1 : b < len ? b : len, n = tall ? place(at, a) : place(a, at);
-		/* the place on the edge, 16 bits behind the point. Behind a corner it stays there, so that the light of both edges is the same */
-		int u = a < 0 ? -32768 : beyond ? 31 << 15 : (a + view.begin[tall]) * step + step / 2 - 32768;
-		float x = (float)d / (float)deep[!tall], y = (float)beyond / (float)deep[tall], f = 1 - g_root(x * x + y * y);
-		int bright = 410 + (f > 0 ? (int)(f * (682 + 1448 * f)) : 0); /* of 4096: .10 + .52 f^1.6 */
-		uint32_t rb[2], g[2]; /* see dotted() */
-		u = (edge << 20) + (back < 0 ? (15 << 16) - u : u);
-		int field = u >> 16;
-		for (int k = 0; k < 2; k++) {
-			const int16_t *c = ring[(field + k) & 63];
-			rb[k] = (uint32_t)(c[0] * bright / 33689 | c[2] * bright / 33689 << 16);
-			g[k] = (uint32_t)(c[1] * bright / 33157);
-		}
-		do {
-			to[n] = dotted(mixed(rb[1], rb[0], u >> 11 & 31), mixed(g[1], g[0], u >> 11 & 31), (uint32_t)n);
-			n += spot[1 + tall];
-			u += step * back;
-		} while (++a < end && u >> 16 == field);
-	}
-}
+ALSO(VIEW) static __attribute__((noinline)) void none_kept(void) { drop_all(); } /* once for the three that need it here */
 
-/* Outwards, one pixel after the other: the farther away, the softer, as the colours flow into each other. */
-ALSO(VIEW) static void rays(void)
-{
-	int16_t ring[64][3]; /* 6 bits behind the point */
-	int most = 0, deep[2], soft[2];
-	for (int i = 0; i < 64 * 3; i++)
-		ring[i / 3][i % 3] = (int16_t)(glow[i / 3][i % 3] << 6);
-	for (int i = 0; i < 2; i++) {
-		int side = view.size[i], room = ((spot[1 + i] % LCD_W ? LCD_W : LCD_H) - side + 1) / 2;
-		deep[i] = room < 32 ? 32 : room; /* it gets darker up to the end of the display, but not too soon */
-		most = -sight[i][0] > most ? -sight[i][0] : most;
-		most = sight[i][1] - side > most ? sight[i][1] - side : most;
-	}
-	for (int d = 1; d <= most; d++) {
-		for (int i = 0; i < 2; i++) { /* of 65536: (.5625 + .10125 d) / the length of a field squared */
-			int all = view.all[i] * view.all[i], s = (9437184 + 1698693 * d) / all;
-			soft[i] = s > 16384 ? 16384 : s;
-		}
-		for (int k = 0; k < 3; k++) {
-			int before = ring[63][k], start = ring[0][k], here = start;
-			for (int i = 0; i < 64; i++) {
-				int next = i < 63 ? ring[i + 1][k] : start;
-				ring[i][k] = (int16_t)(here + (((before - 2 * here + next) * soft[i >> 4 & 1] + 32768) >> 16));
-				before = here;
-				here = next;
-			}
-		}
-		for (int edge = 0; edge < 4; edge++)
-			ray(ring, deep, edge, d);
-	}
-}
+#define RAYS ALSO(VIEW)
+#define ray view_ray
+#define rays view_rays
+#include "photo_rays.h"
+#undef RAYS
+#undef ray
+#undef rays
 
 /* ---------- the bars ---------- */
 
-/* What a photo is called: the day it was taken, or its name if that is not known. The grid needs that as well. */
-static ALWAYS void called(char *b, int when, const char (*month)[4], const char *gap)
+/* What a photo is called: the day it was taken, or its name if that is not known. The grid needs that as well.
+ * month: each with the day and the year in the order of the language */
+static ALWAYS void called(char *b, int when, const char (*month)[9])
 {
 	if (!when) {
 		pretty_name(b, NAME, file_name);
 		return;
 	}
-	num_str(b, when & 31);
-	strcpy(b + strlen(b), gap);
-	strcpy(b + strlen(b), month[((when >> 5 & 15) - 1) % 12u]);
-	strcpy(b + strlen(b), gap);
-	num_str(b + strlen(b), (uint32_t)(1980 + (when >> 9)));
+	tr_num(b, month[((when >> 5 & 15) - 1) % 12u], when & 31);
+	*strchr(b, '#') = '_'; /* every language has one there: tools/mklang.py */
+	tr_num(b, b, (uint32_t)(1980 + (when >> 9)));
 }
 
 ALSO(VIEW) static void title(char *b)
 {
-	static const char month[12][4] CONST(VIEW) = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
-	static const char gap[] CONST(VIEW) = " ";
+	static const char month[12][9] CONST(VIEW) = { "Jan _, #", "Feb _, #", "Mar _, #", "Apr _, #", "May _, #", "Jun _, #",
+		"Jul _, #", "Aug _, #", "Sep _, #", "Oct _, #", "Nov _, #", "Dec _, #" };
 	*b = 0;
 	if (it.w) /* else it is not known yet */
-		called(b, it.day, month, gap);
+		called(b, it.day, month);
+}
+
+/* An enlarged photo goes on beyond the edge on that side (d as spot), so much: a small arrow, with a dark line around it */
+ALSO(VIEW) static __attribute__((noinline)) void arrow(int more, int d)
+{
+	int across = d % LCD_W ? LCD_W : 1;
+	for (int k = 0; more && k < 6; k++)
+		for (int i = -k; i <= k; i++) {
+			uint32_t n = (uint32_t)(80 * LCD_W + 64 + d * (61 - k) + i * across);
+			uint16_t *line = g_line((int)(n / LCD_W));
+			if (line)
+				line[n % LCD_W] = k < 5 && i > -k && i < k ? T->text : T->bg;
+		}
 }
 
 /* What is not the photo itself. The caller has drawn that, and the ground. */
 PART(VIEW) static void around(void)
 {
-	static const char of[][5] CONST(VIEW) = { " of ", "/", "x" }, whole[] CONST(VIEW) = "Whole";
+	static const char of[][7] CONST(VIEW) = { "_ of _", "_/_" }, times[] CONST(VIEW) = "_x", whole[] CONST(VIEW) = "Whole";
 	char b[NAME];
 	HERE(VIEW);
 	if (lit && view.w)
-		rays();
+		view_rays();
 	if (!bars)
 		return;
 	for (int y = 0, high = it.anim ? beside_gif : SHADE; y < high; y++) {
 		g_alpha = high - y < 13 ? high - y : 13;
-		g_rect(0, y, LCD_W, 1, 0);
-		g_rect(0, LCD_H - 1 - y, LCD_W, 1, 0);
+		g_rect(0, y, LCD_W, 1, T->bg);
+		g_rect(0, LCD_H - 1 - y, LCD_W, 1, T->bg);
 	}
 	g_alpha = 16;
 	title(b);
 	ui_status(b, T->text);
-	num_str(b, nearer ? 1u << nearer : (uint32_t)nth);
-	strcpy(b + strlen(b), of[nearer ? 2 : photos > 999]);
+	*b = 0;
 	if (nearer) {
+		tr_num(b, times, 1u << nearer);
+		FIT(&f_body, whole, 64);
 		ui_button(-6, KEY_Y, &k_back, whole);
 	} else {
-		num_str(b + strlen(b), (uint32_t)photos);
-		if (photos < 1 || !nth)
-			*b = 0;
+		if (photos > 0 && nth) {
+			tr_num(b, of[photos > 999], (uint32_t)nth);
+			tr_num(b, b, (uint32_t)photos);
+		}
+		FIT(&f_body, b, 72);
 		ui_button(80, KEY_Y, slides ? &k_pause : &k_play, 0);
 		ui_button(106, KEY_Y, &k_menu, 0);
 	}
 	g_text(&f_body, 6, KEY_Y + 1, b, T->text);
+	for (int i = 0; nearer && i < 2; i++) {
+		arrow(view.begin[i], -spot[1 + i]);
+		arrow(view.all[i] - view.size[i] - view.begin[i], spot[1 + i]);
+	}
 }
 
 /* The light of the photo is a new one. */
@@ -173,7 +139,7 @@ PART(VIEW) static void show_around(void)
 ALSO(VIEW) static void fit(void)
 {
 	int o = it.held;
-	for (int i = turns[o & 4 ? it.h > it.w : it.w > it.h]; i--;) /* a quarter to the right */
+	for (int i = *quarters(); i--;) /* to the right */
 		o = (~o & 4) | (~o >> 1 & 1) | (o & 1) << 1;
 	int high = it.anim ? LCD_H - 2 * HDR_H : LCD_H; /* these leave the rows of the bars free */
 	int across = o & 4 ? high : LCD_W, down = o & 4 ? LCD_W : high, w = it.w, h = it.h;
@@ -195,10 +161,8 @@ ALSO(VIEW) static void fit(void)
 	w = o & 4 ? view.h : view.w;
 	h = o & 4 ? view.w : view.h;
 	beside_gif = (uint8_t)(LCD_H - h < 2 * SHADE ? (LCD_H - h) / 2 : SHADE);
-	int dx = o & 1 ? -1 : 1, dy = o & 2 ? -LCD_W : LCD_W;
+	lies_as(o);
 	spot[0] = (LCD_H - h) / 2 * LCD_W + ((LCD_W - w) / 2 & ~1) + (o & 1 ? w - 1 : 0) + (o & 2 ? (h - 1) * LCD_W : 0);
-	spot[1] = o & 4 ? dy : dx;
-	spot[2] = o & 4 ? dx : dy;
 }
 
 /* It is known what the file has: that decides how the photo lies. */
@@ -206,8 +170,10 @@ ALSO(VIEW) static void meet(void)
 {
 	news |= bars && (!it.w || it.day != day);
 	it = (struct about){ full_w, full_h, day, exif_o, (uint8_t)is_gif() };
+	*quarters() = (*quarters() + turns[2]) & 3;
+	turns[2] = 0;
 	if (it.anim) {
-		drop_all();
+		none_kept();
 		memset(noted, 0, sizeof(noted));
 	}
 	fit();
@@ -235,22 +201,25 @@ ALSO(VIEW) static void go(int n, int quiet)
 	come_back();
 	nth = n;
 	now.n = was.n = view.w = cut.n = cut.by = 0;
-	memset(&it, 0, sizeof(it));
-	why = nearer = lit = tries = settled = news = left = 0;
+	why = nearer = lit = tries = settled = news = left = still = turns[2] = 0;
+	if (menu) /* beneath the options it is the same one, and they go by what is known of it */
+		fit();
+	else
+		memset(&it, 0, sizeof(it));
 	load_t = clock_ms();
 	struct small *s;
-	for (s = kept; s < kept + BESIDE; s++) /* there is room for two: this one, and the one before it */
-		if (s->nth && s->nth != n && s->nth != beside(2))
+	for (s = kept; s < kept + BESIDE; s++) /* there is room for two: this one, and the one before it. Not if they are as large as the grid has them */
+		if (s->nth && s->nth != n && (s->nth != beside(2) || kept_at < SMALL_ONES))
 			drop(s);
 	move_own();
 	s = find(n);
 	if (s && s->end > s->at) {
 		it = s->about;
-		was = copy_of(s);
+		copy_of(&was, s);
 		fit();
 		take_light(&was);
-		if (kept_at < SMALL_ONES) /* those of larger fields: this one is of use until the photo itself needs the room */
-			drop_all();
+		if (kept_at < SMALL_ONES) /* a large one is of use until the photo itself needs the room. It lies at the end */
+			none_kept();
 	}
 	pass.on &= stage == FOLDER && !mix; /* what goes on there leads to this one, too */
 	mix = 0;
@@ -291,7 +260,7 @@ ALSO(VIEW) static void new_view(void)
 		int gone = away;
 		come_back();
 		if (nearer)
-			drop_all();
+			none_kept();
 		settled = 0;
 		fit();
 		if (stage == FOLDER) {
@@ -306,35 +275,36 @@ ALSO(VIEW) static void new_view(void)
 	}
 }
 
-/* While it is enlarged: a third of the display to one side */
-ALSO(VIEW) static void move(int k)
+/* Somebody holds the player another way now: all photos lie like that from here on, wide and tall ones, and the one on show turns at once */
+PART(VIEW) static void held(int to)
 {
-	int d = k == KEY_NEXT || k == KEY_FWD ? 1 : k == KEY_PREV || k == KEY_RWD ? -1 : k == KEY_DOWN ? LCD_W : -LCD_W; /* as spot */
-	int x = clamp(view.x + 48 * ((d == spot[1]) - (d == -spot[1])), view.tw - view.w) + view.w / 2;
-	int y = clamp(view.y + 48 * ((d == spot[2]) - (d == -spot[2])), view.th - view.h) + view.h / 2;
-	mid[0] = ((uint32_t)x << 16 | 32768) / view.tw;
-	mid[1] = ((uint32_t)y << 16 | 32768) / view.th;
+	static const uint8_t quarter[] CONST(VIEW) = { [RIGHT] = 1, [LEFTWARD] = 3, [UPRIGHT] = 0 };
+	HERE(VIEW);
+	const uint8_t *is = quarters();
+	int before = *is;
+	turns[0] = turns[1] = quarter[lie = (uint8_t)to];
+	if (*is != before && !many && !why) {
+		bars = 0;
+		new_view();
+		redraw = 1;
+	}
+}
+
+/* While it is enlarged: a third of the display to one side */
+ALSO(VIEW) static void move(int d) /* as spot */
+{
+	for (int i = 0; i < 2; i++) {
+		int at = view.begin[i] + 48 * ((d == spot[1 + i]) - (d == -spot[1 + i]));
+		mid[i] = ((uint32_t)(clamp(at, view.all[i] - view.size[i]) + view.size[i] / 2) << 16 | 32768) / view.all[i];
+	}
 }
 
 /* One of the options (ACTION + CLOSER, TURN or SLIDES), or what a button stands for; or the one chosen in the grid is opened (SHOW) */
 PART(VIEW) static int do_it(int what)
 {
 	HERE(VIEW);
-	int wide = it.held & 4 ? it.h > it.w : it.w > it.h;
 	what -= ACTION;
 	if (what == SHOW) {
-		struct small *s, *to = kept;
-		way = 1;
-		come_back();
-		for (s = kept; s < kept + KEPT; s++) { /* those of the ones beside it stay, for the next key */
-			struct small one = *s;
-			if (one.nth == nth || (one.nth && (one.nth == beside(1) || one.nth == beside(2)))) {
-				s->nth = 0;
-				*to++ = one;
-			} else if (one.nth) {
-				drop(s);
-			}
-		}
 		many = 0;
 		go(nth, 0);
 	} else if (what == SLIDES) {
@@ -343,7 +313,8 @@ PART(VIEW) static int do_it(int what)
 		shown = bars = 1;
 		news = 2;
 	} else if (what == TURN) {
-		turns[wide] = (turns[wide] + 1) & 3;
+		*quarters() = (*quarters() + 1) & 3;
+		by_hand = 1;
 		bars = 0;
 		new_view();
 	} else {
@@ -364,34 +335,35 @@ PART(VIEW) static int photo_key(int k)
 	int d = k == KEY_NEXT || k == KEY_FWD ? 1 : k == KEY_PREV || k == KEY_RWD ? -1 : 0;
 	if (nearer) {
 		if (k == KEY_PLAY)
-			return do_it(ACTION + CLOSER);
+			return ACTION + CLOSER;
 		if (k == KEY_BACK)
 			nearer = 0;
 		else
-			move(k);
+			move(d ? d : k == KEY_DOWN ? LCD_W : -LCD_W);
 		bars = 0;
 		new_view();
 	} else if (k == KEY_BACK) {
 		if (slides)
-			return do_it(ACTION + SLIDES);
+			return ACTION + SLIDES;
 		if (app_next || photos < 2)
-			return 0;
+			return hushed && (hushed = 3);
 		come_back(); /* to all of them */
 		move_own();
 		many = shown = 1;
 		memset(kept + BESIDE, 0, sizeof(kept) - BESIDE * sizeof(*kept));
-		now.n = was.n = why = bars = news = 0;
+		now.n = was.n = why = bars = news = still = by_hand = 0;
 		pass.on = 0;
 		stage = LAY;
 		laid = 0xffff; /* everything is to be drawn */
 	} else if (k == KEY_PLAY) {
-		return do_it(ACTION + SLIDES);
+		return ACTION + SLIDES;
 	} else if (k == KEY_DOWN) {
-		return do_it(ACTION + TURN);
+		return ACTION + TURN;
 	} else if (k == KEY_MENU) {
 		slides = chosen = 0;
 		shown = menu = 1;
 		news = 2;
+		keys_anew();
 	} else if (d) {
 		way = d;
 		bars = 1;

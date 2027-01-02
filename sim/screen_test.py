@@ -11,6 +11,7 @@ import ape
 from rows import AT_RECORDER, RECORDER, ROW
 
 SIM = Path(__file__).resolve().parent / "sim"
+subprocess.run(["make", "-s", "-C", SIM.parent, "sim"], check=True)
 T = tempfile.TemporaryDirectory()
 D = Path(T.name)
 
@@ -134,6 +135,14 @@ def no_card_for_recorder():
     run("down,down,wait:300," + AT_RECORDER + "cardout,play,wait:200,play,wait:3000", {"/Music/x.wav": b"x", "/Music/A/one.wav": b"x", **{f"/{i}{'x' * 200}/a": b"" for i in range(40)}})
 
 
+def no_card_for_photos():
+    """They open without a card, whenever that is: until the first one is found it is not known to be from the own storage. Nobody hears of a card that was removed"""
+    own = own_storage({"/Photos/1.bmp": bmp(64, 80, color=[40, 200, 90])})
+    more = "next,wait:120," * 3 + "play,wait:500,expect:screen=11,next,wait:120,"
+    for late in range(0, 1500, 250):
+        run(f"wait:{late},{more}play,wait:3000,expect:notext=Card removed,expect:screen=12", BUILTIN=own, SECTOR="4000")
+
+
 def low_battery_in_the_dark():
     """the warning is seen"""
     run(PLAY + "wait:33000,expect:dark,battery:650,wait:11000,expect:light", {"/Music/A/one.wav": wav(100), "/Music/B/two.wav": wav(1)})
@@ -191,12 +200,21 @@ def pictures_without_card():
     assert card["home"] != plain["home"] and {y for _, y in differ} < set(range(60, 80)), sorted({y for _, y in differ})  # Music: Built-in, SD card
     both, _ = run(look, a, BUILTIN=own_storage(b))
     assert part(both["home"], 0, 80, 128, 80) == part(card["home"], 0, 80, 128, 80), "the card's comes first"
-    start = {}
-    for name, files, env in ("none", None, {}), ("card", a, {}), ("own", None, {"BUILTIN": own_storage(a)}):
-        start[name] = run("shot:boot", files, first=1300, **env)[0]["boot"]
-    assert start["own"] == start["card"] != start["none"], "startup picture"
+    for files, env, there in (None, {}, 0), (a, {}, 1), (None, {"BUILTIN": own_storage(a)}, 1):  # light brings the startup picture, and it is calm then
+        film = run(",".join(f"wait:60,shot:s{i}" for i in range(40)), files, first=300, **env)[0]
+        green = [sum(g > 1.7 * max(r, b) for row in p for r, g, b in row) for p in film.values()]
+        assert (max(green) > .9 * 128 * 160) == there, f"startup picture: {max(green)} green dots"
     pulled, _ = run("cardout,wait:4500,shot:home", b, BUILTIN=own_storage(a))
     assert part(pulled["home"], 0, 80, 128, 80) == part(own["home"], 0, 80, 128, 80), "without the card its own comes back"
+
+
+def under_the_startup_picture():
+    """Later there are variables (AFTER_PICTURE in os/src/hw.h). The simulator notices if somebody uses them too early, or the picture too late"""
+    for early, said in (1, "something is put where the startup picture still is"), (2, "use-after-poison"):
+        # without FOUND, where a run of all tests collects what the sanitizers find (tools/test.sh): this is wanted
+        env = {name: value for name, value in os.environ.items() if name != "FOUND"} | {"ASAN_OPTIONS": "detect_leaks=0", "EARLY": str(early)}
+        p = subprocess.run([SIM, "none", "wait:3500"], capture_output=True, text=True, env=env)
+        assert p.returncode and said in p.stdout + p.stderr, (p.stdout + p.stderr)[-400:]
 
 
 def theme_without_card():
@@ -257,8 +275,8 @@ def winding_by_frames():
     assert re.findall(r"of \d+ s, .*, (\w+)", out)[-2:] == ["playing", "stopped"], out  # the next folder has nothing that can be played
 
 
-tests = [battery_row, battery_after_a_dip, battery_in_the_recorder, bluetooth_tile, broken_pictures, wallpaper_lost, jump_box, scrollbar, many_folders, no_card_for_recorder, low_battery_in_the_dark,
-         sleep_and_recorder, card_pulled, theme_file, theme_without_card, pictures_without_card, own_second_color, long_folder_name, long_song, winding_by_frames]
+tests = [battery_row, battery_after_a_dip, battery_in_the_recorder, bluetooth_tile, broken_pictures, wallpaper_lost, jump_box, scrollbar, many_folders, no_card_for_recorder, no_card_for_photos, low_battery_in_the_dark,
+         sleep_and_recorder, card_pulled, theme_file, theme_without_card, pictures_without_card, under_the_startup_picture, own_second_color, long_folder_name, long_song, winding_by_frames]
 bad = 0
 for t in tests:
     if len(sys.argv) > 1 and t.__name__ not in sys.argv[1:]:

@@ -1,4 +1,4 @@
-/* What the player knows of its settings before anything else runs: four registers of the clock, which last while it is off (settings.c
+/* What the player knows of its settings before anything else runs: four registers of the clock, which last while it is off (keep.c
  * has all that is in them).
  *
  * The small program in the boot area reads the chosen colours from them, for the startup picture. It stays on a player while the system
@@ -9,7 +9,8 @@
 
 #define NTHEMES     9  /* themes with pictures of their own. The one after them is the listener's (theme.txt) */
 #define KEPT_AT(i)  (0xc0030030u + 4 * (uint32_t)(i))
-#define KEPT_VER    8  /* changes with what is where; at most to 15 */
+#define KEPT_VER    9  /* changes with what is where, by two each time; at most to 14 */
+#define KEPT_NEW    (KEPT_VER + 1) /* the same, but all of it began with the defaults, and is in no file yet: one that is there counts more */
 #define CHECK_BITS  9  /* the lowest ones of the first register. Behind them: */
 #define LOOK_BITS   7  /* theme * LEVELS + how bright the display is */
 #define LEVELS      11

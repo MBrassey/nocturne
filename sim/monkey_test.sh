@@ -2,6 +2,7 @@
 # Random keys and events on cards of every kind. Checks that the highlight stays in the list and in sight, that parts
 # drawn one by one add up to a full redraw, and that no sound starts unasked. monkey_test.sh [first seed [keys per run]]
 cd "$(dirname "$0")" || exit 1
+make -s sim || exit 1
 export ASAN_OPTIONS=detect_leaks=0 REDRAW=1 EVENTS=1
 D=$(mktemp -d) && trap 'rm -rf "${D:?}"' EXIT
 C=${CARDS:-$D} # CARDS=directory keeps the cards for the next time
@@ -19,9 +20,9 @@ bmp("cover.bmp", 96, 96); bmp("cut.bmp", 96, 96, .5); bmp("wall.bmp", 128, 160);
 open(f"{D}/bad.wav", "wb").write(b"nothing" * 99)
 open(f"{D}/theme.txt", "w").write("title = Küche & Wohnzimmer überall\naccent = #ff8800\naccent2 = #00ff88\ntext = red\nfoo\n= #112233\nbackground = #fff\npanel = #102030\n")
 long = "Très longue chanson d'été à écouter très tard 日本語 "
-def card(name, files):
+def card(name, files, size="200M"):
     img = f"{D}/{name}.img"
-    subprocess.run(["truncate", "-s", "200M", img], check=True)
+    subprocess.run(["truncate", "-s", size, img], check=True)
     subprocess.run(["mkfs.fat", "-F", "32", "-s", "1", img], check=True, stdout=subprocess.DEVNULL)
     a = [x for f, p in files for x in (f"{D}/{f}", p)]
     for i in range(0, len(a), 400):
@@ -29,6 +30,7 @@ def card(name, files):
 card("empty", [])
 card("few", [("l.wav", "/Song.wav"), ("cutwall.bmp", "/Style/wallpaper.bmp"), ("cutwall.bmp", "/Style/boot.bmp")])
 card("one", [("l.wav", "/Music/Only one/Ünïcödé — song.wav"), ("cover.bmp", "/Music/Only one/cover.bmp")])
+card("small", [("s.wav", f"/Music/Folder {i % 3}/{i}.wav") for i in range(20)] + [("l.wav", "/Song.wav")], "40M")
 card("many", [("s.wav", f"/Music/Big/{i} {long}{i}.wav") for i in range(1, 640)]
      + [("s.wav", f"/Music/Long/{i:02} {long * 3}{'x' * 60}.wav") for i in range(40)]
      + [(["l.wav", "s.wav", "bad.wav"][i % 3], f"/Music/Folder {k} {long[:k * 9]}/Track {i}.wav") for k in range(5) for i in range(k * 3 + 1)]
@@ -64,6 +66,18 @@ for card in empty few one many; do
 		run "many-for-$card-$i" many "SEED=$((i * 100 + n)) CARD=0 $MENUS"
 	done &
 done > >(tee "$D/out")
+# A computer uses the storages as drives: what is chosen at the cable, when it comes and goes, and what the player says then
+for ((i = s; i < s + 6; i++)); do
+	own="PC=1 USB=1" card=small habits=(linux windows mac)
+	if ((i % 3)); then # the built-in storage, too, which can only be read, or written as well
+		cp --reflink=auto --sparse=always "$C/own.img" "$D/pc-$i.own"
+		own+=" BUILTIN=$D/pc-$i.own"
+		((i % 3 == 1)) || own+=" BUILTIN_WRITE=0"
+	fi
+	((i % 4)) || card=none
+	run "pc-$i" $card "SEED=$((i * 100 + 70)) PCAS=${habits[i / 2 % 3]} KEYS=6,6,6,4,4,4,1,3,5,8,2 $own"
+	rm -f "$D/pc-$i.own"
+done > >(tee -a "$D/out") &
 for card in none empty many; do
 	for ((i = s; i < s + 3; i++)); do
 		run "own-$card-$i" $card "SEED=$((i * 100 + 50)) BTPAIRED=$((i % 3)) BUILTIN=$C/own.img"

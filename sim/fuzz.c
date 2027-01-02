@@ -2,11 +2,12 @@
  *   fuzz AMOUNT SEED FILE...     AMOUNT: seconds, or so many files (3000x); fuzz_test.py and codec_test.py make them
  * PCM=FILE takes down what the first one sounds like, FROM=SECOND on, with TONE=NUMBER (eq.h); ALONE=1 without pieces
  * taken in between; PLACES="SECOND SECOND..." with four pieces from each of these places after the first four, and no more;
- * BEFORE=FILE after this one, which is left after four pieces; BYTES=N as if it were so long, with zeros at the end
+ * BEFORE=FILE after this one, which is left after four pieces; BYTES=N as if it were so long, with zeros at the end;
+ * SPEED=402 at these speeds (player.h), a new one after every 40 pieces, the last one to the end
  * The files are changed at random; the card is slow, fails now and then and lets the sound queue take pieces in the
- * middle of a read; keys pause, wind and leave. Every file must come to an end, and an undamaged one be heard the same
- * with and without pieces taken in between. Buttons are to be answered within two seconds, whatever is in the file: turns.h tells the
- * time that the player would take. STEP=MS lists the files where that is longer, and shows where the player is then. */
+ * middle of a read; keys pause, wind and leave, and the speed changes. Every file must come to an end, and an undamaged one be heard
+ * the same with and without pieces taken in between. Buttons are to be answered within two seconds, whatever is in the file: turns.h
+ * tells the time that the player would take. STEP=MS lists the files where that is longer, and shows where the player is then. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -27,6 +28,7 @@ static double secs;
 static uint32_t sum, rng = 1, seed0;
 static uint32_t rnd(uint32_t n) { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return n ? rng % n : 0; }
 #include "player.h"
+#include "viz.h"
 #include "codec.h"
 #include "audio.h"
 #include "keys.h"
@@ -62,6 +64,9 @@ static void answers(void)
 	asked = time_us();
 }
 void delay(uint32_t u) { (void)u; }
+int stores = 1;
+int store_of(const char *path) { (void)path; return 0; }
+int store_again(FRESULT r, const char *path) { (void)path; return r == FR_DISK_ERR; }
 void speed_look(void) {}
 int speed_too_low(void) { return 0; }
 struct effort effort = { .most = MHZ_192 };
@@ -73,20 +78,23 @@ static void bad(const char *s)
 	FILE *o = fopen("fuzz-bad.bin", "wb");
 	fwrite(file, 1, real, o);
 	fclose(o);
-	printf("FAILED: %s (seed %u, file %lu, %llu bytes %s, kept as fuzz-bad.bin)\n", s, seed0, files, (unsigned long long)size, kind);
+	printf("FAILED: %s (seed %u, file %lu, %llu bytes %s, kept as fuzz-bad.bin; speed %d, tone %d, piece %lu%s%s)\n",
+		s, seed0, files, (unsigned long long)size, kind, set.speed, set.tone, pieces, pumping ? ", others taken in between" : "", winding ? ", with keys" : "");
 	exit(1);
 }
+static void room(void);
 static void pump(void)
 {
 	if (in || !pumping) return;
 	in = 1;
-	for (uint32_t n = rnd(4); n; n--) { uint32_t was = song.played; player_pump(); taken += song.played != was; }
+	for (uint32_t n = rnd(4); n; n--) { uint32_t was = song.played; room(); player_pump(); taken += song.played != was; }
 	in = 0;
 }
 FRESULT f_open(FIL *f, const char *p, BYTE m) { (void)p; (void)m; memset(f, 0, sizeof *f); f->obj.objsize = size; return FR_OK; }
 FRESULT f_close(FIL *f) { (void)f; return FR_OK; }
 FRESULT f_write(FIL *f, const void *b, UINT n, UINT *bw) { (void)f; (void)b; (void)n; *bw = 0; bad("a song writes"); return FR_DENIED; }
 FRESULT f_unload(FATFS *fs) { (void)fs; return FR_OK; }
+void f_ahead(FIL *f, void (*between)(FATFS *fs)) { (void)f; (void)between; }
 /* The way there is counted along the clusters, from the beginning if it goes back: 128 of 32 KB to a sector of the list, and
  * eight of those come at a time. */
 FRESULT f_lseek(FIL *f, FSIZE_t to)
@@ -122,26 +130,40 @@ FRESULT f_read(FIL *f, void *b, UINT n, UINT *br)
 	f->fptr += *br = n;
 	return FR_OK;
 }
-static const void *q[AUDIO_BUFS];
-static int qn;
+#define NOT_COUNTED __attribute__((no_sanitize_coverage)) /* the player would not do that: turns.h */
+static struct { const void *p; uint32_t n, sum; } q[AUDIO_BUFS], over; /* over: the last one that was played, which the channel may still have */
+int audio_n, audio_most = AUDIO_BUFS - 2, audio_ending;
+static NOT_COUNTED uint32_t sum_of(const void *p, uint32_t n) { uint32_t h = 1; for (const uint32_t *w = p; n; n -= 4) h = h * 31 + *w++; return h; }
 static uint32_t qhz;
-void audio_start(uint32_t hz, int middle) { (void)middle; if (!audio_divider(hz)) bad("a rate that cannot be played"); qhz = hz; qn = 0; }
+static struct { int16_t s[DIE_AWAY + 1][2]; uint32_t n; } tail; /* the last samples that were heard */
+static double lasts(uint32_t n) { return n / (double)qhz * (set.speed < 5 ? 4 + set.speed : 3) / 4; } /* seconds of the song */
+/* Time goes by until another piece may be made: the oldest ones are over then. */
+static NOT_COUNTED void room(void)
+{
+	for (; audio_n >= audio_most; audio_n--) {
+		if (sum_of(q[0].p, q[0].n) != q[0].sum || (over.p && sum_of(over.p, over.n) != over.sum)) bad("a piece was written over before it was played");
+		over = q[0];
+		memmove(q, q + 1, sizeof q - sizeof *q);
+	}
+}
+void audio_drop(void) { audio_n = 0; over.p = 0; }
+void audio_start(uint32_t hz, int middle) { (void)middle; if (!audio_divider(hz)) bad("a rate that cannot be played"); qhz = hz; audio_drop(); audio_most = AUDIO_BUFS - 2; }
 void audio_resume(uint32_t hz) { if (qhz && hz != qhz) bad("goes on at another rate"); }
 void audio_halt(void) {}
-void audio_drop(void) { qn = 0; }
-void audio_stop(void) { qn = 0; }
+void audio_stop(void) { audio_drop(); }
 void audio_set_wait_hook(int (*h)(void)) { (void)h; }
 int audio_queue(const void *p, uint32_t n)
 {
-	if (!n || n & 3 || n > AUDIO_BYTES) bad("wrong length of a piece");
-	if (winding && !in && !rnd(60)) return -1;
-	if (qn > AUDIO_BUFS - 3) { memmove(q, q + 1, sizeof q - sizeof *q); qn--; }
-	for (int i = 0; i < qn; i++) if (q[i] == p) bad("a queued piece was written over");
-	q[qn++] = p;
+	if (n & 3 || n > AUDIO_BYTES) bad("wrong length of a piece");
+	if (winding && !in && audio_n >= audio_most && !rnd(60)) return -1; /* the buttons are looked at only while it waits */
+	room();
+	if (!n) return 0;
+	q[audio_n].p = p; q[audio_n].n = n; q[audio_n++].sum = sum_of(p, n);
 	if (pcm && fwrite(p, 1, n, pcm) != n) bad("no room for the sound on this computer");
 	for (uint32_t i = 0; i < n; i++) sum = (sum ^ ((const uint8_t *)p)[i]) * 16777619u;
+	for (uint32_t i = 0; i < n; i += 4) memcpy(tail.s[tail.n++ % (DIE_AWAY + 1)], (const uint8_t *)p + i, 4);
 	heard_len += n;
-	secs += n / 4 / (double)qhz;
+	secs += lasts(n / 4);
 	pieces++;
 	if (pieces > 400 + size * 8) bad("plays on and on");
 	return 0;
@@ -161,12 +183,31 @@ int guard_must_pause(void) { return 0; }
 void guard_user_play(void) { }
 void guard_quiet(void) {}
 int powermenu(void) { return 0; }
+uint8_t cover_part; /* only the first look of the visualizer */
+const struct viz_part cover_viz;
 void viz_wave(const int16_t *s, int n) { (void)s; if (n <= 0 || n > AUDIO_BYTES / 4) bad("picture of a wrong length"); }
+static const char *speeds = "0"; /* still to come */
+void place_recall(void) { set.speed = winding ? (uint8_t)rnd(TEMPOS) : (uint8_t)(*speeds - '0'); }
+static void next_speed(void)
+{
+	static unsigned long at = 40;
+	if (winding && !rnd(50)) set.speed = (uint8_t)rnd(TEMPOS);
+	if (!winding && speeds[1] && pieces >= at) {
+		at += 40;
+		set.speed = (uint8_t)(*++speeds - '0');
+	}
+}
 static char *places; /* still to go to */
 static unsigned long since; /* the last one: the keys are asked for in silence, too */
+volatile uint32_t key_inject;
 int keys_poll(void)
 {
 	answers();
+	if (key_inject) { /* put back by the player in the last moment of a song */
+		int k = (int)key_inject;
+		key_inject = 0;
+		return k;
+	}
 	if (places && pieces >= since + 4) {
 		char *next;
 		since = pieces;
@@ -179,11 +220,31 @@ int keys_poll(void)
 	uint32_t r = rnd(400);
 	return r < 12 ? KEY_PLAY : r < 30 ? KEY_FWD : r < 44 ? KEY_RWD : r == 45 ? KEY_BACK : r == 46 ? KEY_POWER : r == 47 ? KEY_NEXT : KEY_NONE;
 }
-static void on_start(uint32_t hz, uint32_t ch, uint32_t kbps) { (void)hz; (void)ch; (void)kbps; }
-static void on_progress(uint32_t pos, uint32_t total) { player_fill(); if (pos > total) bad("place beyond the end"); if (total > size) bad("longer than the file"); }
+static void on_start(void) { }
+static void on_progress(uint32_t pos, uint32_t total) { next_speed(); player_fill(); if (pos > total) bad("place beyond the end"); if (total > size) bad("longer than the file"); }
 static int on_wake(int k) { (void)k; pump(); return 0; }
 static void on_levels(const uint8_t *l, int n) { (void)l; (void)n; pump(); }
-static struct player_ui ui = { on_start, on_progress, 0, 0, on_levels, 0, on_wake };
+static struct player_ui ui = { on_start, on_progress, 0, 0, on_levels, 0, on_wake, 0 };
+
+/* Behind the last song comes silence, always as long, and it begins where the song has ended. It is no part of the song: who counts those never sees it */
+static void silence(void)
+{
+	if (tail.n < DIE_AWAY) bad("no silence behind the song");
+	for (uint32_t c = 0; c < 2; c++) {
+		int was = tail.n > DIE_AWAY ? tail.s[(tail.n - DIE_AWAY - 1) % (DIE_AWAY + 1)][c] : 0;
+		for (uint32_t i = tail.n - DIE_AWAY; i != tail.n && !set.tone; i++) {
+			int now = tail.s[i % (DIE_AWAY + 1)][c];
+			if (now != (i == tail.n - DIE_AWAY ? was : was * 63 / 64) && (now || i != tail.n - DIE_AWAY)) {
+				printf("sample %u of the silence is %d, before it is %d; speed %d\n", i - (tail.n - DIE_AWAY), now, was, set.speed);
+				bad("the silence behind the song does not begin where it has ended");
+			}
+			was = now;
+		}
+	}
+	heard_len -= DIE_AWAY * 4;
+	secs -= lasts(DIE_AWAY);
+	if (pcm && (fflush(pcm) || ftruncate(fileno(pcm), ftell(pcm) - DIE_AWAY * 4))) bad("the file with the sound cannot be made shorter");
+}
 
 static void stuck(int k) { (void)k; bad("no end"); }
 static int play(uint32_t s, int pumps, int wind)
@@ -194,14 +255,17 @@ static int play(uint32_t s, int pumps, int wind)
 	for (uint32_t i = 0; i < CODEC_MORE / 4; i++) { rnd(1); codec_more[i] = rng | 1u << 30; }
 	for (int i = 0; i < 2 * PIECE; i++) song_wide[i] = (int16_t)rnd(1 << 16);
 	last = s;
-	rng = s; pumping = pumps; winding = wind; sum = 2166136261u; reads = pieces = heard_len = since = 0; secs = 0; qn = 0; qhz = 0;
+	rng = s; pumping = pumps; winding = wind; sum = 2166136261u; reads = pieces = heard_len = since = tail.n = 0; secs = 0; audio_drop(); qhz = 0;
 	char name[16] = "a";
 	asked = time_us();
 	song_ms = 0;
 	step = getenv("STEP") ? (uint32_t)atoi(getenv("STEP")) : 2000;
 	turns_feed();
-	turns_unfed = 0;
+	turns_unfed = key_inject = 0; /* what was pressed at the end of the song before is not for this one */
 	int r = player_play(strcat(name, kind), &ui);
+	winding = 0; /* nothing interrupts the silence */
+	player_rest(); /* no other song follows */
+	if (r == PLAYER_DONE || (r == PLAYER_ERROR && tail.n == DIE_AWAY)) silence(); /* an error: there is no sound in the file */
 	answers();
 	if (song_ms > 2000) bad("it does not answer for more than two seconds");
 	if (turns_unfed > 1000 * TURNS_PER_MS) bad("the watchdog is not fed for a second");
@@ -227,6 +291,7 @@ int main(int c, char **v)
 	uint64_t *len = calloc((size_t)c, sizeof(*len));
 	seed0 = (uint32_t)atoi(v[2]);
 	if (getenv("TONE")) set.tone = (uint8_t)atoi(getenv("TONE"));
+	if (getenv("SPEED")) speeds = getenv("SPEED");
 	uint32_t s = seed0 * 2654435761u | 1;
 	for (int i = 0; i < n; i++) len[i] = contents(v[i + 3], &src[i]);
 	if (getenv("BEFORE")) {
@@ -273,6 +338,7 @@ int main(int c, char **v)
 		player_resume_pos = player_resume_secs = 0;
 		fail_in = 0;
 		set.tone = (uint8_t)rnd(NTONES);
+		speeds = rnd(3) ? "0" : (const char *[]){ "1", "2", "3", "4", "5" }[rnd(5)];
 		uint32_t t = rng;
 		int a = play(t, 0, 0);
 		uint32_t h = sum;

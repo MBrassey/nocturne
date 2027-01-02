@@ -124,10 +124,11 @@ static int picture; /* so many ms go into drawing between two calls */
 static void run(int ms)
 {
 	for (uint32_t end = clock_ms() + (uint32_t)ms; (int32_t)(end - clock_ms()) > 0; t += (1 + (uint32_t)picture) * 96000) {
+		static int last;
 		int n;
 		radio_poll();
 		CHECK(!plays || radio_state != RADIO_OFF, "sound without the radio");
-		if (radio_piece(&n))
+		if (radio_piece(&n, &last))
 			CHECK(n == 1152, "piece");
 	}
 }
@@ -194,7 +195,7 @@ static void find_them(void)
 	run(200);
 	CHECK(radio_bars == 3 && !radio_nothing, "strength");
 	run(20000);
-	CHECK(!strcmp(radio_name, "MOON 88") && !strcmp(radio_text, "Jazz at night: Blue Hour Trio - Lantern"), "name and text");
+	CHECK(!strcmp(radio_name, "WAVE 88") && !strcmp(radio_text, "Jazz at night: Blue Hour Trio - Lantern"), "name and text");
 	CHECK(radio_got > 60 && radio_lost && radio_mark == 0x1000 + 883 * 7, "counted");
 	fm_text = 1;
 	uint32_t rev = radio_rev;
@@ -212,7 +213,7 @@ static void find_them(void)
 	CHECK(!strcmp(radio_name, "NIGHT FM") && !strcmp(radio_text, "Now: Zo\xc3\xa9 Lune - Nuit claire") && radio_stereo, "accents, stereo");
 	find(1);
 	run(16000);
-	CHECK(radio_khz == 107100 && !strcmp(radio_name, "107.1") && strlen(radio_text) == 64, "a text of full length, a name in the middle");
+	CHECK(radio_khz == 107100 && !strcmp(radio_name, "107.1") && strlen(radio_text) == 64 + 1, "a text of full length, a name in the middle"); /* Å takes two bytes */
 	find(1);
 	CHECK(radio_khz == 88300, "around the end");
 	find(-1);
@@ -422,7 +423,7 @@ static void places(void)
 	on(88300);
 	run(4000);
 	radio_letters(name, stations[0].name, 8);
-	CHECK(stations_new && !strcmp(name, "MOON 88") && STATION_KHZ(&stations[1]) == 101900 && !station_at(88400), "the list learns it");
+	CHECK(stations_new && !strcmp(name, "WAVE 88") && STATION_KHZ(&stations[1]) == 101900 && !station_at(88400), "the list learns it");
 	nstations = 0;
 
 	/* in a pocket: it fades so much that half is lost */

@@ -54,7 +54,10 @@ uint32_t clock_ms(void) { return (uint32_t)(now_us / 1000); }
 static void busy(void) { if (now_us - fed > 20000) failed_test("the watchdog is not fed"); }
 void sim_work(unsigned us) { now_us += us; busy(); }
 void wdt_feed(void) { busy(); fed = now_us; }
+void __sanitizer_cov_trace_pc(void) { } /* counts in sim.c */
 void player_fill(void) { wdt_feed(); now_us += 5; }
+void wait_sign(void) { }
+void player_turn(void) { player_fill(); }
 void (*fill_also)(void);
 int (*disk_watch)(const void *from, uint32_t sector);
 const struct font f_body;
@@ -124,6 +127,8 @@ DRESULT disk_ioctl(BYTE d, BYTE cmd, void *b)
 DWORD get_fattime(void) { return 40u << 25 | 1 << 21 | 1 << 16; }
 DRESULT sim_read(BYTE d, BYTE *to, LBA_t at, UINT n) { return disk_read(d, to, at, n); } /* what fs.o calls (window.c) */
 DRESULT sim_write(BYTE d, const BYTE *from, LBA_t at, UINT n) { return disk_write(d, from, at, n); }
+int sim_code(void) { return 1; }
+int sim_over(int result) { return result; }
 
 /* the rest of the system */
 static const char *folder[64];  /* what is on show */
@@ -134,7 +139,11 @@ volatile uint32_t key_inject;
 int sim_covers;
 const struct app *app;
 uint8_t app_under;
+int keys_lock;
+uint8_t keys_again;
 int keys_poll(void) { return 0; }
+int ladder_key(void) { return 0; }
+volatile uint32_t *sim_reg(uint32_t a) { static uint32_t r; (void)a; return &r; }
 void wall_back(void) { cover_part = 0; }
 int save_later(void) { return 0; }
 int sounding(void) { return 0; }
@@ -155,7 +164,7 @@ void num_str(char *b, uint32_t v) { sprintf(b, "%u", v); }
 
 /* the memory of the sound: nobody else needs it while nothing sounds */
 FIL song_file;
-uint8_t song_in[INBUF + AFTER], shared_buf[SHARED_BUF] __attribute__((aligned(4))), more_buf[MORE_BUF] __attribute__((aligned(4)));
+uint8_t song_in[INBUF + AFTER], shared_buf[SHARED_BUF] __attribute__((aligned(4))), more_buf[MORE_BUF + sizeof(song_wide)] __attribute__((aligned(4)));
 uint32_t codec_mem[CODEC_MEM / 4], codec_more[CODEC_MORE / 4];
 int radio_state, chime_n = -1;
 uint32_t hand_t;

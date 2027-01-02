@@ -31,7 +31,7 @@ class Timed(Player):
     How it does that: with some of the bits wrong, or it does not answer at all, so that the page seems to be an empty one. many(): or is it right, but only
     just? old: pages that are weak by any clock, and how many bits are wrong in a KB of them."""
     def __init__(self, flash, mhz=96, limit=35, bad=lambda: False, mode=READS, mute=False, many=lambda: False):
-        self.came, self.failed, self.hit, self.bad, self.mute, self.many, self.old = [], 0, 0, lambda: False, mute, lambda: False, {}
+        self.came, self.failed, self.hit, self.blamed, self.bad, self.mute, self.many, self.old = [], 0, 0, None, lambda: False, mute, lambda: False, {}
         super().__init__(flash, syms, boot, folder, CHIPS, BLOCKS, mode)
         for at, v in (PLL, mhz // 6 | 128), (PROCESSOR, 3): self.w(at, struct.pack('<I', v))
         self.w(LIMIT, bytes([limit]))
@@ -57,8 +57,8 @@ class Timed(Player):
         own = self.old.get(at, 0)
         bad, many = high and (own > 36 or self.bad()), high and self.many()
         if not own and (bad or many):
-            self.failed += self.hit != len(self.came)               # a read has up to three parts
-            self.hit = len(self.came)
+            self.failed += self.hit != len(self.came) and at != self.blamed     # a read has up to three parts; and the driver blames the clock for a page only once in a row
+            self.hit, self.blamed = len(self.came), at
         if not bad:
             super().wr(u, k, a, n, v, d)
             if own or many: self.w(BITS + random.randint(0, self.r(BITS - 3, 1)[0]), [own or random.randint(MANY, 40)])
@@ -99,7 +99,7 @@ print('seed', seed)
 random.seed(seed)
 held = []
 f = disk()
-some = lambda n: [random.randrange(len(held)) for _ in range(n)]
+some = lambda n: random.sample(range(len(held)), n) if n < len(held) else random.choices(range(len(held)), k=n)   # a few of them: none twice
 
 for limit in 50, 35, 24, 18, 12, 6:                                 # 35: the chips of the players known so far. The controller needs four ticks for a byte
     used, good = [], True
@@ -147,7 +147,8 @@ p = Timed(g)
 where = lambda page: next(at for at, (data, _) in g.p.items() if data == held[page])
 *weak, dead = random.sample(range(len(held)), 7)
 for i, page in enumerate(weak): g.hard[where(page)] = {random.randrange(16): i + 1}
-ok('pages that need another level are read as always', p.reads(weak)[0] and p.noted() == (6, False))
+ok('pages that need another level are read as always', p.reads(weak * 5)[0] and p.noted() == (0, False))
+ok('  that is not the fault of the clock, however often', p.reads([q for q in some(20) if q not in (dead, *weak)])[0:3:2] == (True, {96}))
 g.hard[where(dead)] = {3: None}
 ok('and one that nobody can read is refused, not made up', p.read(dead * SPP, SPP) is None)
 ok('  that is not the fault of the clock, however often', {p.read(dead * SPP, SPP) for _ in range(20)} == {None} and p.noted() == (0, False) and p.reads([q for q in some(20) if q not in (dead, *weak)])[0:3:2] == (True, {96}))

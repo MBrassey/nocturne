@@ -18,7 +18,8 @@ import tempfile
 from pathlib import Path
 
 import test_flash as t
-from test_flash import ERASED, LOGO, LOGO2, OURS, another, boot_program, bootlogo, clock, copies, flash, image, kept, nocturne, parts, rehearse
+from test_flash import (ERASED, LOGO, LOGO2, OURS, another, boot_program, bootlogo, clock, copies, flash, from_before, image, kept, nocturne, parts, rehearse,
+                        with_files)
 
 LANGUAGES = "de_DE.UTF-8", "pt_BR.UTF-8", "ru_RU.UTF-8", "ja_JP.UTF-8", "ar_EG.UTF-8"  # of the computers that install
 WRONG_TIME = {clock.CONTROL: clock.RUNS | clock.SOURCES, clock.TIME: 3 << 16 | 7 << 8 | 9, clock.DATE: 18 << 16 | 1 << 8 | 1}  # it goes, but not right
@@ -54,15 +55,6 @@ def released(folder, orig):
     return old.make(orig)
 
 
-def with_files(orig, files, *more):
-    """The image of a Nocturne that has these files."""
-    ours, image.ADD = image.ADD, files
-    try:
-        return image.make(orig, *more)
-    finally:
-        image.ADD = ours
-
-
 def refused(orig, tmp, size, word):
     """Is no image made with a file of this size, and is the reason said?"""
     odd = Path(tmp, "odd.bin")
@@ -74,8 +66,8 @@ def refused(orig, tmp, size, word):
 
 
 def older(orig, *more, number="0.8.0"):
-    """The image of a Nocturne with that number, with a file less and with other contents"""
-    img = with_files(orig, image.ADD[:-1], *more)
+    """The image of a Nocturne with that number, as it was then, with a file less and with other contents"""
+    img = from_before(with_files(orig, image.ADD[:-1], *more))
     files, ours, now = image.parse(img), [name for name, *_ in image.ADD], image.version(img).encode() + b"\0"
     for f in files:
         if now in f[2] and f[0] in ours:
@@ -112,13 +104,16 @@ def in_order(state):
     return *state[:-1], (*state[-1][:-1], False)
 
 
+INSTALL_IT = f"To install it, type:  {flash.NOCTURNE} install"  # the last line of 'nocturne check', whenever there is something to install
+
+
 def looked_at(p, home):
-    """(what 'nocturne check' ended with, its last sentence, whether the player and the computer were as before afterwards)"""
+    """(what 'nocturne check' ended with, its last sentence about the player, whether the player and the computer were as before afterwards)"""
     before, mode = (in_order(snapshot(p)), kept_by(home)), p.system() if p.state == "loader" else p.state
     r, lines = rehearse(p, home, check=True)
     p.plugged()
     p.back = 0
-    return r, lines[-1], before == (snapshot(p), kept_by(home)) and p.state == mode
+    return r, lines[-1 - (lines[-1] == INSTALL_IT)], before == (snapshot(p), kept_by(home)) and p.state == mode
 
 
 def same_on_all(files):
@@ -354,11 +349,11 @@ def sentences(stage, orig, others):
             ("  and at another computer", lambda: moved(lambda: installed(came)), f"Nocturne {now}",
              "on the computer that installed Nocturne on it first", f"This player has Nocturne {now} already."),
             ("installing was broken off", lambda: installed(request=5), "Nocturne, but it is not complete", None,
-             f"{can} Its system is not complete now: 'nocturne install' puts that right."),
+             f"{can} Its system is not complete now: '{flash.NOCTURNE} install' puts that right."),
             ("  only the computer stopped, and the player still waits", lambda: installed(request=5, how="computer"), "Nocturne, but it is not complete", None,
-             f"{can} Its system is not complete now: 'nocturne install' puts that right."),
+             f"{can} Its system is not complete now: '{flash.NOCTURNE} install' puts that right."),
             ("going back was broken off", lambda: installed(came, 5, True), "another version of the original system, but it is not complete", None,
-             f"{can} Its system is not complete now: 'nocturne install' puts that right."),
+             f"{can} Its system is not complete now: '{flash.NOCTURNE} install' puts that right."),
             ("nobody knows what it was", ruined, "not complete", "not on this computer", flash.DAMAGED)):
         p, home, own, _ = make()
         before, waited = (in_order(snapshot(p)), kept_by(home)), p.storage.changing
@@ -368,9 +363,9 @@ def sentences(stage, orig, others):
         ok = rows.get("System on it") == system and rows.get("Copy of its original system") == (copy or str(saved)) and saved.exists() == (copy is None)
         ok = ok and "right" in rows.get("Model", "") and rows.get("Program that starts it") == "the right one"
         ok = ok and rows.get("Its storage") == (None if end == flash.DAMAGED else "in order")
-        check(f"looking at {what}", ok and before == (snapshot(p), kept_by(home)) and
-              (r is None and lines[-1] == end if end != flash.DAMAGED else str(r) == f"{end}\n{flash.INCOMPLETE} until then.") and
-              (flash.IN_ORDER in lines) == waited, (r, lines[-7:]))
+        last = [end, INSTALL_IT] if end.startswith(can) else [end]
+        ended = str(r) == f"{end}\n{flash.INCOMPLETE} until then." if end == flash.DAMAGED else r is None and lines[-len(last):] == last
+        check(f"looking at {what}", ok and before == (snapshot(p), kept_by(home)) and ended and (flash.IN_ORDER in lines) == waited, (r, lines[-7:]))
 
 
 def unknown(stage, orig, others):
@@ -394,7 +389,7 @@ def unknown(stage, orig, others):
             f.unlink()
         r, last, unchanged = looked_at(p, home)
         check("  and that is what looking at it says, too", "made differently" in str(r) and unchanged and report(home, r), (r, last, unchanged))
-        check("  and it does not advise to do anything to it", "nocturne restore" not in str(r), r)
+        check("  and it does not advise to do anything to it", f"{flash.NOCTURNE} restore" not in str(r), r)
         r, _ = rehearse(p, home, restore=True)
         check("  going back has nothing to do", r is None and before[:3] == snapshot(p)[:3] and not p.area_writes and not p.finished, r)
         # its own system gets damaged: nobody here knows what it needs, whatever this computer has noted about others
@@ -410,7 +405,7 @@ def unknown(stage, orig, others):
                 r, _ = rehearse(p, home, restore)
                 if usual and restore:
                     bad += [r] if r is not None or not p.valid(p.main) else []
-                elif "made differently" not in str(r) or before != snapshot(p) or ("nocturne restore" in r) != usual:
+                elif "made differently" not in str(r) or before != snapshot(p) or (f"{flash.NOCTURNE} restore" in r) != usual:
                     bad.append((restore, r))
             check(f"  {lost} is damaged: {'only the usual system can be put back' if usual else 'nothing is written'}", not bad, bad)
     p, home, own, new = stage.scene(orig, older(orig), program=strange)
@@ -645,7 +640,7 @@ def main():
     SEED, rng = a.seed, random.Random(a.seed)
     folders = sorted(f for f in a.versions.iterdir() if (f / "tools/image.py").exists()) if a.versions else []
     signal.signal(signal.SIGTERM, lambda *_: sys.exit("stopped"))  # so that the folder is removed
-    check("no file of Nocturne has the name of a note", not any(image.MARK.fullmatch(n) or n == image.FILLER for n, *_ in image.ADD))
+    check("no file of Nocturne has the name of a note", not any(image.MARK.fullmatch(n) or n == image.FILLER for n in (image.OURS, *(name for name, *_ in image.ADD))))
     check("its startup pictures are known in all colours, and others are not", all(map(bootlogo.ours, (bootlogo.startup(), *map(bootlogo.picture, range(kept.NTHEMES))))) and
           not any(map(bootlogo.ours, (LOGO, LOGO2, bytes(bootlogo.PICTURE), ERASED * bootlogo.PICTURE))))
     with tempfile.TemporaryDirectory() as tmp:

@@ -16,7 +16,7 @@
 #define POINTS 65           /* of a floor */
 #define PARTS 512           /* of a residue in one block */
 #define LINKS 32            /* songs in one file whose places are remembered */
-#define SPARE 4650          /* bytes more for the books: what is left of the place for the decoder itself (link.ld) */
+#define SPARE 4480          /* bytes more for the books: what is left of the place for the decoder itself (link.ld) */
 
 enum { GOES_ON = 1, BEGIN = 2, END = 4 }; /* what the flags of a page say */
 
@@ -101,6 +101,7 @@ static struct {
 	uint32_t link[LINKS];
 	int64_t since[LINKS];
 	int links, now, ready;         /* ready: what the headers of number `now` say is there */
+	uint32_t sought;               /* the second that the song is to go on at, and 1, while it is still looked for. 0 = it is not */
 
 	/* song_in while the headers are read: a part of the file */
 	uint32_t from, got;
@@ -701,78 +702,92 @@ static void turn(const uint8_t *p, const struct page *g)
 		v.last--;
 }
 
+/* Moves the part over another stream's page, or over what is no page at all. 0 = that does not end in what has been read */
+static int pass_by(uint8_t *p)
+{
+	uint32_t n = song.fill - v.part, at = song.pos - song.fill;
+	if (n > v.pass)
+		n = v.pass;
+	if (!v.part && n < v.pass) {
+		if (v.pass < song.end - at) {
+			song.jump = at + v.pass;
+		} else { /* it is the last in the file */
+			v.next = song.end;
+			v.over = 1;
+		}
+		v.pass = 0;
+		return 0;
+	}
+	memmove(p + n, p, v.part);
+	song_used(n);
+	v.pass -= n;
+	return n != 0;
+}
+
+/* Takes the next bytes of the open page into the part: 255, or fewer if they are its last. 0 = they are not all there yet */
+static int add_piece(void)
+{
+	uint32_t n = v.lace[v.seg];
+	if (v.part + n > MOST) { /* no encoder makes so long ones: it is left out */
+		song_used(v.part);
+		v.part = 0;
+		v.torn = 1;
+	}
+	if (v.part + n > song.fill)
+		return 0;
+	v.seg++;
+	if (v.torn)
+		song_used(n);
+	else
+		v.part += n;
+	if (n < 255) {
+		v.torn = 0;
+		v.whole = v.part;
+		v.part = 0;
+	}
+	return 1;
+}
+
+/* What comes behind the open page. 0 = it is not all there yet */
+static int next_page(uint8_t *p)
+{
+	struct page g;
+	int n = head(p + v.part, song.fill - v.part, &g);
+	if (n < 0)
+		return 0;
+	if (!n) {
+		do
+			v.pass++;
+		while (v.part + v.pass < song.fill && p[v.part + v.pass] != 'O');
+	} else if (g.flags & BEGIN) {
+		v.next = song.pos - song.fill + v.part;
+		v.over = 1;
+	} else if (g.serial != v.serial) {
+		v.pass = g.size;
+	} else if (v.part && (!(g.flags & GOES_ON) || g.number != v.page.number + 1)) { /* the rest of the packet is missing */
+		song_used(v.part);
+		v.part = 0;
+	} else {
+		turn(p + v.part, &g);
+		v.torn = !v.part && g.flags & GOES_ON;
+		memmove(p + n, p, v.part);
+		song_used((uint32_t)n);
+	}
+	return 1;
+}
+
 /* Brings the next packet together in front of song_in[song.at]: its length. 0 = it is not all there yet, or something has to be
  * done before: song.jump, v.over */
 static uint32_t packet(void)
 {
-	struct page g;
+	int on = 1;
 	if (v.part > song.fill) { /* the player has dropped it: on with the next page */
 		v.part = v.pass = 0;
 		v.seg = v.page.segs;
 	}
-	while (!v.whole && !song.jump && !v.over) {
+	while (on && !v.whole && !song.jump && !v.over) {
 		uint8_t *p = song_in + song.at;
-		if (v.pass) { /* another stream's page, or no page at all: the part that is there moves over it */
-			uint32_t n = song.fill - v.part, at = song.pos - song.fill;
-			if (n > v.pass)
-				n = v.pass;
-			if (!v.part && n < v.pass) {
-				if (v.pass < song.end - at) {
-					song.jump = at + v.pass;
-				} else { /* it is the last in the file */
-					v.next = song.end;
-					v.over = 1;
-				}
-				v.pass = 0;
-				break;
-			}
-			memmove(p + n, p, v.part);
-			song_used(n);
-			v.pass -= n;
-			if (!n)
-				break;
-		} else if (v.seg < v.page.segs) {
-			uint32_t n = v.lace[v.seg];
-			if (v.part + n > MOST) { /* no encoder makes so long ones: it is left out */
-				song_used(v.part);
-				v.part = 0;
-				v.torn = 1;
-			}
-			if (v.part + n > song.fill)
-				break;
-			v.seg++;
-			if (v.torn)
-				song_used(n);
-			else
-				v.part += n;
-			if (n == 255)
-				continue;
-			v.torn = 0;
-			v.whole = v.part;
-			v.part = 0;
-		} else {
-			int n = head(p + v.part, song.fill - v.part, &g);
-			if (n < 0)
-				break;
-			if (!n) {
-				do
-					v.pass++;
-				while (v.part + v.pass < song.fill && p[v.part + v.pass] != 'O');
-			} else if (g.flags & BEGIN) {
-				v.next = song.pos - song.fill + v.part;
-				v.over = 1;
-			} else if (g.serial != v.serial) {
-				v.pass = g.size;
-			} else if (v.part && (!(g.flags & GOES_ON) || g.number != v.page.number + 1)) { /* the rest of the packet is missing */
-				song_used(v.part);
-				v.part = 0;
-			} else {
-				turn(p + v.part, &g);
-				v.torn = !v.part && g.flags & GOES_ON;
-				memmove(p + n, p, v.part);
-				song_used((uint32_t)n);
-			}
-		}
+		on = v.pass ? pass_by(p) : v.seg < v.page.segs ? add_piece() : next_page(p);
 	}
 	return v.whole;
 }
@@ -780,7 +795,7 @@ static uint32_t packet(void)
 /* Nothing comes any more that could fill a piece */
 static int no_more(void) { return v.over || song.pos >= song.end; }
 
-static int vorbis_whole(void) { return v.at_rest < v.rest_end || (v.made && no_more()) || packet(); }
+static int vorbis_whole(void) { return !v.sought && (v.at_rest < v.rest_end || (v.made && no_more()) || packet()); }
 
 /* The time of what is heard next: always exact */
 static void tell(int64_t t)
@@ -847,7 +862,9 @@ static void block(void)
 /* Every piece but the last is full, though some blocks have only 64 samples: the output needs a new one only that much later */
 static int vorbis_frame(int16_t *to)
 {
-	uint32_t before = song.fill, channels = song.channels, n = v.made;
+	uint32_t channels = song.channels, n = v.made;
+	if (v.sought)
+		return -1;
 	if (v.at_rest == v.rest_end) {
 		if (!packet()) {
 			if (!no_more())
@@ -873,8 +890,6 @@ static int vorbis_frame(int16_t *to)
 		v.made = 0;
 		return (int)n;
 	}
-	if (v.primed) /* the player counts only what is used up together with a piece */
-		song.bytes += before - song.fill;
 	v.made = n;
 	return -1;
 }
@@ -898,12 +913,13 @@ static const uint8_t *look(uint32_t at, uint32_t n)
 	return song_in + (at - v.from);
 }
 
-/* Goes to the page at that place: 0 = there is none */
+/* Goes to the page at that place: 0 = there is none. Its mark is looked at first: if other bytes were taken for the length of a head, that might not
+ * be in song_in any more, and last_page(), which comes from behind, would read anew for each sector then */
 static int page_at(uint32_t at)
 {
 	struct page g;
 	const uint8_t *p = look(at, 27);
-	if (!p || !(p = look(at, 27u + p[26])) || head(p, 27u + p[26], &g) <= 0)
+	if (!p || !head(p, 27, &g) || !(p = look(at, 27u + p[26])) || head(p, 27u + p[26], &g) <= 0)
 		return 0;
 	g.at = at;
 	turn(p, &g);
@@ -1252,6 +1268,28 @@ static int filter_for(struct floor *f, uint32_t big)
 	return 1;
 }
 
+/* Which of the n points at x is the first, the second and so on from the left, and the nearest two around each among those that came before it. 0 = two are at
+ * the same place */
+static int points_sort(const uint16_t *x, uint8_t *order, uint32_t n)
+{
+	for (uint32_t i = 0; i < n; i++) {
+		uint32_t before = 0, lo = 0, hi = 1;
+		for (uint32_t k = 0; k < n; k++) {
+			if (k != i && x[k] == x[i])
+				return 0;
+			before += x[k] < x[i];
+			if (k < i && x[k] < x[i] && x[k] > x[lo])
+				lo = k;
+			if (k < i && x[k] > x[i] && x[k] < x[hi])
+				hi = k;
+		}
+		order[before] = (uint8_t)i;
+		order[n + i] = (uint8_t)lo;
+		order[2 * n + i] = (uint8_t)hi;
+	}
+	return 1;
+}
+
 static int floor_open(struct floor *f)
 {
 	uint32_t kind = bits(16), groups = 0, n = 2;
@@ -1299,22 +1337,7 @@ static int floor_open(struct floor *f)
 	x[1] = (uint16_t)(1u << size);
 	for (uint32_t i = 2; i < n; i++)
 		x[i] = (uint16_t)bits(size);
-	for (uint32_t i = 0; i < n; i++) {
-		uint32_t before = 0, lo = 0, hi = 1;
-		for (uint32_t k = 0; k < n; k++) {
-			if (k != i && x[k] == x[i])
-				return 0;
-			before += x[k] < x[i];
-			if (k < i && x[k] < x[i] && x[k] > x[lo])
-				lo = k;
-			if (k < i && x[k] > x[i] && x[k] < x[hi])
-				hi = k;
-		}
-		other[before] = (uint8_t)i;
-		other[n + i] = (uint8_t)lo;
-		other[2 * n + i] = (uint8_t)hi;
-	}
-	return 1;
+	return points_sort(x, other, n);
 }
 
 static int residue_open(struct residue *r)
@@ -1490,6 +1513,10 @@ static int start_open(void)
 	return 1;
 }
 
+#ifdef SIM
+__attribute__((weak)) void sim_books(void) { } /* sim.c: as long as the player takes for them */
+#endif
+
 /* Reads the headers of the first Vorbis stream among those that begin at the place of the current one. 0 = there is none, or it
  * cannot be played */
 static int stream_open(void)
@@ -1526,6 +1553,9 @@ static int stream_open(void)
 	comments();
 	if (!setup())
 		return 0;
+#ifdef SIM
+	sim_books();
+#endif
 	v.begin = v.page.at + v.page.size;
 	v.limit = 0;
 	if (!start_open())
@@ -1555,7 +1585,7 @@ static int last_page(void)
 	uint32_t t = clock_ms();
 	for (uint32_t top = song.end - 26, from; top > v.begin && song.end - top < 1 << 20 && clock_ms() - t < 500; top = from) {
 		from = top - v.begin > INBUF - 1024 ? top - (INBUF - 1024) : v.begin;
-		look(from, 1); /* all of it at once */
+		look(from, top - from); /* all of it at once */
 		for (uint32_t at = top; at-- > from;) {
 			const uint8_t *p = look(at, 1);
 			if (!p)
@@ -1567,11 +1597,10 @@ static int last_page(void)
 	return 0;
 }
 
-/* Finds the end of the stream, and with that how long it is */
-static void measure(void)
+/* Finds the end of the stream, and with that how long it is, from what last_page() has found */
+static void measure(int any)
 {
 	int64_t ends = v.zero;
-	int any = last_page();
 	if (any && v.page.size < song.end - v.page.at) /* there is something else behind it, a tag perhaps */
 		song.end = v.page.at + v.page.size;
 	v.limit = song.end;
@@ -1619,7 +1648,8 @@ static void follow(uint32_t at, int64_t since)
 	v.ready = 0;
 }
 
-/* Goes to the stream with that time in it, but `most` streams further than is known, if there are so many. 0 = reading failed */
+/* Goes to the stream with that time in it, but `most` streams further than is known, if there are so many. 0 = reading failed, -1 = it lies
+ * further on */
 static int go_to(int64_t want, int most)
 {
 	int i = v.links - 1;
@@ -1638,9 +1668,11 @@ static int go_to(int64_t want, int most)
 			continue;
 		}
 		if (!v.limit)
-			measure();
-		if (v.limit == song.end || want < v.since[v.now] + v.length || !most--)
+			measure(last_page());
+		if (v.limit == song.end || want < v.since[v.now] + v.length)
 			return 1;
+		if (!most--)
+			return -1;
 		follow(v.limit, v.since[v.now] + v.length);
 	}
 }
@@ -1677,17 +1709,19 @@ static uint32_t page_before(int64_t goal)
 	return at;
 }
 
-/* The song goes on at the first packet of a page that ends before that time, and all is left out until then */
-static uint32_t vorbis_find(uint32_t t)
+/* The song goes on at the first packet of a page that ends before the time that is sought, and all is left out until then. Where that is, 0 = reading
+ * failed. In a file with many songs each one before it has to be opened, as only then it is known how long that is. So that is done one by one, and the
+ * player looks at the buttons in between: until the right one is there frame() has nothing, and vorbis_more() goes on here. */
+static uint32_t place(void)
 {
-	int64_t want = (int64_t)t * song.hz;
-	uint32_t at, packets;
+	int64_t want = (int64_t)(v.sought - 1) * song.hz;
+	uint32_t at, packets = 0;
 	v.got = 0; /* something else is in song_in by now */
-	if (!go_to(want, 1000))
-		return song.end;
+	int there = go_to(want, 1);
+	if (there <= 0)
+		return there ? v.begin : 0;
 	want -= v.since[v.now];
 	at = page_before(want + v.zero);
-	packets = 0;
 	if (at && page_at(at)) { /* the last packet that ends there is needed: if it begins earlier, then at or behind the last page with such an end */
 		for (int i = 0; i < v.page.segs; i++)
 			packets += v.lace[i] < 255;
@@ -1697,20 +1731,30 @@ static uint32_t vorbis_find(uint32_t t)
 	restart();
 	v.want = want;
 	v.known = !at;
+	v.sought = 0;
 	return at ? at : v.begin;
+}
+
+static uint32_t vorbis_find(uint32_t t)
+{
+	v.sought = t + 1;
+	uint32_t at = place();
+	return at ? at : song.end;
 }
 
 static int vorbis_more(void)
 {
-	if (!v.over || v.made) /* that is heard first */
+	if (!v.sought && (!v.over || v.made)) /* that is heard first */
 		return 1;
+	song.at = song.fill = v.got = 0; /* song_in is needed */
+	if (v.sought)
+		return (song.jump = place()) != 0;
 	if (v.over == 1) { /* the next stream */
 		if (v.limit && v.limit != v.next) /* it was taken for a part of this one: the length was wrong */
 			song.exact = 0;
 		follow(v.next, v.since[v.now] + (v.pos > 0 ? v.pos : 0));
 		v.over = 2;
 	}
-	song.at = song.fill = v.got = 0; /* song_in is needed */
 	if (stream_open()) {
 		restart();
 		song.jump = v.begin;
@@ -1738,7 +1782,7 @@ static int vorbis_open(void)
 		v.serial = v.page.serial;
 		v.alone = 1;
 		v.begin = v.page.at;
-		measure();
+		measure(last_page());
 		if (v.limit == song.end)
 			return 0;
 		v.link[0] = v.limit;
@@ -1746,17 +1790,23 @@ static int vorbis_open(void)
 	if (!stream_open())
 		return 0;
 	song.start = v.begin;
-	if (!go_to(INT64_MAX, 3)) /* a few more are looked at, for the length */
-		return 0;
-	uint64_t all = (uint64_t)(v.since[v.now] + v.length);
-	if (all)
-		song.kbps = share(v.limit - song.start, song.hz, 125 * all);
+	/* If others follow in this file a few of them are looked at, for the length. But there is no time for that while the end of another song is heard:
+	 * then the length follows from the rate that the encoder aimed at */
+	int any = last_page();
+	if (!song.follows || !any || v.page.serial == v.serial) {
+		measure(any);
+		if (!go_to(INT64_MAX, 3))
+			return 0;
+		uint64_t all = (uint64_t)(v.since[v.now] + v.length);
+		if (all)
+			song.kbps = share(v.limit - song.start, song.hz, 125 * all);
+		if (!go_to(0, 0))
+			return 0;
+	}
 	if (!song.exact && song.kbps)
 		player_total_secs = (song.end - song.start) / (song.kbps * 125);
-	if (!go_to(0, 0))
-		return 0;
 	restart();
 	return 1;
 }
 
-const struct codec codec_vorbis = { 14600, vorbis_open, vorbis_whole, vorbis_frame, vorbis_find, 1, vorbis_more };
+const struct codec codec_vorbis = { 14600, vorbis_open, vorbis_whole, vorbis_frame, vorbis_find, 1, vorbis_more, 0 };

@@ -25,11 +25,14 @@ boot program go on. The timer looks on a hundred times a second, whatever the bo
 | it crashes | | the same |
 | neither copy of the system can be used | | USB recovery, with words |
 
+Whatever comes first counts, also while Play is down.
+
 The longest that a good storage kept the boot program waiting was 0.15 s on a real player, and the longest honest work, the lists of all four
 chips made anew, 72 s in a model. When it takes longer than 10 s, the light goes up and down, so that the display does not look frozen.
 
 When it is the boot loader's turn, the count begins anew, the timer goes, and the boot program's memory is as if the net had never been
-there. Only its interrupt table stays until the boot loader sets it back: a crash of whatever was taken for the boot loader counts, too.
+there. Only its interrupt table stays: a crash of whatever else was taken for the boot loader counts, too, and so does one at the start of the
+installed version. The boot loader has [a table of its own](start.md#boot-loader) only while updates are concerned.
 
 Rules that everything in it follows:
 
@@ -48,10 +51,12 @@ and the next start asks the first sign once more.
 
 **If nothing works any more**, the player can still be reached, whatever has happened to the system on it:
 
-1. Connect it to a computer with the cable.
-2. Hold **Play**, and keep it down until the display says **USB recovery**. If the player was off, that takes about six seconds. If it
-   hangs, it takes up to 40: after 30 seconds the player's chip restarts it, and then the same six seconds go by.
-3. Let go, and run `nocturne install` on the computer. It puts the system back.
+1. Pull the cable out. While it is in, a player that hangs does not react to Play, however long somebody holds it.
+2. Hold **Play**, and keep it down until the display says **USB recovery**. If the player was off, that takes about ten seconds. If it
+   hangs, it can take up to 40: the player's chip ends that after 30 seconds at the latest, and then the start has its six seconds. If the
+   player only goes off with that, let go and hold Play once more. With some damage each start ends by itself just before Play counts. Then
+   the display says after three of them, some 20 seconds, that **the start failed 3 times**. That is just as good.
+3. Let go, put the cable in, and run `nocturne install` on the computer. It puts the system back.
 
 Nobody even has to hold anything if the start itself does not work: after three starts in a row that came to nothing the player goes to USB
 recovery by itself.
@@ -127,7 +132,8 @@ The words and the drawing are pictures, made by `tools/mknet.py` from the fonts 
 | `net_quiet.bin` | the boot program goes on as if there was no net | as the boot program shows it, `bootlogo.picture()` |
 
 The quiet one is for trying the net from the storage of a player: it only takes part in a start if a computer has left a number at `0x137da0`,
-and without power that is gone. The two differ in three bytes, a version and where two branches lead. `tools/test_net.py` demands exactly that.
+and without power that is gone. `tools/player.py try` leaves one before each start, so its trials are looked after, also those that [write to the
+storage](store.md#only-with-the-safety-net). The two differ in three bytes, a version and where two branches lead. `tools/test_net.py` demands exactly that.
 
 ## What never changes
 
@@ -143,7 +149,8 @@ words stay as they are for ever:**
 
 - The installer knows by them what is on a player (`KIND` in `bootlogo.py`), and `bare()` puts the last one back.
 - The system can see by the first two whether a net has looked after its start: they are still in memory when it begins, before it loads
-  anything else there. Whatever could damage the tables of the storage, as writing to it may, needs a net, and the quiet one is none.
+  anything else there. Whatever could damage the tables of the storage, as writing to it may, needs a net, and the quiet one is none, but
+  for a trial by a computer.
 
 `tools/test_net.py` demands this from both variants: from the files, from a boot record with the net in it, and from the memory at the
 beginning of the system.
@@ -173,8 +180,13 @@ python3 tools/try_net.py --stored --quiet net         # with a number: it looks 
 python3 tools/try_net.py --stored --quiet failed      # and has to lead to USB recovery after three failed ones
 python3 tools/try_net.py --stored --quiet asked
 python3 tools/try_net.py --stored --quiet last
-python3 tools/try_net.py --stored --quiet hard        # what is told to everybody: hold Play for 40 seconds
+python3 tools/try_net.py --stored --quiet hard        # what is told to everybody: pull the cable out and hold Play
 ```
+
+In the last one the player really hangs: a few instructions (`HANGS` in `tools/try_net.py`) let no interrupt through and feed the watchdog, so that
+nothing but the chip itself can end that. After four minutes they stop, and the watchdog restarts the player. Before that they leave a
+number in memory. So the tool can tell afterwards whether Play has ended it: then the memory was without power, or it is as it was and the
+number is not there. It says as well what has switched the player on, and whether the net has seen that Play was still down.
 
 ## Tests
 

@@ -4,6 +4,7 @@
 #include "alarm.h"
 #include "bt.h"
 #include "hw.h"
+#include "keys.h"
 #include "lcd.h" /* clock_ms() */
 #include "player.h"
 
@@ -12,18 +13,28 @@
 int jack_guard = 1, guard_free, guard_loud;
 static struct route rt;
 static int gate = -1, latched, bt, bt_lost, hush; /* hush: silent on purpose, the speaker stays armed */
-static uint32_t pulled; /* when the headphones went last */
+static uint32_t pulled; /* when the headphones went last; 0 = a sound was asked for since */
 
 static void spk_gate(int on)
 {
 	if (on == gate)
 		return;
-	PAD_CFG(PIN_SPEAKER) |= 0x40;
-	if (on)
-		GPIO_OUT(PIN_SPEAKER) |= GPIO_BIT(PIN_SPEAKER);
-	else
-		GPIO_OUT(PIN_SPEAKER) &= ~GPIO_BIT(PIN_SPEAKER);
 	gate = on;
+	PAD_CFG(PIN_SPEAKER) |= 0x40;
+	uint32_t others = GPIO_OUT(PIN_SPEAKER) & ~GPIO_BIT(PIN_SPEAKER);
+	GPIO_OUT(PIN_SPEAKER) = on ? others | GPIO_BIT(PIN_SPEAKER) : others;
+}
+
+/* as the jack and the last Play have it */
+static void set_gate(void)
+{
+	spk_gate(guard_loud || (!bt && !hush && route_gate(&rt)));
+}
+
+void guard_off(void)
+{
+	rt.armed = 0;
+	spk_gate(0);
 }
 
 AT_START void guard_init(void)
@@ -42,8 +53,7 @@ static void follow_bt(void)
 	int on = bt_state == BT_CONNECTED;
 	if (on == bt)
 		return;
-	spk_gate(0);
-	rt.armed = 0;
+	guard_off();
 	latched = ROUTE_EV_NONE;
 	bt = on;
 	bt_lost = !on;
@@ -55,8 +65,9 @@ void guard_look(void)
 	if (t == clock_ms())
 		return;
 	t = clock_ms();
+	keys_look(t); /* they are on the same wire */
 	int e = route_sample(&rt, LADDER, t);
-	spk_gate(guard_loud || (!bt && !hush && route_gate(&rt)));
+	set_gate();
 	if (e == ROUTE_EV_REMOVED)
 		pulled = rt.since;
 	if (e != ROUTE_EV_NONE && !bt)
@@ -71,12 +82,12 @@ void guard_poll(void)
 
 int guard_settle(void)
 {
-	uint32_t t0 = clock_ms(), held = t0;
+	uint32_t t0 = clock_ms(), held = t0, now;
 	hush = 0; /* sound is about to begin */
 	guard_poll();
-	while (!rt.firm && clock_ms() - held < 400 && clock_ms() - t0 < 3000) {
+	while (now = clock_ms(), !rt.firm && now - held < 400 && now - t0 < 3000) {
 		if (rt.cls == RC_OTHER)
-			held = clock_ms();
+			held = now;
 		player_fill(); /* another song may be playing */
 		delay(1);
 		guard_poll();
@@ -86,13 +97,11 @@ int guard_settle(void)
 
 void guard_user_play(void)
 {
-	follow_bt();
-	guard_settle();
+	int jack = guard_settle();
 	if (bt_away && !guard_free) {
-		if (rt.jack != JACK_PHONES) {
+		if (jack != JACK_PHONES) {
 			bt_lost = 1; /* a Play must not end up on the speaker while the headphones are awaited */
-			rt.armed = 0;
-			spk_gate(0);
+			guard_off();
 			return;
 		}
 		bt_stop(); /* plugged-in headphones take over */
@@ -101,15 +110,15 @@ void guard_user_play(void)
 	latched = ROUTE_EV_NONE; /* jack changes before this Play are already reflected in the state */
 	if (!bt)
 		route_arm(&rt);
-	spk_gate(!bt && route_gate(&rt));
-}
-
-/* A program may read a list first, or a page of the storage is slow, and the button itself is seen up to 100 ms late. */
-void guard_play_since(uint32_t button)
-{
-	guard_user_play();
-	if (pulled && !guard_free && clock_ms() - pulled < 10000 && (int32_t)(pulled + 100 - button) > 0)
+	/* Once headphones have been pulled out, only a button pressed after that opens the speaker. Play is told when it is let go, and what it starts may
+	 * read a list first: if they went after it had gone down, it was meant for them. (That button, and the jack, may have been seen 100 ms late.)
+	 * And a film that follows another one, or a song after an alarm, begins without any */
+	if (pulled && (int32_t)(pulled + 100 - starter_t) <= 0)
+		pulled = 0;
+	if (pulled && !guard_free)
 		guard_off();
+	else
+		set_gate();
 }
 
 int guard_take_event(void)
@@ -141,10 +150,9 @@ void guard_quiet(void)
 	spk_gate(0);
 }
 
-void guard_off(void)
+int guard_heard(void)
 {
-	rt.armed = 0;
-	spk_gate(0);
+	return bt || route_audible(&rt);
 }
 
 int guard_jack(void)

@@ -21,22 +21,24 @@ enum { L_UP, L_DOWN, L_CTRL_UP, L_CTRL_DOWN, L_FAILED, L_TRYING };
 #else
 #define HITEXT __attribute__((section(".hirodata.text"), noinline)) /* the upper memory still has room for code */
 #endif
-struct bt_dev bt_devs[BT_MAX] LOWBSS;
-int bt_ndev, bt_state, bt_cur = -1, bt_abs, bt_vol, bt_away, bt_retry;
-uint32_t bt_rev;
-uint16_t bt_mark;
+#define NEAR __attribute__((no_reorder)) /* the variables that are used most lie in front, where short instructions reach them: 370 bytes less */
+struct bt_dev bt_devs[BT_MAX] XTRA;
+int bt_cur = -1, bt_vol;
+NEAR uint32_t bt_rev;
+NEAR uint16_t bt_mark;
 volatile uint32_t bt_stat[8]; /* rx bytes, frames, bad, acks, timeouts, last op, last link state (its second byte << 16), tx frames */
 
 static struct cmd { uint8_t len, op, d[8]; } q[8];
-static uint8_t qr, qw, waiting, tries, dead, resets;
-static uint8_t ready, want_scan, quit, held, ctrl, ask_vol, cut;
-static uint8_t autoconn; /* once the module has said whom it knows, on to the one used last */
-static uint8_t alone; /* the user ended the connection: a module that starts afresh must not bring it back */
-static uint8_t evs[8], er, ew, key;
+NEAR static uint8_t qr, qw, waiting, tries, dead, resets;
+NEAR static uint8_t ready, want_scan, quit, held, ctrl, ask_vol, cut;
+NEAR static uint8_t autoconn; /* once the module has said whom it knows, on to the one used last */
+NEAR static uint8_t alone; /* the user ended the connection: a module that starts afresh must not bring it back */
+NEAR static uint8_t evs[8], er, ew, key;
 static uint8_t back[6]; /* the headphones that are connected, or that the sound is waiting for; 0 = not known yet */
 static int8_t want = -1;
-static int16_t vol_pending = -1, rxn;
-static uint32_t sent_t, state_t, vol_t, rx_t, retry_t, asked_t, ctrl_t, up_t, quit_t, boot_t;
+NEAR static int16_t vol_pending = -1, rxn;
+NEAR static uint32_t sent_t, state_t, vol_t, rx_t, retry_t, asked_t, ctrl_t, up_t, quit_t, boot_t;
+NEAR int bt_state, bt_ndev, bt_retry, bt_abs, bt_away;
 static uint8_t rx[80] LOWBSS;
 /* seconds to wait before each try to get lost headphones back */
 static const uint8_t pause_s[BT_TRIES] = { 2, 5, 15, 30, 30, 60, 60, 60, 60, 60, 60, 60 };
@@ -45,7 +47,7 @@ static const uint8_t pause_s[BT_TRIES] = { 2, 5, 15, 30, 30, 60, 60, 60, 60, 60,
 /* last messages both ways, for reading over USB: time << 12 | kind << 8 | op
  * (kind 0 received, 1 sent, 2 acknowledged, 3 = second byte of the link message before it) */
 volatile uint32_t bt_log[48];
-static unsigned logn;
+NEAR static unsigned logn;
 void bt_note(int sent, int op) { bt_log[logn++ % 48] = clock_ms() << 12 | (uint32_t)sent << 8 | (uint32_t)op; }
 
 uint16_t bt_short(uint32_t sum) { return (uint16_t)(sum & 0xfff ? sum & 0xfff : 1); }
@@ -161,8 +163,7 @@ static int add(const uint8_t *a, const uint8_t *name, int n, int paired)
 				return -1;
 		}
 		memset(&bt_devs[i], 0, sizeof(bt_devs[i]));
-		memcpy(bt_devs[i].addr, a, 6);
-		strcpy(bt_devs[i].name, "Bluetooth device");
+		memcpy(bt_devs[i].addr, a, 6); /* no name yet */
 	}
 	if (paired)
 		bt_devs[i].paired = 1;
@@ -171,10 +172,12 @@ static int add(const uint8_t *a, const uint8_t *name, int n, int paired)
 	return i;
 }
 
+const char *bt_name(int i) { return bt_devs[i].name[0] ? bt_devs[i].name : "Bluetooth device"; }
+
 const char *bt_awaited(void)
 {
 	int i = find(back);
-	return i < 0 ? "Headphones" : bt_devs[i].name;
+	return i < 0 ? "Headphones" : bt_name(i);
 }
 
 /* a paired device always gets a place: with ten others known, the last one makes room */
@@ -315,8 +318,8 @@ static void link_event(int s, const uint8_t *a)
 		gone();
 	} else if (s == L_TRYING) {
 		done(C_CONNECT);
-		if (bt_state == BT_IDLE && find(a) >= 0) { /* a known device is calling us */
-			bt_cur = find(a);
+		if (bt_state == BT_IDLE && (find(a) >= 0 || clock_ms() - boot_t < 500)) { /* a known device is calling us; at first their list is still on its way */
+			bt_cur = place(a);
 			ctrl = 0; /* left from an earlier connection */
 			set_state(BT_CONNECTING);
 		}
@@ -330,6 +333,45 @@ static void module_restarted(void)
 		gone();
 	qr = qw = waiting = tries = dead = 0;
 	set_state(BT_STARTING);
+}
+
+/* Something answers the search: its address, how strong it is, three bytes of class, its name */
+static void found(const uint8_t *p, int n)
+{
+	int major = p[8] & 0x1f;
+	if (major != 1 && major != 2) /* leave out computers and phones */
+		add(p, p + 10, n - 10, 0);
+}
+
+/* The search is over: what had to wait for that is connected now */
+static void search_over(void)
+{
+	if (held && bt_state == BT_CONNECTING) {
+		held = 0;
+		push(C_CONNECT, bt_devs[bt_cur].addr, 6);
+	}
+	if (bt_state == BT_SCANNING)
+		set_state(BT_IDLE);
+}
+
+/* A device says what it is called: n bytes, behind its address in p */
+static void named(const uint8_t *p, int n)
+{
+	int i = find(p);
+	if (i >= 0) {
+		set_name(&bt_devs[i], p + 6, n);
+		bt_rev++;
+	}
+}
+
+/* So loud are the headphones. Changed: somebody has used their own buttons, if it is not the echo of what was sent */
+static void as_loud(int level, int changed)
+{
+	bt_abs = 1;
+	bt_vol = level;
+	ask_vol = 0;
+	if (changed && clock_ms() - vol_t > 600)
+		post(BTE_VOLUME);
 }
 
 static void frame(int op, const uint8_t *p, int n)
@@ -358,29 +400,15 @@ static void frame(int op, const uint8_t *p, int n)
 			link_event(p[0], p + 2);
 		}
 		break;
-	case R_FOUND: /* addr, signal, 3-byte class, name */
-		if (n >= 10 && bt_state == BT_SCANNING) {
-			int major = p[8] & 0x1f;
-			if (major != 1 && major != 2) /* leave out computers and phones */
-				add(p, p + 10, n - 10, 0);
-		}
+	case R_FOUND:
+		if (n >= 10 && bt_state == BT_SCANNING)
+			found(p, n);
 		break;
-	case R_INQ_END:
-		if (held && bt_state == BT_CONNECTING) {
-			held = 0;
-			push(C_CONNECT, bt_devs[bt_cur].addr, 6);
-		}
-		if (bt_state == BT_SCANNING)
-			set_state(BT_IDLE);
+	case R_INQ_END: search_over(); break;
+	case R_NAME:
+		if (n > 6)
+			named(p, n - 6);
 		break;
-	case R_NAME: {
-		int i = n > 6 ? find(p) : -1;
-		if (i >= 0) {
-			set_name(&bt_devs[i], p + 6, n - 6);
-			bt_rev++;
-		}
-		break;
-	}
 	case R_READY:
 		if (bt_state > BT_STARTING && clock_ms() - boot_t > 1000)
 			module_restarted();
@@ -390,13 +418,8 @@ static void frame(int op, const uint8_t *p, int n)
 		break;
 	case R_VOL:
 	case R_VOL_CHANGED:
-		if (bt_state == BT_CONNECTED && n && p[0] < 0x80) {
-			bt_abs = 1;
-			bt_vol = p[0];
-			ask_vol = 0;
-			if (op == R_VOL_CHANGED && clock_ms() - vol_t > 600)
-				post(BTE_VOLUME);
-		}
+		if (bt_state == BT_CONNECTED && n && p[0] < 0x80)
+			as_loud(p[0], op == R_VOL_CHANGED);
 		break;
 	case R_CANCELLED:
 		if (n && !p[0] && bt_state == BT_CONNECTING && (quit || want >= 0 || want_scan))
@@ -517,96 +540,129 @@ static void idle(uint32_t now)
 			start_connect(i);
 		} else if (bt_away) { /* there is nobody to wait for */
 			bt_retry = 0;
+			bt_rev++; /* Home said that it waits */
 			post(BTE_GIVEUP);
 		}
 	}
 }
 
-HITEXT void bt_poll(void)
+static void receive(void)
 {
 	int c;
-	uint32_t now = clock_ms(), age = now - state_t;
-	if (bt_state == BT_OFF || bt_state == BT_ERROR)
-		return;
-	if (cut) { /* leave it without power for a moment */
-		if (age < 300)
-			return;
-		cut = 0;
-		bt_hw_on();
-		set_state(BT_STARTING);
-	}
+	uint32_t now = clock_ms();
 	for (int n = 0; n < 512 && (c = bt_hw_rx()) >= 0; n++) {
 		rx_byte((uint8_t)c);
 		rx_t = now;
 	}
 	if (rxn && now - rx_t > 60) /* noise that looked like the start of a long message */
 		parse(1);
-	now = clock_ms();
+}
+
+/* A command had no answer in time: it is sent again, and after three times the next one. 1 = the module begins anew */
+static int unanswered(void)
+{
+	waiting = 0;
+	bt_stat[4]++;
+	if (++tries < 3)
+		return 0;
+	int op = q[qr++ & 7].op;
+	tries = 0;
+	dead = (uint8_t)(dead + (op == C_CONNECT || op == C_INQ ? 2 : 1)); /* without these nothing works */
+	if (bt_state == BT_STARTING || bt_state == BT_CONNECTED || dead < 2) /* never cut off a song */
+		return 0;
+	power_cycle();
+	return 1;
+}
+
+/* ---------- what there is to do in each state, also if the module says nothing ---------- */
+
+static void starting(uint32_t age)
+{
+	if (ready) {
+		bt_start();
+	} else if (age > 6000) {
+		give_up();
+		bt_hw_off();
+	} else if (age > 700 && qr == qw) {
+		push1(C_VERSION, 0);
+	}
+}
+
+static void scanning(uint32_t age)
+{
+	if (age <= 25000)
+		return;
+	push1(C_INQ_STOP, 0);
+	push1(C_DISCONNECT, 0); /* without a word from the module it may be connected, and we do not know */
+	set_state(BT_IDLE);
+}
+
+static void connecting(uint32_t now, uint32_t age)
+{
+	if (held && age > 1500) { /* the end of the search was not reported */
+		held = 0;
+		push(C_CONNECT, bt_devs[bt_cur].addr, 6);
+	}
+	if (quit || want >= 0 || want_scan) {
+		if (now - asked_t > 2000)
+			gone();
+	} else if (ctrl && now - ctrl_t > 3000 && bt_cur >= 0) { /* only its message can have been missed */
+		link_up(bt_devs[bt_cur].addr);
+	} else if (age > (bt_retry ? RETRY_MS : 20000u)) {
+		push(C_CANCEL, 0, 0);
+		push1(C_DISCONNECT, 0); /* the same */
+		gone();
+	}
+}
+
+static void connected(uint32_t now)
+{
+	if ((quit || want >= 0 || want_scan) && now - asked_t > 3000) {
+		gone();
+	} else if (ask_vol && now - up_t > 2000) {
+		ask_vol = 0;
+		push(C_GETVOL, 0, 0);
+	} else if (vol_pending >= 0 && qr == qw) { /* only the newest value matters */
+		push1(C_SETVOL, vol_pending);
+		vol_pending = -1;
+	}
+}
+
+HITEXT void bt_poll(void)
+{
+	if (bt_state == BT_OFF || bt_state == BT_ERROR)
+		return;
+	if (cut) { /* leave it without power for a moment */
+		if (clock_ms() - state_t < 300)
+			return;
+		cut = 0;
+		bt_hw_on();
+		set_state(BT_STARTING);
+	}
+	receive();
+	uint32_t now = clock_ms();
 	if (quit_t && now - quit_t >= 5000)
 		quit_t = 0;
-	if (waiting && now - sent_t > 400) {
-		waiting = 0;
-		bt_stat[4]++;
-		if (++tries >= 3) { /* give up on this one */
-			int op = q[qr++ & 7].op;
-			tries = 0;
-			dead = (uint8_t)(dead + (op == C_CONNECT || op == C_INQ ? 2 : 1)); /* without these nothing works */
-			if (bt_state != BT_STARTING && bt_state != BT_CONNECTED && dead >= 2) { /* never cut off a song */
-				power_cycle();
-				return;
-			}
-		}
-	}
+	if (waiting && now - sent_t > 400 && unanswered())
+		return;
 	if (!waiting && qr != qw)
 		transmit(&q[qr & 7]);
-	age = now - state_t;
+	uint32_t age = now - state_t;
 	switch (bt_state) {
 	case BT_STARTING:
-		if (ready) {
-			bt_start();
-		} else if (age > 6000) {
-			give_up();
-			bt_hw_off();
-		} else if (age > 700 && qr == qw) {
-			push1(C_VERSION, 0);
-		}
+		starting(age);
 		break;
 	case BT_IDLE:
 		idle(now);
 		break;
 	case BT_SCANNING:
-		if (age > 25000) {
-			push1(C_INQ_STOP, 0);
-			push1(C_DISCONNECT, 0); /* without a word from the module it may be connected, and we do not know */
-			set_state(BT_IDLE);
-		}
+		scanning(age);
 		break;
 	case BT_CONNECTING:
-		if (held && age > 1500) { /* the end of the search was not reported */
-			held = 0;
-			push(C_CONNECT, bt_devs[bt_cur].addr, 6);
-		}
-		if (quit || want >= 0 || want_scan) {
-			if (now - asked_t > 2000)
-				gone();
-		} else if (ctrl && now - ctrl_t > 3000 && bt_cur >= 0) { /* only its message can have been missed */
-			link_up(bt_devs[bt_cur].addr);
-		} else if (age > (bt_retry ? RETRY_MS : 20000u)) {
-			push(C_CANCEL, 0, 0);
-			push1(C_DISCONNECT, 0); /* the same */
-			gone();
-		}
+		connecting(now, age);
 		break;
 	case BT_CONNECTED:
-		if ((quit || want >= 0 || want_scan) && now - asked_t > 3000)
-			gone();
-		else if (ask_vol && now - up_t > 2000) {
-			ask_vol = 0;
-			push(C_GETVOL, 0, 0);
-		} else if (vol_pending >= 0 && qr == qw) { /* only the newest value matters */
-			push1(C_SETVOL, vol_pending);
-			vol_pending = -1;
-		}
+		connected(now);
 		break;
 	}
 }
@@ -771,12 +827,3 @@ void bt_set_volume(int v)
 uint32_t bt_idle_ms(void) { return autoconn ? 0 : clock_ms() - state_t; }
 int bt_event(void) { return er == ew ? BTE_NONE : evs[er++ & 7]; }
 int bt_key(void) { int k = key; key = 0; return k; }
-
-void bt_raw(uint32_t w0, uint32_t w1)
-{
-	uint8_t b[8];
-	memcpy(b, &w0, 4);
-	memcpy(b + 4, &w1, 4);
-	if (b[0] <= 6)
-		push(b[1], b + 2, b[0]);
-}

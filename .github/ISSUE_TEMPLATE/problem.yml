@@ -33,7 +33,7 @@ body:
     id: version
     attributes:
       label: Version on the player
-      description: On the player in Settings, System, Version
+      description: On the player in Settings, System, This player (before 1.0: Version)
       placeholder: "0.9.0"
     validations:
       required: true

@@ -135,6 +135,7 @@ static const struct { uint8_t mhz, half, host; } start[] = { { 96, 0, 1 }, { 96,
 
 static volatile uint32_t epoch;      /* the computer has begun afresh: whatever is going on is void */
 static volatile uint8_t configured, halted, wedged, wants_end, wants_fresh, only_full;
+static volatile uint8_t usb_runs;    /* only then the controller may be touched */
 static volatile uint8_t dead;        /* the DMA does not move any more */
 static volatile uint8_t mute;        /* requests are not answered */
 static volatile uint8_t spoilt;      /* it may still have something of a transfer that was stopped: the ROM shall not begin with that */
@@ -150,7 +151,11 @@ static uint32_t dumps;
 static uint8_t data[0x10000] __attribute__((section(".data64"), aligned(16)));
 static uint8_t small[512] __attribute__((aligned(16))), told[512] __attribute__((aligned(16))), asked[8] __attribute__((aligned(8)));
 
-static void phase(uint32_t n) { note(PHASE, n, rd(CTL), rd(LINE)); }
+static void phase(uint32_t n)
+{
+	uint32_t on = RMU_CTL & 0x8000;
+	note(PHASE, n, on ? rd(CTL) : 0, on ? rd(LINE) : 0);
+}
 
 static void trouble(uint32_t which, uint32_t b)
 {
@@ -487,11 +492,62 @@ static uint32_t probe(uint32_t at)
 
 static uint32_t halt_reg(uint32_t ep) { return ep == 0x81 ? EP_IN : ep == 2 ? EP_OUT : 0; }
 
+/* What only tools/usbtest.py asks for. How many bytes of `told` answer it, -1 = nobody knows that */
+static int asked_by_tool(const uint8_t *s)
+{
+	static uint32_t value;
+	uint32_t v = half(s + 2), i = half(s + 4), n = half(s + 6);
+	switch (s[0] << 8 | s[1]) {
+	case 0xc050: /* memory and registers */
+		if (n > 64)
+			return -1;
+		for (uint32_t k = 0; k < n; k += 4) {
+			uint32_t w = probe((v | i << 16) + k);
+			copy(told + k, &w, 4);
+		}
+		return (int)n;
+	case 0x4056:
+		value = v | i << 16;
+		return 0;
+	case 0x4057:
+		REG(v | i << 16) = value;
+		return 0;
+	case 0x4059:
+		if (v >= WAYS)
+			return -1;
+		way[v] = value;
+		dma_mask();
+		note(WAY, v, value, 0);
+		return 0;
+	case 0xc044: /* more than one packet: in one transfer, or (index 1) in one for each */
+		if (n > sizeof(told))
+			return -1;
+		for (uint32_t k = 0; k < n; k++)
+			told[k] = (uint8_t)(k * 7 + v);
+		return (int)n;
+	case 0x404d:
+		medium = v & 3;
+		return 0;
+	case 0x404c:
+		list->lines = 0;
+		dumps = 0;
+		return 0;
+	case 0x4046:
+		only_full = v & 1;
+		fresh_ms = i;
+		wants_fresh = 1;
+		return 0;
+	case 0x4045:
+		wants_end = 1;
+		return 0;
+	}
+	return -1;
+}
+
 /* How many bytes of `told` answer it, -1 = refused */
 static int answer(const uint8_t *s)
 {
-	static uint32_t value;
-	uint32_t v = half(s + 2), i = half(s + 4), n = half(s + 6), r = halt_reg(i);
+	uint32_t v = half(s + 2), r = halt_reg(half(s + 4));
 	switch (s[0] << 8 | s[1]) {
 	case 0x8006:
 		return describe(v >> 8, v & 255);
@@ -544,51 +600,8 @@ static int answer(const uint8_t *s)
 	case 0x21ff: /* the drive's own reset */
 		stop_all();
 		return 0;
-	/* from here on for tools/usbtest.py only */
-	case 0xc050: /* memory and registers */
-		if (n > 64)
-			return -1;
-		for (uint32_t k = 0; k < n; k += 4) {
-			uint32_t w = probe((v | i << 16) + k);
-			copy(told + k, &w, 4);
-		}
-		return (int)n;
-	case 0x4056:
-		value = v | i << 16;
-		return 0;
-	case 0x4057:
-		REG(v | i << 16) = value;
-		return 0;
-	case 0x4059:
-		if (v >= WAYS)
-			return -1;
-		way[v] = value;
-		dma_mask();
-		note(WAY, v, value, 0);
-		return 0;
-	case 0xc044: /* more than one packet: in one transfer, or (index 1) in one for each */
-		if (n > sizeof(told))
-			return -1;
-		for (uint32_t k = 0; k < n; k++)
-			told[k] = (uint8_t)(k * 7 + v);
-		return (int)n;
-	case 0x404d:
-		medium = v & 3;
-		return 0;
-	case 0x404c:
-		list->lines = 0;
-		dumps = 0;
-		return 0;
-	case 0x4046:
-		only_full = v & 1;
-		fresh_ms = i;
-		wants_fresh = 1;
-		return 0;
-	case 0x4045:
-		wants_end = 1;
-		return 0;
 	}
-	return -1;
+	return asked_by_tool(s);
 }
 
 /* Between memory and the control pipe's FIFO */
@@ -761,12 +774,22 @@ static void usb_interrupt(void)
 }
 
 /* ---- on and off */
+/* The computer must not see it any more when the resets come, and they must not come in the middle of a transfer from memory. */
+static void let_go(void)
+{
+	if (!usb_runs)
+		return;
+	usb_runs = 0;
+	wr(LINE, rd(LINE) | 1);
+	wr(DMA_ON, 0);
+}
+
 static void usb_off(void)
 {
 	REG(0xe000e180) = 1u << 12;
 	configured = 0;
 	epoch++;
-	wr(LINE, rd(LINE) | 1);
+	let_go();
 	wait(5);
 	wr(CTL, (rd(CTL) & ~(uint32_t)INTERRUPTS) | SUSPEND);
 	wait(5);
@@ -825,6 +848,7 @@ static void usb_on(int full, int silent)
 	RMU_CTL |= 0x8000;
 	wait(10);
 	REG(0xc0040004) |= 0x7f;
+	usb_runs = 1;
 	wr(IDLE, 7);
 	wr(CTL, rd(CTL) | ON);
 	set_up(full, silent);
@@ -1112,32 +1136,27 @@ static int32_t read_sectors(uint32_t at, uint32_t n, uint32_t e)
 	return (int32_t)done;
 }
 
-/* The computer's command in cbw. Returns the bytes that went through; -1 = refused */
-static int32_t carry_out(uint32_t e, uint32_t *bad)
+/* Is a card in this drive, as the tool has said? The first command behind a new one is refused, so that the computer hears of it */
+static int card_in(void)
 {
 	static uint8_t known = 1;
-	const uint8_t *c = cbw.c;
-	uint32_t want = cbw.want, done;
-	uint8_t *s = sense[cbw.unit & 1], me = (uint8_t)(1 << cbw.unit);
-	if (c[0] != 0x03 && c[0] != 0x12 && c[0] < 0xc0) {
-		if ((medium ^ known) & me) {
-			known ^= me;
-			if (known & me)
-				return refuse(6, 0x28);
+	uint8_t me = (uint8_t)(1 << cbw.unit);
+	if ((medium ^ known) & me) {
+		known ^= me;
+		if (known & me) {
+			refuse(6, 0x28);
+			return 0;
 		}
-		if (!(medium & me))
-			return refuse(2, 0x3a);
 	}
+	if (!(medium & me))
+		refuse(2, 0x3a);
+	return medium & me;
+}
+
+/* What kind of drive it is, and how large */
+static int32_t about_drive(const uint8_t *c, uint32_t e)
+{
 	switch (c[0]) {
-	case 0x00: case 0x1b: case 0x1e: case 0x2f: case 0x35:
-		return 0;
-	case 0x03: {
-		static uint8_t b[18] = { 0x70, 0, 0, 0, 0, 0, 0, 10 };
-		b[2] = s[0];
-		b[12] = s[1];
-		s[0] = s[1] = 0;
-		return reply(b, 18, e);
-	}
 	case 0x12: {
 		static const char b[37] = "\0\x80\x02\x02\x1f\0\0\0Nocturne" "USB test        " "0.7 ";
 		return c[1] & 1 ? refuse(5, 0x24) : reply(b, 36, e);
@@ -1154,23 +1173,18 @@ static int32_t carry_out(uint32_t e, uint32_t *bad)
 		static const uint8_t b[12] = { 0, 0, 0, 8, 0, 0, SECTORS >> 8, 0, 2, 0, 2, 0 };
 		return reply(b, 12, e);
 	}
-	case 0x25: {
+	default: {
 		static const uint8_t b[8] = { 0, 0, (SECTORS - 1) >> 8, 0xff, 0, 0, 2, 0 };
 		return reply(b, 8, e);
 	}
-	case 0x28:
-		return read_sectors(big(c + 2), (uint32_t)c[7] << 8 | c[8], e);
-	case 0x2a:
-		return refuse(7, 0x27);
-	/* the original's own two: who is there, and to USB recovery */
-	case 0xcc:
-		return reply("ACTIONSUSBD", 11, e);
-	case 0xcb:
-		if (c[1] != 0x21)
-			break;
-		wants_end = 1;
-		return reply("\xff\0", 2, e);
-	/* for tools/usbtest.py */
+	}
+}
+
+/* What only tools/usbtest.py orders */
+static int32_t ordered_by_tool(const uint8_t *c, uint32_t e, uint32_t *bad)
+{
+	uint32_t want = cbw.want, done;
+	switch (c[0]) {
 	case 0xf0:
 		return (int32_t)stream(TO, want, 1, c, e, bad);
 	case 0xf1:
@@ -1202,6 +1216,41 @@ static int32_t carry_out(uint32_t e, uint32_t *bad)
 		return 0;
 	}
 	return refuse(5, 0x20);
+}
+
+/* The computer's command in cbw. Returns the bytes that went through; -1 = refused */
+static int32_t carry_out(uint32_t e, uint32_t *bad)
+{
+	const uint8_t *c = cbw.c;
+	uint8_t *s = sense[cbw.unit & 1];
+	if (c[0] != 0x03 && c[0] != 0x12 && c[0] < 0xc0 && !card_in())
+		return -1;
+	switch (c[0]) {
+	case 0x00: case 0x1b: case 0x1e: case 0x2f: case 0x35:
+		return 0;
+	case 0x03: {
+		static uint8_t b[18] = { 0x70, 0, 0, 0, 0, 0, 0, 10 };
+		b[2] = s[0];
+		b[12] = s[1];
+		s[0] = s[1] = 0;
+		return reply(b, 18, e);
+	}
+	case 0x12: case 0x1a: case 0x5a: case 0x23: case 0x25:
+		return about_drive(c, e);
+	case 0x28:
+		return read_sectors(big(c + 2), (uint32_t)c[7] << 8 | c[8], e);
+	case 0x2a:
+		return refuse(7, 0x27);
+	/* the original's own two: who is there, and to USB recovery */
+	case 0xcc:
+		return reply("ACTIONSUSBD", 11, e);
+	case 0xcb:
+		if (c[1] != 0x21)
+			break;
+		wants_end = 1;
+		return reply("\xff\0", 2, e);
+	}
+	return ordered_by_tool(c, e, bad);
 }
 
 static void run(uint32_t e)
@@ -1298,6 +1347,7 @@ static void __attribute__((noreturn)) restart(uint32_t mark)
 {
 	__asm__ volatile("cpsid i");
 	MARK = mark;
+	let_go();
 	RMU_CTL &= ~0x18000u;
 	__asm__ volatile("dsb");
 	WD_CTL = (WD_CTL & ~0x2eu) | 0x11; /* the shortest time, as in power.c */
@@ -1372,9 +1422,9 @@ static void begin_with(uint32_t n)
 	usb_on(0, 0);
 }
 
-static void __attribute__((noreturn)) work(void)
+/* The clock of the processor, interrupts, and how much it gets done when nothing disturbs it */
+static void get_ready(void)
 {
-	uint32_t e = 0, quiet = 0, seen = 0, ever = 0, n = 0, out = 0, cable = 0, deaths = 0, cured = 0;
 	if ((REG(0xc0010000) & 31) < 0x18) /* the core's supply for the faster clock: the original's boot program and disk program set it */
 		REG(0xc0010000) = (REG(0xc0010000) & ~31u) | 0x18;
 	for (volatile int i = 0; i < 5000; i++)
@@ -1388,6 +1438,28 @@ static void __attribute__((noreturn)) work(void)
 	phase(1);
 	look();
 	wait(300);
+}
+
+/* The computer has asked for it, or the controller does nothing any more. If that happens again and again, tools/usbtest.py loads all of this anew */
+static void off_and_on(uint32_t was_dead, uint32_t deaths)
+{
+	if (was_dead && deaths > 3) {
+		note(END, 5, interrupts, commands);
+		restart(STAY);
+	}
+	if (!was_dead && wants_fresh == 1)
+		wait(20); /* the answer goes out */
+	wants_fresh = mute = 0;
+	usb_off();
+	wait(was_dead ? 200 : fresh_ms);
+	phase(9 + was_dead);
+	usb_on(only_full, 0);
+}
+
+static void __attribute__((noreturn)) work(void)
+{
+	uint32_t e = 0, quiet = 0, seen = 0, ever = 0, n = 0, out = 0, cable = 0, deaths = 0, cured = 0;
+	get_ready();
 	begin_with(0);
 	for (;;) {
 		feed();
@@ -1411,18 +1483,9 @@ static void __attribute__((noreturn)) work(void)
 			phase(11);
 			cure();
 		} else if (dead || wants_fresh) {
-			uint32_t was_dead = dead;
-			if (was_dead && ++deaths > 3) {
-				note(END, 5, interrupts, commands);
-				restart(STAY); /* tools/usbtest.py loads it again */
-			}
-			if (!was_dead && wants_fresh == 1)
-				wait(20); /* the answer goes out */
-			wants_fresh = seen = cured = mute = 0;
-			usb_off();
-			wait(was_dead ? 200 : fresh_ms);
-			phase(9 + was_dead);
-			usb_on(only_full, 0);
+			deaths += dead;
+			seen = cured = 0;
+			off_and_on(dead, deaths);
 		}
 		if (!configured) {
 			quiet = ms;

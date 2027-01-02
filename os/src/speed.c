@@ -44,12 +44,13 @@ int speed_too_low(void)
 	return needed() > effort.speed;
 }
 
-/* Not while a picture or data of the card are on their way, over the processor's bus, or the built-in storage is read by the clock of its PLL:
+/* Not while a picture or data of the card are on their way, over the processor's bus, or one of the storages has its clock from the same PLL:
  * who asks for USB comes from wdt_feed(), so perhaps from the middle of that, and asks again soon.
- * USB goes off before: it can only be on if the sound needs more than 144 MHz now. */
+ * USB goes off before: it can only be on if the sound needs more than 144 MHz now. Never for nothing: a computer that is just greeting the
+ * player finds nobody, and needs 20 s until it asks again. */
 static void go(int to)
 {
-	if (DMA_RUNS(1) || DMA_RUNS(4) || STORAGE_CLOCK & 0x300)
+	if (to == effort.speed || DMA_RUNS(DMA_DISPLAY) || DMA_RUNS(DMA_CARD) || (STORAGE_CLOCK | CARD_CLOCK) & 0x300)
 		return;
 	usb_off();
 	effort.speed = (uint8_t)cpu_speed(to);
@@ -57,9 +58,16 @@ static void go(int to)
 		effort.most = effort.speed; /* it does not get that voltage */
 }
 
+/* For moving pictures at the start, without waiting until it is seen that they need it. Later it goes down by itself. */
+AT_LIGHT void speed_hurry(void)
+{
+	if (effort.most > MHZ_96)
+		go(MHZ_144);
+}
+
 /* Often. If the sound needs a higher speed it gets that at once. If all work together
  * takes more than 0.69 of the time it gets 144 MHz after a quarter of a second: pictures that wait for the sound leave no more than that
- * free (main.c). Down it goes when less would have done for 3 s, or from 192 for 10 s: USB does not come and go between two songs. But if
+ * free (shell/main.c). Down it goes when less would have done for 3 s, or from 192 for 10 s: USB does not come and go between two songs. But if
  * the player is to be a drive there is no music, and it goes down at once. */
 void speed_look(void)
 {

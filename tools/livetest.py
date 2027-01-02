@@ -8,12 +8,12 @@ music: also while the last song plays. It is turned down to nothing before, and 
 Nothing is installed. If the player does not appear, or is lost on the way, it goes to USB recovery by itself after LIMIT seconds."""
 import ctypes
 import random
-import subprocess
 import sys
 import time
 
 import flash
 import player
+from player import symbol
 from usb import RECOVERY, RUNNING, NoReply, Problem, Refused, Running, plugged, version, wait_for
 
 LIMIT = 240
@@ -36,14 +36,6 @@ def refused(ask, *a):
         return False
     except Refused:
         return True
-
-
-def symbol(name):
-    """Where something is in the memory of the system built here. A file may have something of its own with the same name: that does not count"""
-    lines = subprocess.run(["arm-none-eabi-nm", player.ROOT / "os/a02os.elf"], capture_output=True, text=True, check=True).stdout.splitlines()
-    found = [x.split() for x in lines if x.endswith(f" {name}")]
-    (at, *_), = [x for x in found if x[1].isupper()] or found
-    return int(at, 16)
 
 
 class Player(Running):

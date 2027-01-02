@@ -1,17 +1,15 @@
-/* What a film says at its beginning, and where it was left. Shared by those who look into one: videos.c (with avi.h), and coverfilm.c, for
- * its small picture. They have look(), which gives bytes of the file, up to 64 of them; sound_is(), which is told what its sound is; and
+/* What a film says at its beginning, and where it was left. Shared by those who look into one: videos.c (with avi.h), and shelf.c, for
+ * the picture that it stands for. They have look(), which gives bytes of the file, up to 64 of them; sound_is(), which is told what its sound is; and
  * WITH_FILM, where what is not needed at every moment has its place. */
 #ifndef A02_FILM_HEAD_H
 #define A02_FILM_HEAD_H
 #include <string.h>
 #include "bits.h"
+#include "film_left.h"
 #include "gfx.h"
 #include "library.h"
 
 enum { PICTURE, SOUND, HOLDER, OTHER, DAMAGE };
-
-/* A place in the file, and how much lies before it: how many pictures, and bytes of sound (AMV: samples) */
-struct spot { uint32_t at, n[2]; };
 
 static struct {
 	uint32_t size;           /* of the file */
@@ -65,22 +63,48 @@ static uint32_t behind(uint32_t at, uint32_t size) { return at + 8 + size + (siz
 static uint32_t picture_ms(uint32_t n) { return ratio(n, film.scale, film.rate); }
 
 /* How long it is: if the file does not say, as far as one can tell from what comes before this place */
-static uint32_t length_at(const struct spot *s)
+FILM_HERE static uint32_t length_at(const struct spot *s)
 {
 	uint32_t n = film.pictures;
 	if (!n && s->at > film.first.at)
 		n = (uint32_t)((float)s->n[PICTURE] * (float)(film.size - film.first.at) / (float)(s->at - film.first.at));
 	return picture_ms(n > s->n[PICTURE] ? n : s->n[PICTURE]);
 }
-static uint32_t le16(const uint8_t *p) { return p[0] | (uint32_t)p[1] << 8; }
 
 /* A picture lasts so many ms * 1000 / rate */
-static void lasts(uint32_t scale, uint32_t rate)
+FILM_HERE static void lasts(uint32_t scale, uint32_t rate)
 {
 	for (; scale > 1u << 21; scale >>= 1)
 		rate >>= 1;
 	film.scale = scale * 1000;
 	film.rate = rate;
+}
+
+/* What its first head says: about all of it */
+static void about_film(const uint8_t *d)
+{
+	lasts(le32(d), 1000000);
+	film.pictures = le32(d + 16);
+	film.w = le32(d + 32), film.h = le32(d + 36);
+	if (film.amv && film.scale)
+		film.pictures = ratio((uint32_t)(d[52] + 60 * d[53]) + 3600 * le16(d + 54), film.rate * 1000, film.scale);
+}
+
+/* What the head of stream number n says. Returns what it is; of each kind the first one counts */
+static int about_stream(const uint8_t *d, uint32_t n)
+{
+	int k = film.amv ? (int)n : named(d, "vids") ? PICTURE : named(d, "auds") ? SOUND : OTHER;
+	if (k == PICTURE && film.stream[k] != NONE && d[8] & 1) /* not to be shown by itself: tools/video.py marks them so */
+		film.whole = n;
+	if (k > SOUND || film.stream[k] != NONE)
+		k = OTHER;
+	else
+		film.stream[k] = n;
+	if (k == PICTURE && le32(d + 20) && le32(d + 24)) {
+		lasts(le32(d + 20), le32(d + 24));
+		film.pictures = le32(d + 32);
+	}
+	return k;
 }
 
 /* Reads the beginning of the file. 0 = it is none of these */
@@ -105,28 +129,12 @@ static int film_open(void)
 			at += 12;
 			continue;
 		}
-		if (named(p, "avih") || named(p, "amvh")) {
-			lasts(le32(d), 1000000);
-			film.pictures = le32(d + 16);
-			film.w = le32(d + 32), film.h = le32(d + 36);
-			if (film.amv && film.scale)
-				film.pictures = ratio((uint32_t)(d[52] + 60 * d[53]) + 3600 * le16(d + 54), film.rate * 1000, film.scale);
-		} else if (named(p, "strh")) {
-			k = film.amv ? (int)streams : named(d, "vids") ? PICTURE : named(d, "auds") ? SOUND : OTHER;
-			if (k == PICTURE && film.stream[k] != NONE && d[8] & 1) /* not to be shown by itself: tools/video.py marks them so */
-				film.whole = streams;
-			if (k > SOUND || film.stream[k] != NONE)
-				k = OTHER;
-			else
-				film.stream[k] = streams;
-			if (k == PICTURE && le32(d + 20) && le32(d + 24)) {
-				lasts(le32(d + 20), le32(d + 24));
-				film.pictures = le32(d + 32);
-			}
-			streams++;
-		} else if (named(p, "strf") && k == SOUND) {
+		if (named(p, "avih") || named(p, "amvh"))
+			about_film(d);
+		else if (named(p, "strh"))
+			k = about_stream(d, streams), streams++;
+		else if (named(p, "strf") && k == SOUND)
 			sound_is(d);
-		}
 		at = behind(at, size);
 	}
 	if (!film.scale || !film.rate || film.scale < film.rate || film.scale / film.rate > 60000) /* it cannot be right */
@@ -136,52 +144,60 @@ static int film_open(void)
 }
 
 /* ---- where films were left ---- */
-#define FILMS 15
-#define SECTOR 512
-extern struct places {
-	uint32_t sum, turn;  /* turn: counts how often it was written. The file has the last two, each in a sector of its own */
-	uint32_t how;        /* films are watched: LEFT, WHOLE */
-	struct { uint32_t film; struct spot at; } of[FILMS]; /* the latest first */
-} places;
-enum { LEFT = 1, WHOLE = 2 }; /* wide ones with the buttons to the left; and none of the picture is cut off, if there is a choice */
+/* places.how: wide ones with the buttons to the left; none of the picture is cut off, if there is a choice; and somebody has watched a wide one, and
+ * knows how to hold the player for that (shelf.c) */
+enum { LEFT = 1, WHOLE = 2, TURNED = 4 };
 
-static uint32_t places_sum(const struct places *p)
+/* The two programs hand the film to each other by its name, as all do (library.h). app_next is this while one of the shelf is on show, and app_page
+ * says there: 1 = it begins by itself, as the one before it has ended. And when it ends: 1 + how the film lay on the display, `view` */
+#define FROM_SHELF NEXT_APPS(APP_SHELF, APP_SHELF)
+
+static uint32_t places_rev;       /* store_rev, when they were read */
+static int unread;                /* a file that is there did not answer then */
+
+/* In memory come first the films that are in no file yet, and behind them what the files know, that of own_file() first. What was read before goes, as it may
+ * be from another card; but if no file can be read now, it stays. Returns the path of the film that was on last, in strip; 0 = nobody knows */
+WITH_FILM static const char *places_read(void)
 {
-	uint32_t sum = 0;
-	for (const uint32_t *w = &p->turn; w < (const uint32_t *)(p + 1); w++)
-		sum = (sum ^ *w) * 16777619u + 1;
-	return sum;
-}
-
-#define PLACES_FILE "/A02OS.VID" /* where own_file() says. On a card there may be one from a player that keeps its files there */
-
-/* Adds what this file knows. */
-WITH_FILM static void places_add(FIL *f)
-{
-	UINT n;
-	const struct places *p = (const struct places *)(void *)strip, *q = (const struct places *)(void *)(strip + SECTOR / 2);
-	memset(strip, 0, 2 * SECTOR);
-	if (f_read(f, strip, 2 * SECTOR, &n) != FR_OK)
-		return;
-	f_close(f);
-	if (p->sum != places_sum(p) || (q->sum == places_sum(q) && (int32_t)(q->turn - p->turn) > 0))
-		p = q;
-	if (p->sum != places_sum(p))
-		return;
-	if ((int32_t)(p->turn - places.turn) > 0) {
-		places.turn = p->turn;
-		places.how = p->how;
+	const char *file = own_file(PLACES_FILE), *last = 0;
+	places_rev = store_rev;
+	unread = 0;
+	for (uint16_t *at = strip; at < strip + 2 * SECTOR; at += SECTOR, file = other_file(file)) {
+		FIL f;
+		UINT n;
+		const struct places *is = 0, *p;
+		memset(at, 0, 2 * SECTOR);
+		FRESULT r;
+		if (!file || (r = f_open(&f, file, FA_READ)) > FR_DISK_ERR) /* there is none */
+			continue;
+		unread |= r != FR_OK || f_read(&f, at, 2 * SECTOR, &n) != FR_OK; /* what came nevertheless is good if the sums say so */
+		for (int i = 0; i < 2; i++) {
+			p = (const void *)(at + i * SECTOR / 2);
+			if (p->sum == places_sum(p) && (!is || (int32_t)(p->turn - is->turn) > 0))
+				is = p;
+		}
+		if (!is)
+			continue;
+		if (!last) {
+			last = (const char *)(is + 1);
+			memset(places.of + places.unwritten, 0, (FILMS - places.unwritten) * sizeof(places.of[0]));
+		}
+		if ((int32_t)(is->turn - places.turn) > 0) {
+			places.turn = is->turn;
+			places.how = is->how;
+		}
+		for (int from = 0, k = 0; from < FILMS; from++, k = 0) {
+			while (k < FILMS && places.of[k].film && places.of[k].film != is->of[from].film)
+				k++;
+			if (k < FILMS && !places.of[k].film)
+				places.of[k] = is->of[from];
+		}
 	}
-	for (int i = 0, k = 0; i < FILMS; i++, k = 0) {
-		while (k < FILMS && places.of[k].film && places.of[k].film != p->of[i].film)
-			k++;
-		if (k < FILMS && !places.of[k].film)
-			places.of[k] = p->of[i];
-	}
+	return last;
 }
 
 /* What it is known by there */
-static uint32_t film_id(const char *name) { return (name_sum(name, 32) ^ film.size) | 1; }
+static uint32_t film_id(const char *name) { return film_key(name_sum(name, 32), film.size); }
 
 /* The place where this film was left. It goes on LEFT_BACK before that; 0 = at its beginning, also if that was near, or its end. */
 #define LEFT_BACK 3000

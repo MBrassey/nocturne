@@ -5,6 +5,7 @@
  * clusters of a file one by one, and writes to its table six times every 8 MB for that: after an hour or two it would be so far.
  * So here they are linked in advance, in one go for as much again as the recording has by now, up to 128 MB: six writes, too.
  * What is left of that at the end is given back; after a cut it belongs to the file until that is deleted.
+ * Meanwhile the storage says that nobody knows how much is free, and not a number that would be wrong for ever after a cut.
  *
  * On a card all this is as with FatFs alone. For the two that record, tapes.c and recorder.c: each has this for itself, as only one
  * of them is in memory. */
@@ -27,6 +28,32 @@ static struct {
 	int on;             /* 0 = from now on FatFs does it alone */
 } chain;
 
+/* The length of a file up to its last whole frame of sound, for those that have some. A program that includes this may say how */
+#ifndef CHAIN_WHOLE
+#define CHAIN_WHOLE(length) (length)
+#endif
+
+/* f_sync() for a file that grows: should the power go away later, it ends with a whole frame, and no player stumbles over a piece of one */
+static FRESULT chain_sync(FIL *f)
+{
+	FSIZE_t length = f_size(f);
+	f->obj.objsize = CHAIN_WHOLE(length);
+	FRESULT r = f_sync(f);
+	f->obj.objsize = length;
+	return r;
+}
+
+/* So many sectors of the table, in both copies, from `at` on. What leads to the new ones comes last (ahead = 3), or goes first (0): a cut in
+ * between only loses them. */
+static void chain_put(const FATFS *fs, uint32_t at, uint32_t sectors, uint32_t ahead)
+{
+	for (uint32_t k = 0; k < 4; k++) {
+		uint32_t rest = (k ^ ahead) / 2, copy = (k ^ ahead) % 2;
+		if (copy < fs->n_fats)
+			disk_write(fs->pdrv, (const BYTE *)chain.page + rest * fs->ssize, at + rest + copy * fs->fsize, rest ? sectors - 1 : 1);
+	}
+}
+
 /* Behind cluster c everything free is linked up to `to`, if it goes on without a gap (ahead = 3), or becomes free again (0): as far
  * as it is in the 16 KB of the table that begin with the sector of c, and in whole sectors of it. */
 static void chain_change(FIL *f, uint32_t c, uint32_t to, uint32_t ahead)
@@ -34,8 +61,14 @@ static void chain_change(FIL *f, uint32_t c, uint32_t to, uint32_t ahead)
 	FATFS *fs = f->obj.fs;
 	uint32_t *table = chain.page;
 	uint32_t per = fs->ssize / 4, i = c % per, n = i + 1, first = c - i, at = fs->fatbase + first / per;
-	if (f_sync(f) != FR_OK) /* so that nothing of the table waits in FatFs */
+	DWORD spare = fs->free_clst;
+	if (fs->fsi_flag < 2) /* FatFs keeps a count of what is free there, which will be wrong from now on: it is not known, says the storage */
+		fs->free_clst = 0xffffffff, fs->fsi_flag = 1;
+	FRESULT r = chain_sync(f); /* and nothing of the table waits in FatFs any more */
+	fs->free_clst = spare;
+	if (r != FR_OK)
 		return;
+	fs->fsi_flag |= 2; /* that stays there, until chain_end() */
 	nand_lend(0);
 	if (disk_read(fs->pdrv, (BYTE *)table, at, CHAIN_PAGE / fs->ssize) == RES_OK && table[i] == (ahead ? CHAIN_ENDS : c + 1)) {
 		while (n < CHAIN_PAGE / 4 && first + n <= to && !(ahead && table[n]))
@@ -43,17 +76,12 @@ static void chain_change(FIL *f, uint32_t c, uint32_t to, uint32_t ahead)
 		n = n / per * per;
 		if (n > i + 1) {
 			chain.last = first + n - 1;
-			if (fs->free_clst < fs->n_fatent) /* else nobody knows. chain_end() has that written down */
+			if (fs->free_clst < fs->n_fatent) /* else nobody knows */
 				fs->free_clst += ahead ? c - chain.last : chain.last - c;
 			for (uint32_t k = i; k < n; k++)
 				table[k] = ahead ? first + k + 1 : 0;
 			table[ahead ? n - 1 : i] = CHAIN_ENDS;
-			/* What leads to the new ones comes last, or goes first: a cut in between only loses them. */
-			for (uint32_t k = 0; k < 4; k++) {
-				uint32_t rest = (k ^ ahead) / 2, copy = (k ^ ahead) % 2;
-				if (copy < fs->n_fats)
-					disk_write(fs->pdrv, (BYTE *)table + rest * fs->ssize, at + rest + copy * fs->fsize, rest ? n / per - 1 : 1);
-			}
+			chain_put(fs, at, n / per, ahead);
 			fs->winsect = (LBA_t)0 - 1; /* FatFs may have one of these sectors in memory, as it was */
 		}
 	}
@@ -105,7 +133,7 @@ static void chain_end(FIL *f)
 	nand_flush(); /* the last piece comes before the length that includes it */
 	if (f->clust < chain.last)
 		chain_change(f, f->clust, chain.last, 0);
-	f->obj.fs->fsi_flag |= 1;
+	f->obj.fs->fsi_flag = (f->obj.fs->fsi_flag & 0x80) | 1; /* the count is written again, and right */
 }
 
 #endif

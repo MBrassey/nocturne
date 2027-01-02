@@ -6,7 +6,7 @@ import array, base64, os, random, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from itertools import count
 from pathlib import Path
-import id3, oggs
+import edges, id3, oggs
 HERE = Path(__file__).resolve().parent
 ONLY = sys.argv[1] if len(sys.argv) > 1 else ""
 SOUND = "0.4*sin(440*2*PI*t)*(1+0.5*sin(3*t))+0.1*random(0)*lt(mod(t\\,0.5)\\,0.1)|0.4*sin(443*2*PI*t)+0.3*sin(90*t)*random(1)*lt(mod(t\\,0.7)\\,0.05)"
@@ -34,6 +34,12 @@ def play(data, start=None, places=None, name=""):
     return sound, said
 
 
+def begun(sound):
+    """A song that is cut to begin in the middle of a wave: the player makes a slope of that step"""
+    s = edges.slope(array.array("h", sound.tobytes()))
+    return array.array("i", s.tobytes())
+
+
 def shown(said):
     return int(said.split(" of ")[1].split()[0]) if " of " in said else -1
 
@@ -58,7 +64,7 @@ def ends():
     whole = play(oggs.stream(A))[0]
     for start, end in ((1, 0), (100, 7), (1500, 500), (0, 1), (0, 1000), (0, 3000), (30000, 0)):
         a, said = play(oggs.stream(A, most=20000, start=-start, end=end))
-        want = whole[start:len(whole) - end]
+        want = begun(whole[start:len(whole) - end])
         yield a == want, f"{start} samples cut at the beginning, {end} at the end: {'to the sample' if a == want else f'{len(a) - len(want):+} samples; {said}'}"
 
 
@@ -87,7 +93,7 @@ def joined():
     whole, wrong = (a + b) * 20, []
     for t in (1, 4, 5, 8, 9, 10, 44, 100, 179):
         x, _ = play(many, start=t, name="mixed")
-        if x != whole[t * 44100:]:
+        if x != begun(whole[t * 44100:]):
             wrong.append(t)
     yield not wrong, f"joined: places in forty songs, {'to the sample' if not wrong else f'wrong at {wrong}'}"
 

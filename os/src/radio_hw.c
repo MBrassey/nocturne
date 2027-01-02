@@ -32,34 +32,34 @@ void sound_open(void)
 {
 	audio_drop();
 	memset(shared_buf, 0, SHARED_BUF);
-	REG(0xc0000004) &= ~1u;
+	SOUND_RESET &= ~1u;
 	delay(1);
 	adc_power(48000);
-	ADC(0x44) |= 0x4000000;
-	ADC(0x44) |= 0x3f;
-	REG(CMU_BASE + 0x80) |= 0x1000;
-	ADC(0x24) = (ADC(0x24) & ~0x7fu) | 1u << 20 | 1u << 19 | 8;
-	ADC(0x28) = (ADC(0x28) & ~0x7fu) | 1u << 20 | 1u << 19 | 8;
-	ADC(0x34) = 4 | 5 << 4;
-	ADC(0x00) |= 3;
-	ADC(0x48) |= 0x8411a293;
-	ADC(0x4c) |= 0x5f5;
-	ADC(0x04) = 0;
-	REG(CMU_BASE + 0x80) &= ~0xc00u;
-	ADC(0x08) = 0x93; /* both channels in one word, as the output takes them */
-	ADC(0x38) = (ADC(0x38) & ~0xff00u) | 0xfb00;
-	ADC(0x44) = (ADC(0x44) & 0xfff8803fu) | 0x770c0;
-	DMAC(4) &= ~1u;
-	DMAC(0x00) = 1u << 20 | 0x40000 | 0x8b;
-	DMAC(0x08) = 0xc0181000 + 0x18;
-	DMAC(0x0c) = 0;
-	DMAC(0x10) = (uint32_t)shared_buf;
-	DMAC(0x14) = 0;
-	DMAC(0x18) = SHARED_BUF;
-	DMAC(4) |= 1;
+	ADC(ADC_ANALOG) |= 0x4000000;
+	ADC(ADC_ANALOG) |= 0x3f;
+	RATE_IN |= 0x1000;
+	ADC(ADC_LEFT) = (ADC(ADC_LEFT) & ~0x7fu) | 1u << 20 | 1u << 19 | 8;
+	ADC(ADC_RIGHT) = (ADC(ADC_RIGHT) & ~0x7fu) | 1u << 20 | 1u << 19 | 8;
+	ADC(ADC_INPUTS) = 4 | 5 << 4;
+	ADC(ADC_CTL) |= 3;
+	ADC(ADC_REG48) |= 0x8411a293;
+	ADC(ADC_REG4C) |= 0x5f5;
+	ADC(ADC_REG04) = 0;
+	RATE_IN &= ~0xc00u;
+	ADC(ADC_FIFO_CTL) = 0x93; /* both channels in one word, as the output takes them */
+	ADC(ADC_REG38) = (ADC(ADC_REG38) & ~0xff00u) | 0xfb00;
+	ADC(ADC_ANALOG) = (ADC(ADC_ANALOG) & 0xfff8803fu) | 0x770c0;
+	DMA_WORD(DMA_HEARD, CH_GO) &= ~1u;
+	DMA_WORD(DMA_HEARD, CH_KIND) = 1u << 20 | 0x40000 | 0x8b;
+	DMA_WORD(DMA_HEARD, CH_FROM) = ADC_BASE + ADC_FIFO;
+	DMA_WORD(DMA_HEARD, CH_FROM_2) = 0;
+	DMA_WORD(DMA_HEARD, CH_TO) = (uint32_t)shared_buf;
+	DMA_WORD(DMA_HEARD, CH_TO_2) = 0;
+	DMA_WORD(DMA_HEARD, CH_BYTES) = SHARED_BUF;
+	DMA_WORD(DMA_HEARD, CH_GO) |= 1;
 }
 
-static uint32_t in_left(void) { return DMAC(0x1c); } /* bytes until its end */
+static uint32_t in_left(void) { return DMA_WORD(DMA_HEARD, CH_LEFT); } /* bytes until its end */
 
 void sound_play(void)
 {
@@ -70,11 +70,11 @@ void sound_play(void)
 void sound_close(void)
 {
 	audio_drop();
-	DMAC(4) &= ~1u;
-	DMA_PEND = 1u << RDMA;
-	ADC(0x00) = ADC(0x08) = ADC(0x24) = ADC(0x28) = 0;
-	ADC(0x38) &= ~0xff00u;
-	ADC(0x44) &= 0xfff88000u;
+	DMA_WORD(DMA_HEARD, CH_GO) &= ~1u;
+	CHANNELS_DONE = 1u << DMA_HEARD;
+	ADC(ADC_CTL) = ADC(ADC_FIFO_CTL) = ADC(ADC_LEFT) = ADC(ADC_RIGHT) = 0;
+	ADC(ADC_REG38) &= ~0xff00u;
+	ADC(ADC_ANALOG) &= 0xfff88000u;
 }
 
 int sound_in(void) { return (int)(SHARED_BUF - in_left()); }

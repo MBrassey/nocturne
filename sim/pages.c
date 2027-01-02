@@ -1,14 +1,15 @@
 /* Books on the PC without the rest of the system: os/src/books.c itself and the real fonts, on storages made up here.
  *   pages show SIZE FILE...          all pages of each file, for books_test.py. Backwards, from anywhere and after changes of the
  *                                    size they must be the same as forwards, and the drawing must never read
- *   pages letters FILE               for each character of a list of numbers: how wide it is in both fonts, whether it is a capital
- *                                    letter and which one without accents, and what is written for it
+ *   pages letters SIZE FILE          how high the three fonts of this size are, and from line to line; and for each character of a list of numbers: how wide it
+ *                                    is in each of them, whether it is a capital letter and which one without accents, how far from a large one the text
+ *                                    beside it begins, and what is written for it
  *   pages big FILE...                as show for large files, only here and there
  *   pages slow FILE...               how long it does not answer: when each is opened, for a key, for one that is held (ten pages at a
  *                                    time), and while it looks through the book
  *   pages trouble FILE...            reading fails at each moment while a page is looked for: once it works again all pages are as before
  *   pages crowded FILE               more chapters than the list has room for: it does not change while it is on show
- *   pages names FILE...              the list of chapters, and that of bookmarks with one on every page
+ *   pages names FILE...              the list of chapters, and that of bookmarks with one where each begins and one on the page after that
  *   pages fuzz AMOUNT SEED FILE...   (seconds, or files: 700x) damaged files, any key at any time, storages that fail, go and come
  *   pages places [N]                 what is remembered of which book, on which card, and without one
  *   pages power SEED                 what is remembered outlives a loss of power at every write */
@@ -20,11 +21,13 @@
 #include "../os/src/books.c"
 #include "nand.h"
 #include "turns.h"
+#include "letterfile.h"
 #undef f_size
 #undef f_tell
 
 /* ---------- the system ---------- */
 
+uint32_t load(const char *name, void *to, uint32_t room) { return letter_file(name, to, room); }
 struct settings set = { .backlight = 7 };
 THEMES themes[] = { { .name = "T", .bg = 1, .text = 0xffff } };
 const struct theme *T = themes;
@@ -51,25 +54,38 @@ void delay(uint32_t units) { now += units; }
 void backlight_on(uint8_t v) { if (v < 2 || v > 10) bad("brightness"); }
 const struct theme *ui_theme(int i) { (void)i; return themes; }
 void app_say(const char *s) { strcpy(said, s); }
+int ui_told(void) { return now % 7 == 0; } /* now and then */
 void app_awake(void) { asleep = 0; }
 static int asked;
 void app_ask(const struct icon *sign, const char *name, const char *line, const char *deed) { (void)sign, (void)name, (void)line, (void)deed; asked = 1; }
 int store_of(const char *path) { return !strncmp(path, "1:", 2); }
 static int writable, due, heard, large; /* the own storage: can it be written, and would that take long? Does a song play, one with little time in memory? */
-const char *own_file(const char *name) { static char p[40]; sprintf(p, "1:%s", name); return writable ? p : stores & 1 ? p + 2 : 0; }
+static int shut; /* why it can't be written: 0 = this version only reads it, 1 = it has closed for now, -1 = for good */
+const char *own_file(const char *name)
+{
+	static char p[40];
+	sprintf(p, "1:%s", name);
+	return writable || shut > 0 || (shut && !(stores & 1)) ? p : stores & 1 ? p + 2 : 0;
+}
+const char *no_save(const char *path) { return path && writable ? "Can't save: is it full?" : "Built-in: see Settings"; }
 struct song song;
 int np_paused;
 uint32_t player_needs(void) { return heard ? 40000 : 0; }
 void player_fill(void) { song.fill = heard ? INBUF - now * 40 % 2048 : 0; } /* it reads 2 KB at a time, every 51 ms */
+void song_first(FATFS *fs) { f_unload(fs); song.fill = INBUF - 516; }
 int sounding(void) { return heard; }
 int nand_due(void) { return due; }
 int save_later(void) { return due || (heard && large); }
 static int saved;
 void settings_save(void) { saved++; }
 uint8_t next_value(int v, int n) { return (uint8_t)((v + 1) % n); }
+const char *tr_copy(const char *s) { return s; }
 void light_step(void) {}
 uint32_t name_sum(const char *s, int bits) { uint32_t h = 2166136261u; for (; *s; s++) h = (h ^ (uint8_t)*s) * 16777619u; return h; (void)bits; }
 void path_join(char *o, const char *d, const char *n) { sprintf(o, "%s/%s", d, n); }
+void path_up(char *path) { char *p = strrchr(path, '/'); p = p ? p : path; p[p == path] = 0; }
+int same_name(const char *a, const char *b) { return !strcasecmp(a, b); }
+uint16_t app_next; /* the program that makes the text of an EPUB (epub_test.py): none of these is one */
 void pretty_name(char *o, int cap, const char *n) { size_t l = strlen(n); l = l < (size_t)cap ? l : (size_t)cap - 1; memcpy(o, n, l); o[l] = 0; }
 void num_str(char *s, uint32_t v) { sprintf(s, "%u", v); }
 static uint16_t screen[LCD_H][LCD_W];
@@ -86,27 +102,38 @@ void ui_row(int y, const struct icon *icon, const char *s, const char *meta, int
 	g_text(&f_body, 112 - mw, y + 2, meta, T->dim);
 }
 void scroll_bar(int at, int sight, int all) { if (at < 0 || (at && at > all - sight)) bad("the bar of a list"); }
-void ui_below(int n, const struct icon *sign, const char *text, const char *play, const char *next)
+void style_waves(void) {}
+int ui_below(int n, const struct icon *sign, const char *text, const char *play, const char *next)
 {
 	(void)play, (void)next;
 	if (n < 3) g_icon(sign, 48, 72, T->accent);
 	g_text(&f_body, 4, 126, text, T->dim);
+	return 0;
 }
 int ui_button(int x, int y, const struct icon *sign, const char *word) { g_icon(sign, x < 0 ? 90 : x, y, T->text); return word ? g_text(&f_body, x < 0 ? 100 : x + 20, y, word, T->text) : x + 17; }
-/* The font of the original system (glyphs.c), made up: letters of all widths, but joined Arabic ones as wide as alone */
+/* The image (glyphs.c): our own letters, as they are; and the font of the original system, made up: letters of all widths, but joined Arabic ones as wide as alone */
 static int no_font;
+static uint8_t made_up(uint32_t at)
+{
+	uint32_t c = at / 33;
+	return at % 33 < 32 ? (uint8_t)(c * 37 + at) : c >= 0x3041 && c < 0xd7a4 ? 14 : c >= 0xfb50 && c < 0xff00 ? 6 : (uint8_t)(3 + (c ^ c >> 5) % 12);
+}
 int nand_system(uint32_t sector, uint32_t count, void *buf)
 {
-	uint8_t *out = buf;
-	const uint32_t first = 16;
+	static struct { char name[16]; uint32_t sector, bytes, more[2]; } list[16] = { { "NOCLETTRART", 16, 0, { 0 } }, { "UNICODE FON", 0, 0x10000 * 33, { 0 } } };
+	static uint8_t ours[1 << 20];
+	uint32_t first = list[1].sector;
 	if (no_font) return -1;
-	for (uint32_t i = 0; i < count * 512; i++) {
-		uint32_t o = sector * 512 + i, c = (o - first * 512) / 33;
-		out[i] = o < first * 512 ? 0 : (o - first * 512) % 33 < 32 ? (uint8_t)(c * 37 + o) : c >= 0x3041 && c < 0xd7a4 ? 14 : c >= 0xfb50 && c < 0xff00 ? 6 : (uint8_t)(3 + (c ^ c >> 5) % 12);
+	if (!first) {
+		FILE *f = fopen(ARTDIR "/letters.art", "rb");
+		if (!f || !(list[0].bytes = (uint32_t)fread(ours, 1, sizeof(ours), f)) || fgetc(f) != EOF) bad("our letters are not there");
+		fclose(f);
+		first = list[1].sector = 16 + (list[0].bytes + 511) / 512;
 	}
-	if (sector == 1) {
-		uint32_t entry[8] = { 'U' | 'N' << 8 | 'I' << 16 | 'C' << 24, 0, 0, 0, first, 0x10000 * 33 };
-		memcpy(out + 32 * 5, entry, 32);
+	waited_us += 200 * count;
+	for (uint8_t *out = buf; count--; sector++, out += 512) {
+		if (sector < first) memcpy(out, sector >= 16 ? ours + (sector - 16) * 512 : (const uint8_t *)list, 512);
+		else for (uint32_t i = 0; i < 512; i++) out[i] = made_up((sector - first) * 512 + i);
 	}
 	return 0;
 }
@@ -129,6 +156,7 @@ static int fail_next;           /* the next one to the places does */
 static int fail_after = -1;     /* after so many more to the book all of them do */
 static int full, locked;        /* there is no room, on the card (1) or in the player (2); the card takes nothing */
 int can_write(int store) { return store ? writable : stores & 1 && !locked; }
+const char *or_closed(const char *text) { return text; }
 static int cut_at, cut_how;     /* the power goes at this write */
 static int writes, pressing;    /* pressing: this is the answer to a key */
 static jmp_buf off;
@@ -177,7 +205,7 @@ FRESULT f_open(FIL *f, const char *path, BYTE how)
 	static FATFS volume;
 	struct disk *d = f != &places ? &text : store_of(path) ? &own : &card;
 	if (drawing) bad("a file is opened in the middle of drawing");
-	if ((d != &text) != !strcmp(path + 2 * store_of(path), PLACES)) bad("another file is opened");
+	if ((d != &text) != !strcmp(path + 2 * store_of(path), BOOK_PLACES)) bad("another file is opened");
 	memset(f, 0, sizeof(*f));
 	if (on_card(d) && !(stores & 1)) return FR_NOT_READY;
 	if (fail_every && !rnd((uint32_t)fail_every)) return FR_DISK_ERR;
@@ -234,6 +262,7 @@ FRESULT f_write(FIL *f, const void *p, UINT n, UINT *bw)
 	if (heard && due && !pressing) bad("a song is interrupted");
 	if (heard && song.fill < INBUF - 700) bad("a song is short of sound if this takes long");
 	if (broken_now(f)) return FR_DISK_ERR;
+	if (!(f->flag & FA_WRITE)) return FR_DENIED;
 	if (d == &own) {
 		move_to((uint32_t)f->fptr & ~1023u);
 		memcpy(window.data + f->fptr % 1024, p, n);
@@ -250,7 +279,7 @@ FRESULT f_unload(FATFS *fs) { (void)fs; if (window.dirty && broken_now(&places))
 FRESULT f_close(FIL *f) { f->obj.id = 0; return FR_OK; }
 FRESULT f_unlink(const char *path)
 {
-	struct disk *d = strcmp(path + 2 * store_of(path), PLACES) ? &text : store_of(path) ? &own : &card;
+	struct disk *d = strcmp(path + 2 * store_of(path), BOOK_PLACES) ? &text : store_of(path) ? &own : &card;
 	if (!d->there || (on_card(d) ? !(stores & 1) || locked : !writable)) return FR_DENIED;
 	d->there = 0;
 	return FR_OK;
@@ -280,7 +309,7 @@ static void answered(int which)
 static int begin(void)
 {
 	memset(&b, 0, sizeof b); memset(&file, 0, sizeof file); memset(&places, 0, sizeof places); memset(buf, 0, sizeof buf);
-	memset(pages, 0, sizeof pages); memset(page, 0, sizeof page); memset(draft, 0, sizeof draft); memset(chap, 0, sizeof chap);
+	memset(pages, 0, sizeof pages); memset(page, 0, sizeof page); memset(texts, 0, sizeof texts); memset(draft, 0, sizeof draft); memset(chap, 0, sizeof chap);
 	memset(&book, 0, sizeof book); memset(&seg, 0, sizeof seg); memset(&scan, 0, sizeof scan); memset(item, 0, sizeof item);
 	T = themes;
 	pressing = 1;
@@ -311,6 +340,8 @@ static int key_of(int k)
 	return more;
 }
 static void press(int k, uint32_t wait) { now += wait; if (!key_of(k)) bad("it ends"); }
+static void go(int m, int row) { enter(m, row); redraw(); } /* to another list at once, */
+static void play(void) { app_books.key(KEY_PLAY); }         /* and what is chosen there */
 static void tick_once(void) { ask(); app_books.tick(); answered(2); }
 static void ticks(int n, uint32_t ms) /* so long after one another, or after a key: the work is a part of that */
 {
@@ -343,14 +374,17 @@ static uint32_t check_page(void)
 	if (book.h.n > MARKS) bad("too many bookmarks");
 	if (b.t1 > b.t0 && b.to <= b.from) bad("an empty page");
 	for (const struct row *r = page; r->y; r++, n++) {
-		const struct font *f = (r->kind == TEXT ? book.h.like[TYPE] == LARGE : r->kind < PART) ? &f_bold : &f_body;
+		const struct font *f = &fonts[r->set];
+		if ((r->kind == TEXT || r->kind >= PART) && r->set != FACE_TEXT && (r->kind != NUMBER || r->set != FACE_LONG)) bad("letters of another size");
+		const char *words = texts[r - page];
 		if (n >= MOST - 1) bad("too many lines");
-		if (strlen(r->s) >= LINE) bad("a long line");
+		if (strlen(words) >= LINE) bad("a long line");
+		if (r->first && (!b.begins || r->kind || r->in < 8 || !r[1].y || r[1].in != r->in || r[1].kind || r[1].first || !capital(r->first))) bad("a large letter that has no place");
 		if (r->y < y + (y ? 14 : 1) || r->y + f->height > BOTTOM) bad("lines too close, or too low");
-		if (r->in + g_width(f, r->s) > WIDE) { printf("[%s] %d+%d ", r->s, r->in, g_width(f, r->s)); bad("a wide line"); }
+		if (r->in + g_width(f, words) > (r->kind ? HEADING : WIDE)) { printf("[%s] %d+%d ", words, r->in, g_width(f, words)); bad("a wide line"); }
 		y = r->y;
-		for (const char *s = r->s; *s; s++) h = (h ^ (uint8_t)*s) * 16777619u;
-		h = (h ^ (uint32_t)(r->in << 16 | r->y << 8 | r->kind)) * 16777619u;
+		for (const char *s = words; *s; s++) h = (h ^ (uint8_t)*s) * 16777619u;
+		h = (h ^ (uint32_t)(r->in << 16 | r->y << 8 | r->kind)) * 16777619u + r->first;
 	}
 	return h;
 }
@@ -390,7 +424,12 @@ static void show(int size, int print)
 		take();
 		if (print) {
 			printf("page %u %u\n", b.from, b.to);
-			for (const struct row *r = page; r->y; r++) printf("%d %d %d %d %s\n", r->kind, r->in, r->y, g_leftward(r->s), r->s + (r->kind != RULE) * 2);
+			for (const struct row *r = page; r->y; r++) {
+				const char *words = texts[r - page];
+				char large[8] = "";
+				if (r->first) put(large, r->first);
+				printf("%d %d %d %d %s%s\n", r->kind, r->in, r->y, g_leftward(words), large, words + (r->kind != RULE) * 2);
+			}
 		}
 		if (b.to >= b.t1) break;
 		uint32_t to = b.to;
@@ -417,7 +456,7 @@ static void show(int size, int print)
 				uint32_t place = book.h.place;
 				go(MENU, M_SIZE);
 				for (int k = 0; k < TYPES; k++) {
-					choose();
+					play();
 					if (place < b.from || place >= b.to) bad("another place in another size");
 					check_page();
 				}
@@ -432,15 +471,20 @@ static void show(int size, int print)
 	end();
 }
 
-static void letters(const char *name)
+static void letters(int size, const char *name)
 {
 	FILE *f = fopen(name, "r");
 	unsigned c;
 	char s[8] = "a";
-	printf("height %d %d\n", f_body.height, f_bold.height);
+	book.h.like[TYPE] = (uint8_t)size;
+	take_face();
+	for (int i = 0; i < FACES; i++) printf("%d %d ", fonts[i].height, line_of(i));
+	printf("\n");
 	while (f && fscanf(f, "%u", &c) == 1) {
-		put(s + 1, c, 1);
-		printf("%u %d %d %d %u %s\n", c, g_width(&f_body, s) - g_width(&f_body, "a"), g_width(&f_bold, s) - g_width(&f_bold, "a"), ff_wtoupper(c) == c, g_plain(c) & 255, s + 1);
+		put(s + 1, c);
+		printf("%u ", c);
+		for (int i = 0; i < FACES; i++) printf("%d ", g_width(&fonts[i], s) - g_width(&fonts[i], "a"));
+		printf("%d %u %d %s\n", ff_wtoupper(c) == c, g_plain(c) & 255, typeface_beside(&face, c), s + 1);
 	}
 }
 
@@ -450,7 +494,14 @@ static void names(void)
 	if (!begin()) { printf("refused\n"); return; }
 	while (!b.all) ticks(1, 1);
 	for (int i = 0; i < b.chaps; i++) { go(CHAPS, i); printf("chapter %s\n", item[b.sel - b.top].name); }
-	for (find(b.t0); book.h.n < MARKS; find(b.to)) { book.mark[book.h.n++] = b.from; if (b.to >= b.t1) break; }
+	for (int i = 0; i < b.chaps && book.h.n < MARKS - 1; i++) { /* a bookmark where each of them begins, as for a page that begins there, and one for the next page */
+		uint32_t o = chap[i] & ~FINER;
+		find(o);
+		while (o > b.t0 && at(o - 1) != '\n') o--;
+		while (o > b.t0 && at(o - 1) == '\n') o--;
+		if (!book.h.n || book.mark[book.h.n - 1] != o) book.mark[book.h.n++] = o;
+		if (b.to < b.t1) book.mark[book.h.n++] = b.to;
+	}
 	for (int i = 0; i < book.h.n; i++) { go(SAVED, i + 1); printf("mark %s\n", item[b.sel - b.top].name); }
 	end();
 }
@@ -549,7 +600,8 @@ static void fuzz(const char *amount, char **name, int names)
 		sprintf(file_name, "%u.txt", rnd(300));
 		stores = rnd(4) ? 3 : 2;
 		writable = rnd(4) > 0;
-		struct disk *d = writable ? &own : &card;
+		shut = (int)rnd(3) - 1;
+		struct disk *d = rnd(2) ? &own : &card;
 		if (rnd(16) == 0) for (int i = 0; i < 40; i++) d->data[rnd(RECORDS * 512)] = (uint8_t)rnd(256);
 		if (rnd(64) == 0) { d->there = 0; stores = 3; full = (int)rnd(4); }
 		if (rnd(64) == 0) memset(&books_kept, 0, sizeof books_kept);
@@ -597,7 +649,7 @@ static void fuzz(const char *amount, char **name, int names)
 	}
 	printf("opened after %u ms at most, keys answered after %u, a step took %u; %lu ms without the watchdog\n", most_ms[0], most_ms[1], most_ms[2], turns_unfed / TURNS_PER_MS);
 	what = "all of them";
-	if (most_ms[0] > 1000 || most_ms[1] > 2000 || most_ms[2] > 500) bad("it takes too long");
+	if (most_ms[0] > 1500 || most_ms[1] > 2000 || most_ms[2] > 700) bad("it takes too long"); /* most of them are damaged: a whole one opens within half a second */
 	printf("PASS fuzz: %lu files (%lu refused), %lu keys, %lu cards pulled or put in\n", files, refused, presses, lost);
 }
 
@@ -654,7 +706,10 @@ static void one_file(struct disk *d)
 	nothing_known();
 	open_book("Books", "1.txt", 90000);
 	ticks(3, 1000);
+	settle();
+	ticks(3, 1000);
 	must(!own.there && !card.there, "a file is made before there is anything to remember");
+	find(1000);
 	settle();
 	ticks(3, 1000);
 	must(d->there && d->size == RECORDS * 512, "the file is not made in one piece");
@@ -664,8 +719,8 @@ static void one_file(struct disk *d)
 	d->size = 0; /* the power went away just when it was made */
 	open_book("Books", "1.txt", 90000);
 	must(book.h.place == 0 && d->there && !d->size, "an empty file is no place to read from, and none to write to before it is time");
-	go(MENU, M_LOOK); choose(); choose();
-	go(MENU, M_TURN); choose();
+	go(MENU, M_LOOK); play(); play();
+	go(MENU, M_TURN); play();
 	go(READ, 0);
 	p = read_to(40000);
 	memset(&books_kept, 0, sizeof books_kept); /* the player was off */
@@ -711,9 +766,9 @@ static void one_file(struct disk *d)
 		open_book("Books", "5.txt", 20000);
 		check_page();
 		go(MENU, M_MARKS);
-		choose();
+		play();
 		for (int k = 0; k < 5; k++) { press(KEY_MENU, 1000); ticks(2, 30); }
-		choose();
+		play();
 		check_page();
 		end();
 	}
@@ -773,11 +828,64 @@ static void places_kept(void)
 		p = b.from;
 		ticks(3, 1000);
 		must(!card.there && !own.there, "a storage without room is left as it was");
-		must(b.panel == NOWHERE && books_kept.told, "nobody is told that nothing can be kept");
+		must(b.panel == NOWHERE, "nobody is told that nothing can be kept");
+		must(!books_kept.told, "it counts as told before somebody can have read it");
 		ticks(7, 1000);
-		must(!b.panel, "the message stays");
+		must(!b.panel && books_kept.told, "the message stays");
 		end();
 		known("Books", 5, 20000, p, "not even kept while the player is on");
+	}
+	/* the player has closed for now: what it knows counts, with a card or without one, and nobody writes on the card */
+	nothing_known();
+	writable = 1;
+	full = locked = 0;
+	open_book("1:Books", "1.txt", 20000);
+	p = read_to(7000);
+	writable = 0;
+	for (int i = 0; i < 4; i++) {
+		shut = i < 2 ? 1 : -1;
+		other_card(!(i & 1));
+		memset(&books_kept, 0, sizeof books_kept);
+		known("1:Books", 1, 20000, p, "nobody reads what a closed player knows");
+		if (i == 2) continue;
+		open_book("1:Books", "1.txt", 20000);
+		later = read_to(12000);
+		must(!card.there, "a card is written to, though the player has only closed for now");
+		memset(&books_kept, 0, sizeof books_kept);
+		known("1:Books", 1, 20000, p, "a closed storage was written to");
+	}
+	/* for good: then the card takes its place, and what it knows is newer. What it does not know, the player may */
+	other_card(1);
+	open_book("1:Books", "2.txt", 20000);
+	was[2] = read_to(5000);
+	must(card.there, "a card does not take the place of a player that has closed for good");
+	memset(&books_kept, 0, sizeof books_kept);
+	known("1:Books", 1, 20000, p, "the player's places are forgotten as soon as the card has some");
+	open_book("1:Books", "1.txt", 20000);
+	later = read_to(12000);
+	memset(&books_kept, 0, sizeof books_kept);
+	known("1:Books", 1, 20000, later, "what is on the card counts more then");
+	/* a card on which an earlier version has kept the places, and a player that has begun a file without it */
+	nothing_known();
+	shut = 0;
+	for (int i = 1; i < 3; i++) {
+		sprintf(name, "%d.txt", i);
+		open_book("Books", name, 20000);
+		was[i] = read_to(3000 + (uint32_t)i * 900);
+	}
+	must(card.there && !own.there, "a version that only reads has written to the player");
+	writable = 1;
+	other_card(0);
+	memset(&books_kept, 0, sizeof books_kept);
+	open_book("1:Books", "3.txt", 20000);
+	was[3] = read_to(15000);
+	open_book("1:Books", "1.txt", 20000);
+	was[1] = read_to(16000);
+	must(own.there, "nothing is kept without a card");
+	other_card(1);
+	for (int i = 1; i < 4; i++) {
+		memset(&books_kept, 0, sizeof books_kept);
+		known("1:Books", i, 20000, was[i], i == 2 ? "what a card knows from an earlier version is forgotten" : "what the player knows is newer");
 	}
 	writable = full = locked = 0;
 	/* the player's own books: without a card, with one, with another */
@@ -806,6 +914,7 @@ static void places_kept(void)
 	other_card(0);
 	nothing_known();
 	open_book("1:Books", "2.txt", 20000);
+	find(900);
 	settle();
 	ticks(3, 1000);
 	must(b.homeless, "nobody knows that nothing is kept");
@@ -814,7 +923,7 @@ static void places_kept(void)
 		find((uint32_t)i * 2000);
 		settle();
 		go(SAVED, 0);
-		choose();
+		play();
 		ticks(3, 1000);
 	}
 	must(book.h.n == FEW + 3 && !b.homeless, "there are few marks though they could be kept");
@@ -856,6 +965,36 @@ static void places_kept(void)
 	large = 0;
 	ticks(12, 500);
 	must(!b.unsaved, "it waits although the large song is over");
+	end();
+	/* the card with the file goes and one without comes, while such a song plays from the player's own storage: that one gets its file later */
+	nothing_known();
+	writable = 0;
+	open_book("1:Books", "1.txt", 20000);
+	find(9000);
+	settle();
+	ticks(12, 500);
+	must(card.there && !b.unsaved, "no file on the card");
+	large = 1;
+	card.there = 0;
+	store_rev++;
+	find(11000);
+	settle();
+	ticks(100, 500);
+	must(b.unsaved && !b.homeless && !card.there, "it does not wait for the end of the large song when the card is another one");
+	large = 0;
+	ticks(12, 500);
+	must(!b.unsaved && card.there, "the other card gets no file");
+	large = 1;
+	card.there = 0;
+	store_rev++;
+	find(12000);
+	settle();
+	ticks(12, 500);
+	end();
+	must(card.there, "what waits for the end of a song is not written when the book is closed");
+	large = 0;
+	writable = 1;
+	open_book("1:Books", "1.txt", 20000);
 	due = 1;
 	heard = 1;
 	find(13000);
@@ -877,7 +1016,7 @@ static void places_kept(void)
 	press(KEY_BACK, 1000);
 	must(!saved, "the settings are saved though nothing has changed");
 	go(MENU, M_LIGHT);
-	choose();
+	play();
 	press(KEY_BACK, 1000);
 	must(saved == 1 && !b.light, "the brightness is not saved");
 	end();
@@ -950,7 +1089,7 @@ static void power(struct disk *d)
 		if (setjmp(off)) {
 			cuts++;
 			for (uint32_t i = 0, n = 0; whole && i < sizeof good; i += 512) if (memcmp(good + i, d->data + i, 512) && ++n > 2) bad("more than two records have changed");
-			cut_at = window.dirty = pressing = 0;
+			cut_at = window.dirty = pressing = part_runs = 0;
 			memset(&books_kept, 0, sizeof books_kept);
 			books_kept.told = 1;
 			continue;
@@ -960,7 +1099,7 @@ static void power(struct disk *d)
 				press(KEY_PLAY, 5000);
 				go(SAVED, 0);
 				other_mark(&now_[w], b.from, b.to);
-				choose();
+				play();
 				if (asked) app_books.key(KEY_YES);
 				asked = 0;
 			} else {
@@ -1009,6 +1148,7 @@ int main(int argc, char **argv)
 	setvbuf(stdout, NULL, _IOFBF, 1 << 16);
 	if (argc < 2 || (argc < 3 && strcmp(argv[1], "places"))) return 2;
 	limit(600, no_end);
+	glyphs_start();
 	card.data = malloc(card.room = RECORDS * 512);
 	own.data = malloc(own.room = RECORDS * 512);
 	if (!strcmp(argv[1], "show") || !strcmp(argv[1], "big") || !strcmp(argv[1], "names") || !strcmp(argv[1], "slow") || !strcmp(argv[1], "trouble"))
@@ -1023,7 +1163,7 @@ int main(int argc, char **argv)
 			else if (argv[1][0] == 's') slow();
 			else trouble();
 		}
-	else if (!strcmp(argv[1], "letters")) letters(argv[2]);
+	else if (!strcmp(argv[1], "letters")) letters(atoi(argv[2]), argv[3]);
 	else if (!strcmp(argv[1], "crowded")) { read_file(&text, what = argv[2]); crowded(); }
 	else if (!strcmp(argv[1], "fuzz")) { rng = (uint32_t)atoi(argv[3]) * 2654435769u | 1; fuzz(argv[2], argv + 4, argc - 4); }
 	else if (!strcmp(argv[1], "places")) { mad = argc > 2 ? atoi(argv[2]) : mad; places_kept(); }

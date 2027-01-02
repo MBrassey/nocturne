@@ -10,9 +10,8 @@ void guard_look(void);       /* a look at the jack, once a millisecond at most: 
 void guard_poll(void);       /* the same, and at the Bluetooth connection */
 int guard_settle(void);      /* waits until it is known what is in the jack; a held button hides it. Returns JACK_* */
 void guard_user_play(void);  /* the user pressed Play: the speaker may come on if nothing is in the jack and no lost
-                              * Bluetooth headphones are awaited (bt_away); see bt_stop() */
-void guard_play_since(uint32_t button); /* the same for a song that begins some time after its button: if the headphones went in between, it was
-                              * meant for them. It opens then, and waits for another Play */
+                              * Bluetooth headphones are awaited (bt_away); see bt_stop(). If the headphones went after that button had
+                              * gone down, it was meant for them: a song opens then, and waits for another Play */
 int guard_take_event(void);  /* latched ROUTE_EV_* since the last call (cleared) */
 /* Guard ON: 1 = halt now (no audible route, or a jack event is pending). Guard OFF: always 0
  * (the speaker interlock still holds via the gate). */
@@ -22,6 +21,7 @@ int guard_lost(void);        /* 1 = silent because the Bluetooth headphones went
 extern int guard_free;       /* 1 = an explicit Play may use the speaker even while headphones are awaited: an alarm, a timer */
 extern int guard_loud;       /* 1 = the speaker is on, whatever is connected: an alarm */
 void guard_off(void);        /* gate off and disarm (playback ended) */
+int guard_heard(void);       /* 1 = what plays can be heard: in headphones, or the speaker is allowed */
 int guard_jack(void);
 
 #endif

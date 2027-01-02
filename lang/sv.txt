@@ -1,0 +1,2008 @@
+# Nocturne in Swedish: all texts on the screen
+#
+# English = translation
+#
+# _ is a place where a number or a name is put in: it has to be in the translation as well, wherever it belongs there.
+# {Back}, {Play}, {Next}, {M} and {VOL} are the signs of these buttons.
+# There is little room on the screen: short words, and rather another one than a longer one. mklang.py says what is too long.
+# After a change: python3 tools/mklang.py
+
+[shell/ways.c]
+#: go_home
+Continue the radio? = Fortsätta radion?
+Continue your song? = Fortsätta låten?
+
+[shell/home.c]
+#: tiles
+Music = Musik
+Bluetooth = Bluetooth
+#. the name of a tile that shows the song itself; nobody sees it yet
+Now playing = Spelas nu
+#. the menu with photos, videos, books, recorder, clock and equalizer; in the radio: more about this station
+More = Mer
+Radio = Radio
+Settings = Inställningar
+#. the menu that switches off or locks the buttons, and the settings for battery and switching off by itself
+Power = Energi
+#: music_word
+Bad card = Fel
+No card = Inget SD
+#: now_title
+#. for the chapters
+Searching = Söker
+#. nothing is playing yet
+Choose a song = Välj en låt
+#: home_tile
+#. also below the sign for Bluetooth, instead of a name that is too long
+Connected = Ansluten
+#: home_play
+#. the song that is to play is on a card that was taken out
+Put the card back in = Sätt i kortet igen
+
+[shell/rows.c]
+#: on_off
+On = På
+Off = Av
+#: leads_to
+Switch on = Slå på
+Connect = Anslut
+Try again = Försök igen
+#: scene_empty
+SD card = SD-kort
+#. the player shows its storages to a computer as drives: the name of the setting, and the title of its pages
+Copy files = Kopiera filer
+#: scene_explained
+Menu = Meny
+#: list_title
+Style = Stil
+#. go on with headphones or speaker: the title above "Reconnect" and "Use speaker"
+Play where? = Spela var?
+#: scene_list
+The radio waits = Radion väntar
+The video waits = Videon väntar
+The music waits = Musiken väntar
+
+[shell/music.c]
+#: enter
+Name too long = Namnet är för långt
+#: music_play
+Can't play file = Kan inte spelas
+
+[shell/choices.c]
+#: store_word
+_ TB = _ TB
+#. the size of a storage or a file
+_ GB = _ GB
+#. with the number of the check that failed
+Error _ = Fel _
+Error = Fel
+#. there is no such storage
+None = Inget
+#: store_free
+#. "7.3 of 14.8 GB free" of a storage; only the second one has a unit
+_ of _ free = _ av _ fritt
+#: group_tile
+Sound = Ljud
+Screen = Skärm
+Storage = Lagring
+#. the group of settings with version, language and resetting
+System = System
+Other systems = Andra system
+#: repeat_name
+#. repeat all songs
+All = Alla
+#. repeat one song
+One = En
+#: off_name
+#. also: the screen never goes off, there is no limit, this station is no favorite
+No = Nej
+15 s = 15 s
+30 s = 30 s
+60 s = 60 s
+#: idle_name
+30 min = 30 min
+60 min = 60 min
+10 min = 10 min
+#: rows
+Shuffle = Blanda
+Repeat = Upprepa
+Sleep = Somna
+Equalizer = Equalizer
+#. no louder than this
+Vol. limit = Max. volym
+Brightness = Ljusstyrka
+Screen off = Släck efter
+#. the player switches off when it is not used
+Auto off = Inaktiv
+#. the row "Battery" is called so while the cable is in; and the row that says what is on the screen meanwhile: Liquid or Dark
+Charging = Laddar
+Battery = Batteri
+#. when the plug of the headphones is pulled out
+Auto pause = Autopaus
+#. the ones of the player itself, when it is switched on and off
+Chimes = Signaler
+#. the storage in the player itself, unlike the SD card
+Built-in = Internt
+#. there is little room: "AΩЯ" stands in the same row, for those who cannot read the language that is set
+Language = Språk
+This player = Din spelare
+Reset settings = Återställ
+Stay here = Stanna här
+#. the one of the maker, which is still there
+Original system = Originalsystem
+#. a mode of the player in which a computer can install a system
+USB recovery = USB-läge
+#. how fast the song plays, from 0.75x to 2x: a row in its menu
+Speed = Tempo
+#. a row in the menu of a song: a passage of it is to be repeated, and begins here
+Repeat part = Upprepa en del
+#. in the menu of a song, while a part of it repeats: this part is saved as a recording of its own
+Save this part = Spara delen
+#. opens the folder of the song that plays
+Show in folder = Visa i mapp
+#. this song is to wake somebody: a new alarm with it
+Use as alarm = Som alarm
+#. shows them or not while the song plays
+Lyrics = Låttext
+Delete song = Radera låt
+Favorite = Favorit
+#: choice
+#. short for Equalizer, where there is no room for it
+EQ = EQ
+#. what is on the screen while the battery charges: nothing
+Dark = Mörk
+#. what is on the screen while the battery charges, and a program in More: a luminous liquid that moves when the player is tilted
+Liquid = Vätska
+#. the battery. In Files: there is no room on the storage
+Full = Fullt
+#. the same row while the passage plays over and over
+Stop repeating = Sluta upprepa
+#. the same row when the beginning is chosen: the passage ends here
+Repeat to here = Upprepa hit
+#. the recording that plays, in its menu
+Delete memo = Radera memo
+Delete it = Radera
+Yes = Ja
+#: change
+#. the button Next leads from the ready-made sounds to the single sliders
+{Next} Edit = {Next} Ändra
+Unplug: it pauses = Dra ut: paus
+Unplug: it plays on = Dra ut: spelar vidare
+
+[shell/question.c]
+#: scene_ask
+#. what is deleted
+You can't get it back = Kan inte ångras
+Are you sure? = Är du säker?
+#: app_ask
+#. the first of two answers to "Delete it?"
+Keep it = Behåll
+#: ask_first
+All settings = Inställningar
+#. all settings: they are not reset
+Keep them = Behåll
+#. all settings
+Reset them = Återställ
+Remove it = Ta bort
+#: ask_over
+Settings are reset = Allt är som nytt
+Removed = Borttagen
+#: ask_tape
+Recording = Inspelning
+It ends, and is saved = Slutar och sparas
+Keep recording = Fortsätt spela in
+Stop it = Stoppa den
+
+[shell/nowplaying.c]
+#: np_step
+#. what two buttons do while a song is on the screen: its menu; another picture of its sound
+{M} Menu  {VOL} View = {M} Meny  {VOL} Vy
+
+[shell/playing.c]
+#: set_speed
+#. the player can't decode this kind of song any faster, so the speed stays
+This song: no faster = Fortare går det inte
+#: part_step
+#. after "Repeat part": at the end of the passage, open the menu once more with M and press Play
+At its end: {M}, {Play} = Vid slutet: {M}, {Play}
+#: delete_it
+Deleted = Raderad
+Can't delete it = Kan inte raderas
+#: goes_on
+Can't open: try again = Fel: försök igen
+#: silence
+Card removed = Kortet är ute
+
+[shell/phones.c]
+#: away_word
+#. of the Bluetooth headphones
+Signal lost = Borta
+#. for the Bluetooth headphones, which are not in reach
+Waiting = Väntar
+Connecting = Ansluter
+#: bt_word
+No answer = Inget svar
+#: parted
+#. the connection to Bluetooth headphones broke off
+Connection lost = Anslutningen bröts
+Disconnected = Frånkopplad
+#: bt_events
+Couldn't connect = Kunde inte ansluta
+#: phones_row
+Find devices = Sök enheter
+#: phone_row
+Disconnect = Koppla från
+#: out_row
+#. go on playing without the lost headphones
+Use speaker = Högtalaren
+#. for the lost headphones
+Keep waiting = Vänta mer
+#. to the lost headphones
+Reconnect = Anslut igen
+
+[shell/programs.c]
+#: app_begin
+Can't show this file = Kan inte visas
+#: more_row
+#. a bar below the folders with songs; it leads to the Library, where they are listed by artist, album or name
+Find music = Hitta musik
+Photos = Bilder
+Videos = Videor
+Books = Böcker
+Recorder = Spela in
+Clock = Klocka
+Alarms = Alarm
+Files = Filer
+Steps = Steg
+#. the name of the synthesizer, which plays rhythms with turning shapes; it stays as it is in languages with Latin letters
+Pulse = Pulse
+
+[shell/storages.c]
+#: card_tick
+Can't read card = Oläsligt kort
+Card ready = Kortet är redo
+
+[shell/rest.c]
+#: sleep_word
+_ min = _ min
+#: locked
+Hold {Back} to unlock = Håll in {Back}: lås upp
+Unlocked = Upplåst
+#: wake
+#. the player does not switch itself off now
+Staying on = Fortsätter vara på
+#. how the player is switched off from here
+Hold {Back} to switch off = Håll in {Back}: stäng av
+#: sleep_tick
+#. minutes until the sleep timer, very short, at the top beside the battery: "15m"
+_m = _m
+#. the player is about to switch itself off
+Any button: stay on = Knapp: fortsätt
+#: battery_tick
+Battery low = Lågt batteri
+Charge it now = Ladda den nu
+#. the battery is nearly empty, and an alarm is on: the player needs power to ring
+Charge it: alarm set = Ladda: alarm är på
+
+[shell/buttons.c]
+#: step_in_rows
+#. in a long list: this button leads to the names that begin with the next letter
+{Next} Next letter = {Next} Nästa bokstav
+
+[library.c]
+#: pretty_name
+#. the name of a recording: "Memo 7"
+Memo _ = Memo _
+#: or_closed
+#. why something was not saved: the storage in the player takes nothing now, and Settings, Storage says what helps. Where there is no room, "see Settings" says enough
+Built-in: see Settings = Se Inställningar
+#: no_place
+Insert an SD card = Sätt i ett SD-kort
+Card is locked = Kortet är låst
+Can't write to card = Kortet är låst
+#: no_save
+#. the favorites could not be written; perhaps the storage is full
+Can't save: is it full? = Lagring full?
+#: ent_name
+All songs = Alla låtar
+All photos = Alla bilder
+All videos = Alla videor
+All books = Alla böcker
+#. songs that lie in no folder
+Others = Andra
+#. the folder with the recordings of the microphone
+Memos = Memon
+#. the player's own playlist, among the folders of Music
+Favorites = Favoriter
+#: folder_name
+Songs = Låtar
+
+[places.c]
+#: place_recall
+#. a long recording goes on where it was left, such as "From 1:23:45"
+From _ = Från _
+
+[eq.c]
+#: LIST
+#. a sound of the equalizer, and the left end of its curve: the lowest tones (at the right: "Treble")
+Bass = Bas
+Rock = Rock
+#. a sound of the equalizer, for speech
+Voice = Röst
+#. a sound of the equalizer
+Clear = Klar
+#. a sound of the equalizer
+Soft = Mjuk
+Pop = Pop
+Jazz = Jazz
+Classical = Klassisk
+Hip hop = Hiphop
+Dance = Dance
+#. a sound of the equalizer: the one the listener has made
+My own = Egen
+
+[ui.c]
+#: themes
+#. the names of the nine colors the whole system can have: Teal, Blue, Purple, Pink, Red, Orange, Yellow, Green, Grey
+Teal = Turkos
+Blue = Blå
+Purple = Lila
+Pink = Rosa
+Red = Röd
+Orange = Orange
+Yellow = Gul
+Green = Grön
+Grey = Grå
+#: custom_name
+#. colors from the user's own files, instead of one of the nine
+Custom = Egen
+
+[tapes.c]
+#: place_said
+#. a recording: it went into the player itself, as the SD card did not take it
+Saved in the player = Sparat i spelaren
+#. a recording: it went onto the SD card, as the player itself did not take it
+Saved on the card = Sparat på kortet
+#: take
+#. the same where the player's own storage is meant
+Parts are missing = Delar saknas
+#. while something is recorded: the card is too slow, and parts of the recording are missing
+Slow card: parts lost = För långsamt kort
+#: tape_stop
+#. a recording has ended, and its last parts are written
+Saving... = Sparar...
+#: tape_end
+Recording cut short = Inspelningen bröts
+#. the recording stopped, and what was recorded is saved
+Storage full: saved = Fullt, men sparat
+Card full: saved = Kortet fullt: sparat
+#. the same when the recording is over
+Saved, parts missing = Sparad med luckor
+#. the recording of the radio
+Saved in Memos = Sparat i Memon
+
+[bt.c]
+#: bt_name
+#. one that has not told its name
+Bluetooth device = Bluetooth-enhet
+#: bt_awaited
+Headphones = Hörlurar
+
+[alarm.c]
+#: clock_half
+am = am
+pm = pm
+
+[coverfind.c]
+#: tell
+#. what is in a folder that is alone on the screen: "24 songs"; so are the next ones
+_ songs = _ låtar
+_ song = _ låt
+_ photos = _ bilder
+_ photo = _ bild
+_ videos = _ videor
+_ video = _ video
+_ books = _ böcker
+_ book = _ bok
+_ folders = _ mappar
+_ folder = _ mapp
+
+[steps.c]
+#: judge
+#. the steps wished for this day are made
+Goal reached = Målet är nått
+
+[libapp.c]
+#: unknown
+#. an artist, an album or a genre whose name is not known
+Unknown = Okänd
+#: still
+#. the player is still finding songs
+Still finding songs = Letar efter låtar
+#: ours
+Artists = Artister
+Albums = Album
+Genres = Genrer
+Search = Sök
+#. the songs of this artist or genre
+Play all = Spela alla
+#: scene
+#. there are too many artists or albums
+Too many to show = Alla får inte plats
+Album by album = Album för album
+letter by letter = bokstavsvis
+
+[photos.c]
+#: why_scene
+#. first line of two, with "Copy it once more"
+Damaged photo = Skadad bild
+Copy it once more = Kopiera den igen
+#. first line of two, with "Save it anew"
+Unusual JPEG = Ovanlig JPEG
+Save it once more = Spara den på nytt
+#. first line of two, with "Save it as RGB"
+For printing = Gjord för tryck
+Save it as RGB = Spara den som RGB
+#. first line of two, with "Save it as JPEG"
+Rare kind of file = Ovanlig filtyp
+Save it as JPEG = Spara den som JPEG
+Can't read it = Kan inte läsas
+Open it once more = Öppna den igen
+Too large = För stor
+Save it smaller = Spara den mindre
+No room for it = Får inte plats
+The song has to wait while you look at it = Låten får vänta medan du tittar
+Not while something is recorded = Inte under en inspelning
+Open = Öppna
+#. "3 of 25" files
+_ of _ = _ av _
+#: menu_scene
+Zoom in = Zooma in
+#. the photo, by a quarter
+Turn = Rotera
+Slideshow = Bildspel
+#. how long a slideshow shows it: "Each photo 5 s"
+Each photo = Per bild
+#. of the photos in a slideshow: Repeat, Once or Shuffle
+Order = Läge
+Wallpaper = Bakgrund
+Delete = Radera
+Once = En gång
+_ s = _ s
+Can't save = Kan inte spara
+#: title
+#. the date of a photo: _ is the day, # the year. The same for the other months
+Jan _, # = _ jan #
+Feb _, # = _ feb #
+Mar _, # = _ mar #
+Apr _, # = _ apr #
+May _, # = _ maj #
+Jun _, # = _ jun #
+Jul _, # = _ jul #
+Aug _, # = _ aug #
+Sep _, # = _ sep #
+Oct _, # = _ okt #
+Nov _, # = _ nov #
+Dec _, # = _ dec #
+#: around
+#. the button Back shows the whole photo again
+Whole = Hela
+
+[videos.c]
+#: title
+Reconnecting = Ansluter igen
+Start over = Från början
+#: choices
+#. the photo, by a quarter
+Turn = Rotera
+#. makes the picture smaller, so that all of it is to be seen
+Whole film = Hela bilden
+Delete = Radera
+#. makes the picture larger, so that it fills the display; its edges are lost
+Full screen = Helskärm
+#: begin_film
+#. the film plays, but its sound is of a kind the player does not know
+Can't play its sound = Ljudet hörs inte
+#: load_film
+Can't read it = Kan inte läsas
+#: scene
+Can't play this = Kan inte spelas
+Make it ready on the computer first = Konvertera den först på en dator
+#: erase
+Deleting = Raderar
+
+[books.c]
+#: looks
+Paper = Papper
+Night = Natt
+Dusk = Kväll
+White = Vit
+Sepia = Sepia
+Mint = Mynta
+#: menu
+Go to = Gå till
+Chapters = Kapitel
+Bookmarks = Bokmärken
+#. of a book: Serif, as in print, or Sans, the letters of the player
+Font = Typsnitt
+#. of the letters in a book: Medium, Large or Small. Where the words are too long: A, A+ and A-
+Size = Storlek
+#. the colors of a book's pages: Paper, Night, Dusk, White, Sepia, Mint, or Player for those of the player
+Colors = Färger
+#. the pages turn by themselves: Off, or after "10 s"
+Auto turn = Bläddra
+Delete = Radera
+#: put_part
+#. how far one has read
+_% = _%
+#: menu_value
+Medium = Mellan
+Large = Stor
+Small = Liten
+_ s = _ s
+#. the colors of the system, see Style
+Player = Spelare
+#: place_row
+#. the place where one was before; behind it stands how far that is: "Back to 4%"
+Back to = Tillbaka till
+#: row_says
+Mark this page = Sätt bokmärke
+Delete this mark = Radera bokmärke
+#: panel_lines
+Your page is kept = Din sida är kvar
+until you switch off = tills du stänger av
+Page _ of _ = Sida _ av _
+Page _ = Sida _
+Chapter: _ min left = Kapitel: _ min kvar
+#: scene_list
+#. no chapters
+This book has none = Inga i den här boken
+You find your marked pages here = Här hittar du dina märkta sidor
+#: scene_panel
+Cancel = Avbryt
+Read = Läs
+#: scene
+Can't read it = Kan inte läsas
+This page is empty = Sidan är tom
+Try the next page = Prova nästa
+#: turn
+The end = Slut
+The beginning = Början
+#: key_apart
+#. the title of the question whether it is to be deleted
+Bookmark = Bokmärke
+#. there is no room for another one
+The list is full = Listan är full
+
+[memos.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = jan|Januari|januari
+February = feb|Februari|februari
+March = mar|Mars|mars
+April = apr|April|april
+May = maj|Maj|maj
+June = jun|Juni|juni
+July = jul|Juli|juli
+August = aug|Augusti|augusti
+September = sep|September|september
+October = okt|Oktober|oktober
+November = nov|November|november
+December = dec|December|december
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: when
+Yesterday _ = I går _
+#. with a time: "Today 14:32"
+Today _ = I dag _
+#. the order of a date in front of a time: see "W, S D"
+S D = D S
+#: why
+Getting ready = Gör sig redo
+The card is full = Kortet är fullt
+Radio is recording = Radion spelar in
+#: cure
+Try another card = Prova ett annat kort
+Delete some first = Frigör plats först
+#. the radio is recording, so the microphone cannot: it has to be stopped there
+Stop it in Radio = Stoppa i Radio
+#: below_disc
+The player is full = Spelaren är full
+#: disc
+Record = Spela in
+#: row
+Just now = Alldeles nyss
+In the player = I spelaren
+On the SD card = På SD-kortet
+#: scene_menu
+#. in the menu of a recording: it is heard with another voice, and saved as a new one
+Change voice = Ändra rösten
+New name = Nytt namn
+Delete = Radera
+#: scene
+One moment = Ett ögonblick
+#. the button Play leads to the recording that plays already; as "Play"
+Show = Visa
+#. the button Play plays this recording. It stands beside "Delete", and both have 76 pixels together
+Play = Spela
+#: find_space
+#. there is hardly any room for a recording
+Less than 1 min free = Under 1 min kvar
+#. there is room on the card for a recording of so many minutes
+_ min free = _ min kvar
+_ hours free = _ timmar kvar
+#: step
+#. the list shows only the newest recordings; the others are found in Files
+Older ones: in Files = Äldre: i Filer
+#: leap
+#. a place in the recording that one wants to find again
+Mark _ = Märke _
+#. the button Prev has led to the beginning of the recording
+Beginning = Början
+#: stuck
+#. delete it: the storage in the player can only be changed over USB
+Needs a computer = Bara från en dator
+
+[clockapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = jan|Januari|januari
+February = feb|Februari|februari
+March = mar|Mars|mars
+April = apr|April|april
+May = maj|Maj|maj
+June = jun|Juni|juni
+July = jul|Juli|juli
+August = aug|Augusti|augusti
+September = sep|September|september
+October = okt|Oktober|oktober
+November = nov|November|november
+December = dec|December|december
+#. days of the week: the short name, and behind | the whole one
+Monday = mån|Måndag
+Tuesday = tis|Tisdag
+Wednesday = ons|Onsdag
+Thursday = tors|Torsdag
+Friday = fre|Fredag
+Saturday = lör|Lördag
+Sunday = sön|Söndag
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = M T O T F L S
+#: title_next
+#. the day of the week, all of it: the title of the Clock. It is the L from above, and stays as it is
+L = L
+#: scene_clock
+Set the time = Ställ klockan
+Set the date = Ställ in datum
+What time is it? = Vad är klockan?
+Set the clock = Ställ klockan
+#. the order of a date, see above
+W, M D = W D M
+#. the same where the day of the week stands at the top: only the day and the month
+M D = D M
+12 hours = 12 timmar
+24 hours = 24 timmar
+Cancel = Avbryt
+#. the button Play leads on from the time to the date
+Date = Datum
+Done = Klar
+#: scene_alarm
+Alarm = Alarm
+#. the day on which the alarm rings: "On Monday"
+On _ = _
+#. the time until the alarm rings: "In 7 h 30 min"
+In _ h _ min = Om _ t _ min
+In _ min = Om _ min
+No alarm = Inget alarm
+#: scene_watch
+Stopwatch = Tidtagarur
+#. of the stopwatch: "Lap 3"
+Lap _ = Varv _
+#. of the stopwatch: the button M takes the time and goes on
+Lap = Varv
+#. back to 0:00
+Reset = Noll
+Stop = Stopp
+#. with what was asked about
+Go on = Fortsätt
+Start = Start
+#: scene_timer
+Time's up = Tiden är ute
+Timer = Timer
+#. the time at which the timer ends: "Until 12:30"
+Until _ = Till _
++1 min = +1 min
+#. the button M gives the timer more time, before it runs
+Longer = Längre
+#: scene_dates
+#. the title of the calendar: month and year, see above
+N Y = N Y
+Calendar = Kalender
+Earlier = Förr
+Today = I dag
+Later = Senare
+
+[alarmsapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = jan|Januari|januari
+February = feb|Februari|februari
+March = mar|Mars|mars
+April = apr|April|april
+May = maj|Maj|maj
+June = jun|Juni|juni
+July = jul|Juli|juli
+August = aug|Augusti|augusti
+September = sep|September|september
+October = okt|Oktober|oktober
+November = nov|November|november
+December = dec|December|december
+#. days of the week: the short name, and behind | the whole one
+Monday = mån|Måndag
+Tuesday = tis|Tisdag
+Wednesday = ons|Onsdag
+Thursday = tors|Torsdag
+Friday = fre|Fredag
+Saturday = lör|Lördag
+Sunday = sön|Söndag
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = M T O T F L S
+#: tune_names
+#. the name of a tune for the alarm: the light before the sun
+First light = Gryning
+Bells = Klockor
+#. the name of a tune for the alarm: it climbs
+Rising = Stigande
+Beeps = Pip
+#: its_name
+#. in the place of its name: its file is not there any more, or can't be played
+Song missing = Låten saknas
+#: until
+#. the day on which the alarm rings: "On Monday"
+On _ = _
+In _ min = Om _ min
+#. the time until the alarm rings: "In 7 h 30 min"
+In _ h _ min = Om _ t _ min
+#: which_day
+Today = I dag
+Tomorrow = I morgon
+#: row_of_a_new_one
+New alarm = Nytt alarm
+#: about_it
+#. the time at which the timer ends: "Until 12:30"
+Until _ = Till _
+#: scene_list
+Set the clock = Ställ klockan
+No alarm = Inget alarm
+What time is it? = Vad är klockan?
+Edit = Ändra
+#: seconds
+_ s = _ s
+#: item_row
+#. a row with On or Off: every day another song of the folder
+New daily = Ny varje dag
+Volume = Volym
+#. a row with Off, 30 s, 1 min or 3 min: the alarm begins quietly, and so long it gets louder
+Fade in = Tonar in
+#. a row with 3 to 20 min: a button was pressed, and so much later the alarm rings again
+Snooze = Snooza
+#. a row with On or Off: the alarm does not ring the next time, but after that again
+Skip next = Hoppa över
+Delete = Radera
+#: scene_dial
+Alarm sound = Alarmljud
+#. this song, as the sound of the alarm
+Use it = Välj
+OK = OK
+#: key_list
+#. there are 24 already
+No more alarms = Fler får inte plats
+#: here in other words than elsewhere
+#. the battery. In Files: there is no room on the storage
+Full = Max
+
+[toneapp.c]
+#: buttons
+Move = Flytta
+#. without the equalizer
+Without = Utan
+Next = Nästa
+Edit = Ändra
+#: foot
+#. the first of the five sliders of the equalizer: Deep bass, Warmth, Voices, Clarity, Sparkle
+Deep bass = Djup bas
+Warmth = Värme
+Voices = Röster
+Clarity = Klarhet
+Sparkle = Glans
+Treble = Höga
+#: heard
+Not for the radio = Inte för radion
+#: key
+Choose a sound first = Välj ett ljud först
+
+[files.c]
+#: count_text
+_ file = _ fil
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ filer
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = _ min kvar
+_ s left = _ s kvar
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = jan|Januari|januari
+February = feb|Februari|februari
+March = mar|Mars|mars
+April = apr|April|april
+May = maj|Maj|maj
+June = jun|Juni|juni
+July = jul|Juli|juli
+August = aug|Augusti|augusti
+September = sep|September|september
+October = okt|Oktober|oktober
+November = nov|November|november
+December = dec|December|december
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: about
+Put one in = Sätt i ett kort
+#. there is no file system on the card, or a damaged one
+Can't be read = Kan inte läsas
+Can't be changed = Kan inte ändras
+#. first line of two, with "can copy to it": the storage inside the player
+Only a computer = Bara en dator
+#. first line of two, with "can only be read": the card
+It is locked and = Det är låst och
+It is damaged and = Det är skadat och
+#. second line, after "Only a computer"
+can copy to it = kan kopiera hit
+#. second line, after "It is locked and"
+can't be changed = kan bara läsas
+#. "7.3 GB free"
+_ free = _ fritt
+#. whether steps are counted: on or off
+Counting = Räknar
+Parts can't be read = Delar är oläsliga
+#: read_folder
+Reading = Läser
+#: stays
+Only a computer can change it: Settings, Storage, Copy files = Bara en dator kan ändra: Inställningar, Lagring, Kopiera filer
+#: entry
+New folder = Ny mapp
+#: foot_of_entry
+#. how many files and folders are in this folder: "12 inside". There is little room
+_ inside = _ i den
+Empty = Tom
+#: scene_folder
+Keep a copy of your files = Ha en kopia av dina filer
+Check the card. Copy what you can = Kontrollera kortet. Kopiera det du kan
+Copy here = Kopiera hit
+Move here = Flytta hit
+#: gauge
+#. below a number in a ring: "38%" / "full". If it is wider than 26 pixels it is left out
+full = fullt
+#: scene_first
+Copy to = Kopiera till
+Move to = Flytta till
+#. where one is told how to do it: the names of the group and of its row
+Settings, Storage = Se Lagring
+#: scene_store
+Open = Öppna
+Check card = Testa kortet
+Format card = Formatera
+Insert a card to see its files = Sätt i ett kort för att se filerna
+#. with the size of the card in it: "14.8 GB"
+Format it to use its _ here = Formatera det för dess _
+A computer may help: Settings, Storage, Copy files = Prova från en dator: Inställningar, Lagring, Kopiera filer
+#. the card in the slot
+It does not answer. Try it in a computer = Det svarar inte. Prova det i en dator
+Add files: Settings, Storage, Copy files = Dator: Inställningar, Lagring
+#: scene_menu
+Copy to... = Kopiera...
+Move to... = Flytta...
+New name = Nytt namn
+Delete = Radera
+Details = Detaljer
+File = Fil
+Folder = Mapp
+#: open_list
+#. none of the songs in a playlist is on the player
+Songs not found = Hittar inte låtarna
+#: open_entry
+#. a folder has this name twice, so neither can be opened
+Two with this name = Dubbelt namn
+#. there are too many folders in folders
+Too many folders = För många mappar
+It is playing = Spelas nu
+#: taping
+Radio is recording = Radion spelar in
+#: choose
+#. why a folder like Music can't be moved or get another name: the player looks for it in this place. A short message
+The player needs it = Det behövs här
+#: play
+Insert a card = Sätt i ett kort
+#: look_first
+Can't be opened = Kan inte öppnas
+Song = Låt
+Photo = Bild
+Video = Video
+Book = Bok
+#. of the player's system: the title above the question whether to install it
+New version = Ny version
+Playlist = Spellista
+#: look_inside
+Nothing in here = Här finns inget
+
+[stepsapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = jan|Januari|januari
+February = feb|Februari|februari
+March = mar|Mars|mars
+April = apr|April|april
+May = maj|Maj|maj
+June = jun|Juni|juni
+July = jul|Juli|juli
+August = aug|Augusti|augusti
+September = sep|September|september
+October = okt|Oktober|oktober
+November = nov|November|november
+December = dec|December|december
+#. days of the week: the short name, and behind | the whole one
+Monday = mån|Måndag
+Tuesday = tis|Tisdag
+Wednesday = ons|Onsdag
+Thursday = tors|Torsdag
+Friday = fre|Fredag
+Saturday = lör|Lördag
+Sunday = sön|Söndag
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = M T O T F L S
+#: unit
+miles = miles
+km = km
+#: no_days
+#. the steps of each day are kept on one, and there is none
+Days need a card = Dagar kräver SD-kort
+#: thought
+Counting is off = Räknar inte
+#. the clock is not set, so nobody knows which day the steps belong to
+No day is kept yet = Dagar sparas inte
+#. the time at which the goal of today is reached at this pace: "18:40"
+Done at _ = Klart kl. _
+#. says the player, when nobody has walked yet today
+Take me for a walk = Gå ut med mig
+#. the steps that are left to the goal, and how long they take: "1 155 to go, 14 min"
+_ to go, _ min = _ kvar, _ min
+#. how far somebody has walked on this day, and how long
+_ miles, _ min = _ miles, _ min
+#. how far somebody has walked on this day, and how long
+_ km, _ min = _ km, _ min
+#. the goal was reached on all of them
+_ days in a row = _ dagar i rad
+The best day so far = Bästa dagen hittills
+#. so many steps are missing to the most that a day ever had
+_ to your best day = _ till rekordet
+_ kcal = _ kcal
+#. an offer: the button VOL makes this number of steps the goal
+{VOL} Goal: _? = {VOL} Mål: _?
+#. the button VOL leads to the setting of the height
+{VOL} How tall are you? = {VOL} Hur lång är du?
+#: scene_day
+#. so many steps a day are wished for
+Goal = Mål
+Today = I dag
+Yesterday = I går
+#. the order of a date beside the battery: W = Monday, short, L = Monday, all of it, D = 1 to 31, S = month, short, M = month in a date, N = month alone, Y = year. Other signs stay as they are
+W, S D = W D S
+#. below the steps of a day: its goal, "of 8 000". If it is too long, the player writes "/ 8 000"
+of _ = av _
+#. so many steps on average
+You walk _ a day = Snitt per dag: _
+#. the goal, below "8 000"
+steps every day = steg varje dag
+Cancel = Avbryt
+Done = Klar
+_ steps = _ steg
+#. the button Play begins to count steps; there is little room
+Turn on = Slå på
+#. the button Play leads to the setting of the clock; there is little room
+Set clock = Klocka
+#. the button Play leads to the calendar with all days; there is little room
+Month = Månad
+#. the title of the page for a walk, and of the button that leads there; there is little room
+Walk = Runda
+#: scene_month
+#. the title of the calendar: month and year, see above
+N Y = N Y
+#. a day of the week and of the month, above the calendar: "Tue 29"
+W D = W D
+_ miles = _ miles
+_ km = _ km
+Open = Öppna
+#: per_unit
+#. how long one takes: "15:20" above, "a mile" below
+per mile = per mile
+#. how long one takes: "9:30" above, "a km" below
+per km = per km
+#: record_of
+#. this walk
+Longest so far = Längst hittills
+#. this walk
+Fastest so far = Snabbast hittills
+#: scene_past
+#. how long a walk took: "42:10" above, this below
+time = tid
+steps = steg
+#: scene_walk
+#. says the player during a walk, while somebody stands still
+Waiting for you = Väntar på dig
+Pause = Paus
+Start = Start
+#. the button that ends this walk
+End = Slut
+#. with what was asked about
+Go on = Fortsätt
+#: scene_height
+#. the title of a page after the first walk: how tall the listener is, with the number below it
+Your height = Din längd
+_ cm = _ cm
+#: scene_goal
+Height = Längd
+Weight = Vikt
+#. km or miles
+Units = Enheter
+#. whether steps are counted: on or off
+Counting = Räkna
+_ lb = _ lb
+_ kg = _ kg
+Nothing is counted = Inget räknas
+#. when steps are counted
+All day, in a pocket = Hela dagen, i fickan
+#. how long one is, which follows from the height
+A step: _ inches = Ett steg: _ tum
+#. how long one is, which follows from the height
+A step: _ cm = Ett steg: _ cm
+#. why the player asks for the weight: to work out the energy, in kcal
+for the kcal = för kalorierna
+Miles, feet, pounds = Miles, fot, pund
+km, cm and kg = km, cm och kg
+#: scene_none
+No sensor = Ingen sensor
+This player can't count steps = Den här spelaren kan inte räkna steg
+
+[pulseapp.c]
+#: none_free
+Delete one first = Radera ett först
+#: voice_name
+#. a sound of Pulse, like the next eleven; this one is the large, low drum
+Drum = Trumma
+Snare = Virvel
+#. a sound of Pulse: the small closed one, very short
+Cymbal = Cymbal
+#. a sound of Pulse: as if somebody knocks on wood
+Wood = Trä
+#. a sound of Pulse: a drop of water
+Drop = Droppe
+#. a sound of Pulse: a short tone of a synthesizer
+Synth = Synt
+Guitar = Gitarr
+Piano = Piano
+Bell = Klocka
+Glass = Glas
+#. a sound of Pulse: several soft tones at once
+Chord = Ackord
+#: row_drawn
+#. in Pulse: which tones a shape plays one after the other; a picture beside it shows them
+Melody = Melodi
+#. in Pulse: an octave lower, as it is, or an octave higher
+Pitch = Tonhöjd
+#. of one shape in Pulse, unlike the volume of the player
+Loudness = Styrka
+Echo = Eko
+Tempo = Tempo
+#. the tones that all shapes of Pulse play in; the keys of a piano beside it show them
+Scale = Skala
+Volume = Volym
+#. makes a recording of what Pulse plays; it lies with the memos
+Record 1 minute = Spela in 1 minut
+#. one of the listener's own in Pulse
+Delete pattern = Radera mönster
+#: tick
+#. whoever shakes the player gets another pattern in Pulse
+Shake for a new one = Skaka: ett nytt
+
+[liquidapp.c]
+#: job
+#. "it" is the player. The program Liquid says so when it opens
+Tilt or shake it = Luta eller skaka den
+
+[radioapp.c]
+#: record_in
+The player is full = Spelaren är full
+The card is full = Kortet är fullt
+Can't save: try again = Fel: försök igen
+Getting ready = Gör sig redo
+#: record
+No station yet = Ingen kanal än
+#: buttons
+#. the button Play looks for a station
+Find one = Sök en
+List = Lista
+#: plug
+Plug in headphones = Anslut hörlurar
+#: reception
+Weak signal = Svag signal
+Good signal = Bra signal
+#: title
+No station = Ingen kanal
+#: line
+#. second line, after "Plug in headphones"
+as the antenna = som antenn
+#. there is hardly any reception: the cable of the headphones is the antenna
+Let the cable hang = Låt sladden hänga
+#: menu
+Auto = Auto
+Europe = Europa
+America = Amerika
+Japan = Japan
+Stations = Kanaler
+Find stations = Sök kanaler
+Record = Spela in
+Stop = Stopp
+#. the part of the world with its own radio band
+Region = Zon
+#. how well the station comes in: opens a page with a curve
+Signal = Signal
+#: list
+No stations yet = Inga kanaler än
+Plug in headphones as the antenna = Anslut hörlurar som antenn
+Find them all = Sök alla
+#. the search for the names of the stations: "Names 3/12"
+Names _ = Namn _
+Find all again = Sök alla igen
+Start = Start
+#. the radio plays each station for a moment: this one is to stay
+Stay = Stanna
+Listen = Lyssna
+#: options
+Remove = Ta bort
+#. the station that is taken out of the list
+Can be found again = Kan hittas igen
+#. where a favorite station stands
+At the top of the list = Överst i listan
+Until you switch off = Tills du stänger av
+#: places
+Automatic = Automatiskt
+Europe, World = Europa, världen
+For most countries = För de flesta länder
+For the USA and Canada = För USA och Kanada
+76 to 95 MHz = 76 till 95 MHz
+#: chip
+#. the strength of a station: No signal, Very weak, Weak, Good, Very good
+No signal = Ingen signal
+Very weak = Mycket svag
+Weak = Svag
+Good = Bra
+Very good = Mycket bra
+Paused = Pausad
+Go where the curve is highest = Gå dit kurvan är högst
+#. with what was asked about
+Go on = Fortsätt
+#. changes the frequency by a very small step
+Fine-tune = Finjustera
+#: heaven
+Finding stations = Söker
+_ station = _ kanal
+_ stations = _ kanaler
+#: find
+Stop recording first = Stoppa inspelningen
+#: favour
+#. there is no room for another one
+The list is full = Listan är full
+#: do_station
+#. the station that is taken out of the list
+It comes back with the next search = Den kommer tillbaka vid nästa sökning
+
+[fileask.c]
+#: count_text
+_ file = _ fil
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ filer
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = _ min kvar
+_ s left = _ s kvar
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = jan|Januari|januari
+February = feb|Februari|februari
+March = mar|Mars|mars
+April = apr|April|april
+May = maj|Maj|maj
+June = jun|Juni|juni
+July = jul|Juli|juli
+August = aug|Augusti|augusti
+September = sep|September|september
+October = okt|Oktober|oktober
+November = nov|November|november
+December = dec|December|december
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: answer
+#. of two files with the same name
+Keep both = Behåll båda
+#. the other answer to "Go on"
+Not now = Inte nu
+#. without the files that cannot be copied
+Copy the rest = Kopiera resten
+#. with what was asked about
+Go on = Fortsätt
+#. copies only what is not there yet, and leaves the others as they are
+Only new ones = Bara nya
+#: scene_facts
+#. of the letters in a book: Medium, Large or Small. Where the words are too long: A, A+ and A-
+Size = Storlek
+#. how many folders a folder holds: below its name, before a number
+Folders = Mappar
+#. the button Play leads on from the time to the date
+Date = Dag
+#. in which folder it lies: before the name of the folder
+In = I
+Can't be changed = Skrivskyddad
+Hidden = Dold
+#: scene
+Stop = Stopp
+OK = OK
+#: ask_sure
+Your radio stations = Dina radiokanaler
+Your style = Din stil
+Your memos = Dina memon
+Your favorite songs = Dina favoritlåtar
+#: consider
+#. with "3 files" in it: they are left out
+_ of over 4 GB: too big for this storage = _ över 4 GB: för stort för den här lagringen
+#. with "3 files" in it: they are left out
+_ with a name this storage can't hold = _ med ett namn som inte kan skrivas
+Not all files = Inte alla filer
+Can't do it = Det går inte
+It needs _, but only _ are free = Det behövs _, men bara _ är ledigt
+No space left = Ingen plats
+The music stops = Musiken stannar
+#: count
+It is gone = Det finns inte kvar
+One of its folders can't be opened = En av mapparna i den kan inte öppnas
+#: open
+Copy = Kopiera
+Move = Flytta
+Delete = Radera
+Details = Detaljer
+The card is no longer there = Kortet är inte kvar
+It is playing right now. Pause the music first = Det spelas nu. Pausa musiken först
+A folder can't go into itself = En mapp kan inte ligga i sig själv
+It is already here = Det finns redan här
+#. there are too many folders in folders
+Too many folders = För många mappar
+There is a folder with this name = En mapp heter redan så
+There is a file with this name = En fil heter redan så
+
+[filejob.c]
+#: count_text
+_ file = _ fil
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ filer
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = _ min kvar
+_ s left = _ s kvar
+#: scene
+One moment = Ett ögonblick
+Stop = Stopp
+OK = OK
+#. "3 of 25" files
+_ of _ = _ av _
+#: add
+#. what stands between two sentences
+_. _ = _. _
+#: not_there
+Not everything was done = Allt blev inte gjort
+#: fail
+It stopped halfway = Det stannade halvvägs
+You took the card out = Kortet togs ut
+Put it back in: the player repairs it = Sätt i det igen: spelaren lagar det
+Nothing can be saved there = Inget kan sparas där
+Keep a copy of your files = Ha en kopia av dina filer
+Not finished = Inte klart
+#: halt
+Stopping = Stoppar
+#: say_what_was_done
+Copied = Kopierat
+Moved = Flyttat
+Stopped = Stoppat
+#. the storage after files were deleted
+Now _ free = Nu _ fritt
+It is full = Det är fullt
+#. with "3 files" in it
+_ deleted = Raderat: _
+#. with a size in it, as "1.42 GB", or with "3 files"
+_ copied = Kopierat: _
+Nothing deleted = Inget raderat
+Nothing copied = Inget kopierat
+#. with a number in it, of files
+_ could not be read = Gick inte att läsa: _
+#. with a number in it, of files
+_ left out = Överhoppade: _
+#. with a number in it, of files
+_ were there already = Fanns redan: _
+All are in their new place = Alla är på sin nya plats
+Nothing is lost = Inget har gått förlorat
+#: repair
+The card is fine again = Kortet är tillbaka och i ordning
+#: open
+Copying = Kopierar
+Moving = Flyttar
+Deleting = Raderar
+The alarm rang = Alarmet ringde
+
+[card.c]
+#: count_text
+_ file = _ fil
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ filer
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = _ min kvar
+_ s left = _ s kvar
+#: result
+Check card = Testa kortet
+Not finished = Inte klart
+Formatted = Formaterat
+#: conclude
+It holds only about _ and loses all the rest. Use another card = Det rymmer bara ca _ och tappar resten. Använd ett annat
+#. the card says that it has more room than it really has
+Fake card = Falskt kort
+#: use
+#. the card is formatted: "FAT32, with folders for your files."
+_, with folders for your files = _, med mappar för dina filer
+#. the card has been formatted
+Ready = Klart
+#: turn
+Broken card = Trasigt kort
+It saves nothing new. Copy your files to another card = Det sparar inget nytt. Kopiera dina filer till ett annat kort
+#: format
+It loses your files. Use another card = Det tappar dina filer. Använd ett annat kort
+#: verdict
+Fast enough, but it can't be changed = Det kan bara läsas, men snabbt nog
+It can be read. Format it to use it here = Det kan läsas. Formatera det för att använda det här
+It is full, but fast enough = Det är fullt, men snabbt nog
+Fast enough for everything = Snabbt nog för allt
+Bad contact = Dålig kontakt
+Take the card out and put it in again = Ta ut kortet och sätt i det igen
+Slow = Långsamt
+Songs may take a moment to start = Låtar startar lite senare
+#. only a little slow, and only when files are copied to it
+Slow to write = Skriver sakta
+It copies slowly, but it is fine = Bara kopiering tar tid
+The card is fine = Kortet är bra
+#: failed
+You took it out. Put it in and start again = Kortet togs ut. Sätt i det och börja om
+You took it out = Kortet togs ut
+#. the card was exchanged in the middle
+Another card = Ett annat kort
+This is not the same card. Nothing on it was changed = Det här är inte samma kort. Inget på det har ändrats
+Damaged = Skadat
+It saves nothing. Use another card = Det sparar inget. Använd ett annat kort
+Copy your files to another card and use that one = Kopiera dina filer till ett annat kort och använd det
+#: run
+Formatting = Formaterar
+Checking = Testar
+#: scene_asks
+#. with what was asked about
+Go on = Fortsätt
+#. the other answer to "Go on"
+Not now = Inte nu
+The music stops = Musiken stannar
+#: scene_works
+Leave the card in = Låt kortet sitta
+Writing = Skriver
+Reading = Läser
+Stop = Stopp
+#: scene_ended
+OK = OK
+#. beside Reads or Writes: "20 MB/s"
+_/s = _/s
+Writes = Skriver
+Reads = Läser
+#: begin
+#. what is on the card that is to be formatted: "3 GB of files"
+_ of files = _ med filer
+Can't be read here = Kan inte läsas här
+Parts can't be read = Delar är oläsliga
+Almost empty = Nästan tomt
+Delete all = Radera allt
+#: open
+Stopped = Stoppat
+The alarm rang = Alarmet ringde
+Format card = Formatera
+Locked = Låst
+Too small = För litet
+It can't be changed. Old cards do that: copy your files to another card = Det kan inte ändras. Så gör gamla kort: kopiera dina filer till ett annat
+This card is too small to be formatted here = Kortet är för litet för att formateras här
+
+[recapp.c]
+#: set_engine_error
+Can't save = Kan inte spara
+Try another card = Prova ett annat kort
+Restart the player = Starta om spelaren
+#. the card
+Put it back in = Sätt i det igen
+No microphone = Ingen mikrofon
+Too long = För lång
+#. a new recording: this one cannot become longer
+Begin a new one = Börja på ett nytt
+#. first line of two, with "recordings"
+Too many = För många
+Delete old ones = Radera gamla
+Storage full = Lagring full
+Card full = Kortet är fullt
+#. by deleting something
+Delete something = Frigör plats
+#. the same the other way round: the next recording goes onto the SD card
+The card has room = Kortet har plats
+#. the recording has ended because the SD card is full or broken, which stands above. The next one goes into the player itself
+The player has room = Spelaren har plats
+#: room_left
+_ min left = _ min kvar
+_ hours left = _ tim kvar
+Nearly full = Nästan fullt
+#: headline
+Paused = Pausad
+#: ended
+Recording stopped = Inspelning stoppad
+#. second line, after "Too many"
+recordings = inspelningar
+Memo not saved = Memot ej sparat
+#. with the name of a recording: "Memo 7 is saved"
+_ is saved = _ är sparat
+#. of a recording whose card was pulled out: minutes and seconds
+Saved up to _ = Sparat till _
+#. the seconds of that recording that are missing
+The last _ s are lost = Sista _ s saknas
+The last _ s is lost = Sista _ s saknas
+Back = Tillbaka
+#: scene
+#. in the Recorder the button Back ends and saves the recording; with "Change voice" Play saves the new one. These may be two different words
+Save = Klar
+#. the button M sets a mark in the recording. Up to 32 pixels; longer ones become a small flag
+Mark = Märk
+#: finish
+Too short, not kept = För kort, sparas ej
+#. the marks of a recording, for want of room; the recording itself is saved
+Marks not saved = Märken ej sparade
+Saved = Sparad
+#: recapp_key
+Paused: try again = Pausad: försök igen
+Can't set a mark = Kan inte märka
+
+[usbapp.c]
+#: count_text
+_ file = _ fil
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ filer
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = _ min kvar
+_ s left = _ s kvar
+#: stay
+#. the computer copies
+Leave the cable in = Låt kabeln sitta i
+#: not_all
+Not all saved = Något saknas
+#: words
+#. the player, into the computer
+Plug it in = Sätt i kabeln
+One moment = Ett ögonblick
+No computer = Ingen dator
+Some cables only charge: try another = Vissa kablar laddar bara: prova en annan
+#. a program on the computer sends the files; nothing is left to do here
+The computer is copying = Datorn kopierar
+Copying = Kopierar
+Reading = Läser
+Reconnect the player and copy the last files again = Anslut spelaren igen och kopiera de sista filerna på nytt
+#. only the drive has to be ejected
+Almost done = Nästan klart
+#. "eject" as the computer calls it: what makes a drive safe to remove
+Eject the player on the computer, then unplug it = Mata ut spelaren på datorn och dra sedan ur kabeln
+Unplug now = Dra ur kabeln
+Everything is saved = Allt är sparat
+The last files are being saved = De sista filerna sparas
+Unplugged = Urkopplad
+Next time, eject the player first = Mata ut spelaren först nästa gång
+#. the cable was pulled out before the last file was complete
+Too early = För tidigt
+The cable came out. Copy the last file once more = Kabeln lossnade. Kopiera den sista filen en gång till
+Copy songs to the folder Music = Kopiera låtar till mappen Music
+Copy photos to the folder Photos = Kopiera bilder till mappen Photos
+Copy videos to the folder Videos = Kopiera videor till mappen Videos
+Copy books to the folder Books = Kopiera böcker till mappen Books
+#. with a size in it, as "1.42 GB", or with "3 files"
+_ copied = Klart: _
+The card is locked = Kortet är låst
+#. the computer can only copy to that: the storage in the player cannot be changed
+Use the SD card = Använd SD-kortet
+#. the computer sees both: a song can be copied to the storage in the player or to the card
+Player or SD card = Spelare eller SD-kort
+You can only copy from the player = Filer kan bara kopieras från spelaren
+#. the storage in the player cannot be read
+Insert an SD card to copy files to it = Sätt i ett SD-kort för att kopiera filer till det
+The computer says when it is done = Datorn säger till när den är klar
+#. beside Reads or Writes: "20 MB/s"
+_/s = _/s
+#: scene
+#. with what was asked about
+Go on = Fortsätt
+Stop anyway = Sluta ändå
+#. the computer still uses the storage of the player
+Still in use = Används ännu
+Eject it first, or files may get lost = Mata ut, annars kan filer försvinna
+OK = OK
+#. the other answer to "Go on"
+Not now = Inte nu
+#. everything is copied, and the cable can stay
+Keep charging = Ladda vidare
+Stop = Stopp
+
+[usbalarm.c]
+#: alarm_scene
+Alarm = Alarm
+Timer = Timer
+#. the alarm rings; a button puts it off for some minutes
+Any button: later = Knapp: snooza
+#. the alarm rings: this button is held, and it is switched off
+Hold {Back} Off = {Back} 2 s: av
+Press any button = Tryck på en knapp
+
+[updateapp.c]
+#: count_text
+_ file = _ fil
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ filer
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = _ min kvar
+_ s left = _ s kvar
+#: with_computer
+To get a newer one, install it with a computer, like this one = En nyare installerar du som den här: med en dator
+#: tell_about
+#. the file is not newer than what the player has
+Nothing to do = Behövs inte
+The player has version _ already = Spelaren har redan version _
+#. the file of a new version, as the cable came out too early
+Not complete = Inte komplett
+Copy the file again. Wait until the computer is done before you unplug it = Kopiera filen igen. Vänta tills datorn är klar innan du drar ur kabeln
+#. the file of a new version is for another model
+Wrong player = Fel spelare
+This file is for a different model. Nothing was changed = Filen är för en annan modell. Inget har ändrats
+#. for the new version, as long as another one is there
+No room = Ingen plats
+#. the new version cannot be installed from its file, only with a computer
+Not this way = Inte så
+Go back to the first version in Settings, then update from there = Gå tillbaka till den första versionen i Inställningar och uppdatera därifrån
+#: refused
+#. the new version: the player keeps the one it has
+Not saved = Inte sparad
+The player restarts to put its storage in order. Then it asks you again = Spelaren startar om och städar sin lagring. Sedan frågar den igen
+The player can't store it. Nothing was changed = Spelaren kan inte spara den. Inget har ändrats
+#: unread
+You took it out. Put it in and start again = Kortet togs ut. Sätt i det och börja om
+#: scene_work
+#. the new version is being written; below it stands how much is done
+Updating = Uppdaterar
+Restarting = Startar om
+Leave the card in = Låt kortet sitta
+One moment = Ett ögonblick
+#: scene
+#. the other answer to "Go on"
+Not now = Inte nu
+#. the answer that installs the new version
+Update now = Uppdatera nu
+#. of the player's system: the title above the question whether to install it
+New version = Ny version
+Version = Version
+The player restarts = Spelaren startar om
+Charge it a little. Then it goes on by itself = Ladda den lite. Sedan fortsätter det av sig självt
+#. to the version that was installed first
+Go back = Gå tillbaka
+Your songs and settings stay = Dina låtar och inställningar blir kvar
+#. to the version with that number, the one that was installed first
+Back to _ = Åter till _
+Part of it is damaged. Go back, then copy its file again = En del är skadad. Gå tillbaka och kopiera sedan filen igen
+#. the one that was installed with a computer
+The first version is still there, too = Den första finns också kvar
+To get a newer one, copy its file onto the player = Vill du ha en nyare, kopiera dess fil till spelaren
+OK = OK
+#: open
+#. the player, to the version it had before the update
+It went back = Som förut
+Version _ did not start well. Nothing is lost. Wait for the next one = Version _ startade inte som den skulle. Inget är förlorat. Vänta på nästa
+#: key
+#. the new version, after "Not now"
+It waits in Settings = Se Inställningar
+
+[nameapp.c]
+#: count_text
+_ file = _ fil
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ filer
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = _ min kvar
+_ s left = _ s kvar
+#: change
+The name is full = Mer får inte plats
+#: scene
+New name = Nytt namn
+New folder = Ny mapp
+#: finish
+Type a name first = Skriv ett namn först
+Windows forbids it = Förbjudet i Windows
+This name is taken = Namnet är upptaget
+#: lay_out
+abcdefghijklm = abcdefghijklm
+nopqrstuvwxyz = nopqrstuvwxyzåäöé
+
+[namejob.c]
+#: count_text
+_ file = _ fil
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ filer
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = _ min kvar
+_ s left = _ s kvar
+#: work
+#. the card was exchanged in the middle
+Another card = Ett annat kort
+This name is taken = Namnet är upptaget
+#: scene
+Moving = Flyttar
+New name = Nytt namn
+New folder = Ny mapp
+Moved = Flyttat
+Stopped = Stoppat
+One moment = Ett ögonblick
+
+[epubapp.c]
+#: scene
+Can't read it = Kan inte läsas
+Copy it once more = Kopiera den igen
+Locked = Låst
+Only the shop's own app can open it = Bara butikens egen app kan öppna den
+#. for the new version, as long as another one is there
+No room = Ingen plats
+Open it once more = Öppna den igen
+Too large = För stor
+Make it ready on the computer first = Konvertera den först på en dator
+No room for it = Får inte plats
+Not while something is recorded = Inte under en inspelning
+Only pictures = Bara bilder
+There is no text in this book = Det finns ingen text i boken
+Getting ready = Gör sig redo
+Stop = Stopp
+
+[recsetapp.c]
+#: tell
+_ MB an hour = _ MB i timmen
+Voices stand out = Tydligare röster
+All sounds stay = Alla ljud är kvar
+Can't save there = Går inte där
+Nearly full = Nästan fullt
+#. there is room on the card for a recording of so many minutes
+_ min free = _ min kvar
+_ hours free = _ timmar kvar
+#: name
+Quality = Kvalitet
+Save to = Spara på
+Noise filter = Brusfilter
+#: value
+Best = Bäst
+Small = Liten
+Good = Bra
+#. the colors of the system, see Style
+Player = Spelaren
+#: change
+The card is full = Kortet är fullt
+The player is full = Spelaren är full
+
+[aboutapp.c]
+#: look
+Processor = Processor
+_% at _ MHz = _% vid _ MHz
+Running for = Har gått i
+No fault for = Utan fel i
+_ h _ min = _ t _ min
+#: scene
+#. of the player's system: the title above the question whether to install it
+New version = Ny version
+Version = Version
+
+[shelf.c]
+#: large
+#. "3 of 25" files
+_ of _ = _ av _
+#: words
+Next = Nästa
+Can't play this = Kan inte spelas
+
+[ringapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = jan|Januari|januari
+February = feb|Februari|februari
+March = mar|Mars|mars
+April = apr|April|april
+May = maj|Maj|maj
+June = jun|Juni|juni
+July = jul|Juli|juli
+August = aug|Augusti|augusti
+September = sep|September|september
+October = okt|Oktober|oktober
+November = nov|November|november
+December = dec|December|december
+#. days of the week: the short name, and behind | the whole one
+Monday = mån|Måndag
+Tuesday = tis|Tisdag
+Wednesday = ons|Onsdag
+Thursday = tors|Torsdag
+Friday = fre|Fredag
+Saturday = lör|Lördag
+Sunday = sön|Söndag
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: tune_names
+#. the name of a tune for the alarm: the light before the sun
+First light = Gryning
+Bells = Klockor
+#. the name of a tune for the alarm: it climbs
+Rising = Stigande
+Beeps = Pip
+#: tells_what
+Time's up = Tiden är ute
+Press any button = Tryck på en knapp
+#. the alarm rings; a button puts it off for some minutes
+Any button: later = Knapp: snooza
+#. the alarm rings: this button is held, and it is switched off
+Hold {Back} Off = {Back} 2 s: av
+#: tells_next
+Good night = God natt
+Good morning = God morgon
+Good day = God dag
+Good evening = God kväll
+#. the alarm was put off for some minutes. Above it stands when, in large figures
+Rings again = Ringer igen
+Keep sleeping = Sov vidare
+#. the alarm is off, and there is another one on the same day; its time stands below
+Next alarm = Nästa alarm
+The alarm is off = Alarmet är av
+#: scene
+Timer = Timer
+#. the order of a date beside the battery: W = Monday, short, L = Monday, all of it, D = 1 to 31, S = month, short, M = month in a date, N = month alone, Y = year. Other signs stay as they are
+W, S D = W D S
+#. the alarm rang, and nobody was there. Its time stands above
+Missed = Missat
+OK = OK
+#: tune_on
+#. the memory card is too slow for a song: a tune rings instead
+Slow card = Långsamt kort
+
+[bigapp.c]
+#: unknown
+#. an artist, an album or a genre whose name is not known
+Unknown = Okänd
+#: still
+The card is full = Kortet är fullt
+#. the player is still finding songs
+Still finding songs = Letar efter låtar
+#. all songs are known; their lists are being made, and so much of that is done
+Sorting: _% = Sorterar: _%
+#. so many songs have been found; there will be more
+Songs so far: _ = Låtar hittills: _
+#: ours
+Artists = Artister
+Albums = Album
+Genres = Genrer
+Search = Sök
+#. the songs of this artist or genre
+Play all = Spela alla
+#: scene
+#. there are too many artists or albums
+Too many to show = Alla får inte plats
+Album by album = Album för album
+letter by letter = bokstavsvis
+
+[bookshelf.c]
+#: large
+#. "3 of 25" files
+_ of _ = _ av _
+#: tell_time
+#. of a book
+_% read = _% läst
+#. of a book that was never opened
+New = Ny
+_ min left = _ min kvar
+_ h left = _ t kvar
+_ h _ min left = _ t _ min kvar
+_ h _ min = _ t _ min
+
+[clipapp.c]
+#: voice_name
+#. of a recording: its voice is not changed. This one and the next nine answer: how does it sound?
+Original = Original
+#. a lower voice
+Deep = Mörk
+#. a higher voice, like that of a child; neither a loud voice nor the height of something
+High = Ljus
+#. a voice like that of a very large person
+Giant = Jätte
+Robot = Robot
+#. somebody whispers
+Whisper = Viskning
+#. a voice like that of somebody from another planet
+Alien = Alien
+#. a voice as through an old telephone
+Telephone = Telefon
+Echo = Eko
+#. a voice as in a church or in a concert hall, not in a corridor
+Hall = Stor sal
+#: no_song
+Can't read it = Kan inte läsas
+#: full
+The player is full = Spelaren är full
+The card is full = Kortet är fullt
+#: save_begins
+Too long = För lång
+#: buttons
+#. in the Recorder the button Back ends and saves the recording; with "Change voice" Play saves the new one. These may be two different words
+Save = Spara
+Stop = Stopp
+#. the button Play plays this recording. It stands beside "Delete", and both have 76 pixels together
+Play = Spela
+#: play_key
+Choose a voice first = Välj en röst först
+#: key
+Stopped = Stoppat
+
+[powermenu.c]
+#: scene_menu
+Power off = Stäng av
+Lock buttons = Lås knappar
+#. the player is not switched off
+Stay on = Låt den vara på
+#. a computer is at the cable: it is not to copy anything
+Just charge = Bara ladda
+Computer = Dator
+The recording is saved first = Inspelningen sparas först
+#. of the clock, when the player is switched off now
+The timer stops = Timern stannar
+Hold {Play} to switch it on again = Håll in {Play} för att slå på den igen
+#: scene_goodbye
+Goodbye = Hej då
+#: cable_in
+#. the player, into the computer
+Plug it in = Sätt i kabeln
+Connect the player to the computer = Anslut spelaren till datorn
+#. the other answer to "Go on"
+Not now = Inte nu
+#: power_leave
+Restarting = Startar om
+Start the installer on the computer. Unplug to go back = Starta installationen på datorn. Utan kabel: tillbaka
+#: taken
+The computer does the rest = Datorn gör resten
+#: power_repair
+One moment = Ett ögonblick
+The player checks its storage = Spelaren kollar sin lagring
+
+[shell/help.c]
+#: __attribute__
+#. below the row that leads to the original system
+To come back here, switch off and on = Tillbaka hit: stäng av och slå på
+#. below the row USB recovery
+For repairs with a computer = För reparation med en dator
+Even during a song = Även mitt i en låt
+When nothing plays = När inget spelas
+One moment = Ett ögonblick
+Hold the button on your headphones until a light blinks = Håll in knappen på hörlurarna tills en lampa blinkar
+Nothing found. Hold the button until a light blinks = Inget hittat. Håll in knappen tills en lampa blinkar
+No answer. Hold the button until a light blinks = Inget svar. Håll in knappen tills en lampa blinkar
+No answer. Is it switched on? = Inget svar. Är de påslagna?
+Switch it on or bring it nearer = Slå på dem eller ta dem närmare
+#. the headphones are not in the list: the button on them
+Not in the list? Hold its button until a light blinks = Inte här? Håll in knappen tills en lampa blinkar
+Your songs and other files stay = Låtar och andra filer blir kvar
+To use it later, connect it again = Anslut den igen när du vill använda den
+No music yet = Ingen musik än
+No photos yet = Inga bilder än
+No videos yet = Inga videor än
+No books yet = Inga böcker än
+No songs here = Inga låtar här
+It plays MP3, FLAC, M4A, OGG, WMA, APE and WAV = Den spelar MP3, FLAC, M4A, OGG, WMA, APE och WAV
+No photos here = Inga bilder här
+It shows JPEG, PNG, BMP and GIF = Den visar JPEG, PNG, BMP och GIF
+No videos here = Inga videor här
+It shows AMV and AVI = Den visar AMV och AVI
+No books here = Inga böcker här
+It opens TXT and EPUB = Den öppnar TXT och EPUB
+#: say_closed
+Nothing can be saved until you switch off and on = Inget kan sparas förrän du stänger av och slår på
+Nothing can be saved until the player is charged = Inget kan sparas förrän spelaren är laddad
+Worn out: everything still plays, but nothing more can be saved = Utslitet: allt spelas ännu, men inget nytt kan sparas
+Everything still plays, but nothing is saved until a computer repairs it = Allt spelas ännu, men inget sparas förrän en dator reparerar det
+#: say_new
+#. the same place, when there is a file with a newer version of the player's system: it can be had behind this row. One line; "there is a new version" is as good
+A new version waits = Ny version väntar

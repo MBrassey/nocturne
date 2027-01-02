@@ -9,21 +9,29 @@
 #include "lists.h"
 #include "app.h"
 #include "diskio.h"
+#include "fs.h"
+#include "lyrics.h"
+#include "load.h"
 #include "sd.h"
 #include "player.h"
+#include "tapes.h"
 #include "shuffle.h"
 #include "hw.h"
 #include "lcd.h"
+#include "lang.h"
 
-int stores;
+#define NEAR __attribute__((no_reorder)) /* the variables that are used most lie in front, where short instructions reach them: 108 bytes less */
+
+NEAR int stores;
 uint32_t store_rev, folder_rev, folder_seen;
 FATFS store_fs[STORES];
 
 char cwd[256], play_dir[256], play_name[256], scratch[300];
-int loose, grid, nent, ntiles, win_at, win_all, np_idx, np_total;
+NEAR int loose, grid, nent, ntiles, win_at, win_all, np_idx, np_total;
 FILINFO fno;
 static DIR dir;
-static char name_a[258], name_b[258]; /* while a folder is being read */
+#define KEY 5 /* what stands before a name in the list of a folder: its kind, its source, and where it is in its folder: 21 bits of that, without a zero */
+static char name_a[KEY + 256], name_b[KEY + 256]; /* while a folder is being read */
 
 /* ---------- names ---------- */
 
@@ -40,6 +48,8 @@ int name_cmp(const char *x, const char *y)
 {
 	const char *x0 = x, *y0 = y;
 	for (;;) {
+		for (; *x == *y && (uint8_t)(*x - ':') < 0x80 - ':'; x++, y++) /* quickly past letters that are the same */
+			;
 		if (digit(*x) && digit(*y)) {
 			int m = 0, n = 0;
 			while (*x == '0')
@@ -55,8 +65,8 @@ int name_cmp(const char *x, const char *y)
 			for (; m && *x == *y; m--, x++, y++)
 				;
 		}
-		uint32_t c = g_plain(g_next(&x));
-		int d = (int)(c - g_plain(g_next(&y)));
+		uint32_t c = g_letter(&x);
+		int d = (int)(c - g_letter(&y));
 		if (d)
 			return d;
 		if (!c)
@@ -72,7 +82,7 @@ void name_key(uint8_t *key, const char *s)
 	uint8_t *to = key, *number = 0;
 	int gap = 0;
 	memset(key, 0, NAME_KEY);
-	for (uint32_t c; to < key + NAME_KEY - 5 && (c = g_plain(g_next(&p)));) {
+	for (uint32_t c; to < key + NAME_KEY - 5 && (c = g_letter(&p));) {
 		if (c == '\'' || c == 0x2019 || c - 0x300 < 0x70)
 			continue;
 		if (c - 0x7f < 14) /* g_plain() has numbers of its own for AE, O with a stroke, OE and so on */
@@ -185,11 +195,11 @@ static void bare_name(char *out, int cap, const char *s)
 void pretty_name(char *out, int cap, const char *s)
 {
 	if ((!memcmp(s, "MEMO", 4) || !memcmp(s, "LECT", 4)) && digit(s[4]) && digit(s[7]) && s[8] == '.') {
-		for (s += 4; *s == '0'; s++)
-			;
-		strcpy(out, "Memo ");
-		out += 5;
-		cap -= 5;
+		uint32_t number = 0;
+		for (s += 4; digit(*s); s++)
+			number = number * 10 + (uint32_t)(*s - '0');
+		tr_num(out, "Memo _", number);
+		return;
 	}
 	bare_name(out, cap, past_number(s));
 }
@@ -209,11 +219,17 @@ uint32_t song_sum(const char *d, const char *name)
 
 int store_of(const char *path) { return path[0] == '1' && path[1] == ':' ? OWN : CARD; }
 
+static char own_path[40] = "1:";
 const char *own_file(const char *name)
 {
-	static char path[40] = "1:";
-	strncpy(path + 2, name, sizeof(path) - 3);
-	return can_write(OWN) ? path : HAS(CARD) ? path + 2 : 0;
+	strncpy(own_path + 2, name, sizeof(own_path) - 3);
+	return nand_writes && (!HAS(CARD) || can_write(OWN) || nand_closed() > 0) ? own_path : HAS(CARD) ? own_path + 2 : 0;
+}
+
+FRESULT own_open(FIL *f, const char *name, BYTE how)
+{
+	FRESULT r = f_open(f, own_file(name), how);
+	return r == FR_NO_FILE && f_open(f, own_path, how) == FR_OK ? FR_OK : r;
 }
 
 int among(const char *these, const char *name)
@@ -222,8 +238,6 @@ int among(const char *these, const char *name)
 		these += strlen(these) + 1;
 	return *these;
 }
-
-int is_own(const char *name) { return among("A02OS.\0" "A02BOOKS.\0" "LIBRARY.IDX\0" ".queue.m3u8\0", name); }
 
 FRESULT store_mount(int s)
 {
@@ -237,36 +251,60 @@ FRESULT store_mount(int s)
 	return r;
 }
 
-/* A card that no longer answers has been pulled out: say so instead of showing an empty folder. */
-static int dir_open(const char *path)
+int card_now(void) { return tape_on ? disk_again() : disk_card(); }
+
+/* So long everybody waits who needs the card, but only once: after that it has been pulled out, until it is started anew. */
+int card_back(void)
 {
-	FRESULT r = f_opendir(&dir, path);
-	if (r == FR_DISK_ERR) /* the next call starts the card anew */
-		r = f_opendir(&dir, path);
+	uint32_t t = clock_ms();
+	int in = card_now();
+	while (!in && HAS(CARD) && clock_ms() - t < 600) {
+		delay(20);
+		in = card_now() != 0; /* 1: nobody can have changed anything on it in so short a time */
+	}
+	if (!in)
+		stores &= ~(1 << CARD);
+	return in;
+}
+
+int store_again(FRESULT r, const char *path)
+{
+	return (r == FR_DISK_ERR || r == FR_NOT_READY) && (store_of(path) == OWN || card_back());
+}
+
+/* A card that no longer answers has been pulled out: say so instead of showing an empty folder. */
+static int dir_open(DIR *d, const char *path)
+{
+	FRESULT r = f_opendir(d, path);
+	if (store_again(r, path))
+		r = f_opendir(d, path);
 	if (r == FR_DISK_ERR || r == FR_NOT_READY || r == FR_INVALID_OBJECT || r == FR_NOT_ENABLED || r == FR_NO_FILESYSTEM)
 		stores &= ~(1 << store_of(path));
 	return r == FR_OK;
 }
 
-int browse;
+NEAR int browse;
 char file_dir[256], file_name[256];
 uint32_t file_failed;
 
-/* Beside a kind. ONLY: these files, but no folders and no playlists. BESIDE: songs elsewhere than in the folder for music: no films. */
-#define ONLY KINDS
+/* Beside a kind. ONLY: these files, but no folders and no playlists. BESIDE: songs elsewhere than in the folder for music: no films.
+ * WORDS: and the lyrics of the song that plays. OTHERS: next_entry() says so after each few files of other kinds, and then goes on behind them. */
 #define BESIDE (2 * KINDS)
+#define WORDS (4 * KINDS)
+#define OTHERS (8 * KINDS)
+#define A_FEW 32
 int music_in(const char *dir)
 {
 	const char *in = tail_of("/Music", dir + 2 * store_of(dir));
 	return !in || (*in && *in != '/') ? MUSIC | BESIDE : MUSIC;
 }
 
-/* is it one of this kind, by its ending? The pictures of an album are not photos, and the player's own lists are not books. */
+/* is it one of this kind, by its ending? 2 = a playlist. The pictures of an album are not photos, and the player's own lists are not books. */
 int is_kind(int kind, const char *name)
 {
-	static const char *const ends[KINDS + 1] = { "M3U M3U8 PLS ", "JPG JPEG JFIF BMP GIF ", "AMV AVI MP4 M4V MOV MKV WEBM WMV MPG 3GP ", "TXT ", "" };
+	static const char *const ends[KINDS + 1] = { "M3U M3U8 PLS ", "JPG JPEG JFIF PNG BMP GIF ", "AMV AVI MP4 M4V MOV MKV WEBM WMV MPG 3GP ", "TXT EPUB ", "" };
 	const char *dot = strrchr(name, '.');
-	if (kind % KINDS == MUSIC && player_supported(name))
+	if (dot && kind % KINDS == MUSIC && player_supported(dot))
 		return !(kind & BESIDE) || !is_kind(VIDEOS, name);
 	if (!dot || among("RADIO.TXT\0" "THEME.TXT\0", name) || (kind == PHOTOS && among("COVER.\0" "FOLDER.\0", name)))
 		return 0;
@@ -275,11 +313,23 @@ int is_kind(int kind, const char *name)
 		for (; *p && upper(*p) == *e; p++, e++)
 			;
 		if (!*p && *e == ' ')
-			return 1;
+			return 1 + !(kind % BESIDE);
 		while (*e != ' ')
 			e++;
 	}
 	return 0;
+}
+
+/* A file of its name, but it ends with .lrc. (Accents make no difference here: who opens it looks closer.) */
+static int is_words(const char *name)
+{
+	const char *song = play_name, *dot = strrchr(name, '.');
+	if (!dot || !same_name(dot, ".lrc"))
+		return 0;
+	while (name != dot)
+		if (g_letter(&name) != g_letter(&song))
+			return 0;
+	return song == strrchr(play_name, '.');
 }
 
 static uint8_t passed; /* files of other kinds in folders. At the top the system has some of its own */
@@ -296,7 +346,7 @@ int belongs(const DIR *d, int kind)
 		int is = is_kind(kind, fno.fname);
 		if (!is && d->obj.sclust)
 			passed = 1;
-		return is;
+		return !is && kind & WORDS && is_words(fno.fname) ? WORDS : is;
 	}
 	for (const char *k = known; *k && !d->obj.sclust; k += strlen(k) + 1)
 		if (same_name(fno.fname, k + 1))
@@ -306,11 +356,15 @@ int belongs(const DIR *d, int kind)
 
 int next_entry(DIR *d, int kind)
 {
+	int few = kind & OTHERS ? A_FEW : 0;
 	while (f_readdir(d, &fno) == FR_OK && fno.fname[0]) {
 		wdt_feed();
-		player_fill();
-		if (belongs(d, kind))
-			return 1;
+		player_turn();
+		int is = belongs(d, kind);
+		if (is)
+			return is;
+		if (few && !--few)
+			return OTHERS;
 	}
 	return 0;
 }
@@ -335,19 +389,27 @@ static int source_of(int kind, const char *d)
 }
 
 int is_rec(const char *dir) { return source_of(MEMOS, dir) >= 0; }
-const char *rec_dir(void) { return can_write(CARD) ? source(MEMOS, 0) : can_write(OWN) ? source(MEMOS, 2) : 0; }
-const char *no_place(void) { return !HAS(CARD) ? "Insert an SD card" : sd_locked ? "Card is locked" : "Can't write to card"; }
-const char *no_save(const char *path) { return path && can_write(store_of(path)) ? "Can't save: is it full?" : no_place(); }
+const char *rec_dir(void)
+{
+	int own = can_write(OWN);
+	return can_write(CARD) && !(own && set.record & (REC_PLAYER | REC_REFUSED)) ? source(MEMOS, 0) : own ? source(MEMOS, 2) : 0;
+}
+const char *or_closed(const char *text) { return nand_writes && HAS(OWN) && !can_write(OWN) ? "Built-in: see Settings" : text; }
+const char *no_place(void) { return !HAS(CARD) ? or_closed("Insert an SD card") : sd_locked ? "Card is locked" : "Can't write to card"; }
+const char *no_save(const char *path)
+{
+	const char *why = no_place();
+	return !path ? why : can_write(store_of(path)) ? "Can't save: is it full?" : store_of(path) == OWN ? or_closed(why) : why;
+}
 
 /* Names are packed in a pool, with a sorted index. Before each stands its kind and, at the top, its source. A
  * folder with more names than fit is shown in windows; moving past either end reads the next one. */
 #define MAXENT 512
 #define POOL 7200
-#define KEY 2
 static LISTS char pool[POOL] __attribute__((aligned(4)));
 static LISTS uint16_t ent[MAXENT];
-static char key[258];
-static uint32_t used;
+static char key[KEY + 256];
+NEAR static uint32_t used;
 static uint8_t shared; /* so many bytes, behind a number, are the same in the names of all songs here: their rows leave them out */
 static enum { NOTHING, NUMBER, DOTS } front; /* and have this in front instead */
 
@@ -355,12 +417,15 @@ int ent_kind(int i) { return pool[ent[i]]; }
 int ent_number(int i) { return win_at + pool[ent[i] + 1] - '0'; }
 static char *raw_name(int i) { return &pool[ent[i] + KEY]; }
 
+/* Constants for what has no name of its own, so that they are translated: what lies in no folder, the recordings, the bar, the list of favorites */
 const char *ent_name(int i)
 {
-	if (ent_kind(i) != K_LIST)
-		return raw_name(i);
+	static const char *const all[KINDS] = { "All songs", "All photos", "All videos", "All books" };
+	int kind = ent_kind(i);
+	if (kind != K_LIST)
+		return kind == K_LOOSE ? i ? "Others" : all[browse] : kind == K_REC ? "Memos" : kind >= K_GAP ? "Find music" : raw_name(i);
 	pretty_name(name_a, sizeof(name_a), raw_name(i));
-	return name_a;
+	return strcmp(name_a, "Favorites") ? name_a : "Favorites";
 }
 
 void row_name(char *out, int cap, const char *name)
@@ -380,69 +445,27 @@ void row_name(char *out, int cap, const char *name)
 	bare_name(out + n, cap - n, own);
 }
 
-/* The songs of a folder often have the artist in front, all the same one: up to a dash the rows leave out what all names share. If two in a
- * row would look the same then, all keep their numbers: "01 - The title", "02 - The title". Without numbers they begin with the last word
- * that all share. A number does not stand alone: the parts of an audio book have a word before it. */
-static void find_shared(void)
-{
-	enum { CLEAR = 96, LETTERS = 16 }; /* so many pixels of a name are in a row before its end fades; that is about so many letters */
-	for (int rest = 0; rest < 2; rest++) { /* first of whole names, then of what the rows would show */
-		const char *a = 0;
-		int n = 255, at;
-		for (int i = 0; i < nent; i++) {
-			if (ent_kind(i) != K_SONG)
-				continue;
-			const char *b = past_number(raw_name(i)) + shared;
-			if (rest)
-				b = past_number(b);
-			if (a) {
-				int k = 0;
-				while (a[k] && a[k] == b[k])
-					k++;
-				if (rest && (k >= LETTERS || a[k] == b[k]) && b != raw_name(i) + shared)
-					front = NUMBER;
-				if (k < n)
-					n = k;
-			}
-			a = b;
-		}
-		if (n == 255 || front) /* one alone keeps its name */
-			return;
-		for (at = n; at; at--) { /* where a word begins */
-			const char *e = a + at;
-			if (e[-1] != ' ' || *e == '-' || (!rest && e[-2] != '-'))
-				continue;
-			while (digit(*e))
-				e++;
-			if (*e != '.')
-				break;
-		}
-		if (rest) {
-			if (!at || n < LETTERS || g_width(&f_body, a) - g_width(&f_body, a + n) <= CLEAR)
-				return;
-			front = DOTS;
-		}
-		shared = (uint8_t)(shared + at);
-	}
-}
-
 int at_top(void) { return !*cwd && !loose; }
 
 /* What is shown as one folder: at the top all places of the kind, for the recordings both of theirs; -1 = cwd alone */
 static int together(void) { return !*cwd ? browse : strcmp(cwd, REC_DIR) ? -1 : MEMOS; }
 const char *ent_dir(int i) { return together() < 0 ? cwd : source(together(), pool[ent[i] + 1] - '0'); }
 
-static int key_cmp(const char *a, const char *b)
-{
-	int d = *a != *b ? *a - *b : name_cmp(a + KEY, b + KEY);
-	return d ? d : a[1] - b[1];
-}
-
 static void key_set(char *k, int kind, int s, const char *name)
 {
-	k[0] = (char)kind;
-	k[1] = (char)('0' + s);
-	strcpy(k + KEY, name);
+	uint32_t at = f_place(&dir) / 32;
+	*k++ = (char)kind;
+	*k++ = (char)('0' + s);
+	for (int i = 0; i < 3; i++, at >>= 7)
+		*k++ = (char)(at | 0x80);
+	strcpy(k, name);
+}
+
+static void ent_tile(int kind, int s, const char *name)
+{
+	key_set(&pool[used], kind, s, name);
+	ent[nent++] = (uint16_t)used;
+	used += strlen(name) + KEY + 1;
 }
 
 static void ent_drop(int i)
@@ -459,48 +482,6 @@ static void ent_drop(int i)
 	}
 }
 
-/* Files name_a in its place; when space runs out the names furthest from the start of the window (its end when
- * reading backwards) make room. */
-static void ent_add(int back)
-{
-	char *e = name_a, *limit = name_b; /* limit: nothing from here on fits any more */
-	uint32_t n = strlen(e) + 1;
-	if (!nent)
-		limit[0] = 0;
-	if (limit[0] && (key_cmp(e, limit) < 0) == back)
-		return;
-	while (nent == MAXENT - 4 || used + n > POOL - 40) { /* room for what window() adds */
-		int far = back ? 0 : nent - 1;
-		if ((key_cmp(e, &pool[ent[far]]) < 0) == back) {
-			strcpy(limit, e);
-			return;
-		}
-		strcpy(limit, &pool[ent[far]]);
-		ent_drop(far);
-	}
-	memcpy(&pool[used], e, n);
-	int lo = 0, hi = nent++;
-	while (lo < hi) {
-		int m = (lo + hi) / 2;
-		if (key_cmp(e, &pool[ent[m]]) < 0)
-			hi = m;
-		else
-			lo = m + 1;
-	}
-	memmove(&ent[lo + 1], &ent[lo], (size_t)(nent - 1 - lo) * sizeof(ent[0]));
-	ent[lo] = (uint16_t)used;
-	used += n;
-}
-
-static void ent_tile(int kind, int s, const char *name)
-{
-	key_set(&pool[used], kind, s, name);
-	ent[nent++] = (uint16_t)used;
-	used += strlen(name) + KEY + 1;
-}
-
-static int looks; /* into such folders */
-
 void *lists_drop(void)
 {
 	grid = nent = ntiles = win_at = win_all = 0;
@@ -510,26 +491,6 @@ void *lists_drop(void)
 _Static_assert(POOL >= LISTS_ROOM, "too little memory to lend");
 
 void *lists_spare(uint32_t bytes) { return used + bytes <= POOL ? pool + POOL - bytes : 0; }
-
-/* 1 = there is a file of the kind on show in the folder `scratch`, one from the root, or in one inside it. It looks only so deep. */
-static int files_in(int deep)
-{
-	DIR d;
-	size_t n = strlen(scratch);
-	int found = ++looks > 32; /* each takes longer the more there are */
-	if (found || f_opendir(&d, scratch) != FR_OK)
-		return found;
-	while (!found && next_entry(&d, browse | BESIDE)) {
-		found = !(fno.fattrib & AM_DIR) || !deep || n + strlen(fno.fname) + 2 > sizeof(scratch);
-		if (!found) {
-			path_join(scratch, scratch, fno.fname);
-			found = files_in(deep - 1);
-			scratch[n] = 0;
-		}
-	}
-	f_closedir(&d);
-	return found;
-}
 
 /* A folder or list is about to be read. Whether the songs of playlists are there is looked up for a second, then they get the benefit
  * of the doubt. */
@@ -597,28 +558,185 @@ static int list_at(int n)
 
 uint8_t other_files;
 
+const char *folder_name(void)
+{
+	const char *last = path_name(cwd);
+	if (loose == LISTED) {
+		pretty_name(name_a, sizeof(name_a), last);
+		return name_a;
+	}
+	return loose && !browse ? "Songs" : !*cwd ? PLACE(browse) : !strcmp(cwd, REC_DIR) ? "Memos" : last;
+}
+
+/* It would be searched for from the beginning, and its folder may have thousands. In one with a few that takes no longer than this. */
+void folder_soon(int i)
+{
+	enum { FEW = 256 }; /* of 32 bytes: a song has three to ten of them */
+	const uint8_t *k = (const uint8_t *)&pool[ent[i] + KEY];
+	uint32_t at = 0;
+	for (int n = 0; n < 3; n++)
+		at = at << 7 | (*--k & 0x7f);
+	if (at >= FEW && dir_open(&dir, ent_dir(i)) && f_goto(&dir, at * 32) == FR_OK && f_readdir(&dir, &fno) == FR_OK && !strcmp(fno.fname, raw_name(i)))
+		f_soon(&dir);
+}
+
+/* What reads a folder and puts it in order is a part of its own, which comes to where all pictures are made (gfx.h): nothing is drawn meanwhile. What reads
+ * a playlist works there, too, so that is never called from here: folder_go() sees to it afterwards. */
+static __attribute__((noinline)) int folder_code(void) { return load("NOCFOLDECOD", strip, sizeof(strip)) != 0; }
+
+/* The songs of a folder often have the artist in front, all the same one: up to a dash the rows leave out what all names share. If two in a
+ * row would look the same then, all keep their numbers: "01 - The title", "02 - The title". Without numbers they begin with the last word
+ * that all share. A number does not stand alone: the parts of an audio book have a word before it. */
+AT_LIST static void find_shared(void)
+{
+	enum { CLEAR = 96, LETTERS = 16 }; /* so many pixels of a name are in a row before its end fades; that is about so many letters */
+	for (int rest = 0; rest < 2; rest++) { /* first of whole names, then of what the rows would show */
+		const char *a = 0;
+		int n = 255, at;
+		for (int i = 0; i < nent; i++) {
+			if (ent_kind(i) != K_SONG)
+				continue;
+			const char *b = past_number(raw_name(i)) + shared;
+			if (rest)
+				b = past_number(b);
+			if (a) {
+				int k = 0;
+				while (a[k] && a[k] == b[k])
+					k++;
+				if (rest && (k >= LETTERS || a[k] == b[k]) && b != raw_name(i) + shared)
+					front = NUMBER;
+				if (k < n)
+					n = k;
+			}
+			a = b;
+		}
+		if (n == 255 || front) /* one alone keeps its name */
+			return;
+		for (at = n; at; at--) { /* where a word begins */
+			const char *e = a + at;
+			if (e[-1] != ' ' || *e == '-' || (!rest && e[-2] != '-'))
+				continue;
+			while (digit(*e))
+				e++;
+			if (*e != '.')
+				break;
+		}
+		if (rest) {
+			if (!at || n < LETTERS || g_width(&f_body, a) - g_width(&f_body, a + n) <= CLEAR)
+				return;
+			front = DOTS;
+		}
+		shared = (uint8_t)(shared + at);
+	}
+}
+
+AT_LIST static int key_cmp(const char *a, const char *b)
+{
+	int d = *a != *b ? *a - *b : name_cmp(a + KEY, b + KEY);
+	return d ? d : a[1] - b[1];
+}
+
+/* Files name_a in its place; when space runs out the names furthest from the start of the window (its end when
+ * reading backwards) make room. */
+AT_LIST static void ent_add(int back)
+{
+	char *e = name_a, *limit = name_b; /* limit: nothing from here on fits any more */
+	if (!nent)
+		limit[0] = 0;
+	if (limit[0] && (key_cmp(e, limit) < 0) == back)
+		return;
+	uint32_t n = strlen(e) + 1;
+	while (nent == MAXENT - 4 || used + n > POOL - 40) { /* room for what window() adds */
+		int far = back ? 0 : nent - 1;
+		if ((key_cmp(e, &pool[ent[far]]) < 0) == back) {
+			strcpy(limit, e);
+			return;
+		}
+		strcpy(limit, &pool[ent[far]]);
+		ent_drop(far);
+	}
+	memcpy(&pool[used], e, n);
+	int lo = 0, hi = nent++;
+	while (lo < hi) {
+		int m = (lo + hi) / 2;
+		if (key_cmp(e, &pool[ent[m]]) < 0)
+			hi = m;
+		else
+			lo = m + 1;
+	}
+	memmove(&ent[lo + 1], &ent[lo], (size_t)(nent - 1 - lo) * sizeof(ent[0]));
+	ent[lo] = (uint16_t)used;
+	used += n;
+}
+
+static int looks, most; /* looks into folders inside others, and how many there may be until the end of the one that is looked into */
+static int rich;        /* of the folders beside those of this kind, so many more had something in them than had nothing */
+
+/* 1 = there is a file of the kind on show in the folder that next_entry(from) has just found, or in one inside it, or in one inside that; -1 = not all of that
+ * was looked at. Each look takes 2 ms or more, and some cards have hundreds of folders beside: so what lies deeper gets only so many, and one folder at the
+ * top not more than its share */
+#define LOOKS 120
+#define SHARE 40
+AT_LIST static int files_in(DIR *from, int deep)
+{
+	DIR d;
+	FIL f;
+	int found = 0;
+	if (deep < 2 && looks >= most)
+		return -1;
+	looks += deep < 2;
+	if (!f_found(from, &f) || f.err)
+		return 0;
+	d.obj = f.obj;
+	if (f_goto(&d, 0) != FR_OK)
+		return 0;
+	while (found < 1 && next_entry(&d, browse | BESIDE)) {
+		int is = !(fno.fattrib & AM_DIR) ? 1 : deep ? files_in(&d, deep - 1) : 0;
+		found = is ? is : found;
+	}
+	return found;
+}
+
+/* The same for a folder at the top, yes or no: one with nothing in its whole share has none. Once all looks are used it counts as what most of those before it
+ * were that have folders in them */
+AT_LIST static int shown(DIR *from)
+{
+	int before = looks;
+	if (!browse && rich > 63) /* they have music: nobody is to wait until each of 300 was looked into */
+		return 1;
+	most = before + SHARE < LOOKS ? before + SHARE : LOOKS;
+	int is = files_in(from, 2);
+	if (is < 0)
+		return looks - before < SHARE && rich >= 0;
+	if (!browse || looks > before)
+		rich += 2 * is - 1;
+	return is;
+}
+
+static uint8_t bar; /* the end of Music's top is on show: 2 = and songs lie there */
+
 /* Reads the folder: the entries from `from` on (0 = the first), or with back those before it (0 = the last). Photos are not listed one by one:
  * their program shows them, so in every folder they are one tile beside the others, as songs are at the top. */
-static void window(const char *from, int back)
+AT_LIST static void window(const char *from, int back)
 {
-	int songs, before, again = 0, first = browse == PHOTOS || at_top(), all = together();
+	int songs, before, memos, is, again = 0, first = browse == PHOTOS || at_top(), all = together();
 once_more:
-	songs = before = looks = passed = 0;
+	songs = before = memos = looks = rich = passed = 0;
 	begin();
 	lists_drop();
 	for (int s = 0; s < (all < 0 ? 1 : SOURCES); s += all == MEMOS ? 2 : 1) {
 		const char *d = all < 0 ? cwd : source(all, s);
-		if (!HAS(store_of(d)) || !dir_open(d))
+		if (!HAS(store_of(d)) || !dir_open(&dir, d))
 			continue;
-		while (next_entry(&dir, browse ? browse : music_in(d))) {
-			int kind = fno.fattrib & AM_DIR ? K_DIR : browse || player_supported(fno.fname) ? K_SONG : K_LIST;
+		while ((is = next_entry(&dir, browse ? browse : music_in(d)))) {
+			int kind = fno.fattrib & AM_DIR ? K_DIR : is > 1 ? K_LIST : K_SONG;
 			songs += kind == K_SONG;
 			if (kind == K_SONG ? first : loose)
 				continue;
 			key_set(name_a, kind, s, fno.fname);
-			if (kind != K_SONG && strlen(d) + strlen(fno.fname) + 2 <= sizeof(scratch)) { /* one with a longer path is only shown */
-				path_join(scratch, d, fno.fname);
-				if (kind == K_LIST ? !list_worth() : first && IN_ROOT(s) && (apart(fno.fname) || !files_in(2)))
+			if (kind == K_DIR && first && IN_ROOT(s)) {
+				memos |= same_name(fno.fname, PLACE(MEMOS)) << s;
+				if (apart(fno.fname) || !shown(&dir))
 					continue;
 			}
 			win_all++;
@@ -630,39 +748,35 @@ once_more:
 			}
 			ent_add(back);
 		}
-		if (f_closedir(&dir) != FR_OK && !again++)
-			goto once_more; /* the card failed: that was not the whole folder */
+		if (f_closedir(&dir) != FR_OK) { /* the card failed: that was not the whole folder */
+			if (!again++)
+				goto once_more;
+			memos = ~0; /* nobody knows */
+		}
 	}
 	other_files = passed; /* the music goes on, and passes by others */
 	win_at = !back ? before : (from ? before : win_all) - nent;
 	find_shared();
 	int end = first && win_at + nent == win_all;
 	if (end) {
-		static const char *const all[KINDS] = { "All songs", "All photos", "All videos", "All books" };
 		if (songs)
-			ent_tile(K_LOOSE, 0, nent ? "Others" : all[browse]);
+			ent_tile(K_LOOSE, 0, "");
 		for (int s = 0, any = 0; s < SOURCES && !browse && !any; s += 2) {
 			const char *d = source(MEMOS, s);
-			if (!HAS(store_of(d)) || !dir_open(d))
+			if (!(memos >> s & 2) || !HAS(store_of(d)) || !dir_open(&dir, d)) /* each root tells: to look for it once more takes as long as all of that */
 				continue;
 			any = next_entry(&dir, ONLY);
 			f_closedir(&dir);
 			if (any)
-				ent_tile(K_REC, 0, "Memos");
+				ent_tile(K_REC, 0, "");
 		}
 	}
-	grid = !nent || (songs && !first) ? 0 : win_all > MOST_TILES ? AS_LIST : AS_TILES;
-	ntiles = nent;
-	if (end && !browse && nent && songs + win_all) {
-		static const char find[] = "Find music";
-		if (grid == AS_TILES && nent > 2 && nent & 1)
-			ent_tile(K_GAP, 0, find);
-		ent_tile(K_FIND, 0, find);
-	}
+	grid = !songs || first;
+	bar = !end || browse ? 0 : songs ? 2 : 1;
 }
 
 /* Reads cwd and returns the row of an entry, wherever in the folder it is; kind 0: the first. */
-static int read_at(int kind, int s, const char *name)
+AT_LIST static int read_at(int kind, int s, const char *name)
 {
 	key_set(key, kind, s < 0 ? 0 : s, name);
 	for (int again = 0; again < 2; again++) {
@@ -678,26 +792,16 @@ static int read_at(int kind, int s, const char *name)
 	return 0;
 }
 
-const char *folder_name(void)
+/* cwd: the song that plays, or the file that a program has open */
+AT_LIST static int read_here(void)
 {
-	const char *last = path_name(cwd);
-	if (loose == LISTED) {
-		pretty_name(name_a, sizeof(name_a), last);
-		return name_a;
-	}
-	return loose && !browse ? "Songs" : !*cwd ? PLACE(browse) : !strcmp(cwd, REC_DIR) ? "Memos" : last;
-}
-
-int folder_read(void)
-{
-	if (loose == LISTED)
-		return list_at(strcmp(cwd, play_list) ? 0 : np_idx);
-	const char *d = browse ? file_dir : play_dir, *name = browse ? file_name : play_name;
+	int file = browse || song_wanted;
+	const char *d = file ? file_dir : play_dir, *name = file ? file_name : play_name;
 	int all = together(), s = all < 0 ? -!same_name(cwd, d) : source_of(all, d); /* -1 = it is not here */
 	return read_at(s < 0 || !*name ? 0 : browse == PHOTOS || at_top() ? K_LOOSE : K_SONG, s, name);
 }
 
-int folder_top(void)
+AT_LIST static int read_top(void)
 {
 	const char *d = browse ? file_dir : *play_list ? play_list : play_dir;
 	loose = *cwd = 0;
@@ -718,13 +822,7 @@ int folder_top(void)
 	return read_at(0, 0, "");
 }
 
-int folder_find(void)
-{
-	loose = *cwd = 0;
-	return read_at(K_FIND, 0, "");
-}
-
-int folder_up(void)
+AT_LIST static int read_up(void)
 {
 	int tile = !*cwd ? K_LOOSE : !strcmp(cwd, REC_DIR) ? K_REC : 0, kind = loose ? K_LIST : K_DIR;
 	loose = 0;
@@ -742,40 +840,9 @@ int folder_up(void)
 	return read_at(kind, of_memos >= 0 ? of_memos : s, name_a);
 }
 
-int folder_enter(int i)
-{
-	int kind = ent_kind(i);
-	if (kind == K_LOOSE) {
-		if (browse == PHOTOS)
-			return -2;
-		loose = 1;
-	} else if (kind == K_REC) {
-		strcpy(cwd, REC_DIR);
-	} else {
-		if (strlen(ent_dir(i)) + strlen(raw_name(i)) + 2 > sizeof(cwd))
-			return -1;
-		path_join(scratch, ent_dir(i), raw_name(i));
-		strcpy(cwd, scratch);
-		loose = kind == K_LIST ? LISTED : 0;
-	}
-	return folder_read();
-}
-
-int folder_of_song(void)
-{
-	browse = MUSIC;
-	loose = source_of(MUSIC, play_dir) >= 0;
-	strcpy(cwd, loose ? "" : is_rec(play_dir) ? REC_DIR : play_dir);
-	return folder_read();
-}
-
-int folder_step(int d)
+AT_LIST static int read_step(int d)
 {
 	int last = nent - 1;
-	if (loose == LISTED) {
-		list_page(win_at + d * PAGE, d);
-		return d < 0 ? nent - (nent > 0) : 0;
-	}
 	while (last > 0 && ent_kind(last) > K_LIST)
 		last--;
 	if (win_all <= last + 1 || !nent)
@@ -785,6 +852,100 @@ int folder_step(int d)
 		strcpy(key, &pool[ent[d > 0 ? last : 0]]);
 	window(around ? 0 : key, d < 0);
 	return d < 0 ? nent - (nent > 0) : !around && nent > 1; /* forwards it starts with the row we came from */
+}
+
+AT_LIST static __attribute__((noinline)) int folder_do(int what, int i)
+{
+	int kind;
+	switch (what) {
+	case F_FIRST: return read_at(0, 0, "");
+	case F_TOP: return read_top();
+	case F_UP: return read_up();
+	case F_STEP: return read_step(i);
+	case F_FIND:
+		loose = *cwd = 0;
+		return read_at(K_FIND, 0, "");
+	case F_OF_SONG:
+		browse = MUSIC;
+		loose = source_of(MUSIC, play_dir) >= 0;
+		strcpy(cwd, loose ? "" : is_rec(play_dir) ? REC_DIR : play_dir);
+		break;
+	case F_ENTER:
+		kind = ent_kind(i);
+		if (kind == K_LOOSE) {
+			if (browse == PHOTOS)
+				return -2;
+			loose = 1;
+		} else if (kind == K_REC) {
+			strcpy(cwd, REC_DIR);
+		} else {
+			if (strlen(ent_dir(i)) + strlen(raw_name(i)) + 2 > sizeof(cwd))
+				return -1;
+			folder_soon(i);
+			path_join(scratch, ent_dir(i), raw_name(i));
+			strcpy(cwd, scratch);
+			loose = kind == K_LIST ? LISTED : 0;
+			if (loose)
+				return 0;
+		}
+	}
+	return read_here();
+}
+
+/* Of the playlists on show those are taken away whose songs are not there. Then comes what depends on how many entries that leaves: tiles or a
+ * list, and the bar that leads to the Library. Returns the row where the one that was in this row is now. */
+static int folder_rest(int row)
+{
+	for (int i = 0; i < nent; i++) {
+		if (ent_kind(i) != K_LIST || strlen(ent_dir(i)) + strlen(raw_name(i)) + 2 > sizeof(scratch))
+			continue;
+		folder_soon(i);
+		path_join(scratch, ent_dir(i), raw_name(i));
+		if (list_worth())
+			continue;
+		ent_drop(i);
+		win_all--;
+		row -= row > i || row == nent;
+		i--;
+	}
+	ntiles = nent;
+	grid = !grid || !nent ? 0 : win_all > MOST_TILES ? AS_LIST : AS_TILES;
+	if (nent && bar && bar + win_all > 1) {
+		if (grid == AS_TILES && nent > 2 && nent & 1)
+			ent_tile(K_GAP, 0, "");
+		ent_tile(K_FIND, 0, "");
+	}
+	return row < 0 ? 0 : row;
+}
+
+int folder_go(int what, int i)
+{
+	int listed = loose == LISTED;
+	if (listed && what == F_STEP) {
+		list_page(win_at + i * PAGE, i);
+		return i < 0 ? nent - (nent > 0) : 0;
+	}
+	for (int tries = 0; tries < 2 && !(listed && what == F_READ); tries++) {
+		if (!folder_code()) {
+			app_say("Can't open: try again");
+			break;
+		}
+		int row = folder_do(what, i);
+		sim_strip("NOCFOLDECOD");
+		if (row < 0)
+			return row;
+		if (loose == LISTED)
+			break;
+		row = folder_rest(row);
+		int last = nent - 1;
+		if (last >= (what == F_STEP && i > 0 && win_at) || !win_all) /* the row we came from is not enough */
+			return last > 0 && (what == F_STEP ? i < 0 : what == F_FIND && ent_kind(last) == K_FIND) ? last : row;
+		what = F_FIRST; /* all that was in this part of a long folder were such playlists */
+	}
+	if (loose == LISTED)
+		return list_at(strcmp(cwd, play_list) ? 0 : np_idx);
+	lists_drop();
+	return 0;
 }
 
 /* ---------- the songs around the one that plays ---------- */
@@ -803,61 +964,73 @@ static uint32_t rnd(void)
 }
 
 /* The songs to choose from are those of the folder; for one that lies beside the folders they are all of "Songs",
- * wherever they lie, and for a recording all of "Memos": all = MUSIC or MEMOS then, else -1. next_song() goes through them:
- * src = where it is; open = what counts there, 0 = no folder is open; bad = the card failed on the way. With `folders` set they are
- * not songs, but the folders there. */
-static int src, open, bad, folders;
+ * wherever they lie, and for a recording all of "Memos": all = MUSIC or MEMOS then, else -1. next_song() goes through them. */
+static struct {
+	int src;     /* where it is */
+	int open;    /* what counts there; 0 = no folder is open */
+	int folders; /* not 0: it goes through the folders there, not through songs */
+	int bad;     /* the card failed on the way.. */
+	int words;   /* ..on which were the lyrics of the song that plays */
+	DWORD told;  /* there the last one of them was */
+	DIR dir;     /* of its own, as this goes on while others read folders, too */
+} trail;
 static int all_of(void)
 {
 	return source_of(MUSIC, play_dir) >= 0 ? MUSIC : is_rec(play_dir) ? MEMOS : -1;
 }
+static const char *song_place(int all, int s) { return all < 0 ? play_dir : source(all, s); }
 static uint32_t listed; /* the length of the playlist when its songs were counted */
+#define NOWHERE 0xffffffffu
 
-static int next_song(int all)
+/* from this place in it on */
+static void open_at(const char *d, DWORD at)
 {
-	for (;;) {
-		while (open && next_entry(&dir, folders ? MUSIC : open))
-			if (!folders || (fno.fattrib & AM_DIR && !(IN_ROOT(src) && apart(fno.fname))))
+	trail.open = dir_open(&trail.dir, d) && f_goto(&trail.dir, at) == FR_OK ? ONLY | music_in(d) : 0;
+	trail.dir.blk_ofs = at; /* f_place(), if it fails before there is another */
+}
+
+/* 1 = fno tells of it, 0 = there is no other. others: OTHERS = it returns -1 after each few files that are none, as nobody is to wait for a thousand of them */
+static int next_song(int all, int others)
+{
+	DWORD at, failed = NOWHERE;
+	for (int is;;) {
+		while (trail.open && (is = next_entry(&trail.dir, others | (trail.folders ? MUSIC : trail.open | WORDS)))) {
+			if (is == OTHERS)
+				return -1;
+			at = f_place(&trail.dir);
+			if (is == WORDS) {
+				trail.words = 1;
+				f_soon(&trail.dir);
+			} else if (at != trail.told && (!trail.folders || (fno.fattrib & AM_DIR && !(IN_ROOT(trail.src) && apart(fno.fname))))) {
+				trail.told = at;
 				return 1;
-		if (open)
-			bad |= f_closedir(&dir) != FR_OK;
-		src += all == MEMOS && src >= 0 ? 2 : 1;
-		if (src >= (all < 0 ? 1 : SOURCES))
+			}
+		}
+		if (trail.open && f_closedir(&trail.dir) != FR_OK) { /* the card failed. The song reads meanwhile: from the start on it may never get through */
+			at = f_place(&trail.dir);
+			if (at != failed)
+				open_at(song_place(all, trail.src), failed = at);
+			else
+				trail.open = 0;
+			if (trail.open)
+				continue;
+			trail.bad = 1;
+		}
+		trail.told = NOWHERE;
+		trail.src += all == MEMOS && trail.src >= 0 ? 2 : 1;
+		if (trail.src >= (all < 0 ? 1 : SOURCES))
 			return 0;
-		const char *d = all < 0 ? play_dir : source(all, src);
-		open = (store_of(d) == CARD || HAS(OWN)) && dir_open(d) ? ONLY | music_in(d) : 0;
+		const char *d = song_place(all, trail.src);
+		trail.open = 0;
+		if (store_of(d) == CARD || HAS(OWN))
+			open_at(d, 0);
 	}
 }
 
-static void first_song(void)
+/* Which number comes after number cur of n, or with step -1 before it. -1 = that was all */
+static int shuffled(int n, int cur, int step, int wrap)
 {
-	src = -1;
-	open = bad = 0;
-}
-
-/* Which number comes after number cur, or with step -1 before it. -1 = that was all */
-static int shuffled(int cur, int step, int wrap)
-{
-	return (int)round_step(&round_now, rnd(), (uint32_t)np_total, (uint32_t)cur, step, wrap);
-}
-
-/* The shuffled order counts the songs as they come: go through them again up to the chosen one. */
-static int pick_shuffled(int all, int want)
-{
-	int n, again = 0;
-	do {
-		n = 0;
-		first_song();
-		while (want >= 0 && next_song(all))
-			if (n++ == want) {
-				strcpy(play_name, fno.fname);
-				if (all >= 0)
-					strcpy(play_dir, source(all, src));
-				f_closedir(&dir);
-				return 1;
-			}
-	} while (bad && !again++);
-	return 0;
+	return (int)round_step(&round_now, rnd(), (uint32_t)n, (uint32_t)cur, step, wrap);
 }
 
 void song_take(void)
@@ -873,7 +1046,7 @@ static int pick_listed(int how, int step, int wrap)
 	int cur = np_idx, tries = np_total;
 	do {
 		t = clock_ms() - t0;
-		cur = how >= PICK_SHUFFLE && t < 4000 ? shuffled(cur, step, wrap) : cur + step;
+		cur = how >= PICK_SHUFFLE && t < 4000 ? shuffled(np_total, cur, step, wrap) : cur + step;
 		if (cur < 0 && step < 0)
 			cur = np_total - 1;
 		if (cur == np_total && wrap)
@@ -904,11 +1077,105 @@ static int nearer(char *best, int d)
 	return 1;
 }
 
+/* What is around the song that plays is looked up beside it, piece by piece: its number, which songs are the one before it and the one behind
+ * it, whether it has lyrics, and where the others are. So the next one begins at once, in a folder with any number of them. A place is that in the
+ * folder plus its source. */
+#define WAYS 16
+static struct {
+	uint32_t song;       /* the one that all this is about */
+	DWORD at[2];         /* the one before it and the one behind it */
+	uint32_t sum[2];     /* of their names, which lie where the lyrics are read to as long as not all are seen */
+	int total, idx, cur; /* so many songs, so many of them before it; and its number as they come, -1 = it is gone */
+	int step;            /* and where each so many-th song is, as they come: */
+	DWORD way[WAYS];
+	uint8_t through, again; /* all are seen; for the second time, as the card has failed */
+} around;
+
+static uint32_t around_which(void) { return song_sum(play_dir, play_name) + 2 * store_rev + (uint32_t)trail.folders; }
+
+static void around_begin(int again)
+{
+	memset(&around, 0, sizeof(around));
+	around.at[0] = around.at[1] = NOWHERE;
+	around.cur = -1;
+	around.step = 64;
+	around.again = (uint8_t)again;
+	around.song = around_which();
+	*lyrics_lent[0] = *lyrics_lent[1] = 0;
+	trail.src = -1;
+	lyrics = trail.words = trail.open = trail.bad = 0;
+}
+
+/* One more song, which fno tells of. from: the place of the one that plays */
+static void around_song(int from)
+{
+	DWORD at = f_place(&trail.dir) | (uint32_t)trail.src;
+	int d = name_cmp(fno.fname, play_name), n = around.total / around.step, i;
+	if (around.total % around.step == 0) {
+		for (i = 1; n == WAYS && i < WAYS / 2; i++) /* every second one will do */
+			around.way[i] = around.way[2 * i];
+		if (n == WAYS) {
+			around.step *= 2;
+			n /= 2;
+		}
+		around.way[n] = at;
+	}
+	if (!d) /* the same name in two places */
+		d = trail.src - from;
+	if (!d)
+		around.cur = around.total;
+	around.total++;
+	around.idx += d < 0;
+	i = d > 0;
+	if (d && nearer(lyrics_lent[i], i ? 1 : -1)) {
+		around.at[i] = at;
+		around.sum[i] = name_sum(fno.fname, 32);
+	}
+}
+
+int around_on(uint32_t ms)
+{
+	uint32_t t0 = clock_ms(), t;
+	int all = all_of(), from = all < 0 ? 0 : source_of(all, play_dir), told = ms != ~0u;
+	if (around.song != around_which())
+		around_begin(0);
+	player_fill(); /* now, and not only after the first entry: player_turn() */
+	while (!around.through) {
+		int is = next_song(all, OTHERS);
+		if (!is) {
+			if (trail.bad && !around.again) { /* the card failed: that was not the whole folder */
+				around_begin(1);
+				continue;
+			}
+			around.through = 1;
+			if (!HAS(store_of(play_dir))) /* its card has gone meanwhile. When it is back this is no answer: the next time all anew */
+				around.song = 0;
+			break;
+		}
+		if (is > 0)
+			around_song(from);
+		t = clock_ms() - t0;
+		if (t >= ms)
+			return 0;
+		if (t > 150 && !told) {
+			told = 1;
+			takes_long();
+		}
+	}
+	if (around.total && (!np_total || !(*play_list || play_one))) {
+		*play_list = 0; /* it is gone, or empty: on in the folder of its song. Or the card is out, and may come back */
+		np_idx = around.idx;
+		np_total = around.total;
+	}
+	return 1 + trail.words;
+}
+#ifdef SIM
+int sim_around(void) { return around.through; } /* sim.c: until:around */
+#endif
+
 int pick(int how, int wrap)
 {
-	char *best = name_a, *edge = name_b;
-	int cur, again = 0, of_best = 0, of_edge = 0, step = how & 1 ? 1 : -1;
-	int all = all_of(), from = all < 0 ? 0 : source_of(all, play_dir);
+	int step = how & 1 ? 1 : -1, all = all_of(), want = -1, there = 0;
 	uint32_t size = *play_list ? list_open(play_list) : 0;
 	if (size) {
 		if (how == PICK_NONE || size != listed) /* it has changed */
@@ -917,40 +1184,42 @@ int pick(int how, int wrap)
 		if (np_total)
 			return how ? pick_listed(how, step, wrap) : 0;
 	}
-	do { /* once more when the card failed: that was not the whole folder */
-		*best = *edge = np_idx = np_total = 0;
-		cur = -1; /* it may be gone */
-		first_song();
-		while (next_song(all)) {
-			int d = name_cmp(fno.fname, play_name);
-			if (!d) /* the same name in two places */
-				d = src - from;
-			np_total++;
-			np_idx += d < 0;
-			if (!d)
-				cur = np_total - 1;
-			if (how == PICK_NEXT || how == PICK_PREV) {
-				if (d * step > 0 && nearer(best, step))
-					of_best = src;
-				if (nearer(edge, step))
-					of_edge = src;
-			}
+	if (*play_list) /* is it gone, or its card? The folder has to be read to know that */
+		around.song = 0;
+	np_total = 0; /* around_on() tells */
+	for (int tries = 3; how && !there && tries; tries--) {
+		int n = 0, i = how & 1;
+		around_on(~0u);
+		DWORD at = around.at[i];
+		if (how >= PICK_SHUFFLE) {
+			if (want < 0) /* without a song to go on from, any one begins a new round */
+				want = around.cur < 0 && np_total ? (int)(rnd() % (uint32_t)np_total) : shuffled(np_total, around.cur, step, wrap);
+			at = (unsigned)want < (unsigned)np_total ? around.way[want / around.step] : NOWHERE;
+			n = want % around.step;
+		} else if (at == NOWHERE && wrap) { /* around the end: as if it came from there */
+			strcpy(key, play_name);
+			strcpy(play_name, step > 0 ? "" : "\xf4\x8f\xbf\xbf");
+			around_on(~0u);
+			strcpy(play_name, key);
+			at = around.at[i];
 		}
-	} while (bad && !again++);
-	if (np_total) /* the playlist is gone, or empty: on in the folder of its song. Or the card is out, and may come back */
-		*play_list = 0;
-	if (how >= PICK_SHUFFLE) /* without a song to go on from, any one begins a new round */
-		return pick_shuffled(all, cur < 0 && np_total ? (int)(rnd() % (uint32_t)np_total) : shuffled(cur, step, wrap));
-	if (!*best && wrap) {
-		best = edge;
-		of_best = of_edge;
+		if (at == NOWHERE)
+			return 0;
+		trail.src = (int)(at & 31);
+		open_at(song_place(all, trail.src), at & ~31u);
+		trail.told = NOWHERE;
+		while ((there = next_song(all, 0)) && n--)
+			;
+		there = there && (how >= PICK_SHUFFLE || name_sum(fno.fname, 32) == around.sum[i]);
+		around.song = 0; /* if it is no longer there, once more */
 	}
-	if (!*best)
+	if (!there)
 		return 0;
-	strcpy(play_name, best);
+	f_soon(&trail.dir);
+	strcpy(play_name, fno.fname);
 	if (all >= 0)
-		strcpy(play_dir, source(all, of_best));
-	np_idx = (np_idx + (step < 0 ? np_total - 1 : cur >= 0)) % np_total; /* the one behind a song that is gone has its number now */
+		strcpy(play_dir, source(all, trail.src));
+	np_idx = (around.idx + (step < 0 ? np_total - 1 : around.cur >= 0)) % np_total; /* the one behind a song that is gone has its number now */
 	return 1;
 }
 
@@ -961,7 +1230,7 @@ int folder_on(int how, char *song)
 {
 	int on = how & 1, in = on, late;
 	uint32_t t0 = clock_ms(), t = t0;
-	if (*play_list || !HAS(store_of(play_dir))) /* its card is out, and may come back */
+	if (*play_list || !HAS(store_of(play_dir)) || (store_of(play_dir) == CARD && !card_back())) /* its card is out, and may come back */
 		return 0;
 	*play_name = 0;
 	for (;;) {
@@ -974,9 +1243,9 @@ int folder_on(int how, char *song)
 				strcpy(play_name, name);
 				path_up(play_dir);
 			} while (late && all_of() < 0);
-		folders = 1;
+		trail.folders = 1;
 		in = pick(on ? PICK_NEXT : PICK_PREV, !*play_name);
-		folders = 0;
+		trail.folders = 0;
 		if (all_of() >= 0)
 			t = clock_ms();
 		if (in && strlen(play_dir) + strlen(play_name) + 2 > sizeof(play_dir))
@@ -996,56 +1265,63 @@ none:
 	return 0;
 }
 
-int file_step(int d)
+/* ---------- a song of which only a sum is known ---------- */
+
+#define DEPTH 12        /* folders in each other: who adds songs at a computer may have ten in Music (LEVELS in tools/storage.py) */
+struct waiting waiting;
+static DIR walk;        /* the folder that song_find() is in.. */
+static struct above {   /* ..and what it takes to go on in each of those around it */
+	uint32_t cluster, size, at;
+	uint8_t stat;
+} above[DEPTH];
+
+/* Goes into the folder that has just been read, the n-th one in the others. 0 = nobody could play what is in there, or on a damaged card it is one of them */
+static int walk_in(char *path, int n)
 {
-	char *best = name_a, *edge = name_b;
-	*best = *edge = 0;
-	if (!dir_open(file_dir))
+	FIL f;
+	if (n == DEPTH || strlen(path) + strlen(fno.fname) + 2 > sizeof(play_dir) || !f_found(&walk, &f) || f.err)
 		return 0;
-	while (next_entry(&dir, browse)) {
-		int c = name_cmp(fno.fname, file_name) * d;
-		if ((fno.fattrib & AM_DIR) || !c)
-			continue;
-		if (c > 0)
-			nearer(best, d);
-		nearer(edge, d);
-	}
-	f_closedir(&dir);
-	if (*edge)
-		strcpy(file_name, *best ? best : edge);
-	return *edge != 0;
+	above[n] = (struct above){ walk.obj.sclust, (uint32_t)walk.obj.objsize, walk.sect ? walk.dptr : ~0u, walk.obj.stat };
+	for (int i = 0; i <= n; i++)
+		if (above[i].cluster == f.obj.sclust)
+			return 0;
+	path_join(path, path, fno.fname);
+	walk.obj = f.obj;
+	f_goto(&walk, 0);
+	return 1;
+}
+
+static void walk_out(char *path, const struct above *to)
+{
+	path_up(path);
+	walk.obj.sclust = to->cluster;
+	walk.obj.objsize = to->size;
+	walk.obj.stat = to->stat;
+	if (f_goto(&walk, to->at) != FR_OK) /* there was nothing behind it, or the card failed */
+		walk.sect = 0;
 }
 
 /* Goes through the folders of both storages, what is inside one before what follows it. */
-#define DEPTH 5
-struct waiting waiting;
 int song_find(uint32_t sum, uint32_t mask, uint32_t ms)
 {
-	static DIR walk[DEPTH];
 	char *path = WORK->path;
 	uint32_t t0 = clock_ms();
 	int found = 0;
 	for (int s = SOURCES + 1; s > 0 && !found; s -= 2) { /* where the last song was, then all there is */
 		int n = 0;
 		strcpy(path, s > SOURCES ? play_dir : source(MUSIC, s));
-		if (!*path || !HAS(store_of(path)) || f_opendir(&walk[0], path) != FR_OK) /* at the start there was no song yet */
+		if (!*path || !HAS(store_of(path)) || f_opendir(&walk, path) != FR_OK) /* at the start there was no song yet */
 			continue;
 		while (n >= 0 && !found && clock_ms() - t0 < ms) {
-			if (!next_entry(&walk[n], music_in(path))) {
-				f_closedir(&walk[n--]);
-				path_up(path);
-			} else if (!(fno.fattrib & AM_DIR)) {
-				found = !((song_sum(path, fno.fname) ^ sum) & mask);
-			} else if (n + 1 < DEPTH && strlen(path) + strlen(fno.fname) + 2 < sizeof(play_dir)) {
-				path_join(path, path, fno.fname);
-				if (f_opendir(&walk[n + 1], path) == FR_OK)
-					n++;
+			if (next_entry(&walk, music_in(path))) {
+				if (fno.fattrib & AM_DIR)
+					n += walk_in(path, n);
 				else
-					path_up(path);
+					found = !((song_sum(path, fno.fname) ^ sum) & mask);
+			} else if (n--) {
+				walk_out(path, &above[n]);
 			}
 		}
-		for (; n >= 0; n--)
-			f_closedir(&walk[n]);
 	}
 	strcpy(WORK->line, fno.fname);
 	return found;

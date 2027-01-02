@@ -1,9 +1,9 @@
 /* What is known about a JPEG file. Shared by those who show pictures (photos.c, coverart.h), with jpeg_head.h, which finds it
  * out, jpeg_data.h and jpeg_rows.h, which make the picture. They define before: CHUNK, so many bytes are read at a time; SCANS, so
- * many of a progressive file count; and OURS: static, or where these variables are for several files. */
+ * many of a progressive file count; OURS: static, or where these variables are for several files; and j, if it is to be somewhere else. */
 
 #define RAW 64
-static uint8_t in[RAW + CHUNK + 8]; /* what has been read */
+static uint8_t in[RAW + CHUNK + 8] __attribute__((unused)); /* what has been read */
 static uint8_t was_ff __attribute__((unused)); /* 0xff before this */
 OURS int unit;                    /* the rows being made, UNIT_ROWS at a time; -1: what is in the file before them */
 OURS uint8_t fresh;               /* it is a new one */
@@ -13,7 +13,7 @@ OURS int org_x, org_y;            /* where they begin in the picture, at its new
 struct place { uint32_t at; int16_t dc[3]; uint16_t row; };
 
 #define TABLES 16
-OURS struct jpeg {
+struct jpeg {
 	uint32_t pos;                 /* read up to here */
 	uint32_t high;                /* the height of a row of blocks, as the file groups them, 16 bits behind the point */
 	uint16_t w, h, rows, dri, junk;
@@ -48,7 +48,10 @@ OURS struct jpeg {
 			uint8_t bits, rle, is_gif;
 		} other;
 	};
-} j;
+};
+#ifndef j /* or it lies in memory that is lent: bookcover.c */
+OURS struct jpeg j;
+#endif
 #define other j.other
 OURS uint32_t thumb;              /* the small picture that cameras put inside; 1 = has been looked at */
 

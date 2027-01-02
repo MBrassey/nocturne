@@ -3,6 +3,7 @@
 #ifndef A02_LISTS_H
 #define A02_LISTS_H
 #include <stdint.h>
+#include <string.h>
 #include "ff.h"
 #include "gfx.h"
 
@@ -17,12 +18,22 @@ struct work {
 #define WORK ((struct work *)(void *)strip)
 void text_begin(FIL *f, const char *path); /* path: where to find it again when the card fails; or 0 */
 int text_line(void);  /* the next line that is not empty: its length; 0 = that was all */
+extern struct reader {
+	FIL *file;
+	const char *path;
+	uint32_t at, end; /* of what is in WORK->in */
+	int wide;      /* two bytes for a character: the first byte of the mark that says so. 0xff = the lower one comes first */
+	uint32_t line; /* where in the file the line begins */
+} reader;
 
 /* The list that is being read. */
 uint32_t list_open(const char *path); /* its length in bytes + 1; 0 = it cannot be read. The path has to stay where it is */
 int list_next(void);   /* the next entry: how many that makes; 0 = that was the last */
+#define MOST_ENDS 12   /* of a path from another computer that many ends are tried, the longest first, and the whole */
 int list_take(int n);  /* reads up to entry n, from 0 on; 1 = and list_find() */
 char *list_name(void); /* the entry's name: that of its song */
+static inline int list_is_pls(const char *path) { return (path[strlen(path) - 1] | 32) == 's'; } /* in the others "File1=" is part of a name */
+int list_letters(char *path); /* some programs write all paths like web addresses. Puts in the letters for "%20" and the like; 1 = there were some */
 int list_plays(void);  /* it could be the song that plays, by its name */
 int list_find(void);   /* looks for its song: 1 = there, in the folder WORK->path */
 

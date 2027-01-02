@@ -12,11 +12,11 @@ takes it for one.
   same for all; the buttons step over the gap. `ntiles` counts the entries without these two: covers are looked for only up to there.
 - `entry()` puts it where a list has a row: with one or two folders at the bottom of the screen, and two tiles are a little flatter for
   it. With more it follows the tiles, with a sentence below it.
-- The Library closes to where it was opened. `app_row.screen` is `S_MUSIC` for the bar, and `folder_find()` reads the end of the list
+- The Library closes to where it was opened. `app_row.back` is `S_MUSIC` for the bar, and `folder_find()` reads the end of the list
   again.
 - In More the Library is the first program, on a tile across the whole display: its name is too wide for a small one, and the other eight
   are four pairs. `gap()` says that nothing is beside it, as beside the bar of Music. So `sel` is one more there than the number of the
-  program; only `activate()` and `app_begin()` have to know.
+  program; only `more_row()`, `more_play()` and `app_begin()` have to know.
 - The three programs behind it have the same numbers as the kinds of files that they show (`OF_FILES()`).
 
 ## Tiles or a list
@@ -54,11 +54,11 @@ the very top of a storage does not count, as the system keeps files there.
 
 ## Up and down in a row with a value
 
-- `next_value(v, n)` in `main.c` leads from one of `n` values to the next, or to the one before if the button was Previous (`turn`). The
+- `next_value(v, n)` in `shell/choices.c` leads from one of `n` values to the next, or to the one before if the button was Previous (`turn`). The
   settings and all programs ask it, so the buttons do the same everywhere. `light_step()` does it for the brightness. That ends at 2 and at
   10 instead of going around, or somebody who wants it brighter would suddenly sit in the dark. With Play it goes around, as Play knows
   only one direction.
-- `VALUED` has a bit for each row of the settings, and of a song's menu, that has a value. In all others Previous is Back. So a new row with
+- `has_value()` has a bit for each row of the settings, and of a song's menu, that has a value. In all others Previous is Back. So a new row with
   a value belongs there, too.
 - The equalizer in the settings is no such row: Next opens it, and Previous goes back.
 - The first limit of the volume is "Off", which is the loudest. So `SET_LIMIT` turns the direction around: Next makes it louder there, too.

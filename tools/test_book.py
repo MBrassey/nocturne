@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Test of tools/book.py with books of every kind that are made here, then with traps and with thousands of damaged files.
 Usage: tools/test_book.py [how many damaged files]. SHOW=1 prints what became of the books."""
+import base64
 import io
 import os
 import random
 import re
+import struct
 import subprocess
 import sys
 import tempfile
@@ -16,9 +18,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import book
 from usb import Problem
 
-DIR = Path(tempfile.mkdtemp(prefix="books-"))
+ALL = tempfile.TemporaryDirectory(prefix="books-", ignore_cleanup_errors=True)  # it goes at the end, also if another test takes only a book from here
+DIR = Path(ALL.name)
 OUT = DIR / "out"
 READER = Path(__file__).resolve().parent.parent / "sim/pages"  # the player's own program, if it was built: make -C sim pages
+PLAYER = READER.with_name("epub")  # and the one that makes the text of an EPUB when nobody has done it on the computer (os/src/epubapp.c): make -C sim epub
+MADE_MARK = re.search(rb'#define MADE_MARK "(....)"', (READER.parents[1] / "os/src/epub.h").read_bytes())[1]  # the end of what is made, and of a cover alone
 SHOW = os.environ.get("SHOW")
 failed = 0
 
@@ -44,6 +49,14 @@ def made(name, data, code=None):
         p.unlink()
 
 
+def players(data, name="book.epub"):
+    """What the player itself makes of an EPUB with this name: the text, or why there is none"""
+    p, to = DIR / "book.epub", DIR / "players.txt"
+    p.write_bytes(data)
+    r = subprocess.run([PLAYER, "make", p, to], capture_output=True, text=True, env={**os.environ, "ASAN_OPTIONS": "detect_leaks=0", "NAME": name})
+    return to.read_text("utf-8") if not r.returncode else (r.stdout + r.stderr)[-300:].strip()
+
+
 def found(s):
     """Does the player find the chapters that are meant?"""
     f, want, at = DIR / "found.txt", [], 0
@@ -56,7 +69,13 @@ def found(s):
     return [tuple(map(int, x.split()[1:])) for x in out.split("\n") if x.startswith("chapter ")] == want
 
 
-def same(what, name, data, want, called=None, code=None):
+def differs(what, got, want):
+    a, b = got.split("\n"), (want.strip("\n") + "\n").split("\n")
+    i = next((i for i in range(min(len(a), len(b))) if a[i] != b[i]), min(len(a), len(b)))
+    check(f"the same on the player: {what}", a == b, f"     line {i + 1}\n     is     {(a[i:i + 1] or [None])[0]!r}\n     not    {(b[i:i + 1] or [None])[0]!r}")
+
+
+def same(what, name, data, want, called=None, code=None, other=None):  # other: what the player makes of it, if that is not the same on purpose
     got = made(name, data, code)
     if SHOW:
         print(f"----- {what}: {got[0]}\n{got[1]}")
@@ -67,6 +86,8 @@ def same(what, name, data, want, called=None, code=None):
         check(what, False, f"     called {got[0]!r}, line {i + 1}\n     is     {(a[i:i + 1] or [None])[0]!r}\n     not    {(b[i:i + 1] or [None])[0]!r}")
     else:
         check(what, not READER.exists() or found(want), "     the player finds other chapters in it")
+    if name == "x.epub" and PLAYER.exists():
+        differs(what, players(data), other if other is not None else want)
 
 
 def refused(what, name, data, says):
@@ -200,7 +221,7 @@ Look at chapter 1, or page 7.""")
            f' a <ruby>漢<rp>(</rp><rt>kan</rt><rp>)</rp></ruby>.</p><p hidden="hidden">no</p><p style="display: none">no</p><span class="pagenum">[12]</span><ul><li>One<ul><li>Deeper</li></ul></li><li><p>Two</p></li></ul>'
            f'<ol start="3" type="a"><li>Third<li>Fourth</ol><table><tr><th>Day</th><td>Rain</td></tr><tr><td>Monday</td><td>Much</td></tr></table><p>{a}<p>{b}<svg><title>no</title><text>no</text></svg><blockquote>Said he:<br>“Well,<br>then.”</blockquote># no heading'
            '<p>ﬁne ﬂour e\u0301te\u0301</p><img src="p.jpg" alt="A picture of a mill"/>')
-    same("letters as pictures, lists, tables, soft hyphens, ligatures; nothing hidden", "x.epub", packed(epub({"one.xhtml": odd})), f"""# The Old Mill
+    all_of_it = (f"""# The Old Mill
 #### Ann Example
 # The Begin\xadning
 Once upon a time there was a 漢(kan).
@@ -216,12 +237,50 @@ Monday | Much
 Said he:\u2028“Well,\u2028then.”
 #\u00a0no heading
 fine flour été""")
+    same("letters as pictures, lists, tables, soft hyphens, ligatures; nothing hidden", "x.epub", packed(epub({"one.xhtml": odd})), all_of_it,
+         other=all_of_it.replace("été", "e\u0301te\u0301"))  # Books puts them together when it shows them
 
+    files = epub({"one.html": f"<p>Erstes Kapitel</p><p>{a}</p><p>Zweites Kapitel</p><p>Am Fluss</p><p>{b}</p>", "two.html": f"<p>Drittes Kapitel</p><p>Buch 3 ging unter.</p><p>{c}</p>"})
+    same("chapters that only their words tell", "x.epub", packed(files), f"""# The Old Mill
+#### Ann Example
+# Erstes Kapitel
+{a}
+# Zweites Kapitel
+### Am Fluss
+{b}
+# Drittes Kapitel
+Buch 3 ging unter.
+{c}""")
+
+    for before in "", "Hello.":  # a paragraph with a part of its name, and then a heading with all of it: that goes, and no heading is left in the book
+        files = epub({"one.html": f"<p>{before}</p><p>Chapter One</p><h1>Chapter One of a Life</h1><p>It was dark.</p><p>{a}</p>"}, title="Chapter One of a Life")
+        same(f"its name stands there twice{', below something else' * bool(before)}", "x.epub", packed(files), f"""# Chapter One of a Life
+#### Ann Example
+{before}
+Chapter One
+It was dark.
+{a}""".replace("\n\n", "\n"))
+
+    ends = "Poe, Edgar Allan</dc:creator> and"  # its author ends twice, and there is something between. The player looks for none in a list of contents
+    for where, how, all_, one in ("", {"author": ends}, "Edgar Allan Poe", "Edgar Allan Poe"), (", in the list of contents", {
+            "nav": f'<li><a href="one.html">One</a></li><li><dc:creator>{ends}</dc:creator></li>'}, "Ann Example, Edgar Allan Poe", "Ann Example"):
+        same(f"its author ends twice{where}", "x.epub", packed(epub({"one.html": f"<h1>One</h1><p>{a}</p>"}, **how)), f"# The Old Mill\n#### {all_}\n# One\n{a}", other=f"# The Old Mill\n#### {one}\n# One\n{a}")
+
+    play = "".join(f"<h2>{who}</h2><p>{prose(R, 1)}</p>" for _ in range(5) for who in ("BALLADYNA", "ALINA"))
+    files = epub({"one.html": "<p>Who is in it</p>" * 12 + f"<h1>Act 1</h1>{play}", "two.html": f"<h1>Act 2</h1>{play}"}, title="Balladyna")
+    name, s = made("x.epub", packed(files))
+    check("who speaks in a play may have the name of the play", s.count("\n#### BALLADYNA\n") == s.count("\n#### ALINA\n") == 10, s[:600])
+    if PLAYER.exists():
+        differs("that, too", players(packed(files)), s)
     many = {f"c{i:02d}.html": f"<h2>Story {i}</h2>" + "".join(f"<h3>{t}</h3><p>{prose(R, 3)}</p>" for t in ("Morning", "Evening")) for i in range(12)}
     name, s = made("x.epub", packed(epub(many)))
+    if PLAYER.exists():
+        differs("short sections", players(packed(epub(many))), s)
     check("short sections are headings, but not in the list of chapters", s.count("\n# Story") == 12 and s.count("\n#### Morning") == s.count("\n#### Evening") == 12, s[:600])
     long = {f"c{i:02d}.html": f"<h2>Story {i}</h2>" + "".join(f"<h3>{t}</h3><p>{prose(R, 60)}</p>" for t in (f"Morning {i}", f"Evening {i}", "Note")) for i in range(12)}
     name, s = made("x.epub", packed(epub(long)))
+    if PLAYER.exists():
+        differs("long ones", players(packed(epub(long))), s)
     check("long ones are, but not the ones that are called the same", s.count("\n# Story") == 12 and s.count("\n## Morning") == s.count("\n## Evening") == s.count("\n#### Note") == 12, s[:600])
     parts = {"one.html": f"<h2>Part One</h2><h2>Chapter 1</h2><p>{a}</p><h2>Part Two</h2><h2>Chapter 2</h2><p>{a}</p>", "a.html": "<h2>Part One</h2><h2>Chapter 1</h2><h2>Part Two</h2><h2>Chapter 2</h2>", "z.html": "<h3>The End</h3>"}
     same("titles of parts stay, lists of chapters go, even if they look like titles", "x.epub", packed(epub(parts, order=["a.html", "one.html", "z.html"])), f"""# The Old Mill
@@ -234,17 +293,288 @@ fine flour été""")
 {a}
 #### The End""")
 
+    links = "".join(f'<p><a href="{n}.xhtml">{prose(R, 1)}</a></p>' for n in ("one", "two") for _ in range(6))
+    motto = "Who has not heard of the old mill, and of all those who have never come back from it?"
+    files = epub({"first.xhtml": f"<h1>The Old Mill</h1><h2>by Ann Example</h2><p>{motto}</p><p>So it is.</p><h2>Contents</h2>{links}", "one.xhtml": f"<h1>One</h1><p>{a}</p>", "two.xhtml": f"<h1>Two</h1><p>{b}</p>",
+                  "z.xhtml": f"<h1>Words</h1><p>{c}</p><p>Mill, a house.</p>{links * 9}"}, order=["first.xhtml", "one.xhtml", "two.xhtml", "z.xhtml"])
+    same("a page of links goes, but not what stands above them", "x.epub", packed(files), f"""# The Old Mill
+#### Ann Example
+{motto}
+So it is.
+# One
+{a}
+# Two
+{b}
+# Words
+{c}
+Mill, a house.""")
+
+    files = epub({"one.xhtml": f"<h1>One</h1><p>{a}</p><table><tr><td>First<br/><br/>Second</td><td>Third</td></tr><tr><td>1</td><td>{b}<br/> <br/>Two<br/><br/><br/>Three</td><td>4</td></tr></table>"
+                               f"<table><tr><td>{'<br/>'.join([b[:150]] * 5)}</td><td>5</td></tr><tr><td>6</td><td>7<br/>8</td></tr></table><p>{c}</p>"})
+    same("a cell of a table with several paragraphs in it", "x.epub", packed(files), "\n".join(["# The Old Mill", "#### Ann Example", "# One", a, "First", "Second", "Third", "1", b, "Two", "Three", "4",
+                                                                                              *[b[:150].strip()] * 5, "5", "6 | 7\u20288", c]))
+
+    files = epub({"one.xhtml": f"<h1>One</h1><p>{a}</p><table><tr><td>Rain</td><td><hr/></td><td>Wind</td></tr><tr><td>Sun</td><td><ul><li>Light</li></ul></td></tr>"
+                               f"<tr><td>Fog</td><td><p>Damp</p><ol><li>Cold</li><li>Dark</li></ol></td></tr><tr><td>Ice</td><td><table><tr><td>Hard</td></tr></table></td><td>Clear</td></tr>"
+                               f"<tr><td>Snow</td><td>White</td></tr></table><p>{b}</p>"})
+    same("a rule, a list and a table in the cells of a table", "x.epub", packed(files), "\n".join(["# The Old Mill", "#### Ann Example", "# One", a, "Rain", "* * *", "Wind", "Sun", "• Light", "Fog", "Damp", "1. Cold", "2. Dark",
+                                                                                                  "Ice", "Hard", "Clear", "Snow | White", b]))
+    for top, left in (("by</p><p>Ann Example", []), ("by<br/>Ann Example,", []), ("The Old Mill<br/>by</p><p>Ann Example", []), ("by</p><p>Bob Other", ["by", "Bob Other"]), ("by<br/>Bob Other", ["by\u2028Bob Other"]),
+                      ("written by</p><p>Ann Example", []), ("Door</p><p>Door.</p><p>Ann Example", ["Door"]), ("Door</p><p>Door.</p><p>A door", ["Door", "Door.", "A door"])):
+        files = epub({"one.xhtml": f"<p>The Old Mill</p><p>{top}</p>", "two.xhtml": f"<h1>Mill</h1><h2>Morning</h2><p>{a}</p><h1>Hill</h1><h2>Evening</h2><p>{b}</p>"})
+        same(f'"by" goes only with the name of the writer: {top}', "x.epub", packed(files), "\n".join(["# The Old Mill", "#### Ann Example", *left, "# Mill", "## Morning", a, "# Hill", "## Evening", b]))
+    files = epub({"one.xhtml": f"<h1>One</h1><p>by</p><p>J. Other (B.A.)</p><p>{a}</p><h1>Two</h1><p>{b}</p>"}, author="")
+    same('"by" in a book that does not say who has written it', "x.epub", packed(files), "\n".join(["# The Old Mill", "# One", "by", "J. Other (B.A.)", a, "# Two", b]))
+
+    files = epub({"one.xhtml": f"<p>The Old Mill²⁵</p><h1>One</h1><p>{a}</p><ol start='3'><li>Old stone by the river&nbsp;&nbsp;and light in night&nbsp;&nbsp;&nbsp;&nbsp;there</li><li>Rain&nbsp;&nbsp;here</li></ol><h1>Two</h1><p>{b}</p>"})
+    same("the title with a small number, and blanks that do not break", "x.epub", packed(files), "\n".join(["# The Old Mill", "#### Ann Example", "# One", a, "3. Old stone by the river and light in night there",
+                                                                                                            "4. Rain\xa0\xa0here", "# Two", b]))
+
+    for left, want in (("<span class='pagenum'><small>12</span>", "Rain and light."), ("<span class='pagenum'><a id='p12'>12</span>", "Rain and light."), ("<span hidden=''><b><i>12</b></span>", "Rain and light.")):
+        files = epub({"one.xhtml": f"<h1>One</h1><p>Rain {left}and light.</p><p>{a}</p>", "two.xhtml": f"<h1>Two</h1><p>{b}</p>"})
+        same(f"something that does not end, in a part that is not read: {left}", "x.epub", packed(files), "\n".join(["# The Old Mill", "#### Ann Example", "# One", want, a, "# Two", b]))
+    many = "Konstantinos Papadopoulos, Bartholomew Featherstonehaugh, Wilhelmina Vandenberghe-Oosterhuis"
+    for who in (many, many.upper(), "Аполлинария Константинопольская, Екатерина Владимировна Преображенская, Александр Вознесенский"):
+        files = epub({"one.xhtml": f"<h1>The Old Mill</h1><p>{who}</p>", "two.xhtml": f"<h1>Morning</h1><p>{a}</p>", "three.xhtml": f"<p>by {who}, 1912</p><h1>Evening</h1><p>{b}</p>"}, author=who)
+        same(f"authors with more than 80 letters: {who[:12]}", "x.epub", packed(files), "\n".join(["# The Old Mill", f"#### {who}", "# Morning", a, "# Evening", b]))
+
+    many, long = "Maria Lopez, John Peter Smith, Anna Katharina Weber, Jean-Baptiste Martin, Olga Petrovna Sokolova, Wilhelmina van den Berg and Others", "The Remarkable and Surprising History of the Old Mill by the River, Its Millers and Their Neighbours, as Told by One of Them in the Winter of the Great Flood"
+    files = epub({"one.xhtml": f"<h1>{long}</h1><p>{many}</p>", "two.xhtml": f"<h1>Morning</h1><p>{a}</p><h1>Evening</h1><p>{b}</p>"}, title=long, author=many)
+    same("a title and authors too long for one line", "x.epub", packed(files), "\n".join([f"# {long.split(', as')[0].rsplit(' ', 1)[0]}…", long, f"#### {many.split(', Wil')[0]}…", many, "# Morning", a, "# Evening", b]))
+    files = epub({"one.xhtml": f"<h1>Morning</h1><p>{a}</p>", "two.xhtml": f"<h1>Evening</h1><p>{b}</p>"}, title="Солнце над рекой " * 12, author="Ann Example " * 30)
+    lines = players(packed(files)).split("\n") if PLAYER.exists() else []
+    check("a title of more than 255 bytes is cut off, and not left out", not lines or lines[0].startswith("# Солнце над рекой Солнце") and lines[1].startswith("Солнце над рекой Солнце") and len(lines[1].encode()) > 240 and lines[2].startswith("#### Ann Example Ann"), f"     {lines[:4]}")
+
+    far = "Г л а в а п е р"
+    files = epub({"one.xhtml": f'<h1>One</h1><p>So <a href="#x">{far}</a> is <a href="#x">ש ל ו ם ע ל י כ ם</a>.</p><p id="x">{a}</p>', "toc.xhtml": "<h1>All Parts</h1>" + "".join(
+        f'<p><a href="one.xhtml#x">{x} глава, часть</a></p>' for x in ("Первая", "Вторая", "Третья", "Другая"))}, author="Poe, Edgar Allan the Third of That Long and Old Name of the Family")
+    same("short links with many bytes, and a long name turned round", "x.epub", packed(files), f"""# The Old Mill
+#### Edgar Allan the Third of That Long and Old Name of the Family Poe
+# One
+So {far} is ש ל ו ם ע ל י כ ם.
+{a}""")
+
+    scenes = [("".join(f'<p{" id=\'list\'" if not i else ""}><a href="{n}b.xhtml">{prose(R, 1)}</a></p>' for i in range(9)), n) for n in ("one", "two", "three")]
+    files = epub({"one.xhtml": f"<h1>The First Play</h1><h2>Contents</h2><p>Act One</p><hr/>{scenes[0][0]}", "oneb.xhtml": f"<h2>Persons</h2><p>{a}</p>",
+                  "two.xhtml": f"<h1>The Second Play</h1><h2>Table of Contents:</h2>{scenes[1][0]}", "twob.xhtml": f"<h2>Persons</h2><p>{b}</p>",
+                  "three.xhtml": f"<h1>Three Songs</h1><p>to a friend</p>{scenes[2][0]}", "threeb.xhtml": f"<h2>The First</h2><p>{c}</p>"},
+                 nav='<li><a href="one.xhtml">The First Play</a></li><li><a href="one.xhtml#list">All Scenes</a></li><li><a href="two.xhtml">The Second Play</a></li><li><a href="three.xhtml">Three Songs</a></li>')
+    same("the title of a part above its own list of links stays, but not what the list is called", "x.epub", packed(files), f"""# The Old Mill
+#### Ann Example
+# The First Play
+#### Persons
+{a}
+# The Second Play
+#### Persons
+{b}
+# Three Songs
+to a friend
+#### The First
+{c}""")
+
+    kinds = ("Mills at a river", "Mills on a hill", "Mills without a roof")
+    files = epub({"toc.xhtml": "<h2>Contents</h2><p>One</p><p>Two</p><p>Three</p>", "one.xhtml": f"<h1>One</h1><p>{a}</p><h3>This is the end of the first part of what there was to say.</h3>",
+                  "two.xhtml": "<h1>Two</h1><p>There are only three kinds of mills in this valley:</p><ul>" + "".join(f"<li>{k}</li>" for k in kinds) + "</ul>" + "".join(f"<h3>{k}</h3><p>{b}</p>" for k in kinds) + "<h3>Nothing</h3>",
+                  "z.xhtml": f"<h1>Three</h1><p>{c}</p>"}, order=["toc.xhtml", "one.xhtml", "two.xhtml", "z.xhtml"])
+    same("a list in the text stays, even if its lines come again as titles, and a sentence that looks like a title", "x.epub", packed(files), f"""# The Old Mill
+#### Ann Example
+# One
+{a}
+This is the end of the first part of what there was to say.
+# Two
+There are only three kinds of mills in this valley:
+""" + "".join(f"• {k}\n" for k in kinds) + "".join(f"## {k}\n{b}\n" for k in kinds) + f"""# Three
+{c}""")
+
+    files = epub({"one.xhtml": f'''<h1>One</h1><p>{a}</p><p>So they said <a name="r1"></a><a href="#n1"><font size="1">1</font></a>, and more <a name="r2"></a><a href="#n2"><font size="1">2</font></a>.</p><p>See <a href="#x">3:16</a>.</p>
+<p><a name="n1"></a><a href="#r1">12:1</a> Who they were is not known.</p><p><a name="n2"></a><a href="#r2">12:2</a> Much more.</p><p id="x">{b}</p><object data="a.xml" type="x/y"><p>This can be read.</p></object>'''})
+    same("notes with the number of a page before their own, and what stands in an object", "x.epub", packed(files), f"""# The Old Mill
+#### Ann Example
+# One
+{a}
+So they said [1], and more [2].
+[1] Who they were is not known.
+[2] Much more.
+See 3:16.
+{b}
+This can be read.""")
+
+    more = [prose(R, 1) for _ in range(20)]
+    links = ["".join(f'<p><a href="one.xhtml">{x}</a></p>' for x in some) for some in (more[:10], more[10:])]
+    told = prose(R, 8)
+    files = epub({"one.xhtml": f"<h1>One</h1><p>{a}</p>", "z.xhtml": f"<h1>The Other Mills</h1>{links[0]}<p>{told}</p>{links[1]}"})
+    same("a page of links stays, if there is a text between them", "x.epub", packed(files), "\n".join(["# The Old Mill", "#### Ann Example", "# One", a, "# The Other Mills", *more[:10], told, *more[10:]]))
+
+    files = epub({"first.xhtml": f"<h1>The Old Mill</h1><p>Second revised edition, 1887</p><p>Produced by Somebody Else</p><h2>Preface</h2><p>I hope you enjoy this new edition of it.</p>"
+                                 f"<p>Prepared for a long winter, they went on.</p><p>{b}</p>", "one.xhtml": f"<h1>One</h1><p>{a}</p>"})
+    same("a line about the edition goes, and who has made the book, but not a sentence with the same words", "x.epub", packed(files), f"""# The Old Mill
+#### Ann Example
+# Preface
+I hope you enjoy this new edition of it.
+Prepared for a long winter, they went on.
+{b}
+# One
+{a}""")
+
+    names = ("One", "Two", "Three", "Four", "Five")
+    files = epub({"one.xhtml": "".join(f"<h1>{n}</h1><p>{a}</p><p>{b}</p><h2>Exercises</h2><h3>The river at {n}</h3><p>{c}</p>" for n in names)})
+    same("a title that comes again in each chapter stays, also right above a smaller one", "x.epub", packed(files), "# The Old Mill\n#### Ann Example\n" +
+         "\n".join(f"# {n}\n{a}\n{b}\n#### Exercises\n## The river at {n}\n{c}" for n in names))
+
+
+LOCK = ('<encryption xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><EncryptedData xmlns="http://www.w3.org/2001/04/xmlenc#"><EncryptionMethod Algorithm="{}"/>'
+        '<CipherData><CipherReference URI="{}"/></CipherData></EncryptedData></encryption>')
+AES = "http://www.w3.org/2001/04/xmlenc#aes128-cbc"
+
+
+def locked():
+    """as shops do it"""
+    return packed(epub({"one.xhtml": f"<h1>One</h1><p>{LONG[0]}</p>"}, more={"META-INF/encryption.xml": LOCK.format(AES, "OEBPS/one.xhtml"), "META-INF/rights.xml": "<rights/>"}))
+
+
+def test_wide():
+    """Pages of two bytes a letter, with little but numbers: in what unpacks them, 0 comes second"""
+    r, rows = random.Random(300), {}
+    for i in range(24):
+        rows[f"p{i:02d}.xhtml"] = [f"Line {r.randrange(1000)}" for _ in range(300)]
+    files = epub({n: "" for n in rows}, nav="".join(f'<li><a href="{n}">Part {i + 1}</a></li>' for i, n in enumerate(rows)))
+    for n, lines in rows.items():
+        files["OEBPS/" + n] = page("".join(f"<p>{x}</p>" for x in lines)).replace("utf-8", "utf-16").encode("utf-16")
+    same("pages of numbers, two bytes a letter: each begins with its name from the list of contents", "x.epub", packed(files), "\n".join(
+        ["# The Old Mill", "#### Ann Example"] + [x for i, lines in enumerate(rows.values()) for x in [f"# Part {i + 1}"] + lines]))
+
+
+def wide(data, how, r, before=b"", comment=b""):
+    """The same archive with something before it and a comment behind it. how: 1 = it tells with numbers of 64 bits, too, where its list is (ZIP64), as a few programs always
+    do; 2 = only so; 3 = for its files, too, it tells some numbers only so, others or none; 0 = as usual"""
+    files, size, start = struct.unpack_from("<HII", data, data.rfind(b"PK\5\6") + 10)
+    entries, at = b"", start
+    for _ in range(files):
+        entry, (n, more, last) = bytearray(data[at:at + 46]), struct.unpack_from("<HHH", data, at + 28)
+        name, told = data[at + 46:at + 46 + n], data[at + 46 + n:at + 46 + n + more]
+        at += 46 + n + more + last
+        if how == 3:
+            only = [i for i in (24, 20, 42) if r.random() < .6]  # how long it is unpacked, and packed, and where it is
+            parts = [told, struct.pack("<HH", 1, 8 * len(only)) + b"".join(struct.pack("<Q", *struct.unpack_from("<I", entry, i)) for i in only), struct.pack("<HHBI", 0x5455, 5, 1, 7)]
+            r.shuffle(parts)
+            told = b"".join(parts)
+            for i in only:
+                entry[i:i + 4] = b"\xff" * 4
+            entry[30:34] = struct.pack("<HH", len(told), 0)
+        entries += entry + name + told
+    end = struct.pack("<4sQHHIIQQQQ", b"PK\6\6", 44, 45, 45, 0, 0, files, files, len(entries), start) + struct.pack("<4sIQI", b"PK\6\7", 0, start + len(entries), 1) if how else b""
+    usual = b"\xff" * 12 if how > 1 else struct.pack("<HHII", files, files, len(entries), start)
+    return before + data[:start] + entries + end + b"PK\5\6" + bytes(4) + usual + struct.pack("<H", len(comment)) + comment
+
+
+def test_archive():
+    """Wherever the list of the files is, and however its numbers are told: it is the same book"""
+    data, r, bad = packed(epub({f"{i}.xhtml": f"<h1>Part {i}</h1><p>{LONG[i]}</p>" for i in range(3)})), random.Random(int(os.environ.get("SEED", 1))), []
+    want = made("x.epub", data)[1]
+    lengths = [0, 0, 0, 0, *range(898, 930), *range(1825, 1857), *(r.randrange(65536) for _ in range(24)), 65532, 65533, 65534, 65535]  # of the comment: where the player goes on looking, too
+    for i, n in enumerate(lengths):
+        before = bytes(r.choice((0, 0, 1, 77, 3000)))
+        b = wide(data, i % 4, r, before, bytes(n))
+        got = [want if before else made("x.epub", b)[1], players(b) if PLAYER.exists() else want]  # the computer takes only what begins as an archive
+        bad += [f"{who}, kind {i % 4}, a comment of {n} bytes: {s[-100:]!r}" for who, s in zip(("the computer", "the player"), got) if s != want]
+    check(f"{len(lengths)} archives of all kinds", LONG[2] in want and not bad, f"     {bad[:4]} and {max(len(bad) - 4, 0)} more")
+
+
+def test_without():
+    """What has to be in an EPUB is not there"""
+    pages = epub({"one.xhtml": f"<h1>One</h1><p>{LONG[0]}</p>", "two.xhtml": f"<h1>Two</h1><p>{LONG[1]}</p>"})
+    name, package, says = "META-INF/container.xml", "OEBPS/content.opf", []
+    for more in ({package: None}, {package: None, name: None}, {package: None, name: "<container/>"}, {"OEBPS/one.xhtml": None, "OEBPS/two.xhtml": None}):
+        says.append(players(packed({k: v for k, v in {**pages, **more}.items() if v is not None})) if PLAYER.exists() else "no text: damaged")
+    check("the player says it of a book without its package, and of one without its pages", says == ["no text: damaged"] * 4, f"     {says}")
+    refused("a package that is named, but not there", "x.epub", packed({k: v for k, v in pages.items() if k != package}), "the list of its pages is missing")
+    for more in ({name: None}, {name: "<container/>"}, {name: pages[name].replace("content", "other")}):
+        files = packed({k: v for k, v in {**pages, **more}.items() if v is not None})
+        same("a package that nothing names, or by another name", "x.epub", files, f"# The Old Mill\n#### Ann Example\n# One\n{LONG[0]}\n# Two\n{LONG[1]}")
+
+
+def test_named():
+    """A book without a title is called as its file. That often tells the author, too, who stands below the title already"""
+    two = "Terry Pratchett</dc:creator><dc:creator>Neil Gaiman"
+    for name, author, title, who in (("The Sea Road - Edda Fallow", "Edda Fallow", "The Sea Road", "Edda Fallow"), ("Edda Fallow - The Sea Road", "Fallow, Edda", "The Sea Road", "Edda Fallow"),
+                                     ("Fallow, Edda - The Sea Road", "Edda Fallow", "The Sea Road", "Edda Fallow"), ("Émile - Jean-Jacques Rousseau", "Jean-Jacques Rousseau", "Émile", "Jean-Jacques Rousseau"),
+                                     ("Catch-22 - Joseph Heller", "Joseph Heller", "Catch-22", "Joseph Heller"), ("1984 - George Orwell", "George Orwell", "1984", "George Orwell"),
+                                     ("Sea - Road - Edda Fallow", "Edda Fallow", "Sea - Road", "Edda Fallow"), ("THE SEA ROAD - EDDA FALLOW", "Edda Fallow", "The Sea Road", "Edda Fallow"),
+                                     ("Good Omens - Terry Pratchett & Neil Gaiman", two, "Good Omens", "Terry Pratchett, Neil Gaiman"),
+                                     ("The Sea Road - Edda Fallow", "Nora Hale", "The Sea Road - Edda Fallow", "Nora Hale"), ("The Sea Road - Edda Fallow", "", "The Sea Road - Edda Fallow", ""),
+                                     ("The Sea Road - 12", "", "The Sea Road - 12", ""), ("The Sea Road", "Edda Fallow", "The Sea Road", "Edda Fallow"),
+                                     ("Edda Fallow - Edda Fallow", "Edda Fallow", "Edda Fallow", "Edda Fallow")):
+        data = packed(epub({"one.xhtml": f"<h1>One</h1><p>{LONG[0]}</p>"}, title="", author=author))
+        want = f"# {title}\n" + (f"#### {who}\n" if who else "") + f"# One\n{LONG[0]}\n"
+        called, s = made(f"{name}.epub", data)
+        check(f"{name}, by {who or 'nobody'}: its author once", s == want and called == (f"{title} - {who}.txt" if who else f"{title}.txt"), f"     {called}: {s[:90]!r}")
+        if PLAYER.exists():
+            differs(f"{name}, by {who or 'nobody'}", players(data, f"{name}.epub"), want)
+    data = packed(epub({"one.xhtml": "<h1>The Sea Road</h1><p>by</p><p>Edda Fallow</p>", "two.xhtml": f"<h1>One</h1><p>{LONG[0]}</p>"}, title="", author="Edda Fallow"))
+    want = f"# The Sea Road\n#### Edda Fallow\n# One\n{LONG[0]}\n"
+    check("and its own first page is not there twice", made("The Sea Road - Edda Fallow.epub", data)[1] == want)
+    if PLAYER.exists():
+        differs("its own first page", players(data, "The Sea Road - Edda Fallow.epub"), want)
+    for inside in "Edda Fallow - The Sea Road", "The Sea Road - Edda Fallow":
+        same(f'a book that calls itself "{inside}"', "x.epub", packed(epub({"one.xhtml": f"<h1>One</h1><p>{LONG[0]}</p>"}, title=inside, author="Edda Fallow")), f"# The Sea Road\n#### Edda Fallow\n# One\n{LONG[0]}")
+
+
+def book_with_notes(r):
+    """(what kind it is, an EPUB, the words that have to be in its text once each): every note and every paragraph has one of its own. The notes stand before their
+    text or behind it, on its page or on another one; they lead back or do not; there are up to 30 of them in one paragraph, some are led to twice, and some by
+    another note. And in some books the name of a note is at the end of the paragraph before it"""
+    many, kind, back = r.choice([1, 2, 3, 10, 23, 24, 25, 30, 60]), r.choice(["noteref", "sup", "plain"]), r.random() < .7
+    places = ["before", "behind", "a.xhtml", "z.xhtml"]
+    place = r.choice([*places, "mixed"])
+    at = {i: r.choice(places) if place == "mixed" else place for i in range(1, many + 1)}
+    early, within = r.random() < .3, r.random() < .3
+
+    def link(i):
+        to = f'href="{at[i] if "." in at[i] else "one.xhtml"}#n{i}" id="r{i}"'
+        return {"noteref": f'<a epub:type="noteref" {to}>{i}</a>', "sup": f"<sup><a {to}>{i}</a></sup>", "plain": f"<a {to}>[{i}]</a>"}[kind]
+
+    def notes(where):
+        all_of = [i for i, p in at.items() if p == where]
+        s = f'<p><a id="n{all_of[0]}"></a></p>' if early and all_of else ""
+        for i, after in zip(all_of, [*all_of[1:], 0]):
+            more = f" See there{link(r.randint(1, many)).replace(' id=', ' class=')}." if within and r.random() < .3 else ""
+            s += f"""<p{"" if early else f' id="n{i}"'}>{f'<a href="one.xhtml#r{i}">{i}</a>' if back else i} This is note{i}x and more of it.{more}"""
+            s += (f'<a id="n{after}"></a>' if early and after else "") + "</p>"
+        return s
+    text, left, n = "", list(range(1, many + 1)), 0
+    while left:
+        k, n = r.choice([1, 2, 30]), n + 1
+        text += f"<p>Here is text{n}x. " + " ".join(prose(r, 1) + link(i) for i in left[:k] + ([r.randint(1, many)] if r.random() < .3 else [])) + "</p>"
+        left = left[k:]
+    pages = {"a.xhtml": f"<h1>Notes</h1>{notes('a.xhtml')}", "one.xhtml": f"<h1>One</h1><p>{prose(r, 4)}</p>{notes('before')}{text}{notes('behind')}", "z.xhtml": f"<h1>More notes</h1>{notes('z.xhtml')}"}
+    pages = {name: body for name, body in pages.items() if "<p" in body}
+    return f"{many} notes, {kind}, {place}{', they lead back' if back else ''}{', names at the end' if early else ''}{', notes to notes' if within else ''}", packed(epub(pages, order=list(pages))), [f"note{i}x" for i in at] + [f"text{i}x" for i in range(1, n + 1)]
+
+
+def test_notes():
+    """Nothing is lost and nothing is there twice, wherever the notes stand"""
+    seed = os.environ.get("SEED", "1")
+    for n in range(80):
+        what, data, all_of = book_with_notes(random.Random(f"notes {seed} {n}"))
+        for who, s in ("the computer", made("x.epub", data)[1]), ("the player", players(data) if PLAYER.exists() else None):
+            wrong = {x: s.count(x) for x in all_of if s.count(x) != 1} if s is not None else {}
+            wrong.update({f"[{m[1]}]": m[2][:30] for m in re.finditer(r"(?m)^\[(\d+)\] (.*)", s or "") if f"note{m[1]}x" not in m[2]})  # another note than that
+            if wrong or n == 79:
+                check(f"every note and every paragraph once, {who}: {what}", not wrong, f"     {len(wrong)} are wrong, so often they are there: {dict(list(wrong.items())[:8])}")
+
 
 def test_locked():
-    lock = ('<encryption xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><EncryptedData xmlns="http://www.w3.org/2001/04/xmlenc#"><EncryptionMethod Algorithm="{}"/>'
-            '<CipherData><CipherReference URI="{}"/></CipherData></EncryptedData></encryption>')
     pages = {"one.xhtml": f"<h1>One</h1><p>{LONG[0]}</p>"}
-    aes = "http://www.w3.org/2001/04/xmlenc#aes128-cbc"
-    refused("a book that is locked by its shop", "x.epub", packed(epub(pages, more={"META-INF/encryption.xml": lock.format(aes, "OEBPS/one.xhtml"), "META-INF/rights.xml": "<rights/>"})), "locked by the shop")
-    name, s = made("x.epub", packed(epub(pages, more={"META-INF/encryption.xml": lock.format("http://www.idpf.org/2008/embedding", "OEBPS/font.otf")})))
+    shops = locked()
+    refused("a book that is locked by its shop", "x.epub", shops, "locked by the shop")
+    name, s = made("x.epub", packed(epub(pages, more={"META-INF/encryption.xml": LOCK.format("http://www.idpf.org/2008/embedding", "OEBPS/font.otf")})))
     check("one of which only the fonts are disguised", name and LONG[0] in s, s)
-    name, s = made("x.epub", packed(epub(pages, more={"META-INF/encryption.xml": lock.format(aes, "OEBPS/film.mp4")})))
+    name, s = made("x.epub", packed(epub(pages, more={"META-INF/encryption.xml": LOCK.format(AES, "OEBPS/film.mp4")})))
     check("one of which only a film is locked", name and LONG[0] in s, s)
+    if PLAYER.exists():
+        differs("only a film is locked", players(packed(epub(pages, more={"META-INF/encryption.xml": LOCK.format(AES, "OEBPS/film.mp4")}))), s)
+        check("the player says so as well", players(shops) == "no text: locked" and players(packed(epub({"one.xhtml": '<img src="a.jpg"/>'}))) == "no text: only pictures" and
+              players(shops[:-40]) == "no text: damaged", f"     {players(shops)}, {players(shops[:-40])}, {players(packed(epub({'one.xhtml': '<img src=x>'})))}")
 
 
 # ---------- FB2 ----------
@@ -284,6 +614,60 @@ def test_fb2():
     for code in "utf-8", "windows-1251", "koi8-r", "utf-16":
         same(f"FB2 in {code}", "x.fb2", fb2(code), want, "Старая мельница - Анна П. Мельник.txt")
     same("FB2 in an archive", "x.fb2.zip", packed({"book.fb2": fb2()}), want)
+
+
+# ---------- covers ----------
+
+def painted(color, how=("-c:v", "mjpeg", "-f", "mjpeg")):
+    return subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"color=c={color}:s=300x450", "-frames:v", "1", *how, "-"], capture_output=True, check=True).stdout
+
+
+def test_covers():
+    """However a book says which picture is on its cover, that lies beside its text, as the shelf of the player takes it"""
+    if not book.shutil.which("ffmpeg"):
+        print("skip  covers: they need ffmpeg")
+        return
+    red, blue = painted("red"), painted("blue", ("-c:v", "png", "-f", "image2pipe"))
+    one, first = {"one.xhtml": f"<h1>Chapter 1</h1><p>{LONG[0]}</p>"}, '<img alt="" src="pics/b%20ig.png"/>'
+    item = lambda i, name, more="": f'<item id="{i}" href="{name}" media-type="image/{"png" if name.endswith("png") else "jpeg"}"{more}/>'
+
+    def book_of(pages=one, items="", order=None, more=(), **k):
+        files = epub(pages, order=order, more={"OEBPS/r.jpg": red, "OEBPS/pics/b ig.png": blue, **dict(more)}, **k)
+        files["OEBPS/content.opf"] = files["OEBPS/content.opf"].replace("</manifest>", items + "</manifest>")
+        return packed(files)
+
+    both, start = item("x", "r.jpg") + item("y", "pics/b%20ig.png"), ["a.xhtml", "one.xhtml"]
+    sheet = pdf([[(60, 700, 24, "Red")]] + [[(60, 790 - 16 * i, 10, "The lamp burned low, and nobody spoke.") for i in range(40)]] * 3)
+    fill = b"BT /F1 24 Tf"
+    assert sheet.count(fill) == 1
+    said = {
+        "EPUB 3": (book_of(items=both.replace('"x"', '"x" properties="cover-image"')), "red"),
+        "EPUB 2": (book_of(items=both, meta='<meta name="cover" content="y"/>'), "blue"),
+        "EPUB 2, the file instead of its number": (book_of(items=both, meta='<meta name="cover" content="OEBPS/r.jpg"/>'), "red"),
+        "a page for it": (book_of({**one, "a.xhtml": f"<div>{first}</div>"}, both, start, guide='<guide><reference type="cover" title="C" href="a.xhtml"/></guide>'), "blue"),
+        "the first page is a drawing with it": (book_of({**one, "a.xhtml": '<svg xmlns:xlink="x"><image width="9" xlink:href="r.jpg"/></svg>'}, both, start), "red"),
+        "only its name says it": (book_of(items=both.replace('"y"', '"my-Cover"')), "blue"),
+        "a picture on a page with text": (book_of({"one.xhtml": f"{first}<p>{LONG[0]}</p>"}, both), None),
+        "nothing says it": (book_of(items=both), None),
+        "a drawing": (book_of(items='<item id="cover" href="c.svg" media-type="image/svg+xml" properties="cover-image"/>', more={"OEBPS/c.svg": "<svg/>"}), None),
+        "a damaged one": (book_of(items=item("cover", "c.jpg"), more={"OEBPS/c.jpg": red[:300]}), None),
+        "one that is not there": (book_of(items=item("cover", "c.jpg")), None),
+        "FB2": (fb2().replace(b"</title-info>", b'<coverpage><image l:href="#cover.jpg"/></coverpage></title-info>').replace(b"/9j/4AAQSkZJRg==", base64.encodebytes(red)), "red"),
+        "FB2, damaged": (fb2().replace(b"</title-info>", b'<coverpage><image l:href="#cover.jpg"/></coverpage></title-info>'), None),
+        "PDF": (sheet.replace(fill, b"1 0 0 rg 0 0 595 842 re f " + fill), "red"),
+        "PDF, a white sheet": (sheet, None),
+    }
+    for what, (data, want) in said.items():
+        if what.startswith("PDF") and not (book.shutil.which("pdftoppm") and book.shutil.which("pdftotext")):
+            continue
+        name, text = made("x." + ("pdf" if what.startswith("PDF") else "fb2" if what.startswith("FB2") else "epub"), data)
+        beside = OUT / Path(name or "none").with_suffix(".cvr")
+        b = beside.read_bytes() if beside.exists() else b""
+        beside.unlink(missing_ok=True)
+        colors = {struct.unpack_from("<H", b, i)[0] for i in range(0, len(b) - 16, 320 * 7)}  # one from each seventh row
+        good = not b if want is None else len(b) == 40 * 320 + 16 and b[-16:] == struct.pack("<4s3I", MADE_MARK, 0, 0, 0) and all(
+            abs((c >> 11) - (31 if want == "red" else 0)) < 2 and abs((c & 31) - (31 if want == "blue" else 0)) < 2 for c in colors)
+        check(f"the cover of {what}", good and name and len(text) > 1000, f"     {name}: {len(b)} bytes, {colors}, {text[:200]}")
 
 
 # ---------- Word, OpenDocument, RTF ----------
@@ -527,6 +911,11 @@ def test_text():
     same("Chinese in lines of two lengths: joined without spaces", "x.txt", "\n".join(lines).encode("utf-16"), "\n".join(["# x"] + [x for i, p in enumerate(said) for x in ([f"# {names[i // 80]}"] if i % 80 == 0 else []) + [p]]))
     done = "# Title\n#### Ann\n# One\n## Two\n### Its name\nText\n\nmore[1]\n[1] A note\n* * *\n• point\u2028next line\n#### Small\nEnd\n"
     same("a finished text stays as it is", "x.txt", done.encode(), done, "Title - Ann.txt")
+    verses = [x.capitalize() for x in textwrap(" ".join(prose(r, 40) for _ in range(6)), 50)][:40]
+    poem = [x for i in range(0, 40, 4) for x in (*verses[i:i + 4], "")]
+    same("a poem: each verse stays a line, however alike they are in length, and the stanzas stay apart", "x.txt", "\n".join(poem).encode(), "\n".join(["# x", *poem]))
+    nouns = [x if i % 5 < 2 else x.lower() for i, x in enumerate(verses)]
+    same("lines of which two in five begin with a capital letter, as in German: joined", "x.txt", "\n".join(nouns).encode(), "# x\n" + " ".join(nouns))
     same("a text without broken lines, with empty ones between all paragraphs", "tale.txt", "\n\n".join(["One day.", LONG[5], "Then.", LONG[6]]).encode(), f"# tale\nOne day.\n{LONG[5]}\nThen.\n{LONG[6]}", "tale.txt")
     same("letters that need to be named", "x.txt", "Ñandú".encode("cp850"), "# x\nÑandú", code="cp850")
     same("a name that no card takes", "x.html", b"<title>Who? What: \"This/that\" | <i>CON.</i></title><p>Text", '# Who? What: "This/that" | CON.\nText', "Who What - 'This-that' - CON.txt")
@@ -646,7 +1035,45 @@ def test_traps():
         check(f"{what}: {t:.1f} s", t < 25, f"     {got[1][:100]!r}")
 
 
+# ---------- much of one thing, or deep inside others ----------
+
+def test_much():
+    """Both converters write the same, and nothing of the text is lost"""
+    if not PLAYER.exists():
+        return
+    many, tale, deep = lambda f, n: "".join(f(i) for i in range(n)), f"<p>{LONG[0]}</p>", lambda s: "<div>" * 60 + s + "</div>" * 60
+    book_of = lambda s: packed(epub({"one.xhtml": "<h1>One</h1>" + s + "<h1>Two</h1>" + tale}))
+    for what, s in {"600 links without a word in one paragraph": "<p>Before " + many(lambda i: f"<a href='#n{i}'></a>", 600) + "behind.</p>",
+                    "a script 60 elements deep": deep("<p>In the deep.</p><script>var x = 1;</script><p>After it.</p>"), "a style, too": "<span>" * 50 + "<style>p {}</style>" + LONG[1] + "</span>" * 50,
+                    "what is hidden there": deep("<p hidden='hidden'>Hidden.</p><p>Seen.</p>"), "and within something hidden": "<div hidden='hidden'>" + deep("No.") + "</div><p>Yes.</p>",
+                    "a quotation there": deep("<p><q>Yes</q>, and <q>no</q>.</p>"), "verses there": deep("<pre>one\n  two</pre>") + "<p>three\n  four</p>", "elements that never end": many(lambda i: f"<div><p>{LONG[i % 12][:200]}</p>", 90),
+                    "900 raised numbers": "<p>" + many(lambda i: f"x<sup>{i}</sup>", 900) + "</p>", "halves of letters": "<p>" + "Half a letter&#xD83D; or both&#xD83D;&#xDE00; of them. " * 50 + "</p>", "3,000 new lines": "<p>" + "<br/>" * 3000 + "</p>"}.items():
+        data = book_of(s)
+        differs(what, players(data), made("x.epub", data)[1])
+    far = [i * 7 % 5 * 2 for i in range(43)]  # a poem that winds down the page
+    data = book_of("<pre>" + "".join(" " * (6 + n) + f"{i} " + "la " * (1 + i * 5 % 7) + "\n" for i, n in enumerate(far)) + "</pre>")
+    poem = made("x.epub", data)[1]
+    differs("43 lines of a poem", players(data), poem)
+    stand = [m[1].count("\xa0") for m in re.finditer("(\xa0*)[0-9]+ la", poem)]
+    check("..and each stands in as far as it did", stand == far, f"     {stand}\n     {poem[:300]!r}")
+    data = book_of("<pre>" + "".join(" " * (6 + n) + f"{i} " + "la " * (1 + i * 5 % 7) + ("\n \n" if i == 20 else "\n") for i, n in enumerate(far)) + "</pre>")
+    differs("..and with a line of spaces between two verses", players(data), made("x.epub", data)[1])
+    for what, n, label in ("40 notes to one paragraph", 40, "{}"), ("signs of notes that are long", 9, "note number {}"):
+        s = players(book_of("<p>" + many(lambda i: f"Verse {i}<a epub:type='noteref' href='#k{i}'>{label.format(i)}</a>. ", n) + f"</p>{tale}" + many(lambda i: f"<aside epub:type='footnote' id='k{i}'><p>Told of {i}.</p></aside>", n)))
+        check(f"{what}: all of them are there", all(s.count(f"Told of {i}.") == 1 for i in range(n)), f"     {[i for i in range(n) if s.count(f'Told of {i}.') != 1]}")
+
+
 # ---------- damaged files ----------
+
+def test_whole():
+    """A file that is whole is never called damaged, whatever goes wrong here"""
+    data, was = packed(epub({"one.xhtml": f"<h1>One</h1><p>{LONG[0]}</p>"})), book.assembled
+    refused("an EPUB of which the end is missing", "x.epub", data[:-40], "This file is damaged.")
+    book.assembled = lambda *_: int("x")
+    refused("one that is whole, and something goes wrong here", "x.epub", data, "can't be read. If another program can open it")
+    book.assembled = was
+    check("..and it is the same file", LONG[0] in made("x.epub", data)[1])
+
 
 def damaged(r, b):
     b = bytearray(b)
@@ -720,6 +1147,56 @@ def test_damaged(many):
     check(f"{n} damaged files: {read} could be read, the others were refused with a sentence; the slowest took {slowest[0]:.1f} s", slowest[0] < 8, f"     {slowest}")
 
 
+# ---------- both converters ----------
+
+def at_random(r, deep=0):
+    """Some part of a page. Everything in it is as it should be, but it makes no sense"""
+    near = "the mill river of old stone wheel turns night they said nobody knows Ann went home rain field light door".split()
+    far = "мельница река старая камень ночь утро сказал никто не знает дом дождь поле свет вода дверь".split()
+    words = lambda n: " ".join(r.choices(far if r.random() < .15 else near, k=r.randint(1, n))).capitalize()
+    place = lambda: f"a{r.randint(0, 5)}"
+
+    def line(n, deep=0):
+        out = []
+        for _ in range(r.choice((1, 1, 2, 3))):
+            s, k = words(n), r.randrange(18)
+            out.append(f"<b>{line(4, deep + 1)}</b>" if k == 0 and deep < 3 else f"<i>{s}</i>" if k == 1 else s + "<br/>" * r.randint(1, 3) + words(3) if k == 2 else
+                       f"{s}<sup>{r.randint(1, 30)}</sup>" if k == 3 else f'<a href="{r.choice(("one.xhtml", "two.xhtml", "#" + place(), "two.xhtml#" + place(), "http://x.org/"))}">{s}</a>' if k == 4 else
+                       f'<span id="{place()}">{s}</span>' if k == 5 else s + "&nbsp;" * r.randint(1, 4) + words(2) if k == 6 else f"&#8212;{s}\n  {words(2)}" if k == 7 else
+                       f"<q>{s}</q>" if k == 8 else f"{s}<sub>{r.randint(1, 30)}</sub>" if k == 9 else s + r.choice((".", ",", "", "!")))
+        return " ".join(out)
+
+    k, rows, a = r.randrange(20) if deep < 3 else 0, range(r.randint(1, 4)), r.choice(("", ' type="a"', ' type="I"', ' start="3"', ' style="list-style: none"'))
+    if k < 6:
+        return f"<p>{line(r.choice((4, 12, 40)))}</p>"
+    if k == 6:
+        return f"<h{2 + deep}>{words(5)}</h{2 + deep}>"
+    if k in (7, 8):
+        return f"<{'uo'[k - 7]}l{a}>" + "".join(f"<li>{line(6)}{at_random(r, deep + 1) if r.random() < .2 else ''}</li>" for _ in rows) + f"</{'uo'[k - 7]}l>"
+    if k in (9, 10, 11):
+        cell = lambda: r.choice((line(3), line(3), "", at_random(r, deep + 1)))
+        return "<table>" + "".join("<tr>" + "".join(f"<td>{cell()}</td>" for _ in range(r.randint(1, 4))) + "</tr>" for _ in rows) + "</table>"
+    if k == 12:
+        return f"<blockquote>{at_random(r, deep + 1)}{at_random(r, deep + 1)}</blockquote>"
+    if k == 13:
+        return f'<div id="{place()}">{line(5)}{at_random(r, deep + 1)}{line(3)}</div>'
+    return r.choice(("<hr/>", "<p>&nbsp;</p>", "<p></p>", f"<div>{line(8)}</div>", f"<dl><dt>{words(2)}</dt><dd>{line(6)}</dd></dl>", f"<pre>{words(4)}\n  {words(4)}\n\n{words(3)}</pre>"))
+
+
+def test_both(many):
+    """Pages at random: the texts of both converters are the same"""
+    seed = int(os.environ.get("SEED", 1))
+    for n in range(1, many + 1):
+        r = random.Random(f"both {seed} {n}")
+        files = epub({f"{name.lower()}.xhtml": f"<h1>{name}</h1><p>{prose(r, 3)}</p>{''.join(at_random(r) for _ in range(r.randint(1, 7)))}<p>{prose(r, 3)}</p>" for name in ("One", "Two")})
+        got, want = players(packed(files)), made("x.epub", packed(files))[1]
+        if got != want:
+            (DIR.parent / "both.epub").write_bytes(packed(files))
+            differs(f"random pages {n} (seed {seed}), kept as {DIR.parent}/both.epub", got, want)
+            return
+    check(f"{many} books of random pages are the same on the player", True)
+
+
 # ---------- the program itself ----------
 
 def test_program():
@@ -756,16 +1233,19 @@ def test_program():
 
 
 def main():
+    for program in READER, PLAYER:
+        if program.exists() and subprocess.run(["make", "-q", "-C", program.parent, program.name], capture_output=True).returncode:
+            sys.exit(f"sim/{program.name} is older than what it is made of, so it says nothing about the player as it is now. Build it first: make -C sim {program.name}")
     many = int(sys.argv[1]) if len(sys.argv) > 1 else 1000
     only = os.environ.get("ONLY", "")
-    try:
-        for f in (test_epub, test_locked, test_fb2, test_office, test_marked, test_text, test_pdf, test_program, test_traps):
-            if only in f.__name__:
-                f()
-        if only in "test_damaged" and many:
-            test_damaged(many)
-    finally:
-        book.shutil.rmtree(DIR, ignore_errors=True)
+    for f in (test_epub, test_wide, test_archive, test_without, test_named, test_notes, test_locked, test_fb2, test_covers, test_office, test_marked, test_text, test_pdf, test_program, test_traps, test_much,
+              test_whole):
+        if only in f.__name__:
+            f()
+    if only in "test_damaged" and many:
+        test_damaged(many)
+    if only in "test_both" and PLAYER.exists() and many:
+        test_both(many // 5)
     print("all passed" if not failed else f"{failed} failed")
     sys.exit(failed > 0)
 

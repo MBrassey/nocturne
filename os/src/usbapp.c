@@ -3,27 +3,31 @@
 #include "alarm.h"
 #include "app.h"
 #include "fileui.h"
+#include "keys.h"
 #include "library.h"
 #include "load.h"
-#include "nand.h"
-#include "powermenu.h"
-#include "sd.h"
-#include "settings.h"
 #include "usbalarm.h"
 #include "usbdev.h"
 #include "usbdisk.h"
+#include "fed.h"
+#define feed_well() ((void)0) /* nothing plays here */
+#define TABLE_CODE BEGINS
+#define TABLE_CONST BEGINS_CONST
+#include "alarms.h"
 
-/* What is on show. Up to STAYS somebody has to answer; the others follow what happens at the cable. */
-enum { WAYS, STEPS, STAYS, PLUG, SEARCH, NOBODY, READY, TAKES, GIVES, FAILS, EJECT, UNPLUG, SAVES, UNPLUGGED, TORN };
+/* What is on show. STAYS is a question; the others follow what happens at the cable. */
+enum { STAYS, PLUG, SEARCH, NOBODY, READY, TAKES, GIVES, FAILS, EJECT, UNPLUG, SAVES, UNPLUGGED, TORN };
 static uint8_t page, begun, was_in, met, let_go; /* met: a computer has used it. let_go: it does not any more */
-static uint8_t can_ring;                    /* what an alarm needs is in memory: usbalarm.c */
+struct ahead ahead[AHEAD];
 static uint32_t page_t, cable_t, seen_t;    /* when the page came up, the cable went in or out, and a computer was there last */
 static uint32_t rest_t, awake_t;            /* when nothing went over the cable last, and when the computer was awake last */
 static uint32_t rested, lit;                /* sectors that it had written when it rested last, and when that lit the screen up */
 static uint32_t light_t, figures_t, counted; /* when each was drawn last, and the sectors that had gone by then */
 static uint32_t use_t, end_t;               /* when a program on the computer had a use for it last, and when the drives could not go yet */
 static int light, phase;                    /* how bright it is on the line, 0 to 16, and how far it has come */
-static struct { uint32_t sum, rate; uint8_t can, served; } now_on; /* what the words on show are about: sectors, bytes a second, OWN_CAN to CARD_IN, USB_SERVED */
+static uint8_t cut;                         /* 1 << d: the computer was gone at some time while it still had something for this drive, or may have had */
+/* What the words on show are about: sectors, bytes a second (0: not measured yet), OWN_CAN to CARD_IN, USB_SERVED */
+static struct { uint32_t sum, rate; uint8_t can, served; } now_on;
 
 enum { TICK_MS = 25, LIGHT_MS = 50, FIGURES_MS = 500, QUIET_MS = 1500, LONG_MS = 2000, FIND_MS = 6000, GRACE_MS = 1200, PATIENCE_MS = 300000,
 	ALONE_MS = 30000, LAST_MS = 100 };
@@ -69,16 +73,16 @@ static int all_out(void)
 static char *sum_text(char *s, uint32_t sectors)
 {
 	uint32_t n = (uint32_t)((uint64_t)sectors * 512 / 10000000);
+	char b[16], *p;
 	if (n < 100) {
 		amount(s, (uint64_t)sectors * 512);
 		return s;
 	}
-	num_str(s, n / 100);
-	char *p = s + strlen(s);
-	*p++ = '.';
-	*p++ = (char)('0' + n / 10 % 10);
-	*p++ = (char)('0' + n % 10);
-	strcpy(p, " GB");
+	num_str(b, n);
+	p = b + strlen(b) - 2;
+	memmove(p + 1, p, 3);
+	*p = '.';
+	tr_put(s, "_ GB", b);
 	return s;
 }
 
@@ -105,7 +109,7 @@ static void picture(void)
 	ring(20, 57, 8, 2, 4096, 0, T->accent, T->accent);
 	frame(73, 26, 42, 32, 4, on);
 	g_lit(67, 60, 54, 4, 2, on ? T->accent : g_mix(T->bg, T->dim, 9), 0);
-	if (page == EJECT && !USB_SERVED) { /* the sign that computers have for it */
+	if (page == EJECT && !now_on.served) { /* the sign that computers have for it */
 		for (k = 0; k < 9; k++)
 			g_rect(93 - k, 33 + k, 2 * k + 1, 1, T->glow);
 		g_rect(85, 45, 17, 3, T->glow);
@@ -127,65 +131,62 @@ static void picture(void)
 /* What goes on, a figure or a hint, and what to do */
 static void words(void)
 {
-	static const struct { const char *head, *text; } says[] = { [PLUG] = { "Plug it in", "Connect the player to the computer" },
-		[SEARCH] = { "One moment", "Looking for the computer" }, [NOBODY] = { "No computer", "Some cables only charge: try another" },
-		[READY] = { "Connected", "You can only copy from the player" }, [TAKES] = { "Copying", stay }, [GIVES] = { "Reading", stay },
+	static const struct { const char *head, *text; } says[] = { [PLUG] = { "Plug it in", "" }, [SEARCH] = { "One moment", "" },
+		[NOBODY] = { "No computer", "Some cables only charge: try another" },
+		[READY] = { "Connected", "The computer is copying" }, [TAKES] = { "Copying", stay }, [GIVES] = { "Reading", stay },
 		[FAILS] = { not_all, "Reconnect the player and copy the last files again" },
 		[EJECT] = { "Almost done", "Eject the player on the computer, then unplug it" }, [UNPLUG] = { "Unplug now", "Everything is saved" },
 		[SAVES] = { "One moment", "The last files are being saved" }, [UNPLUGGED] = { "Unplugged", "Next time, eject the player first" },
 		[TORN] = { "Too early", "The cable came out. Copy the last file once more" } };
 	static const char *const to[KINDS] = { "Copy songs to the folder Music", "Copy photos to the folder Photos", "Copy videos to the folder Videos",
 		"Copy books to the folder Books" };
-	int what = page == TORN && traffic.failed ? FAILS : page;
+	int what = page == TORN && (traffic.failed || traffic.stands) ? FAILS : page; /* it was not too early if nothing had come any more */
 	const char *head = says[what].head, *text = says[what].text, *more = 0;
-	int moves = page == TAKES || page == GIVES, y;
-	char s[32];
-	append(sum_text(s, now_on.sum), moves ? ", " : " copied");
-	if (page == READY) {
-		more = now_on.can == (OWN_IN | OWN_CAN | CARD_IN) ? "The card is locked" : now_on.can == (OWN_IN | CARD_IN | CARD_CAN) ? "Use the SD card" : 0;
-		text = USB_SERVED ? "The computer is copying" : now_on.can & (OWN_CAN | CARD_CAN) ? to[browse] : text;
+	int moves = page == TAKES || page == GIVES, y, below = 0; /* "Player or SD card" says where: it comes after what to do */
+	char s[2 * TR_ROOM], b[TR_ROOM];
+	tr_put(s, "_ copied", sum_text(b, now_on.sum));
+	if (page == READY && !now_on.served) {
+		int own = now_on.can & (OWN_IN | OWN_CAN), card = now_on.can & (CARD_IN | CARD_CAN);
+		more = card == CARD_IN ? "The card is locked" : !card || !own ? 0 : own == OWN_IN ? "Use the SD card" : "Player or SD card";
+		below = card & CARD_CAN && own & OWN_CAN;
+		text = now_on.can & (OWN_CAN | CARD_CAN) ? to[browse] : now_on.can ? "You can only copy from the player" : "Insert an SD card to copy files to it";
 	} else if (page == EJECT) {
 		head = now_on.sum >= SOME ? s : head;
-		text = USB_SERVED ? "The computer says when it is done" : text; /* a program there does the rest */
+		text = now_on.served ? "The computer says when it is done" : text; /* a program there does the rest */
 	} else if (moves) {
-		amount(s + strlen(s), now_on.rate);
-		more = append(s, "/s");
+		sum_text(s, now_on.sum);
+		if (now_on.rate) { /* it has been measured */
+			append(s, ", ");
+			amount(b, now_on.rate);
+			tr_put(s + strlen(s), "_/s", b);
+		}
+		more = s;
 	} else if (page == UNPLUG && now_on.sum >= SOME) {
 		more = s;
 	}
 	ui_center(HEAD_Y, &f_bold, head, what == TORN || what == FAILS ? T->rec : T->text);
+	FIT_LINES(text, more ? 2 : 3);
 	y = HEAD_Y + 18 + (3 - ui_lines(0, text, -1) - !!more) * 4; /* there is room for three lines */
-	if (more)
+	if (more && !below)
 		ui_center(y, &f_body, more, T->text), y += 16;
-	ui_lines(y, text, T->dim);
-}
-
-static void scene_question(void)
-{
-	static const char *const answers[][3] = { [WAYS] = { "Original system", "From the player", "Back" }, [STEPS] = { "No, stay here", "Yes, go there" },
-		[STAYS] = { "Go on", "Stop anyway" } };
-	static const char *const step[] = { "1  Charge & transfer", "2  Copy your files", "3  Unplug the cable", "4  Switch off and on" };
-	if (page == STEPS)
-		for (int i = 0; i < 4; i++)
-			g_text(&f_body, 6, 25 + i * 21, step[i], T->text);
-	else if (page == WAYS)
-		ui_lines(31, "Insert an SD card, or copy with the original system", T->text);
-	else
-		ui_page(34, &i_usb, "Still in use", "Eject it first, or files may get lost");
-	scene_answers(answers[page]);
+	int lines = ui_lines(y, text, below ? T->text : T->dim);
+	if (below)
+		ui_center(y + 16 * lines, &f_body, more, T->dim);
 }
 
 static void scene(void)
 {
+	static const char *const answers[] = { "Go on", "Stop anyway" };
 	g_grad(T->bg, T->bg2);
 	if (alarm_rings == RINGS_NOW) {
 		alarm_scene();
 		words();
 		return;
 	}
-	ui_status(page == STEPS ? "Original system" : "Copy files", T->dim);
-	if (page <= STAYS) {
-		scene_question();
+	ui_status("Copy files", T->dim);
+	if (page == STAYS) {
+		ui_page(34, &i_usb, "Still in use", "Eject it first, or files may get lost");
+		scene_answers(answers);
 		return;
 	}
 	picture();
@@ -198,12 +199,16 @@ static void scene(void)
 
 static void show(int p)
 {
-	if (p <= STAYS)
-		ui_scroll = sel = glide = 0; /* what changes nothing lies in the light first */
-	rows = p == WAYS ? 3 : 2;
-	safe = p == WAYS ? 2 : 0;
-	page = (uint8_t)p;
+	if (p == STAYS)
+		ui_scroll = sel = glide = safe = 0; /* what changes nothing lies in the light first */
+	rows = 2;
 	page_t = clock_ms();
+	if (p != page) { /* a copy that begins has nothing to do with how fast it went before */
+		now_on.rate = 0;
+		figures_t = page_t;
+		counted = traffic.taken + traffic.given;
+	}
+	page = (uint8_t)p;
 	now_on.sum = page == GIVES ? traffic.given : traffic.taken;
 	now_on.can = can();
 	now_on.served = USB_SERVED;
@@ -216,54 +221,106 @@ static void show(int p)
 int sim_part(void); /* 0 = it cannot be read */
 #define LOAD(name, to, room) ((void)(name), sim_part())
 #else
-extern uint8_t usb_alarm_part[], __usb_alarm_most[]; /* link.ld */
+extern uint8_t usb_stays_part[], __usb_stays_most[]; /* link.ld */
 #define LOAD load
 #endif
 
 /* What happens only when it begins and when it ends: usbdisk.h */
 static uint32_t rest_of_it(void) { return LOAD("NOCCOPY0APP", strip, sizeof(strip)); }
 
-BEGINS static void begins(void)
+/* What is to ring as long as the computer has the storages: as many as one looks ahead. Without a file there is only what the registers say. */
+BEGINS static void look_ahead(void)
 {
-	BEGINS_CONST static const char file[] = "NOCCOPY1APP";
+	uint32_t after = looked(), t;
+	struct ahead *b = ahead;
+	for (; b < ahead + AHEAD; b++) /* if the clock should know of one that is not in the file, it rings, too */
+		*b = (struct ahead){ .at = NEVER, .vol = 24, .rest = 8 };
+	if (clock_now() < 0 || (!table_now() && !(REG(CLOCK_CTL) & 2)))
+		return;
+	if (!table.mark)
+		only(moment() + (uint32_t)alarm_wait());
+	else /* another card may have come */
+		agree(after);
+	b = ahead;
+	for (struct wake *a = table.a; a < table.a + table.n; a++) {
+		struct wake each = *a;
+		struct ahead one = { 0, (uint8_t)(a - table.a), a->vol, a->rise, a->rest, a->tune, a->days };
+		if (a->later && table.nap > after)
+			ahead[0] = one, ahead[0].at = table.nap;
+		if (a->days)
+			each.day = 0;
+		for (t = after; (t = next_of(&each, t)) <= after + A_WEEK;) {
+			*++b = one;
+			b->at = next_of(a, t - 1) == t ? t : t + A_WEEK; /* the day that is left out */
+		}
+	}
+}
+
+/* The folder that the words name is there when the computer looks. A new player, and a new card, have none of the four, and get them all: whoever opens
+ * the drive sees where everything belongs. If somebody threw some of them away, only this one comes back */
+BEGINS static void make_folders(void)
+{
+	BEGINS_CONST static const char folder[KINDS][10] = { [MUSIC] = "1:/Music", [PHOTOS] = "1:/Photos", [VIDEOS] = "1:/Videos", [BOOKS] = "1:/Books" };
+	for (int store = 0; store < STORES; store++) {
+		DIR d;
+		int can = can_write(store), none = can, at = PATH_ON(store);
+		for (int kind = 0; kind < KINDS && none; kind++)
+			none = f_opendir(&d, folder[kind] + at) == FR_NO_PATH;
+		for (int kind = 0; kind < KINDS && can; kind++)
+			if (none || kind == browse)
+				f_mkdir(folder[kind] + at); /* it may be there */
+	}
+}
+
+BEGINS static int begins(void)
+{
+	BEGINS_CONST static const char stays[] = "NOCCOPY1APP";
+	if (!LOAD(stays, usb_stays_part, (uint32_t)__usb_stays_most))
+		return 0;
+	look_ahead();
+	make_folders();
 	stores = 0; /* nobody else touches them now, not even through a file that is still open, and settings stay in the clock's registers */
 	disk_forget(OWN);
 	disk_forget(CARD);
 	usb_begin();
 	begun = 1;
-	can_ring = LOAD(file, usb_alarm_part, (uint32_t)__usb_alarm_most) != 0;
 	was_in = (uint8_t)usb_powered();
 	cable_t = seen_t = use_t = clock_ms();
+	return 1;
 }
 
 static void begin(void)
 {
-	app_busy = APP_OVER;
-	if (!rest_of_it()) {
+	if (!rest_of_it() || !begins()) {
 		app_say("Can't open: try again");
 		return;
 	}
-	begins();
 	app_busy = 2;
 	show(was_in ? SEARCH : PLUG);
 	app_awake(); /* a computer may ask in the dark */
 }
 
-/* An alarm that rings only once has done so here. The Clock's file has to know it as well, or an empty battery would bring it back. */
-BEGINS static void alarm_told(void)
+/* What has rung here, now that the file is there again. The computer may have put another one there: that one counts, and what was put off is noted in
+ * it only if it has that alarm, too. If it has not, the clock's registers know it, and it comes again all the same. */
+static void alarms_told(void)
 {
-	BEGINS_CONST static const char file[] = CLOCK_FILE;
-	static FIL f;
-	uint16_t bits;
-	UINT n;
-	const char *path = own_file(file);
-	if (!path || f_open(&f, path, FA_READ | FA_WRITE) != FR_OK)
-		return;
-	if (f_lseek(&f, KEPT_BITS) == FR_OK && f_read(&f, &bits, 2, &n) == FR_OK && n == 2 && f_lseek(&f, KEPT_BITS) == FR_OK) {
-		bits = (uint16_t)((bits & ~KEPT_ON) | (REG(CLOCK_CTL) & 2 ? KEPT_ON : 0));
-		f_write(&f, &bits, 2, &n);
+	const struct wake off = table.a[ahead->number], missed = table.a[alarm_missed ? alarm_missed - 1 : 0];
+	if (ticking.state & ALARM_CAME) /* another one rings, and nobody has answered yet: ringapp.c goes on with it */
+		alarm_seen = minute_of(REG(CLOCK_ALARM));
+	uint32_t is = looked();
+	if (table_read()) {
+		if (moved)
+			renew(moved, is);
+		for (struct wake *a = table.a; a < table.a + table.n; a++) {
+			a->later = ahead->at != NEVER && a->at == off.at && a->days == off.days;
+			if (a->later)
+				table.nap = ahead->at, table.naps = 0;
+		}
+		if (alarm_missed)
+			table.missed = last_of(&missed, is);
+		agree(is);
 	}
-	f_close(&f);
+	table_save();
 }
 
 /* Something is at the other end of the cable. */
@@ -272,6 +329,10 @@ static int plugged(uint32_t now)
 	int rests = !traffic.busy && now - traffic.t >= QUIET_MS, wrote = now - traffic.taken_t < QUIET_MS || (traffic.busy && traffic.t == traffic.taken_t);
 	if (traffic.back_t)
 		seen_t = now;
+	if (traffic.stands && traffic.there && !traffic.failed) {
+		seen_t = rest_t = now;
+		return SEARCH;
+	}
 	if (!traffic.there) { /* a computer may begin afresh at any time: that is not worth a word */
 		rest_t = now;
 		return page == UNPLUG || (page >= READY && page < UNPLUG && now - seen_t < FIND_MS) ? page : now - seen_t < FIND_MS ? SEARCH : NOBODY;
@@ -306,11 +367,16 @@ static int returns(uint32_t now)
 static int happens(uint32_t now)
 {
 	int in = usb_powered();
+	for (int d = 0; d < DRIVES && !(in && traffic.there); d++)
+		cut |= (uint8_t)(drives[d].open << d);
 	if (in != was_in) {
 		was_in = (uint8_t)in;
 		cable_t = seen_t = now;
-		if (in && page == TORN) /* it begins once more, and so does what is counted */
-			traffic.taken = traffic.given = traffic.failed = 0, rested = lit = counted = 0;
+		if (in && page == TORN) { /* it begins once more, and so does what is counted */
+			traffic.taken = traffic.given = traffic.failed = traffic.stands = 0, rested = lit = counted = 0;
+			if (store_first()) /* after that the question at the cable leads here again, and more can be saved */
+				app_busy = APP_OVER;
+		}
 	}
 	if (in)
 		return plugged(now);
@@ -350,28 +416,23 @@ static void figures(uint32_t now)
 	}
 }
 
-/* Is there anything to be written, or does a program on the computer want the drives, whatever they are? */
-static int wanted(void) { return USB_SERVED || nand_writable() || (HAS(CARD) && !sd_locked); }
-
 static void tick(void)
 {
 	uint32_t t = clock_ms(), now, patience;
-	if (page <= STAYS)
+	if (page == STAYS)
 		answer_tick();
-	if (!begun) {
-		if (wanted()) /* a card has just been put in, or a computer asks */
-			begin();
+	if (app_busy == APP_OVER) /* it ends in a moment, whatever happens until then; or it could not even begin */
 		return;
-	}
 	usb_alone(0);
 	while (usb_work() && clock_ms() - t < TICK_MS)
 		;
 	now = clock_ms();
-	app_busy = traffic.busy || now - traffic.t < 30000 ? 2 : can_ring ? 3 : 1; /* what a computer keeps back is written by then */
-	if (can_ring && alarm_tick()) {
+	app_busy = traffic.busy || now - traffic.t < 30000 ? 2 : 3; /* what a computer keeps back is written by then */
+	if (alarm_tick()) {
 		if (page == STAYS) /* there is no answer then */
 			page = READY;
 		app_draw(0, LCD_H);
+		now = clock_ms(); /* the computer went on meanwhile */
 	}
 	if (!returns(now))
 		end_t = now;
@@ -401,10 +462,10 @@ static void tick(void)
 
 static int open(void)
 {
-	if (wanted())
+	page = SEARCH;
+	app_busy = APP_OVER;
+	if (USB_SERVED || !store_first())
 		begin();
-	else
-		show(WAYS);
 	return 1;
 }
 
@@ -415,7 +476,7 @@ static int key(int k)
 		usb_alone(1);
 	if ((alarm_rings && alarm_key()) || k == KEY_POWER)
 		return 1;
-	if (page > STAYS) {
+	if (page != STAYS) {
 		if (page >= UNPLUGGED)
 			return !back && k != KEY_PLAY;
 		if (back && traffic.there && !let_go) {
@@ -424,31 +485,12 @@ static int key(int k)
 		}
 		return !back;
 	}
-	/* Only Play leads to the original system: Next is also what turns the pages of a book. And only VOL leads to a yes. */
-	if ((k == KEY_NEXT && page < STAYS) || (k == KEY_MENU && page > WAYS))
-		return 1;
-	row = answer_key(k);
-	if (row == -1)
-		return 1;
-	if (page == STAYS) {
-		if (row == 1)
-			return 0;
+	row = k == KEY_MENU ? -1 : answer_key(k); /* only VOL leads to a yes */
+	if (row != 1 && row != -1) {
 		page = READY;
 		show(happens(clock_ms()));
-	} else if (page == STEPS) {
-		if (row == 1) {
-			settings_save();
-			power_leave(0);
-		}
-		show(WAYS);
-	} else if (row == 1) {
-		begin();
-	} else if (row) {
-		return 0;
-	} else {
-		show(STEPS);
 	}
-	return 1;
+	return row != 1;
 }
 
 /* All that came is written, and the storages are read afresh: a computer may have changed anything. */
@@ -457,9 +499,8 @@ static void close(void)
 	if (!begun)
 		return;
 	begun = 0;
-	if (can_ring)
-		alarm_close();
-	if (traffic.taken)
+	alarm_close();
+	if (traffic.taken || cut)
 		show(SAVES);
 	usb_end();
 #ifdef SIM
@@ -467,10 +508,19 @@ static void close(void)
 #endif
 	if (traffic.failed)
 		app_say(not_all);
+	for (int d = 0; d < DRIVES; d++) { /* before anything is written there: f_claim() in fs.h */
+		int s = d == OWN_DRIVE ? OWN : CARD;
+		if ((cut >> d & 1 || drives[d].open) && store_mount(s) == FR_OK && load("NOCCOPY2APP", strip, sizeof(strip))) {
+			f_claim(s, shared_buf, (uint8_t *)codec_mem, codec_place);
+			if (!key_inject)
+				key_inject = (uint32_t)keys_poll(); /* what is still down now: until the next time that may take long */
+			sim_strip("NOCCOPY2APP");
+		}
+	}
 	store_mount(OWN);
 	card_start();
 	if (alarm_rang && rest_of_it())
-		alarm_told();
+		alarms_told();
 }
 
 APP_HEAD app_usb = { APP_MAGIC, open, scene, key, tick, close, 1, 0, 0 };

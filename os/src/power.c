@@ -1,7 +1,9 @@
 /* Switching off, restarting, and the look at the buttons that works even in a freeze. The sequences are the
  * original system's: its config program switches off, its USB disk program goes to USB recovery. */
 #include "power.h"
+#include "keys.h"
 #include "recovery.h"
+#include "update.h"
 #include "ui.h"
 #include "crash.h"
 #include "hold.h"
@@ -22,9 +24,8 @@
 #define ADFU_MAGIC   REG(0x130000)   /* read by the first boot program after a restart, on USB power only */
 #define LADDER       REG(0xc0010064)
 
-/* The boot loader counts starts here (os/boot/stub.c). After three that did not last a minute it
- * starts the original system instead. */
-#define TRIES ((volatile uint32_t *)0x137ff0)
+/* A start that lasts so long was a good one. After three others the boot loader (os/boot/stub.c) goes on with the version before, or
+ * the original system. */
 #define GOOD_S 60
 
 static void start_was_good(void)
@@ -37,33 +38,40 @@ static void start_was_good(void)
 		return;
 	mark = now;
 	if (++secs == GOOD_S)
-		TRIES[0] = TRIES[1] = 0;
+		STARTS[0] = STARTS[1] = 0;
 }
 
 static void pause(uint32_t ms);
-/* 1 = if this start fails, too, the original system is next */
+/* 1 = if this start fails, too, the original system is next: that comes after the installed version. */
 AT_START int last_start(void)
 {
-	return (uint8_t)TRIES[0] >= 3 && TRIES[1] == ~TRIES[0];
+	uint32_t v = STARTS[0], most = STARTS_MOST * START_INSTALLED;
+	return (v & most) == most && STARTS[1] == (~v ^ STARTS_MARK);
 }
 
-/* how: for the health record. Chosen by hand, or for the sake of the storage: so this start was a good one. */
+/* how: for the health record. Chosen by hand: so this start was a good one. For the sake of the storage: then it does not count, but those
+ * before it do. Otherwise there would be no end to a version that leaves a table unfinished whenever it fails. */
 static void quiesce(int how)
 {
 	__asm__ volatile("cpsid i");
+	int from_rom = how == CABLE_OUT || how == NO_COMPUTER; /* out of USB recovery: it is the ROM's USB, and another system may lie where ours was */
+	if (from_rom)
+		usb_answer.on = 0;
 	usb_off(); /* first of all: the boot programs change the processor's clock */
 	STORAGE_CLOCK = BY_CRYSTAL; /* if that ends in the middle of a page */
 	cpu_speed(MHZ_96); /* and they know nothing of higher ones, nor of the voltage */
 	REC->how = (uint32_t)how;
-	if (how == OFF || how == RECOVERY || how == ORIGINAL || how == UPDATED || how == REPAIRED)
-		TRIES[0] = TRIES[1] = 0;
+	if (how == OFF || how == RECOVERY || how == ORIGINAL)
+		STARTS[0] = STARTS[1] = 0;
+	else if (how == UPDATED || how == REPAIRED)
+		STARTS[1] ^= STARTS_PLANNED;
 	PAD_CFG(PIN_SPEAKER) |= 0x40;
 	GPIO_OUT(PIN_SPEAKER) &= ~GPIO_BIT(PIN_SPEAKER);
-	REG(0xc0070300 + 4) &= ~1u; /* DAC DMA channel 2 off (0xc0070100 + 2 * 0x100) */
+	DMA_WORD(DMA_SOUND, CH_GO) &= ~1u;
 	/* The storage chip may still have a page to write, or a block to empty: that takes 7 ms, and the first order of the next start would end it. All orderly
 	 * ways out find it idle, but not those that begin anywhere: Back held (escape()), a fault (crash.c), a computer that is not answered (usbdev.c). Out of
-	 * USB recovery it has long finished, and another system may lie where pause() was. */
-	if (how != CABLE_OUT && how != NO_COMPUTER)
+	 * USB recovery it has long finished, and pause() may be gone. */
+	if (!from_rom)
 		pause(10);
 }
 
@@ -90,12 +98,13 @@ void power_restart(void)
 	reset((WD_CTL & ~0x2eu) | 0x11);
 }
 
-/* The note asks the boot loader (os/boot/stub.c) for the original system, once. */
-void power_reboot_stock(void)
+/* The note asks the boot loader (os/boot/stub.c) for another system than it would start by itself, once. */
+void power_into(int how)
 {
-	quiesce(ORIGINAL);
-	REG(0x137ff8) = 0x57c0b007u;
-	REG(0x137ffc) = ~0x57c0b007u;
+	uint32_t note = how == ORIGINAL ? 0x57c0b007u : 0x57c0b008u;
+	quiesce(how);
+	REG(0x137ff8) = note;
+	REG(0x137ffc) = ~note;
 	reset((WD_CTL & ~0x2eu) | 0x11);
 }
 
@@ -135,7 +144,7 @@ void rtc_keep(void)
 /* What an alarm has left that is not for today is cleared, or it would wake the player at once. */
 static void alarm_check(void)
 {
-	if (alarm_look() & RING_ALARM) {
+	if (alarm_look() & (RING_ALARM | RING_SOON)) {
 		REC->how = RUNG;
 		power_restart();
 	}
@@ -170,8 +179,7 @@ static void rest(int out)
 void power_off(void)
 {
 	quiesce(OFF);
-	if (pace.there)
-		wires(SENSOR, (const uint8_t *)"\x11\x9e", 2, 0, 0); /* it sleeps, whatever stays powered */
+	sensor_on(0); /* it sleeps, whatever stays powered */
 	PWM_DUTY &= 0xffff0000u; /* an alarm that is not for today comes here with the startup logo still lit */
 	for (int out = usb_powered() ? 0 : 50;; out = -1000) {
 		rest(out);
@@ -200,12 +208,8 @@ void power_off(void)
 /* ---- emergency escape ----
  * Polled from wdt_feed(), which every wait loop calls, so it works in most freezes; the watchdog
  * covers the rest. Back held ~8 s: the screen goes dark, and letting go restarts the player. (Back
- * still down while it starts would select the original system.) */
-static int back_down(void)
-{
-	uint32_t v = LADDER & 0x3ff;
-	return v >= 512 && v < 624;
-}
+ * still down while it starts would select the installed version.) */
+static int back_down(void) { return ladder_key() == KEY_BACK; }
 
 static void __attribute__((noreturn)) escape(void)
 {

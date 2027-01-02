@@ -1,0 +1,2017 @@
+# Nocturne in Greek: all texts on the screen
+#
+# English = translation
+#
+# _ is a place where a number or a name is put in: it has to be in the translation as well, wherever it belongs there.
+# {Back}, {Play}, {Next}, {M} and {VOL} are the signs of these buttons.
+# There is little room on the screen: short words, and rather another one than a longer one. mklang.py says what is too long.
+# After a change: python3 tools/mklang.py
+
+[shell/ways.c]
+#: go_home
+Continue the radio? = Συνέχεια ράδιο;
+Continue your song? = Να συνεχίσει;
+
+[shell/home.c]
+#: tiles
+Music = Μουσική
+Bluetooth = Bluetooth
+#. the name of a tile that shows the song itself; nobody sees it yet
+Now playing = Παίζει τώρα
+#. the menu with photos, videos, books, recorder, clock and equalizer; in the radio: more about this station
+More = Άλλα
+Radio = Ράδιο
+Settings = Ρυθμίσεις
+#. the menu that switches off or locks the buttons, and the settings for battery and switching off by itself
+Power = Ενέργεια
+#: music_word
+Bad card = Λάθος
+No card = Όχι SD
+#: now_title
+#. for the chapters
+Searching = Αναζήτηση
+#. nothing is playing yet
+Choose a song = Διάλεξε κάτι
+#: home_tile
+#. also below the sign for Bluetooth, instead of a name that is too long
+Connected = Συνδέθηκε
+#: home_play
+#. the song that is to play is on a card that was taken out
+Put the card back in = Βάλε την κάρτα
+
+[shell/rows.c]
+#: on_off
+On = Ναι
+Off = Όχι
+#: leads_to
+Switch on = Άνοιγμα
+Connect = Σύνδεση
+Try again = Ξανά
+#: scene_empty
+SD card = Κάρτα
+#. the player shows its storages to a computer as drives: the name of the setting, and the title of its pages
+Copy files = Αντιγραφή
+#: scene_explained
+Menu = Άλλο
+#: list_title
+Style = Στιλ
+#. go on with headphones or speaker: the title above "Reconnect" and "Use speaker"
+Play where? = Πού παίζει;
+#: scene_list
+The radio waits = Το ράδιο περιμένει
+The video waits = Το βίντεο περιμένει
+The music waits = Η μουσική περιμένει
+
+[shell/music.c]
+#: enter
+Name too long = Μεγάλο όνομα
+#: music_play
+Can't play file = Δεν παίζει
+
+[shell/choices.c]
+#: store_word
+_ TB = _ TB
+#. the size of a storage or a file
+_ GB = _ GB
+#. with the number of the check that failed
+Error _ = Λάθος _
+Error = Λάθος
+#. there is no such storage
+None = Καμία
+#: store_free
+#. "7.3 of 14.8 GB free" of a storage; only the second one has a unit
+_ of _ free = κενά _ / _
+#: group_tile
+Sound = Ήχος
+Screen = Οθόνη
+Storage = Μνήμη
+#. the group of settings with version, language and resetting
+System = Σύστημα
+Other systems = Άλλο σύστημα
+#: repeat_name
+#. repeat all songs
+All = Όλα
+#. repeat one song
+One = Ένα
+#: off_name
+#. also: the screen never goes off, there is no limit, this station is no favorite
+No = Όχι
+15 s = 15 δ
+30 s = 30 δ
+60 s = 60 δ
+#: idle_name
+30 min = 30 λ
+60 min = 60 λ
+10 min = 10 λ
+#: rows
+Shuffle = Τυχαία
+Repeat = Επανάλ.
+Sleep = Ύπνος
+Equalizer = Equalizer
+#. no louder than this
+Vol. limit = Μέγ. VOL
+Brightness = Φωτισμός
+Screen off = Σβήνει
+#. the player switches off when it is not used
+Auto off = Αδράνεια
+#. the row "Battery" is called so while the cable is in; and the row that says what is on the screen meanwhile: Liquid or Dark
+Charging = Φορτίζει
+Battery = Μπαταρία
+#. when the plug of the headphones is pulled out
+Auto pause = Αυτ. παύση
+#. the ones of the player itself, when it is switched on and off
+Chimes = Μελωδίες
+#. the storage in the player itself, unlike the SD card
+Built-in = Μνήμη
+#. there is little room: "AΩЯ" stands in the same row, for those who cannot read the language that is set
+Language = Γλώσσα
+This player = Η συσκευή
+Reset settings = Επαναφορά
+Stay here = Μένω εδώ
+#. the one of the maker, which is still there
+Original system = Παλιό σύστημα
+#. a mode of the player in which a computer can install a system
+USB recovery = Μέσω USB
+#. how fast the song plays, from 0.75x to 2x: a row in its menu
+Speed = Ρυθμός
+#. a row in the menu of a song: a passage of it is to be repeated, and begins here
+Repeat part = Επανάλ. μέρους
+#. in the menu of a song, while a part of it repeats: this part is saved as a recording of its own
+Save this part = Σώσε το μέρος
+#. opens the folder of the song that plays
+Show in folder = Στον φάκελο
+#. this song is to wake somebody: a new alarm with it
+Use as alarm = Ως ξυπνητήρι
+#. shows them or not while the song plays
+Lyrics = Στίχοι
+Delete song = Διαγραφή
+Favorite = Αγαπημένο
+#: choice
+#. short for Equalizer, where there is no room for it
+EQ = EQ
+#. what is on the screen while the battery charges: nothing
+Dark = Κενή
+#. what is on the screen while the battery charges, and a program in More: a luminous liquid that moves when the player is tilted
+Liquid = Υγρό
+#. the battery. In Files: there is no room on the storage
+Full = MAX
+#. the same row while the passage plays over and over
+Stop repeating = Όχι επανάλ.
+#. the same row when the beginning is chosen: the passage ends here
+Repeat to here = Ως εδώ
+#. the recording that plays, in its menu
+Delete memo = Διαγραφή
+Delete it = Διαγραφή
+Yes = Ναι
+#: change
+#. the button Next leads from the ready-made sounds to the single sliders
+{Next} Edit = {Next} Αλλαγή
+Unplug: it pauses = Αν βγουν: παύση
+Unplug: it plays on = Αν βγουν: συνεχίζει
+
+[shell/question.c]
+#: scene_ask
+#. what is deleted
+You can't get it back = Δεν αναιρείται
+Are you sure? = Σίγουρα;
+#: app_ask
+#. the first of two answers to "Delete it?"
+Keep it = Να μείνει
+#: ask_first
+All settings = Ρυθμίσεις
+#. all settings: they are not reset
+Keep them = Να μείνουν
+#. all settings
+Reset them = Επαναφορά
+Remove it = Αφαίρεση
+#: ask_over
+Settings are reset = Όπως στην αρχή
+Removed = Αφαιρέθηκε
+#: ask_tape
+Recording = Εγγραφή
+It ends, and is saved = Τέλος, και σώζεται
+Keep recording = Συνέχεια
+Stop it = Στοπ
+
+[shell/nowplaying.c]
+#: np_step
+#. what two buttons do while a song is on the screen: its menu; another picture of its sound
+{M} Menu  {VOL} View = {M} Άλλο  {VOL} Όψη
+
+[shell/playing.c]
+#: set_speed
+#. the player can't decode this kind of song any faster, so the speed stays
+This song: no faster = Όχι πιο γρήγορα
+#: part_step
+#. after "Repeat part": at the end of the passage, open the menu once more with M and press Play
+At its end: {M}, {Play} = Στο τέλος: {M}, {Play}
+#: delete_it
+Deleted = Διαγράφηκε
+Can't delete it = Δεν σβήνεται
+#: goes_on
+Can't open: try again = Πάτα ξανά
+#: silence
+Card removed = Κάρτα εκτός
+
+[shell/phones.c]
+#: away_word
+#. of the Bluetooth headphones
+Signal lost = Χάθηκε
+#. for the Bluetooth headphones, which are not in reach
+Waiting = Σε λίγο
+Connecting = Σύνδεση
+#: bt_word
+No answer = Δεν απαντά
+#: parted
+#. the connection to Bluetooth headphones broke off
+Connection lost = Χωρίς σύνδεση
+Disconnected = Αποσυνδέθηκε
+#: bt_events
+Couldn't connect = Δεν συνδέθηκε
+#: phones_row
+Find devices = Αναζήτηση
+#: phone_row
+Disconnect = Αποσύνδεση
+#: out_row
+#. go on playing without the lost headphones
+Use speaker = Από το ηχείο
+#. for the lost headphones
+Keep waiting = Να περιμένει
+#. to the lost headphones
+Reconnect = Επανασύνδεση
+
+[shell/programs.c]
+#: app_begin
+Can't show this file = Άγνωστο αρχείο
+#: more_row
+#. a bar below the folders with songs; it leads to the Library, where they are listed by artist, album or name
+Find music = Εύρεση
+Photos = Φωτό
+Videos = Βίντεο
+Books = Βιβλία
+Recorder = Εγγραφή
+Clock = Ρολόι
+Alarms = Αφύπνιση
+Files = Αρχεία
+Steps = Βήματα
+#. the name of the synthesizer, which plays rhythms with turning shapes; it stays as it is in languages with Latin letters
+Pulse = Pulse
+
+[shell/storages.c]
+#: card_tick
+Can't read card = Σφάλμα κάρτας
+Card ready = Κάρτα έτοιμη
+
+[shell/rest.c]
+#: sleep_word
+_ min = _ λ
+#: locked
+Hold {Back} to unlock = Κράτα {Back}: ανοίγει
+Unlocked = Ξεκλείδωσε
+#: wake
+#. the player does not switch itself off now
+Staying on = Δεν σβήνει
+#. how the player is switched off from here
+Hold {Back} to switch off = Κράτα {Back}: σβήνει
+#: sleep_tick
+#. minutes until the sleep timer, very short, at the top beside the battery: "15m"
+_m = _λ
+#. the player is about to switch itself off
+Any button: stay on = Πλήκτρο: μένει
+#: battery_tick
+Battery low = Λίγη μπαταρία
+Charge it now = Φόρτισέ την
+#. the battery is nearly empty, and an alarm is on: the player needs power to ring
+Charge it: alarm set = Φόρτιση: ξυπνητήρι
+
+[shell/buttons.c]
+#: step_in_rows
+#. in a long list: this button leads to the names that begin with the next letter
+{Next} Next letter = {Next} Επόμενο γράμμα
+
+[library.c]
+#: pretty_name
+#. the name of a recording: "Memo 7"
+Memo _ = Φωνή _
+#: or_closed
+#. why something was not saved: the storage in the player takes nothing now, and Settings, Storage says what helps. Where there is no room, "see Settings" says enough
+Built-in: see Settings = Δες Ρυθμίσεις
+#: no_place
+Insert an SD card = Βάλε κάρτα SD
+Card is locked = Κλειδωμένη κάρτα
+Can't write to card = Κλειδωμένη κάρτα
+#: no_save
+#. the favorites could not be written; perhaps the storage is full
+Can't save: is it full? = Γεμάτη μνήμη;
+#: ent_name
+All songs = Όλη η μουσική
+All photos = Όλες οι φωτό
+All videos = Όλα τα βίντεο
+All books = Όλα τα βιβλία
+#. songs that lie in no folder
+Others = Άλλα
+#. the folder with the recordings of the microphone
+Memos = Λήψεις
+#. the player's own playlist, among the folders of Music
+Favorites = Τα τοπ
+#: folder_name
+Songs = Τίτλοι
+
+[places.c]
+#: place_recall
+#. a long recording goes on where it was left, such as "From 1:23:45"
+From _ = Από _
+
+[eq.c]
+#: LIST
+#. a sound of the equalizer, and the left end of its curve: the lowest tones (at the right: "Treble")
+Bass = Βαθιά
+Rock = Ροκ
+#. a sound of the equalizer, for speech
+Voice = Φωνή
+#. a sound of the equalizer
+Clear = Καθαρό
+#. a sound of the equalizer
+Soft = Απαλό
+Pop = Ποπ
+Jazz = Τζαζ
+Classical = Κλασική
+Hip hop = Χιπ χοπ
+Dance = Χορός
+#. a sound of the equalizer: the one the listener has made
+My own = Δικό μου
+
+[ui.c]
+#: themes
+#. the names of the nine colors the whole system can have: Teal, Blue, Purple, Pink, Red, Orange, Yellow, Green, Grey
+Teal = Τιρκουάζ
+Blue = Μπλε
+Purple = Μοβ
+Pink = Ροζ
+Red = Κόκκινο
+Orange = Πορτοκαλί
+Yellow = Κίτρινο
+Green = Πράσινο
+Grey = Γκρι
+#: custom_name
+#. colors from the user's own files, instead of one of the nine
+Custom = Δικό μου
+
+[tapes.c]
+#: place_said
+#. a recording: it went into the player itself, as the SD card did not take it
+Saved in the player = Είναι στη συσκευή
+#. a recording: it went onto the SD card, as the player itself did not take it
+Saved on the card = Είναι στην κάρτα
+#: take
+#. the same where the player's own storage is meant
+Parts are missing = Λείπουν μέρη
+#. while something is recorded: the card is too slow, and parts of the recording are missing
+Slow card: parts lost = Αργή κάρτα: κενά
+#: tape_stop
+#. a recording has ended, and its last parts are written
+Saving... = Σώζεται...
+#: tape_end
+Recording cut short = Κόπηκε η εγγραφή
+#. the recording stopped, and what was recorded is saved
+Storage full: saved = Γεμάτη: σώθηκε
+Card full: saved = Γεμάτη: σώθηκε
+#. the same when the recording is over
+Saved, parts missing = Σώθηκε με κενά
+#. the recording of the radio
+Saved in Memos = Στις Εγγραφές
+
+[bt.c]
+#: bt_name
+#. one that has not told its name
+Bluetooth device = Συσκευή BT
+#: bt_awaited
+Headphones = Ακουστικά
+
+[alarm.c]
+#: clock_half
+am = πμ
+pm = μμ
+
+[coverfind.c]
+#: tell
+#. what is in a folder that is alone on the screen: "24 songs"; so are the next ones
+_ songs = _ τραγ.
+_ song = _ τραγ.
+_ photos = _ φωτό
+_ photo = _ φωτό
+_ videos = _ βίντεο
+_ video = _ βίντεο
+_ books = _ βιβλία
+_ book = _ βιβλίο
+_ folders = _ φάκελοι
+_ folder = _ φάκελος
+
+[steps.c]
+#: judge
+#. the steps wished for this day are made
+Goal reached = Τα κατάφερες
+
+[libapp.c]
+#: unknown
+#. an artist, an album or a genre whose name is not known
+Unknown = Άγνωστο
+#: still
+#. the player is still finding songs
+Still finding songs = Ψάχνει ακόμα
+#: ours
+Artists = Μουσικοί
+Albums = Άλμπουμ
+Genres = Είδη
+Search = Αναζήτηση
+#. the songs of this artist or genre
+Play all = Όλα στη σειρά
+#: scene
+#. there are too many artists or albums
+Too many to show = Δεν χωρούν όλα
+Album by album = Κατά άλμπουμ
+letter by letter = ανά γράμμα
+
+[photos.c]
+#: why_scene
+#. first line of two, with "Copy it once more"
+Damaged photo = Φωτό με βλάβη
+Copy it once more = Αντίγραψέ την ξανά
+#. first line of two, with "Save it anew"
+Unusual JPEG = Σπάνιο JPEG
+Save it once more = Σώσε την ξανά
+#. first line of two, with "Save it as RGB"
+For printing = Για εκτύπωση
+Save it as RGB = Σώσε την ως RGB
+#. first line of two, with "Save it as JPEG"
+Rare kind of file = Σπάνιος τύπος
+Save it as JPEG = Σώσε την ως JPEG
+Can't read it = Δεν διαβάζεται
+Open it once more = Άνοιξέ την ξανά
+Too large = Πολύ μεγάλη
+Save it smaller = Σώσε την μικρότερη
+No room for it = Δεν χωράει
+The song has to wait while you look at it = Το τραγούδι περιμένει όσο την κοιτάς
+Not while something is recorded = Όχι όσο γίνεται εγγραφή
+Open = Άνοιγμα
+#. "3 of 25" files
+_ of _ = _ από _
+#: menu_scene
+Zoom in = Μεγέθυνση
+#. the photo, by a quarter
+Turn = Περιστροφή
+Slideshow = Προβολή
+#. how long a slideshow shows it: "Each photo 5 s"
+Each photo = Κάθε φωτό
+#. of the photos in a slideshow: Repeat, Once or Shuffle
+Order = Σειρά
+Wallpaper = Φόντο
+Delete = Διαγραφή
+Once = 1 φορά
+_ s = _ δ
+Can't save = Δεν σώζεται
+#: title
+#. the date of a photo: _ is the day, # the year. The same for the other months
+Jan _, # = _ Ιαν #
+Feb _, # = _ Φεβ #
+Mar _, # = _ Μαρ #
+Apr _, # = _ Απρ #
+May _, # = _ Μαΐ #
+Jun _, # = _ Ιουν #
+Jul _, # = _ Ιουλ #
+Aug _, # = _ Αυγ #
+Sep _, # = _ Σεπ #
+Oct _, # = _ Οκτ #
+Nov _, # = _ Νοε #
+Dec _, # = _ Δεκ #
+#: around
+#. the button Back shows the whole photo again
+Whole = Ολόκληρη
+
+[videos.c]
+#: title
+Reconnecting = Ξανά σύνδεση
+Start over = Από την αρχή
+#: choices
+#. the photo, by a quarter
+Turn = Περιστροφή
+#. makes the picture smaller, so that all of it is to be seen
+Whole film = Όλη η εικόνα
+Delete = Διαγραφή
+#. makes the picture larger, so that it fills the display; its edges are lost
+Full screen = Όλη η οθόνη
+#: begin_film
+#. the film plays, but its sound is of a kind the player does not know
+Can't play its sound = Ο ήχος δεν παίζει
+#: load_film
+Can't read it = Δεν διαβάζεται
+#: scene
+Can't play this = Δεν παίζει
+Make it ready on the computer first = Μετάτρεψέ το πρώτα σε υπολογιστή
+#: erase
+Deleting = Διαγράφεται
+
+[books.c]
+#: looks
+Paper = Χαρτί
+Night = Νύχτα
+Dusk = Βράδυ
+White = Λευκό
+Sepia = Σέπια
+Mint = Μέντα
+#: menu
+Go to = Πήγαινε
+Chapters = Κεφάλαια
+Bookmarks = Σημάδια
+#. of a book: Serif, as in print, or Sans, the letters of the player
+Font = Γράμματα
+#. of the letters in a book: Medium, Large or Small. Where the words are too long: A, A+ and A-
+Size = Μέγεθος
+#. the colors of a book's pages: Paper, Night, Dusk, White, Sepia, Mint, or Player for those of the player
+Colors = Χρώμα
+#. the pages turn by themselves: Off, or after "10 s"
+Auto turn = Γύρισμα
+Delete = Διαγραφή
+#: put_part
+#. how far one has read
+_% = _%
+#: menu_value
+Medium = Α
+Large = Α+
+Small = Α-
+_ s = _ δ
+#. the colors of the system, see Style
+Player = Στιλ
+#: place_row
+#. the place where one was before; behind it stands how far that is: "Back to 4%"
+Back to = Πίσω στο
+#: row_says
+Mark this page = Βάλε σημάδι
+Delete this mark = Βγάλε το σημάδι
+#: panel_lines
+Your page is kept = Η σελίδα μένει
+until you switch off = μέχρι να σβήσει
+Page _ of _ = Σελίδα _ από _
+Page _ = Σελίδα _
+Chapter: _ min left = Κεφ.: ακόμα _ λ.
+#: scene_list
+#. no chapters
+This book has none = Εδώ δεν έχει
+You find your marked pages here = Εδώ είναι οι σελίδες που σημείωσες
+#: scene_panel
+Cancel = Άκυρο
+Read = Πάμε
+#: scene
+Can't read it = Δεν διαβάζεται
+This page is empty = Κενή σελίδα
+Try the next page = Δες την επόμενη
+#: turn
+The end = Τέλος
+The beginning = Αρχή
+#: key_apart
+#. the title of the question whether it is to be deleted
+Bookmark = Σελιδοδείκτης
+#. there is no room for another one
+The list is full = Η λίστα γέμισε
+#: here in other words than elsewhere
+#. for the chapters
+Searching = Ψάχνει
+
+[memos.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = Ιαν|Ιανουάριος|Ιανουαρίου
+February = Φεβ|Φλεβάρης|Φλεβάρη
+March = Μαρ|Μάρτιος|Μαρτίου
+April = Απρ|Απρίλιος|Απριλίου
+May = Μαΐ|Μάιος|Μαΐου
+June = Ιουν|Ιούνιος|Ιουνίου
+July = Ιουλ|Ιούλιος|Ιουλίου
+August = Αυγ|Αύγουστος|Αυγούστου
+September = Σεπ|Σεπτέμβρη|Σεπτεμβρίου
+October = Οκτ|Οκτώβριος|Οκτωβρίου
+November = Νοε|Νοέμβριος|Νοεμβρίου
+December = Δεκ|Δεκέμβριος|Δεκεμβρίου
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: when
+Yesterday _ = Χθες _
+#. with a time: "Today 14:32"
+Today _ = Σήμερα _
+#. the order of a date in front of a time: see "W, S D"
+S D = D S
+#: why
+Getting ready = Ετοιμάζεται
+The card is full = Γεμάτη κάρτα
+Radio is recording = Γράφει το ράδιο
+#: cure
+Try another card = Βάλε άλλη κάρτα
+Delete some first = Άδειασε χώρο
+#. the radio is recording, so the microphone cannot: it has to be stopped there
+Stop it in Radio = Σταμάτα το Ράδιο
+#: below_disc
+The player is full = Η συσκευή γέμισε
+#: disc
+Record = Εγγραφή
+#: row
+Just now = Μόλις τώρα
+In the player = Στη συσκευή
+On the SD card = Στην κάρτα SD
+#: scene_menu
+#. in the menu of a recording: it is heard with another voice, and saved as a new one
+Change voice = Αλλαγή φωνής
+New name = Νέο όνομα
+Delete = Σβήσε
+#: scene
+One moment = Μια στιγμή
+#. the button Play leads to the recording that plays already; as "Play"
+Show = Δείξε
+#. the button Play plays this recording. It stands beside "Delete", and both have 76 pixels together
+Play = Παίξε
+#: find_space
+#. there is hardly any room for a recording
+Less than 1 min free = Χώρος: κάτω από 1 λ
+#. there is room on the card for a recording of so many minutes
+_ min free = _ λ ελεύθερα
+_ hours free = _ ώρες ελεύθερες
+#: step
+#. the list shows only the newest recordings; the others are found in Files
+Older ones: in Files = Παλιότερα: Αρχεία
+#: leap
+#. a place in the recording that one wants to find again
+Mark _ = Σημάδι _
+#. the button Prev has led to the beginning of the recording
+Beginning = Αρχή
+#: stuck
+#. delete it: the storage in the player can only be changed over USB
+Needs a computer = Μόνο υπολογιστής
+
+[clockapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = Ιαν|Ιανουάριος|Ιανουαρίου
+February = Φεβ|Φλεβάρης|Φλεβάρη
+March = Μαρ|Μάρτιος|Μαρτίου
+April = Απρ|Απρίλιος|Απριλίου
+May = Μαΐ|Μάιος|Μαΐου
+June = Ιουν|Ιούνιος|Ιουνίου
+July = Ιουλ|Ιούλιος|Ιουλίου
+August = Αυγ|Αύγουστος|Αυγούστου
+September = Σεπ|Σεπτέμβρη|Σεπτεμβρίου
+October = Οκτ|Οκτώβριος|Οκτωβρίου
+November = Νοε|Νοέμβριος|Νοεμβρίου
+December = Δεκ|Δεκέμβριος|Δεκεμβρίου
+#. days of the week: the short name, and behind | the whole one
+Monday = Δευ|Δευτέρα
+Tuesday = Τρι|Τρίτη
+Wednesday = Τετ|Τετάρτη
+Thursday = Πεμ|Πέμπτη
+Friday = Παρ|Παρασκευή
+Saturday = Σαβ|Σάββατο
+Sunday = Κυρ|Κυριακή
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = Δ Τ Τ Π Π Σ Κ
+#: title_next
+#. the day of the week, all of it: the title of the Clock. It is the L from above, and stays as it is
+L = L
+#: scene_clock
+Set the time = Ρύθμιση ώρας
+Set the date = Ρύθμιση μέρας
+What time is it? = Τι ώρα είναι;
+Set the clock = Βάλε την ώρα
+#. the order of a date, see above
+W, M D = W D M
+#. the same where the day of the week stands at the top: only the day and the month
+M D = D M
+12 hours = 12 ώρες
+24 hours = 24 ώρες
+Cancel = Άκυρο
+#. the button Play leads on from the time to the date
+Date = Μέρα
+Done = Έτοιμο
+#: scene_alarm
+Alarm = Ξυπνητήρι
+#. the day on which the alarm rings: "On Monday"
+On _ = _
+#. the time until the alarm rings: "In 7 h 30 min"
+In _ h _ min = Σε _ ώ _ λ
+In _ min = Σε _ λ
+No alarm = Καμία
+#: scene_watch
+Stopwatch = Χρονόμετρο
+#. of the stopwatch: "Lap 3"
+Lap _ = Γύρος _
+#. of the stopwatch: the button M takes the time and goes on
+Lap = Γύρος
+#. back to 0:00
+Reset = 0:00
+Stop = Στοπ
+#. with what was asked about
+Go on = Συνέχεια
+Start = Έναρξη
+#: scene_timer
+Time's up = Τέλος χρόνου
+Timer = Αντίστροφα
+#. the time at which the timer ends: "Until 12:30"
+Until _ = Έως _
++1 min = +1 λεπτό
+#. the button M gives the timer more time, before it runs
+Longer = Άλλο
+#: scene_dates
+#. the title of the calendar: month and year, see above
+N Y = N Y
+Calendar = Ημερολόγιο
+Earlier = Πριν
+Today = Σήμερα
+Later = Μετά
+
+[alarmsapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = Ιαν|Ιανουάριος|Ιανουαρίου
+February = Φεβ|Φλεβάρης|Φλεβάρη
+March = Μαρ|Μάρτιος|Μαρτίου
+April = Απρ|Απρίλιος|Απριλίου
+May = Μαΐ|Μάιος|Μαΐου
+June = Ιουν|Ιούνιος|Ιουνίου
+July = Ιουλ|Ιούλιος|Ιουλίου
+August = Αυγ|Αύγουστος|Αυγούστου
+September = Σεπ|Σεπτέμβρη|Σεπτεμβρίου
+October = Οκτ|Οκτώβριος|Οκτωβρίου
+November = Νοε|Νοέμβριος|Νοεμβρίου
+December = Δεκ|Δεκέμβριος|Δεκεμβρίου
+#. days of the week: the short name, and behind | the whole one
+Monday = Δευ|Δευτέρα
+Tuesday = Τρι|Τρίτη
+Wednesday = Τετ|Τετάρτη
+Thursday = Πεμ|Πέμπτη
+Friday = Παρ|Παρασκευή
+Saturday = Σαβ|Σάββατο
+Sunday = Κυρ|Κυριακή
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = Δ Τ Τ Π Π Σ Κ
+#: tune_names
+#. the name of a tune for the alarm: the light before the sun
+First light = Πρώτο φως
+Bells = Καμπάνες
+#. the name of a tune for the alarm: it climbs
+Rising = Άνοδος
+Beeps = Μπιπ
+#: its_name
+#. in the place of its name: its file is not there any more, or can't be played
+Song missing = Λείπει το κομμάτι
+#: until
+#. the day on which the alarm rings: "On Monday"
+On _ = _
+In _ min = Σε _ λ
+#. the time until the alarm rings: "In 7 h 30 min"
+In _ h _ min = Σε _ ώ _ λ
+#: which_day
+Today = Σήμερα
+Tomorrow = Αύριο
+#: row_of_a_new_one
+New alarm = Νέο ξυπνητήρι
+#: about_it
+#. the time at which the timer ends: "Until 12:30"
+Until _ = Έως _
+#: scene_list
+Set the clock = Βάλε την ώρα
+No alarm = Καμία
+What time is it? = Τι ώρα είναι;
+Edit = Αλλαγή
+#: seconds
+_ s = _ δ
+#: item_row
+#. a row with On or Off: every day another song of the folder
+New daily = Εναλλαγή
+Volume = Ένταση
+#. a row with Off, 30 s, 1 min or 3 min: the alarm begins quietly, and so long it gets louder
+Fade in = Σταδιακά
+#. a row with 3 to 20 min: a button was pressed, and so much later the alarm rings again
+Snooze = Αναβολή
+#. a row with On or Off: the alarm does not ring the next time, but after that again
+Skip next = Παράλειψη
+Delete = Διαγραφή
+#: scene_dial
+Alarm sound = Ήχος
+#. this song, as the sound of the alarm
+Use it = Επιλογή
+OK = OK
+#: key_list
+#. there are 24 already
+No more alarms = Δεν χωρούν άλλα
+#: here in other words than elsewhere
+#. the battery. In Files: there is no room on the storage
+Full = Μέγιστη
+
+[toneapp.c]
+#: buttons
+Move = Μεταφορά
+#. without the equalizer
+Without = Χωρίς
+Next = Επόμενο
+Edit = Αλλαγή
+#: foot
+#. the first of the five sliders of the equalizer: Deep bass, Warmth, Voices, Clarity, Sparkle
+Deep bass = Βαθιά μπάσα
+Warmth = Ζεστασιά
+Voices = Φωνή
+Clarity = Διαύγεια
+Sparkle = Λάμψη
+Treble = Πρίμα
+#: heard
+Not for the radio = Όχι στο ραδιόφωνο
+#: key
+Choose a sound first = Διάλεξε πρώτα ήχο
+
+[files.c]
+#: count_text
+_ file = _ αρχείο
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ αρχεία
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = ακόμα _ λ.
+_ s left = ακόμα _ δ
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = Ιαν|Ιανουάριος|Ιανουαρίου
+February = Φεβ|Φλεβάρης|Φλεβάρη
+March = Μαρ|Μάρτιος|Μαρτίου
+April = Απρ|Απρίλιος|Απριλίου
+May = Μαΐ|Μάιος|Μαΐου
+June = Ιουν|Ιούνιος|Ιουνίου
+July = Ιουλ|Ιούλιος|Ιουλίου
+August = Αυγ|Αύγουστος|Αυγούστου
+September = Σεπ|Σεπτέμβρη|Σεπτεμβρίου
+October = Οκτ|Οκτώβριος|Οκτωβρίου
+November = Νοε|Νοέμβριος|Νοεμβρίου
+December = Δεκ|Δεκέμβριος|Δεκεμβρίου
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: about
+Put one in = Βάλε κάρτα
+#. there is no file system on the card, or a damaged one
+Can't be read = Δεν διαβάζεται
+Can't be changed = Δεν αλλάζει
+#. first line of two, with "can copy to it": the storage inside the player
+Only a computer = Μόνο υπολογιστής
+#. first line of two, with "can only be read": the card
+It is locked and = Είναι κλειδωμένη,
+It is damaged and = Έχει βλάβη,
+#. second line, after "Only a computer"
+can copy to it = αντιγράφει εδώ
+#. second line, after "It is locked and"
+can't be changed = μόνο διαβάζεται
+#. "7.3 GB free"
+_ free = κενά _
+#. whether steps are counted: on or off
+Counting = Μέτρηση
+Parts can't be read = Δεν διαβάζεται όλη
+#: read_folder
+Reading = Ανάγνωση
+#: stays
+Only a computer can change it: Settings, Storage, Copy files = Αλλάζει μόνο από PC: Ρυθμίσεις, Μνήμη, Αντιγραφή
+#: entry
+New folder = Νέος φάκελος
+#: foot_of_entry
+#. how many files and folders are in this folder: "12 inside". There is little room
+_ inside = μέσα _
+Empty = Κενό
+#: scene_folder
+Keep a copy of your files = Κράτα αντίγραφο των αρχείων σου
+Check the card. Copy what you can = Έλεγξε την κάρτα. Αντίγραψε ό,τι μπορείς
+Copy here = Αντιγραφή εδώ
+Move here = Μεταφορά εδώ
+#: gauge
+#. below a number in a ring: "38%" / "full". If it is wider than 26 pixels it is left out
+full = πλήρες
+#: scene_first
+Copy to = Αντιγραφή σε
+Move to = Μεταφορά σε
+#. where one is told how to do it: the names of the group and of its row
+Settings, Storage = Ρυθμίσεις, Μνήμη
+#: scene_store
+Open = Άνοιγμα
+Check card = Έλεγχος
+Format card = Διαμόρφωση
+Insert a card to see its files = Βάλε μια κάρτα για να δεις τα αρχεία
+#. with the size of the card in it: "14.8 GB"
+Format it to use its _ here = Μορφοποίησέ την για τα _ της
+A computer may help: Settings, Storage, Copy files = Δοκίμασε από PC: Ρυθμίσεις, Μνήμη, Αντιγραφή
+#. the card in the slot
+It does not answer. Try it in a computer = Δεν απαντά. Δοκίμασέ την σε υπολογιστή
+Add files: Settings, Storage, Copy files = Από PC: Ρυθμίσεις, Μνήμη, Αντιγραφή
+#: scene_menu
+Copy to... = Αντιγραφή...
+Move to... = Μεταφορά...
+New name = Νέο όνομα
+Delete = Διαγραφή
+Details = Στοιχεία
+File = Αρχείο
+Folder = Φάκελος
+#: open_list
+#. none of the songs in a playlist is on the player
+Songs not found = Λείπουν τραγούδια
+#: open_entry
+#. a folder has this name twice, so neither can be opened
+Two with this name = Διπλό όνομα
+#. there are too many folders in folders
+Too many folders = Πολλοί φάκελοι
+It is playing = Παίζει τώρα
+#: taping
+Radio is recording = Γράφει το ράδιο
+#: choose
+#. why a folder like Music can't be moved or get another name: the player looks for it in this place. A short message
+The player needs it = Χρειάζεται εδώ
+#: play
+Insert a card = Βάλε κάρτα
+#: look_first
+Can't be opened = Δεν ανοίγει
+Song = Τραγούδι
+Photo = Φωτό
+Video = Βίντεο
+Book = Βιβλίο
+#. of the player's system: the title above the question whether to install it
+New version = Νέα έκδοση
+Playlist = Λίστα
+#: look_inside
+Nothing in here = Δεν έχει τίποτα
+#: here in other words than elsewhere
+#. the battery. In Files: there is no room on the storage
+Full = 100%
+
+[stepsapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = Ιαν|Ιανουάριος|Ιανουαρίου
+February = Φεβ|Φλεβάρης|Φλεβάρη
+March = Μαρ|Μάρτιος|Μαρτίου
+April = Απρ|Απρίλιος|Απριλίου
+May = Μαΐ|Μάιος|Μαΐου
+June = Ιουν|Ιούνιος|Ιουνίου
+July = Ιουλ|Ιούλιος|Ιουλίου
+August = Αυγ|Αύγουστος|Αυγούστου
+September = Σεπ|Σεπτέμβρη|Σεπτεμβρίου
+October = Οκτ|Οκτώβριος|Οκτωβρίου
+November = Νοε|Νοέμβριος|Νοεμβρίου
+December = Δεκ|Δεκέμβριος|Δεκεμβρίου
+#. days of the week: the short name, and behind | the whole one
+Monday = Δευ|Δευτέρα
+Tuesday = Τρι|Τρίτη
+Wednesday = Τετ|Τετάρτη
+Thursday = Πεμ|Πέμπτη
+Friday = Παρ|Παρασκευή
+Saturday = Σαβ|Σάββατο
+Sunday = Κυρ|Κυριακή
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = Δ Τ Τ Π Π Σ Κ
+#: unit
+miles = mi
+km = χλμ.
+#: no_days
+#. the steps of each day are kept on one, and there is none
+Days need a card = Για μέρες, κάρτα SD
+#: thought
+Counting is off = Δεν μετρά
+#. the clock is not set, so nobody knows which day the steps belong to
+No day is kept yet = Οι μέρες δεν μένουν
+#. the time at which the goal of today is reached at this pace: "18:40"
+Done at _ = Τέλος στις _
+#. says the player, when nobody has walked yet today
+Take me for a walk = Πάμε μια βόλτα;
+#. the steps that are left to the goal, and how long they take: "1 155 to go, 14 min"
+_ to go, _ min = Μένουν _, _ λ.
+#. how far somebody has walked on this day, and how long
+_ miles, _ min = _ mi, _ λεπτά
+#. how far somebody has walked on this day, and how long
+_ km, _ min = _ χλμ., _ λεπτά
+#. the goal was reached on all of them
+_ days in a row = _ μέρες στη σειρά
+The best day so far = Η καλύτερη ως τώρα
+#. so many steps are missing to the most that a day ever had
+_ to your best day = _ ως το ρεκόρ
+_ kcal = _ kcal
+#. an offer: the button VOL makes this number of steps the goal
+{VOL} Goal: _? = {VOL} Στόχος: _;
+#. the button VOL leads to the setting of the height
+{VOL} How tall are you? = {VOL} Τι ύψος έχεις;
+#: scene_day
+#. so many steps a day are wished for
+Goal = Στόχος
+Today = Σήμερα
+Yesterday = Χθες
+#. the order of a date beside the battery: W = Monday, short, L = Monday, all of it, D = 1 to 31, S = month, short, M = month in a date, N = month alone, Y = year. Other signs stay as they are
+W, S D = W D S
+#. below the steps of a day: its goal, "of 8 000". If it is too long, the player writes "/ 8 000"
+of _ = / _
+#. so many steps on average
+You walk _ a day = Μέσος όρος: _
+#. the goal, below "8 000"
+steps every day = βήματα τη μέρα
+Cancel = Άκυρο
+Done = Έτοιμο
+_ steps = _ βήματα
+#. the button Play begins to count steps; there is little room
+Turn on = Μέτρα
+#. the button Play leads to the setting of the clock; there is little room
+Set clock = Ώρα
+#. the button Play leads to the calendar with all days; there is little room
+Month = Μήνας
+#. the title of the page for a walk, and of the button that leads there; there is little room
+Walk = Βόλτα
+#: scene_month
+#. the title of the calendar: month and year, see above
+N Y = N Y
+#. a day of the week and of the month, above the calendar: "Tue 29"
+W D = W D
+_ miles = _ mi
+_ km = _ χλμ.
+Open = Άνοιγμα
+#: per_unit
+#. how long one takes: "15:20" above, "a mile" below
+per mile = / mi
+#. how long one takes: "9:30" above, "a km" below
+per km = / χλμ.
+#: record_of
+#. this walk
+Longest so far = Η πιο μεγάλη
+#. this walk
+Fastest so far = Η πιο γρήγορη
+#: scene_past
+#. how long a walk took: "42:10" above, this below
+time = χρόνος
+steps = βήματα
+#: scene_walk
+#. says the player during a walk, while somebody stands still
+Waiting for you = Σε περιμένω
+Pause = Παύση
+Start = Πάμε
+#. the button that ends this walk
+End = Τέλος
+#. with what was asked about
+Go on = Πάμε
+#: scene_height
+#. the title of a page after the first walk: how tall the listener is, with the number below it
+Your height = Το ύψος σου
+_ cm = _ εκ.
+#: scene_goal
+Height = Ύψος
+Weight = Βάρος
+#. km or miles
+Units = Μονάδες
+#. whether steps are counted: on or off
+Counting = Μέτρηση
+_ lb = _ lb
+_ kg = _ κιλά
+Nothing is counted = Δεν μετρά τίποτα
+#. when steps are counted
+All day, in a pocket = Πάντα στην τσέπη
+#. how long one is, which follows from the height
+A step: _ inches = Βήμα: _ ίντσες
+#. how long one is, which follows from the height
+A step: _ cm = Βήμα: _ εκ.
+#. why the player asks for the weight: to work out the energy, in kcal
+for the kcal = για τις θερμίδες
+Miles, feet, pounds = Μίλια, πόδια, λίβρες
+km, cm and kg = χλμ., εκ. και κιλά
+#: scene_none
+No sensor = Χωρίς μετρητή
+This player can't count steps = Η συσκευή δεν μετρά βήματα
+
+[pulseapp.c]
+#: none_free
+Delete one first = Διάγραψε ένα
+#: voice_name
+#. a sound of Pulse, like the next eleven; this one is the large, low drum
+Drum = Τύμπανο
+Snare = Ταμπούρο
+#. a sound of Pulse: the small closed one, very short
+Cymbal = Κύμβαλο
+#. a sound of Pulse: as if somebody knocks on wood
+Wood = Ξύλο
+#. a sound of Pulse: a drop of water
+Drop = Σταγόνα
+#. a sound of Pulse: a short tone of a synthesizer
+Synth = Synth
+Guitar = Κιθάρα
+Piano = Πιάνο
+Bell = Καμπάνα
+Glass = Γυαλί
+#. a sound of Pulse: several soft tones at once
+Chord = Ακόρντο
+#: row_drawn
+#. in Pulse: which tones a shape plays one after the other; a picture beside it shows them
+Melody = Μελωδία
+#. in Pulse: an octave lower, as it is, or an octave higher
+Pitch = Ύψος
+#. of one shape in Pulse, unlike the volume of the player
+Loudness = Δύναμη
+Echo = Ηχώ
+Tempo = Τέμπο
+#. the tones that all shapes of Pulse play in; the keys of a piano beside it show them
+Scale = Κλίμακα
+Volume = Ένταση
+#. makes a recording of what Pulse plays; it lies with the memos
+Record 1 minute = Εγγραφή 1 λεπτού
+#. one of the listener's own in Pulse
+Delete pattern = Διαγραφή
+#: tick
+#. whoever shakes the player gets another pattern in Pulse
+Shake for a new one = Κούνησε: ένα νέο
+#: here in other words than elsewhere
+#. a sound of the equalizer, and the left end of its curve: the lowest tones (at the right: "Treble")
+Bass = Μπάσο
+
+[liquidapp.c]
+#: job
+#. "it" is the player. The program Liquid says so when it opens
+Tilt or shake it = Γείρε ή κούνησέ το
+
+[radioapp.c]
+#: record_in
+The player is full = Η συσκευή γέμισε
+The card is full = Γεμάτη κάρτα
+Can't save: try again = Λάθος: πάτα ξανά
+Getting ready = Ετοιμάζεται
+#: record
+No station yet = Κανένας σταθμός
+#: buttons
+#. the button Play looks for a station
+Find one = Βρες έναν
+List = Λίστα
+#: plug
+Plug in headphones = Βάλε ακουστικά
+#: reception
+Weak signal = Αδύναμο σήμα
+Good signal = Καλό σήμα
+#: title
+No station = Χωρίς σταθμό
+#: line
+#. second line, after "Plug in headphones"
+as the antenna = ως κεραία
+#. there is hardly any reception: the cable of the headphones is the antenna
+Let the cable hang = Άσε το καλώδιο
+#: menu
+Auto = Αυτόμ.
+Europe = Ευρώπη
+America = Αμερική
+Japan = Ιαπωνία
+Stations = Σταθμοί
+Find stations = Αναζήτηση
+Record = Εγγραφή
+Stop = Στοπ
+#. the part of the world with its own radio band
+Region = Ζώνη
+#. how well the station comes in: opens a page with a curve
+Signal = Σήμα
+#: list
+No stations yet = Χωρίς σταθμό
+Plug in headphones as the antenna = Βάλε ακουστικά ως κεραία
+Find them all = Βρες τους όλους
+#. the search for the names of the stations: "Names 3/12"
+Names _ = Ονόματα _
+Find all again = Βρες τους ξανά
+Start = Έναρξη
+#. the radio plays each station for a moment: this one is to stay
+Stay = Μείνε
+Listen = Άκου
+#: options
+Remove = Αφαίρεση
+#. the station that is taken out of the list
+Can be found again = Βρίσκεται ξανά
+#. where a favorite station stands
+At the top of the list = Πρώτος στη λίστα
+Until you switch off = Μέχρι να σβήσει
+#: places
+Automatic = Αυτόματα
+Europe, World = Ευρώπη, αλλού
+For most countries = Για πολλές χώρες
+For the USA and Canada = Για ΗΠΑ και Καναδά
+76 to 95 MHz = 76 - 95 MHz
+#: chip
+#. the strength of a station: No signal, Very weak, Weak, Good, Very good
+No signal = Χωρίς σήμα
+Very weak = Πολύ αδύναμο
+Weak = Αδύναμο
+Good = Καλό
+Very good = Πολύ καλό
+Paused = Σε παύση
+Go where the curve is highest = Πήγαινε εκεί που η καμπύλη ψηλώνει
+#. with what was asked about
+Go on = Συνέχεια
+#. changes the frequency by a very small step
+Fine-tune = Ρύθμιση
+#: heaven
+Finding stations = Αναζήτηση
+_ station = _ σταθμός
+_ stations = _ σταθμοί
+#: find
+Stop recording first = Κλείσε την εγγραφή
+#: favour
+#. there is no room for another one
+The list is full = Η λίστα γέμισε
+#: do_station
+#. the station that is taken out of the list
+It comes back with the next search = Θα γυρίσει στην επόμενη αναζήτηση
+
+[fileask.c]
+#: count_text
+_ file = _ αρχείο
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ αρχεία
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = ακόμα _ λ.
+_ s left = ακόμα _ δ
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = Ιαν|Ιανουάριος|Ιανουαρίου
+February = Φεβ|Φλεβάρης|Φλεβάρη
+March = Μαρ|Μάρτιος|Μαρτίου
+April = Απρ|Απρίλιος|Απριλίου
+May = Μαΐ|Μάιος|Μαΐου
+June = Ιουν|Ιούνιος|Ιουνίου
+July = Ιουλ|Ιούλιος|Ιουλίου
+August = Αυγ|Αύγουστος|Αυγούστου
+September = Σεπ|Σεπτέμβρη|Σεπτεμβρίου
+October = Οκτ|Οκτώβριος|Οκτωβρίου
+November = Νοε|Νοέμβριος|Νοεμβρίου
+December = Δεκ|Δεκέμβριος|Δεκεμβρίου
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: answer
+#. of two files with the same name
+Keep both = Και τα δύο
+#. the other answer to "Go on"
+Not now = Όχι τώρα
+#. without the files that cannot be copied
+Copy the rest = Τα υπόλοιπα
+#. with what was asked about
+Go on = Συνέχεια
+#. copies only what is not there yet, and leaves the others as they are
+Only new ones = Μόνο τα νέα
+#: scene_facts
+#. of the letters in a book: Medium, Large or Small. Where the words are too long: A, A+ and A-
+Size = Μέγεθος
+#. how many folders a folder holds: below its name, before a number
+Folders = Φάκελοι
+#. the button Play leads on from the time to the date
+Date = Στις
+#. in which folder it lies: before the name of the folder
+In = Στο
+Can't be changed = Μόνο ανάγνωση
+Hidden = Κρυφό
+#: scene
+Stop = Στοπ
+OK = OK
+#: ask_sure
+Your radio stations = Οι σταθμοί σου
+Your style = Το στιλ σου
+Your memos = Οι λήψεις σου
+Your favorite songs = Τα αγαπημένα σου
+#: consider
+#. with "3 files" in it: they are left out
+_ of over 4 GB: too big for this storage = Πάνω από 4 GB δεν χωράει, _
+#. with "3 files" in it: they are left out
+_ with a name this storage can't hold = Όνομα που δεν γράφεται, _
+Not all files = Όχι όλα
+Can't do it = Δεν γίνεται
+It needs _, but only _ are free = Θέλει _, αλλά είναι κενά μόνο _
+No space left = Δεν έχει χώρο
+The music stops = Η μουσική σταματά
+#: count
+It is gone = Δεν είναι πια εκεί
+One of its folders can't be opened = Ένας από τους φακέλους του δεν ανοίγει
+#: open
+Copy = Αντιγραφή
+Move = Μεταφορά
+Delete = Διαγραφή
+Details = Στοιχεία
+The card is no longer there = Η κάρτα δεν είναι πια εκεί
+It is playing right now. Pause the music first = Αυτό παίζει τώρα. Πρώτα βάλε παύση
+A folder can't go into itself = Ένας φάκελος δεν χωρά στον εαυτό του
+It is already here = Είναι ήδη εδώ
+#. there are too many folders in folders
+Too many folders = Πολλοί φάκελοι
+There is a folder with this name = Υπάρχει ήδη τέτοιος φάκελος
+There is a file with this name = Υπάρχει ήδη αρχείο με αυτό το όνομα
+
+[filejob.c]
+#: count_text
+_ file = _ αρχείο
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ αρχεία
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = ακόμα _ λ.
+_ s left = ακόμα _ δ
+#: scene
+One moment = Μια στιγμή
+Stop = Στοπ
+OK = OK
+#. "3 of 25" files
+_ of _ = _ από _
+#: add
+#. what stands between two sentences
+_. _ = _. _
+#: not_there
+Not everything was done = Δεν έγιναν όλα
+#: fail
+It stopped halfway = Σταμάτησε στη μέση
+You took the card out = Η κάρτα βγήκε
+Put it back in: the player repairs it = Βάλ' την πάλι: η συσκευή τη διορθώνει
+Nothing can be saved there = Τίποτα δεν σώζεται εκεί
+Keep a copy of your files = Κράτα αντίγραφο των αρχείων σου
+Not finished = Δεν τελείωσε
+#: halt
+Stopping = Σταματάει
+#: say_what_was_done
+Copied = Αντιγράφηκε
+Moved = Μεταφέρθηκε
+Stopped = Σταμάτησε
+#. the storage after files were deleted
+Now _ free = Τώρα κενά _
+It is full = Γέμισε
+#. with "3 files" in it
+_ deleted = Διαγράφηκαν: _
+#. with a size in it, as "1.42 GB", or with "3 files"
+_ copied = Αντιγράφηκαν: _
+Nothing deleted = Τίποτα δεν διαγράφηκε
+Nothing copied = Τίποτα δεν αντιγράφηκε
+#. with a number in it, of files
+_ could not be read = Δεν διαβάστηκαν: _
+#. with a number in it, of files
+_ left out = Παραλείφθηκαν: _
+#. with a number in it, of files
+_ were there already = Υπήρχαν ήδη: _
+All are in their new place = Όλα είναι στη νέα τους θέση
+Nothing is lost = Τίποτα δεν χάθηκε
+#: repair
+The card is fine again = Η κάρτα μπήκε ξανά και είναι εντάξει
+#: open
+Copying = Αντιγραφή
+Moving = Μεταφορά
+Deleting = Διαγράφεται
+The alarm rang = Χτύπησε το ξυπνητήρι
+
+[card.c]
+#: count_text
+_ file = _ αρχείο
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ αρχεία
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = ακόμα _ λ.
+_ s left = ακόμα _ δ
+#: result
+Check card = Έλεγχος
+Not finished = Δεν τελείωσε
+Formatted = Έτοιμη
+#: conclude
+It holds only about _ and loses all the rest. Use another card = Χωράει μόνο περίπου _ και χάνει τα υπόλοιπα. Πάρε άλλη
+#. the card says that it has more room than it really has
+Fake card = Ψεύτικη κάρτα
+#: use
+#. the card is formatted: "FAT32, with folders for your files."
+_, with folders for your files = _, με φακέλους για αρχεία
+#. the card has been formatted
+Ready = Έτοιμη
+#: turn
+Broken card = Χαλασμένη
+It saves nothing new. Copy your files to another card = Δεν σώζει τίποτα νέο. Αντίγραψε τα αρχεία σου σε άλλη κάρτα
+#: format
+It loses your files. Use another card = Χάνει τα αρχεία σου. Πάρε άλλη κάρτα
+#: verdict
+Fast enough, but it can't be changed = Μόνο διαβάζεται, αλλά αρκετά γρήγορα
+It can be read. Format it to use it here = Διαβάζεται. Διαμόρφωσέ την για χρήση εδώ
+It is full, but fast enough = Γεμάτη, αλλά αρκετά γρήγορη
+Fast enough for everything = Αρκετά γρήγορη για όλα
+Bad contact = Κακή επαφή
+Take the card out and put it in again = Βγάλε την κάρτα και ξαναβάλ' την
+Slow = Αργή
+Songs may take a moment to start = Τα τραγούδια αργούν λίγο
+#. only a little slow, and only when files are copied to it
+Slow to write = Αργή εγγραφή
+It copies slowly, but it is fine = Μόνο η αντιγραφή αργεί
+The card is fine = Καλή κάρτα
+#: failed
+You took it out. Put it in and start again = Η κάρτα βγήκε. Βάλ' την και ξεκίνα πάλι
+You took it out = Η κάρτα βγήκε
+#. the card was exchanged in the middle
+Another card = Άλλη κάρτα
+This is not the same card. Nothing on it was changed = Δεν είναι η ίδια κάρτα. Τίποτα πάνω της δεν άλλαξε
+Damaged = Χαλασμένη
+It saves nothing. Use another card = Δεν σώζει τίποτα. Πάρε άλλη κάρτα
+Copy your files to another card and use that one = Αντίγραψε τα αρχεία σου σε άλλη κάρτα και πάρε εκείνη
+#: run
+Formatting = Διαμόρφωση
+Checking = Έλεγχος
+#: scene_asks
+#. with what was asked about
+Go on = Συνέχεια
+#. the other answer to "Go on"
+Not now = Όχι τώρα
+The music stops = Η μουσική σταματά
+#: scene_works
+Leave the card in = Άσε την κάρτα
+Writing = Γράφει
+Reading = Διαβάζει
+Stop = Στοπ
+#: scene_ended
+OK = OK
+#. beside Reads or Writes: "20 MB/s"
+_/s = _/s
+Writes = Γράφει
+Reads = Διαβάζει
+#: begin
+#. what is on the card that is to be formatted: "3 GB of files"
+_ of files = Αρχεία: _
+Can't be read here = Δεν διαβάζεται
+Parts can't be read = Δεν διαβάζεται όλη
+Almost empty = Σχεδόν άδεια
+Delete all = Διαγραφή όλων
+#: open
+Stopped = Σταμάτησε
+The alarm rang = Χτύπησε το ξυπνητήρι
+Format card = Διαμόρφωση
+Locked = Κλειδωμένη
+Too small = Πολύ μικρή
+It can't be changed. Old cards do that: copy your files to another card = Δεν αλλάζει πια. Έτσι κάνουν οι παλιές: αντίγραψε τα αρχεία σου σε άλλη
+This card is too small to be formatted here = Η κάρτα είναι πολύ μικρή για διαμόρφωση εδώ
+
+[recapp.c]
+#: set_engine_error
+Can't save = Δεν σώζεται
+Try another card = Βάλε άλλη κάρτα
+Restart the player = Επανεκκίνησέ το
+#. the card
+Put it back in = Βάλ' την ξανά
+No microphone = Όχι μικρόφωνο
+Too long = Πολύ μεγάλη
+#. a new recording: this one cannot become longer
+Begin a new one = Ξεκίνα νέα
+#. first line of two, with "recordings"
+Too many = Πάρα πολλές
+Delete old ones = Σβήσε παλιές
+Storage full = Γεμάτη μνήμη
+Card full = Γεμάτη κάρτα
+#. by deleting something
+Delete something = Άδειασε χώρο
+#. the same the other way round: the next recording goes onto the SD card
+The card has room = Χώρος στην κάρτα
+#. the recording has ended because the SD card is full or broken, which stands above. The next one goes into the player itself
+The player has room = Χώρος στη συσκευή
+#: room_left
+_ min left = ακόμα _ λ.
+_ hours left = ακόμα _ ώρ.
+Nearly full = Λίγος χώρος
+#: headline
+Paused = Σε παύση
+#: ended
+Recording stopped = Τέλος εγγραφής
+#. second line, after "Too many"
+recordings = εγγραφές
+Memo not saved = Δεν σώθηκε
+#. with the name of a recording: "Memo 7 is saved"
+_ is saved = _ σώθηκε
+#. of a recording whose card was pulled out: minutes and seconds
+Saved up to _ = Σώθηκε ως το _
+#. the seconds of that recording that are missing
+The last _ s are lost = Χάθηκαν _ δ
+The last _ s is lost = Χάθηκε _ δ
+Back = Πίσω
+#: scene
+#. in the Recorder the button Back ends and saves the recording; with "Change voice" Play saves the new one. These may be two different words
+Save = ΟΚ
+#. the button M sets a mark in the recording. Up to 32 pixels; longer ones become a small flag
+Mark = Σημάδι
+#: finish
+Too short, not kept = Πολύ σύντομη λήψη
+#. the marks of a recording, for want of room; the recording itself is saved
+Marks not saved = Χάθηκαν σημάδια
+Saved = Σώθηκε
+#: recapp_key
+Paused: try again = Παύση: ξανά
+Can't set a mark = Δεν μπήκε σημάδι
+
+[usbapp.c]
+#: count_text
+_ file = _ αρχείο
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ αρχεία
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = ακόμα _ λ.
+_ s left = ακόμα _ δ
+#: stay
+#. the computer copies
+Leave the cable in = Άσε το καλώδιο
+#: not_all
+Not all saved = Κάτι λείπει
+#: words
+#. the player, into the computer
+Plug it in = Σύνδεσέ το
+One moment = Μια στιγμή
+No computer = Χωρίς PC
+Some cables only charge: try another = Κάποια καλώδια μόνο φορτίζουν: δοκίμασε άλλο
+#. a program on the computer sends the files; nothing is left to do here
+The computer is copying = Ο υπολογιστής αντιγράφει
+Copying = Αντιγραφή
+Reading = Διαβάζει
+Reconnect the player and copy the last files again = Ξανασύνδεσε και αντίγραψε πάλι τα τελευταία αρχεία
+#. only the drive has to be ejected
+Almost done = Σχεδόν έτοιμο
+#. "eject" as the computer calls it: what makes a drive safe to remove
+Eject the player on the computer, then unplug it = Κάνε εξαγωγή στο PC και μετά βγάλε το καλώδιο
+Unplug now = Βγάλε το τώρα
+Everything is saved = Σώθηκαν όλα
+The last files are being saved = Σώζονται τα τελευταία αρχεία
+Unplugged = Αποσυνδέθηκε
+Next time, eject the player first = Την επόμενη φορά κάνε πρώτα εξαγωγή
+#. the cable was pulled out before the last file was complete
+Too early = Πολύ νωρίς
+The cable came out. Copy the last file once more = Βγήκε το καλώδιο. Αντίγραψε ξανά το τελευταίο αρχείο
+Copy songs to the folder Music = Βάλε τραγούδια στον φάκελο Music
+Copy photos to the folder Photos = Βάλε φωτό στον φάκελο Photos
+Copy videos to the folder Videos = Βάλε βίντεο στον φάκελο Videos
+Copy books to the folder Books = Βάλε βιβλία στον φάκελο Books
+#. with a size in it, as "1.42 GB", or with "3 files"
+_ copied = Πήγαν: _
+The card is locked = Κλειδωμένη κάρτα
+#. the computer can only copy to that: the storage in the player cannot be changed
+Use the SD card = Χρήση κάρτας SD
+#. the computer sees both: a song can be copied to the storage in the player or to the card
+Player or SD card = Συσκευή ή κάρτα SD
+You can only copy from the player = Αρχεία αντιγράφονται μόνο από τη συσκευή
+#. the storage in the player cannot be read
+Insert an SD card to copy files to it = Βάλε κάρτα SD για να αντιγράψεις αρχεία σε αυτή
+The computer says when it is done = Ο υπολογιστής θα πει πότε τελείωσε
+#. beside Reads or Writes: "20 MB/s"
+_/s = _/s
+#: scene
+#. with what was asked about
+Go on = Συνέχεια
+Stop anyway = Στοπ, και πάλι
+#. the computer still uses the storage of the player
+Still in use = Είναι σε χρήση
+Eject it first, or files may get lost = Πρώτα εξαγωγή, ή θα χαθούν αρχεία
+OK = OK
+#. the other answer to "Go on"
+Not now = Όχι τώρα
+#. everything is copied, and the cable can stay
+Keep charging = Να φορτίζει
+Stop = Στοπ
+
+[usbalarm.c]
+#: alarm_scene
+Alarm = Ξυπνητήρι
+Timer = Αντίστροφα
+#. the alarm rings; a button puts it off for some minutes
+Any button: later = Πλήκτρο: αργότερα
+#. the alarm rings: this button is held, and it is switched off
+Hold {Back} Off = {Back} 2 δ: τέλος
+Press any button = Πάτα ένα πλήκτρο
+
+[updateapp.c]
+#: count_text
+_ file = _ αρχείο
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ αρχεία
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = ακόμα _ λ.
+_ s left = ακόμα _ δ
+#: with_computer
+To get a newer one, install it with a computer, like this one = Για νεότερη, βάλ' την με υπολογιστή, όπως αυτή
+#: tell_about
+#. the file is not newer than what the player has
+Nothing to do = Δεν χρειάζεται
+The player has version _ already = Η συσκευή έχει ήδη την έκδοση _
+#. the file of a new version, as the cable came out too early
+Not complete = Δεν ήρθε όλο
+Copy the file again. Wait until the computer is done before you unplug it = Αντίγραψε ξανά το αρχείο. Βγάλε το καλώδιο μόνο όταν τελειώσει ο υπολογιστής
+#. the file of a new version is for another model
+Wrong player = Άλλο μοντέλο
+This file is for a different model. Nothing was changed = Το αρχείο είναι για άλλο μοντέλο. Τίποτα δεν άλλαξε
+#. for the new version, as long as another one is there
+No room = Δεν χωράει
+#. the new version cannot be installed from its file, only with a computer
+Not this way = Όχι έτσι
+Go back to the first version in Settings, then update from there = Στις Ρυθμίσεις γύρνα στην πρώτη έκδοση και μετά ενημέρωσε από εκεί
+#: refused
+#. the new version: the player keeps the one it has
+Not saved = Δεν σώθηκε
+The player restarts to put its storage in order. Then it asks you again = Η συσκευή κάνει επανεκκίνηση και τακτοποιεί τη μνήμη της. Μετά ξαναρωτά
+The player can't store it. Nothing was changed = Η συσκευή δεν μπορεί να τη σώσει. Τίποτα δεν άλλαξε
+#: unread
+You took it out. Put it in and start again = Η κάρτα βγήκε. Βάλ' την και ξεκίνα πάλι
+#: scene_work
+#. the new version is being written; below it stands how much is done
+Updating = Ενημερώνεται
+Restarting = Επανεκκίνηση
+Leave the card in = Άσε την κάρτα
+One moment = Μια στιγμή
+#: scene
+#. the other answer to "Go on"
+Not now = Όχι τώρα
+#. the answer that installs the new version
+Update now = Ενημέρωση
+#. of the player's system: the title above the question whether to install it
+New version = Νέα έκδοση
+Version = Έκδοση
+The player restarts = Κάνει επανεκκίνηση
+Charge it a little. Then it goes on by itself = Φόρτισέ τη λίγο. Μετά συνεχίζει μόνη της
+#. to the version that was installed first
+Go back = Επιστροφή
+Your songs and settings stay = Τραγούδια και ρυθμίσεις μένουν
+#. to the version with that number, the one that was installed first
+Back to _ = Πίσω: _
+Part of it is damaged. Go back, then copy its file again = Ένα μέρος χάλασε. Γύρνα πίσω και αντίγραψε ξανά το αρχείο
+#. the one that was installed with a computer
+The first version is still there, too = Η πρώτη έκδοση υπάρχει ακόμη
+To get a newer one, copy its file onto the player = Για νεότερη, αντίγραψε το αρχείο της στη συσκευή
+OK = OK
+#: open
+#. the player, to the version it had before the update
+It went back = Γύρισε πίσω
+Version _ did not start well. Nothing is lost. Wait for the next one = Η έκδοση _ δεν ξεκίνησε καλά. Δεν χάθηκε τίποτα. Περίμενε την επόμενη
+#: key
+#. the new version, after "Not now"
+It waits in Settings = Στις Ρυθμίσεις
+
+[nameapp.c]
+#: count_text
+_ file = _ αρχείο
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ αρχεία
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = ακόμα _ λ.
+_ s left = ακόμα _ δ
+#: change
+The name is full = Δεν χωράει άλλο
+#: scene
+New name = Νέο όνομα
+New folder = Νέος φάκελος
+#: finish
+Type a name first = Γράψε ένα όνομα
+Windows forbids it = Όχι στα Windows
+This name is taken = Το όνομα υπάρχει
+#: lay_out
+abcdefghijklm = αάβγδεέζηήθιίκλμ
+nopqrstuvwxyz = νξοόπρσςτυύφχψωώϊϋΐΰ
+
+[namejob.c]
+#: count_text
+_ file = _ αρχείο
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ αρχεία
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = ακόμα _ λ.
+_ s left = ακόμα _ δ
+#: work
+#. the card was exchanged in the middle
+Another card = Άλλη κάρτα
+This name is taken = Το όνομα υπάρχει
+#: scene
+Moving = Μεταφορά
+New name = Νέο όνομα
+New folder = Νέος φάκελος
+Moved = Μεταφέρθηκε
+Stopped = Σταμάτησε
+One moment = Μια στιγμή
+
+[epubapp.c]
+#: scene
+Can't read it = Δεν διαβάζεται
+Copy it once more = Αντίγραψέ το ξανά
+Locked = Κλειδωμένο
+Only the shop's own app can open it = Το ανοίγει μόνο η εφαρμογή του καταστήματος
+#. for the new version, as long as another one is there
+No room = Δεν χωράει
+Open it once more = Άνοιξέ το ξανά
+Too large = Πολύ μεγάλο
+Make it ready on the computer first = Μετάτρεψέ το πρώτα σε υπολογιστή
+No room for it = Δεν χωράει
+Not while something is recorded = Όχι όσο γίνεται εγγραφή
+Only pictures = Μόνο εικόνες
+There is no text in this book = Αυτό το βιβλίο δεν έχει κείμενο
+Getting ready = Ετοιμάζεται
+Stop = Στοπ
+
+[recsetapp.c]
+#: tell
+_ MB an hour = _ MB την ώρα
+Voices stand out = Καθαρές φωνές
+All sounds stay = Όλοι οι ήχοι
+Can't save there = Δεν γίνεται εκεί
+Nearly full = Λίγος χώρος
+#. there is room on the card for a recording of so many minutes
+_ min free = _ λ ελεύθερα
+_ hours free = _ ώρες ελεύθερες
+#: name
+Quality = Ποιότητα
+Save to = Θέση
+Noise filter = Χωρίς θόρυβο
+#: value
+Best = Άριστη
+Small = Μικρή
+Good = Καλή
+#. the colors of the system, see Style
+Player = Συσκευή
+#: change
+The card is full = Γεμάτη κάρτα
+The player is full = Η συσκευή γέμισε
+
+[aboutapp.c]
+#: look
+Processor = Επεξεργαστής
+_% at _ MHz = _% στα _ MHz
+Running for = Λειτουργεί επί
+No fault for = Χωρίς βλάβη επί
+_ h _ min = _ ώ _ λ
+#: scene
+#. of the player's system: the title above the question whether to install it
+New version = Νέα έκδοση
+Version = Έκδοση
+
+[shelf.c]
+#: large
+#. "3 of 25" files
+_ of _ = _ από _
+#: words
+Next = Επόμενο
+Can't play this = Δεν παίζει
+
+[ringapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = Ιαν|Ιανουάριος|Ιανουαρίου
+February = Φεβ|Φλεβάρης|Φλεβάρη
+March = Μαρ|Μάρτιος|Μαρτίου
+April = Απρ|Απρίλιος|Απριλίου
+May = Μαΐ|Μάιος|Μαΐου
+June = Ιουν|Ιούνιος|Ιουνίου
+July = Ιουλ|Ιούλιος|Ιουλίου
+August = Αυγ|Αύγουστος|Αυγούστου
+September = Σεπ|Σεπτέμβρη|Σεπτεμβρίου
+October = Οκτ|Οκτώβριος|Οκτωβρίου
+November = Νοε|Νοέμβριος|Νοεμβρίου
+December = Δεκ|Δεκέμβριος|Δεκεμβρίου
+#. days of the week: the short name, and behind | the whole one
+Monday = Δευ|Δευτέρα
+Tuesday = Τρι|Τρίτη
+Wednesday = Τετ|Τετάρτη
+Thursday = Πεμ|Πέμπτη
+Friday = Παρ|Παρασκευή
+Saturday = Σαβ|Σάββατο
+Sunday = Κυρ|Κυριακή
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: tune_names
+#. the name of a tune for the alarm: the light before the sun
+First light = Πρώτο φως
+Bells = Καμπάνες
+#. the name of a tune for the alarm: it climbs
+Rising = Άνοδος
+Beeps = Μπιπ
+#: tells_what
+Time's up = Τέλος χρόνου
+Press any button = Πάτα ένα πλήκτρο
+#. the alarm rings; a button puts it off for some minutes
+Any button: later = Πλήκτρο: αργότερα
+#. the alarm rings: this button is held, and it is switched off
+Hold {Back} Off = {Back} 2 δ: τέλος
+#: tells_next
+Good night = Καληνύχτα
+Good morning = Καλημέρα
+Good day = Καλή μέρα
+Good evening = Καλησπέρα
+#. the alarm was put off for some minutes. Above it stands when, in large figures
+Rings again = Ξαναχτυπά
+Keep sleeping = Κοιμήσου
+#. the alarm is off, and there is another one on the same day; its time stands below
+Next alarm = Επόμενο ξυπνητήρι
+The alarm is off = Δεν θα χτυπήσει
+#: scene
+Timer = Αντίστροφα
+#. the order of a date beside the battery: W = Monday, short, L = Monday, all of it, D = 1 to 31, S = month, short, M = month in a date, N = month alone, Y = year. Other signs stay as they are
+W, S D = W D S
+#. the alarm rang, and nobody was there. Its time stands above
+Missed = Χάθηκε
+OK = OK
+#: tune_on
+#. the memory card is too slow for a song: a tune rings instead
+Slow card = Αργή κάρτα
+
+[bigapp.c]
+#: unknown
+#. an artist, an album or a genre whose name is not known
+Unknown = Άγνωστο
+#: still
+The card is full = Γεμάτη κάρτα
+#. the player is still finding songs
+Still finding songs = Ψάχνει ακόμα
+#. all songs are known; their lists are being made, and so much of that is done
+Sorting: _% = Ταξινόμηση: _%
+#. so many songs have been found; there will be more
+Songs so far: _ = Βρέθηκαν: _
+#: ours
+Artists = Μουσικοί
+Albums = Άλμπουμ
+Genres = Είδη
+Search = Αναζήτηση
+#. the songs of this artist or genre
+Play all = Όλα στη σειρά
+#: scene
+#. there are too many artists or albums
+Too many to show = Δεν χωρούν όλα
+Album by album = Κατά άλμπουμ
+letter by letter = ανά γράμμα
+
+[bookshelf.c]
+#: large
+#. "3 of 25" files
+_ of _ = _ από _
+#: tell_time
+#. of a book
+_% read = Στο _%
+#. of a book that was never opened
+New = Νέο
+_ min left = ακόμα _ λ.
+_ h left = ακόμα _ ώρες
+_ h _ min left = ακόμα _ ώ _ λ.
+_ h _ min = _ ώ _ λ
+
+[clipapp.c]
+#: voice_name
+#. of a recording: its voice is not changed. This one and the next nine answer: how does it sound?
+Original = Αρχική
+#. a lower voice
+Deep = Βαθιά
+#. a higher voice, like that of a child; neither a loud voice nor the height of something
+High = Ψιλή
+#. a voice like that of a very large person
+Giant = Γίγαντας
+Robot = Ρομπότ
+#. somebody whispers
+Whisper = Ψίθυρος
+#. a voice like that of somebody from another planet
+Alien = Εξωγήινος
+#. a voice as through an old telephone
+Telephone = Τηλέφωνο
+Echo = Ηχώ
+#. a voice as in a church or in a concert hall, not in a corridor
+Hall = Αίθουσα
+#: no_song
+Can't read it = Δεν διαβάζεται
+#: full
+The player is full = Η συσκευή γέμισε
+The card is full = Γεμάτη κάρτα
+#: save_begins
+Too long = Πολύ μεγάλη
+#: buttons
+#. in the Recorder the button Back ends and saves the recording; with "Change voice" Play saves the new one. These may be two different words
+Save = Σώσε
+Stop = Στοπ
+#. the button Play plays this recording. It stands beside "Delete", and both have 76 pixels together
+Play = Παίξε
+#: play_key
+Choose a voice first = Διάλεξε μια φωνή
+#: key
+Stopped = Σταμάτησε
+
+[powermenu.c]
+#: scene_menu
+Power off = Σβήσιμο
+Lock buttons = Κλείδωμα
+#. the player is not switched off
+Stay on = Μένει ανοιχτό
+#. a computer is at the cable: it is not to copy anything
+Just charge = Μόνο φόρτιση
+Computer = Υπολογιστής
+The recording is saved first = Πρώτα σώζεται η εγγραφή
+#. of the clock, when the player is switched off now
+The timer stops = Ο χρόνος σταματά
+Hold {Play} to switch it on again = Κράτα {Play} για να ανάψει ξανά
+#: scene_goodbye
+Goodbye = Αντίο
+#: cable_in
+#. the player, into the computer
+Plug it in = Σύνδεσέ το
+Connect the player to the computer = Σύνδεσε τη συσκευή στον υπολογιστή
+#. the other answer to "Go on"
+Not now = Όχι τώρα
+#: power_leave
+Restarting = Επανεκκίνηση
+Start the installer on the computer. Unplug to go back = Ξεκίνα εγκατάσταση στον υπολογιστή. Καλώδιο έξω: πίσω
+#: taken
+The computer does the rest = Τα άλλα τα κάνει ο υπολογιστής
+#: power_repair
+One moment = Μια στιγμή
+The player checks its storage = Η συσκευή ελέγχει τη μνήμη της
+
+[shell/help.c]
+#: __attribute__
+#. below the row that leads to the original system
+To come back here, switch off and on = Για να γυρίσεις εδώ, σβήσε και άναψε
+#. below the row USB recovery
+For repairs with a computer = Για επισκευή με υπολογιστή
+Even during a song = Και στη μέση τραγουδιού
+When nothing plays = Όταν δεν παίζει τίποτα
+One moment = Μια στιγμή
+Hold the button on your headphones until a light blinks = Κράτα το κουμπί των ακουστικών να αναβοσβήσει
+Nothing found. Hold the button until a light blinks = Δεν βρέθηκε. Κράτα το κουμπί να αναβοσβήσει
+No answer. Hold the button until a light blinks = Δεν απαντά. Κράτα το κουμπί να αναβοσβήσει
+No answer. Is it switched on? = Δεν απαντά. Είναι ανοιχτά;
+Switch it on or bring it nearer = Άνοιξέ τα ή φέρ' τα πιο κοντά
+#. the headphones are not in the list: the button on them
+Not in the list? Hold its button until a light blinks = Λείπουν; Κράτα το κουμπί να αναβοσβήσει
+Your songs and other files stay = Τραγούδια και αρχεία μένουν
+To use it later, connect it again = Για αργότερα, σύνδεσέ την ξανά
+No music yet = Χωρίς μουσική
+No photos yet = Χωρίς φωτό
+No videos yet = Χωρίς βίντεο
+No books yet = Χωρίς βιβλία
+No songs here = Χωρίς μουσική
+It plays MP3, FLAC, M4A, OGG, WMA, APE and WAV = Παίζει MP3, FLAC, M4A, OGG, WMA, APE και WAV
+No photos here = Χωρίς φωτό
+It shows JPEG, PNG, BMP and GIF = Δείχνει JPEG, PNG, BMP και GIF
+No videos here = Χωρίς βίντεο
+It shows AMV and AVI = Δείχνει AMV και AVI
+No books here = Χωρίς βιβλία
+It opens TXT and EPUB = Ανοίγει TXT και EPUB
+#: say_closed
+Nothing can be saved until you switch off and on = Τίποτα δεν σώζεται μέχρι να σβήσεις και να ανάψεις
+Nothing can be saved until the player is charged = Τίποτα δεν σώζεται μέχρι να φορτίσεις τη συσκευή
+Worn out: everything still plays, but nothing more can be saved = Έχει φθαρεί: όλα παίζουν ακόμα, αλλά τίποτα νέο δεν σώζεται
+Everything still plays, but nothing is saved until a computer repairs it = Όλα παίζουν ακόμα, αλλά τίποτα δεν σώζεται αν δεν τη φτιάξει υπολογιστής
+#: say_new
+#. the same place, when there is a file with a newer version of the player's system: it can be had behind this row. One line; "there is a new version" is as good
+A new version waits = Υπάρχει νέα έκδοση

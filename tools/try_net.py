@@ -19,8 +19,8 @@ RECORD.bin is the second boot record of this player (tools/bootlogo.py). Its pro
 needed.
 Nothing is written to the player's storage. Every stage ends in USB recovery by itself: within seconds if all is right, else after five
 minutes at the latest, for the net lets no start go on for longer. Two are different: in the stage own there is no net, and in the stage cable
-somebody has to put the cable in again. The last line says whether all was right. If the player does not come back at all: hold Play for 30
-seconds, let go, and it starts as it always has.
+somebody has to put the cable in again. The last line says whether all was right. If the player does not come back at all: pull the cable out,
+hold Play for 30 seconds, let go, and it starts as it always has.
 
 The player is restarted first, so that it is as after switching on. With --as-is it stays as it was before USB recovery, whatever that
 was: after 30 seconds of Play, after Nocturne has run, after Play was held down while it started. --quiet: with the net that is written
@@ -29,8 +29,10 @@ first (net_quiet.bin), which only takes part if a number is in memory. In the st
 it. --leave: a register (0xc0150018) that is not to be set back to what it is after switching on, if a stage says that this stops the player.
 
 --stored: with the net that has been written to the player's storage: it really starts, and only the notes that starts leave to each other are
-put into memory before. --quiet if that is the quiet one. Then own is a start without a number in memory: as if there was no net. hard: what
-is told to everybody whose player hangs: hold Play for 40 seconds."""
+put into memory before. --quiet if that is the quiet one. Then own is a start without a number in memory: as if there was no net.
+hard     what is told to everybody whose player hangs: pull the cable out, and hold Play for half a minute. The player hangs indeed: it runs
+         a few instructions that look at no button. After four minutes they end by themselves. Which net there is does not matter much
+         here, for Play ends this by the chip alone, and a player that was off has forgotten all numbers."""
 import argparse
 import os
 import struct
@@ -39,6 +41,7 @@ import time
 from pathlib import Path
 
 import bootlogo
+import clock
 import flash
 import kept
 import mknet
@@ -55,7 +58,7 @@ WISH = 0x130000  # whoever wants USB recovery after a restart leaves a word here
 HOW_FAR, FAR = NOTES + 24, 0xC01D  # os/boot/cold.c: how far the preparation has come, until the net writes there
 TRIES = 0x137FF0  # the boot loader counts starts as well (os/boot/stub.c), and trials are not to add up there
 SPOT = 0x101200  # the first boot record comes to lie here with every restart, and nothing else ever does
-HOLD = "Hold Play for 30 seconds, then let go: the player starts as it always has."
+HOLD = "Pull the cable out and hold Play for 30 seconds, then let go: the player starts as it always has."
 AT_ONCE, CABLE_OUT, PLAY_DOWN = range(3)  # os/boot/cold.c
 ASKED, FAILED, ONCE_MORE = 1, 2, 3  # what a start is for: os/boot/net.c
 STILL, HELD = 200, 550
@@ -65,6 +68,19 @@ TURNS = 1000000000  # so long stands() (cold.c) waits for somebody to end it: a 
 VOLTS, FULL_ENOUGH = 512, 700  # a cable gives more than this; with less than this in the battery it might switch off without a cable
 COUNTS = {"failed": 3, "cable": 3, "asked": 1, "last": 6}  # so many starts came to nothing before this one
 SECTORS = 50  # of the startup picture
+RUN = 0x4E4F4352  # REC_MAGIC in os/src/crash.h: a run of Nocturne has left its record
+KNOWN = 9  # the word of that record in which a number is left here: dip_low, which counts for nothing without dips
+LONGEST, SOONEST = 240, 12  # seconds: how long the player hangs at most, and how long it is away at least if somebody has held Play for that long
+TO_HOLD = 50  # of that are left for somebody who pulls the cable out late: Play has to be down for half a minute before the player ends it itself
+HANDS = 240  # so long somebody has to pull the cable out or to press Play. The player waits for ever as long as a computer has found it
+# A player that hangs. No interrupt comes through any more, so nothing looks at a button or at the cable. The watchdog is fed, or it would end this.
+# When the clock has gone on by LONGEST seconds, it leaves a number and stops with that: then the watchdog restarts the player after 11 s.
+HANGS_AT, HANGS = 0x12F000, struct.pack(
+    "<16H", 0xB672,  # cpsid i
+    0x4C07, 0x4B07, 0x211D, 0x6822,  # ldr r4, =clock.TIME; ldr r3, =LONGEST; movs r1, #0x1d; ldr r2, [r4]
+    0x6121, 0x6820, 0x4290, 0xD0FB,  # 1: str r1, [r4, #16], the watchdog; ldr r0, [r4]; cmp r0, r2; beq 1b
+    0x4602, 0x3B01, 0xD1F8,  # mov r2, r0; subs r3, #1; bne 1b
+    0x4803, 0x4904, 0x6001, 0xE7FE)  # ldr r0, =the place; ldr r1, =the number; str r1, [r0]; b .
 THEMES = "teal", "blue", "purple", "pink", "red", "orange", "yellow", "green", "grey"
 
 # What differs between a player that has just been switched on, when its second boot record begins, and one in USB recovery with the maker's
@@ -127,9 +143,12 @@ STORED = {  # the same for a net that is in the storage. How it begins is told b
               None, 20),
     "play": ("Press Play now and keep it down until this program says that you may let go. The player starts then.\nAfter about six seconds it "
              'restarts, shows a computer, a cable and a player, and says in {theme}: "USB recovery".', None, 60),
-    "hard": ("Press Play now and keep it down until this program says that you may let go: for about 40 seconds. After 30 the player's chip starts "
-             'it again. Six seconds later it restarts, shows a computer, a cable and a player, and says in {theme}: "USB recovery".', None, 60),
+    "hard": ("The player is made to hang now. Leave the cable in until this program says something else.", None, LONGEST + 90),
 }
+BY_HAND = ("Pull the cable out now.\n"
+           "Then press Play and keep it down until the display goes dark or shows something else: that can take 30 seconds. Let go.\n"
+           "If it is still dark after ten seconds, hold Play once more, for 3 seconds.\n"
+           'Put the cable in again when the display shows a menu, or the words "USB recovery".')
 BLACK = "With a number in memory the quiet net shows black instead of the startup picture, until Nocturne shows its own."
 
 
@@ -248,18 +267,83 @@ def begin_stored(m, stage, theme, quiet):
         notes = os.urandom(16) + bytes(16)
     m.write(NOTES, notes)
     if stage == "play":
-        r, end = screen.Registers(m), time.monotonic() + 60
+        r, end = screen.Registers(m), time.monotonic() + HANDS
         while not struct.unpack("<I", r.peek(PMU_KEY))[0] & 2:
             if time.monotonic() > end:
                 raise Problem("Nobody has pressed Play.")
             time.sleep(0.2)
-    if stage == "hard":
-        m.close()
-        if not flash.gone(90):
-            raise Problem("Nobody has held Play down for 30 seconds.")
-    elif not restarted(m):
+    if not restarted(m):
         raise Problem("The player did not restart.")
     return notes
+
+
+def hang(m, theme, quiet):
+    """From now on the player hangs, until somebody holds Play down or it ends that itself. Returns the number by which its memory is known again"""
+    number, r = 1 << 24 | int.from_bytes(os.urandom(3), "little"), screen.Registers(m)
+    before = r.peek(clock.TIME)
+    time.sleep(1.2)
+    if r.peek(clock.TIME) == before:
+        raise Problem("The player's clock stands still, and by that it would know when to end this. So this stage does not begin.")
+    m.write(player.TRIAL, bytes(4))  # there is no list for Nocturne: it starts as always
+    m.write(player.RECORD, struct.pack("<32I", RUN, *[0] * (KNOWN - 1), number, *[0] * (31 - KNOWN)))
+    m.write(NOTES, pair(started("hard", quiet) - 1) + pair(0) + struct.pack("<4I", NOTE + theme, 0, 0, 0))
+    m.write(WISH, bytes(4))
+    m.write(TRIES, bytes(8))
+    m.write(HANGS_AT, HANGS + struct.pack("<4I", clock.TIME, LONGEST, player.RECORD + 4 * KNOWN, number + 1))
+    m.timeout = 3000
+    m.jump(HANGS_AT | 1)
+    try:
+        m.peek(SPOT, 4)
+    except Problem:  # as it should be: it does not answer any more
+        return number
+    raise Problem("The player still answers, so it does not hang.")
+
+
+def by_hand(number, theme, place, quiet):
+    """Somebody pulls the cable out, holds Play and puts the cable in again. What has become of the player?"""
+    if flash.gone(6):  # with those before it is long enough for the watchdog, if the player does something else than to hang
+        raise Problem("The player has gone, and nobody was told to pull the cable out yet.")
+    print(BY_HAND, flush=True)
+    if not flash.gone(LONGEST - TO_HOLD):
+        raise Problem(f"Nobody has pulled the cable out. The player starts again by itself after {LONGEST // 60} minutes.")
+    out = time.monotonic()
+    while not flash.plugged():
+        if time.monotonic() - out > STORED["hard"][2]:
+            return False, ["The player did not come back.", HOLD]
+        time.sleep(.2)
+    away = time.monotonic() - out
+    flash.connect()
+    m = player.Memory(player.kit())
+    try:
+        ok, said = verdict_hard(m, number, theme, place, quiet)
+        said.append(f"It was away from the computer for {away:.0f} s{', which is too short for that' if away < SOONEST else ''}.")
+        player.report(m)
+        m.write(NOTES, bytes(32))
+        m.write(WISH, bytes(4))
+    finally:
+        m.close()
+    return ok and away >= SOONEST, said
+
+
+def verdict_hard(m, number, theme, place, quiet):
+    """(right, what there is to say about it). Three things show that it was Play: the memory was without power; or it was not, and the
+    program that hung was ended by somebody else; or the net tells of it, as Play was still down when the chip started the player again."""
+    run, before = m.words(player.RECORD, 32), m.words(player.LAST, 32)
+    notes, (took, where, when) = m.peek(NOTES, 16), m.words(NOTES + 20, 3)
+    known = [v[KNOWN] for v in (run, before) if v[0] == RUN]
+    if number + 1 in known:
+        return False, [f"The player has ended this by itself, after {LONGEST // 60} minutes: Play was not held for long enough, "
+                       "or that does nothing."]
+    said = ["The player's memory was kept: its chip has restarted it." if number in known else "The player's memory was empty: it was really off."]
+    if run[0] == RUN and run[KNOWN] != number:
+        by = [n for b, n in player.WOKEN if run[30] & b]
+        return True, said + ["Nocturne has started after that" + (f", switched on by {', '.join(by)}." if by else ".")]
+    ticks, odd = when & 0xFFFFFF, differs(m, mknet.drawn(mknet.ASKED | mknet.PLUGGED, theme), place, "hard")
+    ok = odd < 20 and notes[8:] == pair(ONCE_MORE) and HELD <= ticks < HELD + 200
+    said += [f"Play was still down when it started. The net restarted it after {ticks / 100:.2f} s, into USB recovery."] if ok else [
+        "Neither Nocturne nor the net tells of a start after that.",
+        f"What the net has left in memory: {notes.hex(' ', 4)}, {took:#x}, {where:#x}, {when:#x}"]
+    return ok, said + [f"{odd} of {shot.W * shot.H} points of the display are not as they should be in USB recovery after Play was held."]
 
 
 def begin(m, stage, ready, picture, theme, quiet, leave):
@@ -397,7 +481,7 @@ def verdict_stored(m, stage, before, theme, place, quiet):
     else:
         odd = differs(m, mknet.drawn((mknet.FAILED if stage in ("failed", "cable") else mknet.ASKED) | mknet.PLUGGED, theme), place, stage)
         # with a restart when the cable goes out, and one when it comes; with the start that Play has ended
-        counts = {"cable": (n, n + 1, n + 2), "play": (n + 1,), "hard": (n + 1,)}.get(stage, (n,))
+        counts = {"cable": (n, n + 1, n + 2), "play": (n + 1,)}.get(stage, (n,))
         ok = odd < 20 and any(notes == pair(count) + pair(ONCE_MORE) for count in counts)
         said.append(f"{odd} of {shot.W * shot.H} points of the display are not as they should be.")
         if stage == "cable" and ok:
@@ -405,7 +489,7 @@ def verdict_stored(m, stage, before, theme, place, quiet):
                         "follows it: a restart when it went out, and one when it came." if notes[:8] == pair(n + 2) else
                         "goes on saying that there is one. So the player stayed in USB recovery without it."))
         ticks = when & 0xFFFFFF
-        if stage in ("play", "hard"):
+        if stage == "play":
             held = HELD <= ticks < HELD + 200
             ok = ok and held
             said.append(f"The net restarted the player after {ticks / 100:.2f} s." if held else "The net has left no note that Play was held.")
@@ -448,12 +532,14 @@ def run_stored(stage, quiet, place):
     m = player.Memory(player.kit())
     try:
         registers, four = look(m)
-        power("asked" if stage in ("play", "hard") else stage, registers)  # there the words come from the storage as well
+        power({"play": "asked", "hard": "cable"}.get(stage, stage), registers)  # there the words come from the storage as well
         theme, (text, _, secs) = kept.theme(four), STORED[stage]
-        print(f"\n{text.format(theme=THEMES[theme])}\n" + (BLACK + "\n") * (quiet and stage in ("net", "play", "hard")), flush=True)
-        before = begin_stored(m, stage, theme, quiet)
+        print(f"\n{text.format(theme=THEMES[theme])}\n" + (BLACK + "\n") * (quiet and stage in ("net", "play")), flush=True)
+        before = hang(m, theme, quiet) if stage == "hard" else begin_stored(m, stage, theme, quiet)
     finally:
         m.close()
+    if stage == "hard":
+        return by_hand(before, theme, place, quiet)
     return ending(stage, secs, lambda m: verdict_stored(m, stage, before, theme, place, quiet), stage == "cable")
 
 
@@ -494,7 +580,7 @@ def ending(stage, secs, judge, hands=False):
             u = flash.opened(player.RECOVERY)  # to know it when it goes
             if u:
                 u.close()
-            if not flash.gone(60):
+            if not flash.gone(HANDS):
                 return False, ["Nobody has pulled the cable out."]
             secs, began = 300, time.monotonic()
             there = back(stage, secs)
@@ -503,7 +589,7 @@ def ending(stage, secs, judge, hands=False):
                        *["If the cable was out for five minutes, the net has switched the player off, as it should. Then put the cable in, "
                          "switch the player on and begin again. If not:"] * (stage == "cable"), HOLD]
     took = time.monotonic() - began
-    if stage in ("play", "hard"):
+    if stage == "play":
         print("You may let go of Play now.")
     if not there:
         return False, ["The player started its original system."]

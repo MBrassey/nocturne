@@ -18,6 +18,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from unicorn import UC_HOOK_CODE
 from unicorn import arm_const as A
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -35,8 +36,9 @@ from usbtest import OUT, Failed
 sys.path.insert(0, str(player.ROOT / "sim"))
 import drive_test  # noqa: E402
 import fat  # noqa: E402
+import wakes  # noqa: E402
 
-SVC, ARGUMENTS = 2, (A.UC_ARM_REG_R0, A.UC_ARM_REG_R1, A.UC_ARM_REG_R2)  # 2: what the emulator calls it
+SVC, ARGUMENTS = 2, (A.UC_ARM_REG_R0, A.UC_ARM_REG_R1, A.UC_ARM_REG_R2, A.UC_ARM_REG_R3)  # 2: what the emulator calls it
 SHIFT = 8  # the sectors before the first page of the flash that begins with a block
 NAMES = "own", "card"
 STUB = bytes.fromhex("00df7047")  # svc 0; bx lr
@@ -51,21 +53,33 @@ class Player(Chip):
         self.own, self.card, self.writes = own, card, writes
         self.there, self.log, self.slow = card is not None, [], 1
         self.may_restart, self.restarts = False, 0
-        files = [[name, bytes(32), image.pad((player.ROOT / path).read_bytes())] for name, path, _ in image.ADD]
-        self.parts = image.build(bytes(512), files)
+        self.parts = image.build(bytes(512), [[name, bytes(32), body] for name, body in image.added(self.files())])
+        ours = next(at for name, at, *_ in image.listing(self.parts) if name == image.OURS)
+        self.names = {ours + at: name for name, at, *_ in image.listing(self.parts[ours * 512:])}
+        self.has_read, self.reads = [], 0  # parts of the system, in this order; and so often anything of it
         self.at = {n: livetest.symbol(n) for n in ("nand_sectors", "nand_writes", "sd_sectors", "sd_locked", "sd_id")}
         self.does = {  # name: how many arguments it takes, and what it does
             "nand_init": (0, self.nand_init), "nand_read": (3, lambda *a: self.move(self.own, 0, *a)), "nand_write": (3, lambda *a: self.move(self.own, 1, *a)),
-            "nand_system": (3, lambda at, n, to: self.put(to, self.parts[at * 512:(at + n) * 512].ljust(n * 512, b"\0"))),
+            "nand_system": (3, self.nand_system),
             "nand_block": (1, lambda at: (at + 16383 - SHIFT) // 16384 * 16384 + SHIFT), "nand_writable": (0, lambda: self.writes),
-            **{n: (0, lambda: 0) for n in ("nand_closed", "nand_tidy", "nand_due", "nand_flush", "nand_lend", "nand_room")},
+            **{n: (0, lambda: 0) for n in ("nand_closed", "nand_tidy", "nand_due", "nand_flush", "nand_lend", "nand_room", "nand_leave")},
             "sd_init": (0, self.sd_init), "sd_here": (0, lambda: self.there), "sd_read": (3, lambda *a: self.move(self.card, 0, *a)),
-            "sd_write": (3, lambda *a: self.move(self.card, 1, *a))}
+            "sd_write": (3, lambda *a: self.move(self.card, 1, *a)), "sd_flow": (4, lambda at, n, buf, write: self.move(self.card, write, at, n, buf)),
+            "sd_end": (0, lambda: 0)}
+
+    def files(self):
+        """What the system reads of itself"""
+        return image.built(image.ADD)
 
     def put(self, at, data):
         """Into the memory. The emulator keeps what it has made of the code there, and does not notice by itself that there is another one now."""
         self.u.mem_write(at, data)
         self.u.ctl_remove_cache(at, at + len(data))
+
+    def nand_system(self, at, n, to):
+        self.reads += 1
+        self.has_read += [self.names[at]] if at in self.names else []
+        self.put(to, self.parts[at * 512:(at + n) * 512].ljust(n * 512, b"\0"))
 
     def nand_init(self):
         self.replace()  # once more: some of them lie in a part of the system that it has only just copied to its place
@@ -100,9 +114,13 @@ class Player(Chip):
         return all(self.u.mem_read(at - 2, len(STUB)) == STUB for at, does in self.calls.items() if does is not self.does["nand_init"])
 
     def jump(self, entry):
+        """What only the start needs is packed in the system's file, and has a sum (tools/mkstart.py). So its first lines run before anything
+        is replaced, up to the first one that they have unpacked."""
+        self.entry = livetest.symbol("__codec_start") & ~1
+        self.u.emu_start(entry | 1, self.entry)
         self.replace()
-        self.loaded, self.entry = [(at, bytes(self.u.mem_read(at, n))) for at, n in ((0x100000, STAYS - 0x100000), (0x158000, 0x8000))], entry
-        super().jump(entry)
+        self.loaded = [(at, bytes(self.u.mem_read(at, n))) for at, n in ((0x100000, STAYS - 0x100000), (0x158000, 0x8000))]
+        super().jump(self.entry)
 
     def step(self, us=100, count=9600):
         if self.end == "a restart" and self.may_restart:
@@ -329,10 +347,11 @@ def copied(chip, computer, check):
         check(f"the new songs are on it, and it is in order: {n}", not wrong, wrong)
 
 
-def alarm(chip, computer, check):
-    """An alarm rings while songs are copied. What it needs for that is a part of the firmware image that nobody else reads, so here it is tried as it
-    is on the player. What is to be seen, and every other case: sim/drive_test.py"""
-    path, kept = "/A02OS.CLK", b"CLK1" + struct.pack("<HH", 420, 0x202) + bytes(412)  # the file of the Clock, which says that the alarm is on
+def alarm(chip, computer, check, gone=False):
+    """An alarm rings while songs are copied. What it needs for that is a part of the firmware image: it has to be in the memory before the computer has the
+    storages, and to stay there. gone: when it is time the card is out, and nothing of the image can be read any more. What is to be seen, and every
+    other case: sim/drive_test.py"""
+    path, kept = "/A02OS.ALM", wakes.alm(wakes.wake("7:00", wakes.EVERY))
     with tempfile.NamedTemporaryFile() as f:
         def with_file(image):
             Path(f.name).write_bytes(image)
@@ -341,11 +360,13 @@ def alarm(chip, computer, check):
             v.settle()
             return Path(f.name).read_bytes()
         chip.own[:], chip.images = with_file(chip.own), {**chip.images, "own.new": with_file(chip.images["own.new"])}
+    chip.l.board_clock(("2026-12-30 06:58:00" + wakes.chip("2026-12-30 07:00")).encode())  # what is to ring is worked out before the computer has the storages
     u = begun()
     c, d = writer(chip, u)
     work, rng, played = to_copy(chip, d), random.Random(2), ctypes.c_uint32.in_dll(chip.l, "board_played")
     at = {n: livetest.symbol(n) for n in ("ringing", "keys_lock", "chime_n", "audio_underruns")}
     value = lambda n: chip.words(at[n] & ~3, 1)[0] >> 8 * (at[n] & 3) & (0xFF if n == "ringing" else 0xFFFFFFFF)
+    stays, reads = (player.ROOT / "os/parts/usb_stays.bin").read_bytes(), chip.reads
 
     def copies(secs, until=lambda: False):
         """The songs go there, again and again, and what has arrived is read. The longest time that the computer waits for one of them"""
@@ -366,7 +387,9 @@ def alarm(chip, computer, check):
 
     chip.u.mem_write(at["keys_lock"], b"\1\0\0\0")
     before = copies(1)
-    chip.l.board_clock(b"2026-12-30 06:59:59 07:00 2")
+    if gone:
+        chip.there, chip.parts, work = False, bytes(len(chip.parts)), [x for x in work if not x[0]]
+    chip.l.board_clock(("2026-12-30 06:59:59" + wakes.chip("2026-12-30 07:00")).encode())
     t = computer.now()
     began = copies(3, lambda: value("ringing"))
     check("it rings while songs are copied", value("ringing") and computer.now() - t < 1.5, computer.now() - t)
@@ -381,6 +404,11 @@ def alarm(chip, computer, check):
     check("any button ends it, also a locked one", not value("ringing") and value("chime_n") == 0xFFFFFFFF and computer.now() - t < 1, (value("ringing"), value("chime_n"), computer.now() - t))
     copies(1)
     check("  the buttons are locked again, and it does not ring once more", value("keys_lock") == 1 and not value("ringing"), (value("keys_lock"), value("ringing")))
+    check("  what it needs was there before, and is there unchanged", "NOCCOPY1APP" in chip.has_read and chip.reads == reads and
+          chip.u.mem_read(livetest.symbol("usb_stays_part"), len(stays)) == stays, (chip.has_read, chip.reads - reads))
+    if gone:
+        c.give_back()
+        return u.close()
     for one in work:
         put(d, *one)
     d.ejected()
@@ -390,10 +418,16 @@ def alarm(chip, computer, check):
     u, _ = livetest.found(5)
     chip.u.mem_write(at["keys_lock"], bytes(4))
     drivetest.left(u, True)
-    with tempfile.NamedTemporaryFile() as f:
-        Path(f.name).write_bytes(chip.own)
-        there = fat.Volume(fat.opened(f.name)).files().get(path)
-    check("the file of the Clock says that it has rung, and nothing else is changed in it", there == kept[:7] + bytes((kept[7] & ~2,)) + kept[8:], (there or b"")[:12].hex())
+    there = {}
+    for name, storage in (("own", chip.own), ("card", chip.card)):
+        with tempfile.NamedTemporaryFile() as f:
+            Path(f.name).write_bytes(storage)
+            there[name] = fat.Volume(fat.opened(f.name)).files().get(path, b"")
+    again = wakes.moment("2026-12-30 07:08")  # the player keeps its files on the card while there is one
+    told = wakes.alm(wakes.wake("7:00", wakes.EVERY, later=1), next=again, nap=again)
+    check("the file of the alarms says that it rings again in eight minutes", there["card"] == told[:len(there["card"]) or 1], there["card"][:40].hex())
+    check("  the one in the other storage is as it was", there["own"] == kept, there["own"][:40].hex())
+    check("  and so says the clock, with the minute before that", chip.words(0xC0030008, 1)[0] == 7 << 16 | 7 << 8 | 2, hex(chip.words(0xC0030008, 1)[0]))
 
 
 def pulled(chip, computer, check):
@@ -440,6 +474,8 @@ def asked(chip, computer, check):
     livetest.start()
     u, _ = livetest.found(20)
     livetest.settled(u)
+    light = (player.ROOT / "os/parts/light.bin").read_bytes()
+    check("the light of the start was read over what the start had done with", chip.has_read.count("NOCLIGHTCOD") == 1 and chip.u.mem_read(chip.entry, len(light)) == light, chip.has_read)
     can = "can" if chip.writes else "cannot"
     out = test_live.said(player.main, ["state"])[0]
     check("before that it says what can be written", f"storages: the built-in one, {can} be written; the card, can be written\n" in out and "asked for" not in out, out)
@@ -556,9 +592,68 @@ def noted(chip, computer, check):
     u.close()
 
 
+def cut_off(chip, computer, check):
+    """The cable comes out when the name of a new song has arrived, but not yet that its place is taken. The player takes it, on both storages, as soon as the page
+    is left, and before anything else"""
+    u, song = begun(), drive_test.NEW_SONG
+    c, d = writer(chip, u)
+    with tempfile.TemporaryDirectory() as folder:
+        now, new = Path(folder, "now"), Path(folder, "new")
+        for unit in d.free:
+            now.write_bytes((chip.own, chip.card)[unit])
+            drive_test.copies(now, new)
+            for at, data in differences(now.read_bytes(), new.read_bytes(), d.block[unit]):
+                put(d, unit, at, data)
+        c.close()
+        chip.cable(False)
+        computer.computer = False
+        computer.sleep(1.5)
+        check("nothing happens while it says so", "NOCCOPY2APP" not in chip.has_read)
+        n = len(chip.log)
+        chip.button(600)
+        computer.sleep(4)
+        check("both are put in order", chip.has_read.count("NOCCOPY2APP") == 2, chip.has_read[-5:])
+        for unit in d.free:
+            new.write_bytes((chip.own, chip.card)[unit])
+            v = fat.Volume(fat.opened(new))
+            said = [str(w) for w in v.check()]
+            first = next(at for card, at, _ in chip.log[n:] if card == unit) * 512 - v.base
+            check(f"the song is damaged, but its place is taken: {NAMES[unit]}", [w.partition(": ")[0] for w in said] == [song] and "instead of" in said[0], said)
+            check("  that came first", v.fat_at * v.ss <= first < v.data_at * v.ss, (first, v.fat_at, v.data_at))
+
+
+def checked(chip, computer, check):
+    """Files looks whether the card is good: it writes marks all over it, and later it puts back what was there. A controller reaches nothing but the main
+    memory, so what it is to read has to come there first: move() says so if it does not"""
+    texts, at = set(), livetest.symbol("g_text") & ~1
+
+    def draws(cpu, *_):
+        texts.add(bytes(cpu.mem_read(cpu.reg_read(A.UC_ARM_REG_R3), 64)).split(b"\0")[0])
+    chip.u.hook_add(UC_HOOK_CODE, draws, begin=at, end=at)
+    livetest.start()
+    u, _ = livetest.found(20)
+    livetest.settled(u)
+    livetest.home(u)
+    before = bytes(chip.card)
+    for key in (*["next"] * 3, "play", *["next"] * 8, "play", "next", "down", "play"):  # More, Files, the card's menu, its second row
+        u.key(key)
+        computer.sleep(0.5)
+    check("the card is looked at", b"Check card" in texts, texts)
+    check("  it is fine", drivetest.until(lambda: b"The card is fine" in texts, 60) is not None, texts)
+    u.close()
+    there = []
+    for data in before, chip.card:
+        with tempfile.NamedTemporaryFile() as f:
+            Path(f.name).write_bytes(data)
+            there.append(fat.Volume(fat.opened(f.name)).files())
+    marks = {at for card, at, n in chip.log if card and n == 1}
+    check("  marks were written, and all files are as they were", len(marks) > 3 and all(there[1].get(name) == data for name, data in there[0].items()), (marks, [*there[1]]))
+
+
 # name: what is done, whether the built-in storage can be written, whether there is a card
-RUNS = {"asked": (asked, 1, True), "asked, read only": (asked, 0, True), "reads": (whole, 0, False), "some": (some, 0, True), "slow": (slow, 0, True), "copied": (copied, 1, True), "alarm": (alarm, 1, True), "pulled": (pulled, 1, True),
-        "noted": (noted, 0, True), **{f"given up {k}": (functools.partial(given_up, seed=k), 0, True) for k in range(1, 9)}}
+RUNS = {"asked": (asked, 1, True), "asked, read only": (asked, 0, True), "reads": (whole, 0, False), "some": (some, 0, True), "slow": (slow, 0, True), "copied": (copied, 1, True), "alarm": (alarm, 1, True), "alarm, and nothing can be read": (functools.partial(alarm, gone=True), 1, True),
+        "pulled": (pulled, 1, True), "cut off": (cut_off, 1, True),
+        "noted": (noted, 0, True), "checked": (checked, 1, True), **{f"given up {k}": (functools.partial(given_up, seed=k), 0, True) for k in range(1, 9)}}
 
 
 def one(job):

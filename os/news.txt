@@ -1,0 +1,4 @@
+1.0.0
+Saves without a card
+Alarms, Pulse, voices
+31 languages

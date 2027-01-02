@@ -1,0 +1,2014 @@
+# Nocturne in Slovak: all texts on the screen
+#
+# English = translation
+#
+# _ is a place where a number or a name is put in: it has to be in the translation as well, wherever it belongs there.
+# {Back}, {Play}, {Next}, {M} and {VOL} are the signs of these buttons.
+# There is little room on the screen: short words, and rather another one than a longer one. mklang.py says what is too long.
+# After a change: python3 tools/mklang.py
+
+[shell/ways.c]
+#: go_home
+Continue the radio? = Pokračovať v rádiu?
+Continue your song? = Pokračovať?
+
+[shell/home.c]
+#: tiles
+Music = Hudba
+Bluetooth = Bluetooth
+#. the name of a tile that shows the song itself; nobody sees it yet
+Now playing = Práve hrá
+#. the menu with photos, videos, books, recorder, clock and equalizer; in the radio: more about this station
+More = Viac
+Radio = Rádio
+Settings = Nastavenia
+#. the menu that switches off or locks the buttons, and the settings for battery and switching off by itself
+Power = Napájanie
+#: music_word
+Bad card = Chyba
+No card = Bez SD
+#: now_title
+#. for the chapters
+Searching = Hľadanie
+#. nothing is playing yet
+Choose a song = Vyber skladbu
+#: home_tile
+#. also below the sign for Bluetooth, instead of a name that is too long
+Connected = Pripojené
+#: home_play
+#. the song that is to play is on a card that was taken out
+Put the card back in = Vlož kartu späť
+
+[shell/rows.c]
+#: on_off
+On = Zap
+Off = Vyp
+#: leads_to
+Switch on = Zapnúť
+Connect = Pripojiť
+Try again = Skús to znova
+#: scene_empty
+SD card = Karta
+#. the player shows its storages to a computer as drives: the name of the setting, and the title of its pages
+Copy files = Kopírovanie
+#: scene_explained
+Menu = Menu
+#: list_title
+Style = Štýl
+#. go on with headphones or speaker: the title above "Reconnect" and "Use speaker"
+Play where? = Kde hrať?
+#: scene_list
+The radio waits = Rádio čaká
+The video waits = Video čaká
+The music waits = Hudba čaká
+
+[shell/music.c]
+#: enter
+Name too long = Príliš dlhý názov
+#: music_play
+Can't play file = Nedá sa prehrať
+
+[shell/choices.c]
+#: store_word
+_ TB = _ TB
+#. the size of a storage or a file
+_ GB = _ GB
+#. with the number of the check that failed
+Error _ = Chyba _
+Error = Chyba
+#. there is no such storage
+None = Nie je
+#: store_free
+#. "7.3 of 14.8 GB free" of a storage; only the second one has a unit
+_ of _ free = _ z _ voľné
+#: group_tile
+Sound = Zvuk
+Screen = Displej
+Storage = Úložisko
+#. the group of settings with version, language and resetting
+System = Systém
+Other systems = Iné systémy
+#: repeat_name
+#. repeat all songs
+All = Všetko
+#. repeat one song
+One = Jednu
+#: off_name
+#. also: the screen never goes off, there is no limit, this station is no favorite
+No = Nie
+15 s = 15 s
+30 s = 30 s
+60 s = 60 s
+#: idle_name
+30 min = 30 min
+60 min = 60 min
+10 min = 10 min
+#: rows
+Shuffle = Náhodne
+Repeat = Opakuj
+Sleep = Spánok
+Equalizer = Ekvalizér
+#. no louder than this
+Vol. limit = Max. VOL
+Brightness = Jas
+Screen off = Zhasnúť
+#. the player switches off when it is not used
+Auto off = Vypnúť
+#. the row "Battery" is called so while the cable is in; and the row that says what is on the screen meanwhile: Liquid or Dark
+Charging = Nabíja
+Battery = Batéria
+#. when the plug of the headphones is pulled out
+Auto pause = Autopauza
+#. the ones of the player itself, when it is switched on and off
+Chimes = Znelky
+#. the storage in the player itself, unlike the SD card
+Built-in = Pamäť
+#. there is little room: "AΩЯ" stands in the same row, for those who cannot read the language that is set
+Language = Jazyk
+This player = Prehrávač
+Reset settings = Obnoviť
+Stay here = Zostať tu
+#. the one of the maker, which is still there
+Original system = Starý systém
+#. a mode of the player in which a computer can install a system
+USB recovery = Režim USB
+#. how fast the song plays, from 0.75x to 2x: a row in its menu
+Speed = Tempo
+#. a row in the menu of a song: a passage of it is to be repeated, and begins here
+Repeat part = Opakovať časť
+#. in the menu of a song, while a part of it repeats: this part is saved as a recording of its own
+Save this part = Uložiť časť
+#. opens the folder of the song that plays
+Show in folder = V priečinku
+#. this song is to wake somebody: a new alarm with it
+Use as alarm = Ako budík
+#. shows them or not while the song plays
+Lyrics = Text
+Delete song = Zmazať skladbu
+Favorite = Obľúbená
+#: choice
+#. short for Equalizer, where there is no room for it
+EQ = EQ
+#. what is on the screen while the battery charges: nothing
+Dark = Tma
+#. what is on the screen while the battery charges, and a program in More: a luminous liquid that moves when the player is tilted
+Liquid = Tekutina
+#. the battery. In Files: there is no room on the storage
+Full = Plná
+#. the same row while the passage plays over and over
+Stop repeating = Už neopakovať
+#. the same row when the beginning is chosen: the passage ends here
+Repeat to here = Opakuj až sem
+#. the recording that plays, in its menu
+Delete memo = Zmazať záznam
+Delete it = Zmazať
+Yes = Áno
+#: change
+#. the button Next leads from the ready-made sounds to the single sliders
+{Next} Edit = {Next} Upraviť
+Unplug: it pauses = Po odpojení pauza
+Unplug: it plays on = Po odpojení hrá ďalej
+
+[shell/question.c]
+#: scene_ask
+#. what is deleted
+You can't get it back = Nedá sa to vrátiť
+Are you sure? = Naozaj?
+#: app_ask
+#. the first of two answers to "Delete it?"
+Keep it = Ponechať
+#: ask_first
+All settings = Nastavenia
+#. all settings: they are not reset
+Keep them = Ponechať
+#. all settings
+Reset them = Obnoviť
+Remove it = Odobrať
+#: ask_over
+Settings are reset = Všetko ako nové
+Removed = Odobraté
+#: ask_tape
+Recording = Nahráva sa
+It ends, and is saved = Skončí a uloží sa
+Keep recording = Nahrávať ďalej
+Stop it = Ukončiť
+
+[shell/nowplaying.c]
+#: np_step
+#. what two buttons do while a song is on the screen: its menu; another picture of its sound
+{M} Menu  {VOL} View = {M} Menu  {VOL} Vzhľad
+
+[shell/playing.c]
+#: set_speed
+#. the player can't decode this kind of song any faster, so the speed stays
+This song: no faster = Rýchlejšie to nejde
+#: part_step
+#. after "Repeat part": at the end of the passage, open the menu once more with M and press Play
+At its end: {M}, {Play} = Na konci: {M}, {Play}
+#: delete_it
+Deleted = Zmazané
+Can't delete it = Nedá sa zmazať
+#: goes_on
+Can't open: try again = Chyba: skús znova
+#: silence
+Card removed = Karta vybratá
+
+[shell/phones.c]
+#: away_word
+#. of the Bluetooth headphones
+Signal lost = Stratené
+#. for the Bluetooth headphones, which are not in reach
+Waiting = Čaká
+Connecting = Pripája sa
+#: bt_word
+No answer = Bez odpovede
+#: parted
+#. the connection to Bluetooth headphones broke off
+Connection lost = Spojenie prerušené
+Disconnected = Odpojené
+#: bt_events
+Couldn't connect = Nedá sa pripojiť
+#: phones_row
+Find devices = Hľadať
+#: phone_row
+Disconnect = Odpojiť
+#: out_row
+#. go on playing without the lost headphones
+Use speaker = Reproduktor
+#. for the lost headphones
+Keep waiting = Čakať ďalej
+#. to the lost headphones
+Reconnect = Pripojiť znova
+
+[shell/programs.c]
+#: app_begin
+Can't show this file = Neznámy súbor
+#: more_row
+#. a bar below the folders with songs; it leads to the Library, where they are listed by artist, album or name
+Find music = Nájsť hudbu
+Photos = Fotky
+Videos = Videá
+Books = Knihy
+Recorder = Diktafón
+Clock = Hodiny
+Alarms = Budíky
+Files = Súbory
+Steps = Kroky
+#. the name of the synthesizer, which plays rhythms with turning shapes; it stays as it is in languages with Latin letters
+Pulse = Pulse
+
+[shell/storages.c]
+#: card_tick
+Can't read card = Chyba karty
+Card ready = Karta pripravená
+
+[shell/rest.c]
+#: sleep_word
+_ min = _ min
+#: locked
+Hold {Back} to unlock = Odomknutie: drž {Back}
+Unlocked = Odomknuté
+#: wake
+#. the player does not switch itself off now
+Staying on = Zostáva zapnutý
+#. how the player is switched off from here
+Hold {Back} to switch off = Vypnutie: drž {Back}
+#: sleep_tick
+#. minutes until the sleep timer, very short, at the top beside the battery: "15m"
+_m = _m
+#. the player is about to switch itself off
+Any button: stay on = Tlačidlo: nevypínať
+#: battery_tick
+Battery low = Slabá batéria
+Charge it now = Teraz ho nabi
+#. the battery is nearly empty, and an alarm is on: the player needs power to ring
+Charge it: alarm set = Nabi kvôli budíku
+
+[shell/buttons.c]
+#: step_in_rows
+#. in a long list: this button leads to the names that begin with the next letter
+{Next} Next letter = {Next} Ďalšie písmeno
+
+[library.c]
+#: pretty_name
+#. the name of a recording: "Memo 7"
+Memo _ = Hlas _
+#: or_closed
+#. why something was not saved: the storage in the player takes nothing now, and Settings, Storage says what helps. Where there is no room, "see Settings" says enough
+Built-in: see Settings = Pozri Nastavenia
+#: no_place
+Insert an SD card = Vlož kartu SD
+Card is locked = Karta je zamknutá
+Can't write to card = Karta je chránená
+#: no_save
+#. the favorites could not be written; perhaps the storage is full
+Can't save: is it full? = Úložisko plné?
+#: ent_name
+All songs = Všetky skladby
+All photos = Všetky fotky
+All videos = Všetky videá
+All books = Všetky knihy
+#. songs that lie in no folder
+Others = Ostatné
+#. the folder with the recordings of the microphone
+Memos = Záznamy
+#. the player's own playlist, among the folders of Music
+Favorites = Obľúbené
+#: folder_name
+Songs = Skladby
+
+[places.c]
+#: place_recall
+#. a long recording goes on where it was left, such as "From 1:23:45"
+From _ = Od _
+
+[eq.c]
+#: LIST
+#. a sound of the equalizer, and the left end of its curve: the lowest tones (at the right: "Treble")
+Bass = Basy
+Rock = Rock
+#. a sound of the equalizer, for speech
+Voice = Hlas
+#. a sound of the equalizer
+Clear = Čistý
+#. a sound of the equalizer
+Soft = Jemný
+Pop = Pop
+Jazz = Jazz
+Classical = Klasika
+Hip hop = Hip hop
+Dance = Dance
+#. a sound of the equalizer: the one the listener has made
+My own = Vlastný
+
+[ui.c]
+#: themes
+#. the names of the nine colors the whole system can have: Teal, Blue, Purple, Pink, Red, Orange, Yellow, Green, Grey
+Teal = Tyrkysová
+Blue = Modrá
+Purple = Fialová
+Pink = Ružová
+Red = Červená
+Orange = Oranžová
+Yellow = Žltá
+Green = Zelená
+Grey = Sivá
+#: custom_name
+#. colors from the user's own files, instead of one of the nine
+Custom = Vlastný
+
+[tapes.c]
+#: place_said
+#. a recording: it went into the player itself, as the SD card did not take it
+Saved in the player = Je v prehrávači
+#. a recording: it went onto the SD card, as the player itself did not take it
+Saved on the card = Je na karte
+#: take
+#. the same where the player's own storage is meant
+Parts are missing = Časti chýbajú
+#. while something is recorded: the card is too slow, and parts of the recording are missing
+Slow card: parts lost = Karta nestíha
+#: tape_stop
+#. a recording has ended, and its last parts are written
+Saving... = Ukladá sa...
+#: tape_end
+Recording cut short = Záznam prerušený
+#. the recording stopped, and what was recorded is saved
+Storage full: saved = Plno, ale uložené
+Card full: saved = Plná karta: uložené
+#. the same when the recording is over
+Saved, parts missing = Uložené, nie celé
+#. the recording of the radio
+Saved in Memos = Je v Záznamoch
+
+[bt.c]
+#: bt_name
+#. one that has not told its name
+Bluetooth device = Zariadenie BT
+#: bt_awaited
+Headphones = Slúchadlá
+
+[alarm.c]
+#: clock_half
+am = am
+pm = pm
+
+[coverfind.c]
+#: tell
+#. what is in a folder that is alone on the screen: "24 songs"; so are the next ones
+_ songs = skladieb: _
+_ song = skladieb: _
+_ photos = fotiek: _
+_ photo = fotiek: _
+_ videos = videí: _
+_ video = videí: _
+_ books = kníh: _
+_ book = kníh: _
+_ folders = priečinkov: _
+_ folder = priečinkov: _
+
+[steps.c]
+#: judge
+#. the steps wished for this day are made
+Goal reached = Cieľ splnený
+
+[libapp.c]
+#: unknown
+#. an artist, an album or a genre whose name is not known
+Unknown = Neznámy
+#: still
+#. the player is still finding songs
+Still finding songs = Ešte hľadá skladby
+#: ours
+Artists = Interpreti
+Albums = Albumy
+Genres = Žánre
+Search = Hľadať
+#. the songs of this artist or genre
+Play all = Prehrať všetko
+#: scene
+#. there are too many artists or albums
+Too many to show = Všetko sa nezmestí
+Album by album = Album po albume
+letter by letter = po písmenách
+
+[photos.c]
+#: why_scene
+#. first line of two, with "Copy it once more"
+Damaged photo = Chybná fotka
+Copy it once more = Skopíruj ju znova
+#. first line of two, with "Save it anew"
+Unusual JPEG = Neobvyklý JPEG
+Save it once more = Ulož ju znova
+#. first line of two, with "Save it as RGB"
+For printing = Fotka na tlač
+Save it as RGB = Ulož ju ako RGB
+#. first line of two, with "Save it as JPEG"
+Rare kind of file = Vzácny formát
+Save it as JPEG = Ulož ju ako JPEG
+Can't read it = Nedá sa čítať
+Open it once more = Otvor ju znova
+Too large = Príliš veľká
+Save it smaller = Ulož ju menšiu
+No room for it = Málo miesta
+The song has to wait while you look at it = Skladba počká, kým si ju pozrieš
+Not while something is recorded = Nie počas nahrávania
+Open = Otvoriť
+#. "3 of 25" files
+_ of _ = _ z _
+#: menu_scene
+Zoom in = Zväčšiť
+#. the photo, by a quarter
+Turn = Otočiť
+Slideshow = Prezentácia
+#. how long a slideshow shows it: "Each photo 5 s"
+Each photo = Fotka po
+#. of the photos in a slideshow: Repeat, Once or Shuffle
+Order = Režim
+Wallpaper = Tapeta
+Delete = Zmazať
+Once = Raz
+_ s = _ s
+Can't save = Nedá sa uložiť
+#: title
+#. the date of a photo: _ is the day, # the year. The same for the other months
+Jan _, # = _. jan #
+Feb _, # = _. feb #
+Mar _, # = _. mar #
+Apr _, # = _. apr #
+May _, # = _. máj #
+Jun _, # = _. jún #
+Jul _, # = _. júl #
+Aug _, # = _. aug #
+Sep _, # = _. sep #
+Oct _, # = _. okt #
+Nov _, # = _. nov #
+Dec _, # = _. dec #
+#: around
+#. the button Back shows the whole photo again
+Whole = Celá
+
+[videos.c]
+#: title
+Reconnecting = Znova sa pripája
+Start over = Od začiatku
+#: choices
+#. the photo, by a quarter
+Turn = Otočiť
+#. makes the picture smaller, so that all of it is to be seen
+Whole film = Celý obraz
+Delete = Zmazať
+#. makes the picture larger, so that it fills the display; its edges are lost
+Full screen = Vyplniť displej
+#: begin_film
+#. the film plays, but its sound is of a kind the player does not know
+Can't play its sound = Zvuk nehrá
+#: load_film
+Can't read it = Nedá sa čítať
+#: scene
+Can't play this = Nejde prehrať
+Make it ready on the computer first = Najprv ho preveď v počítači
+#: erase
+Deleting = Maže sa
+
+[books.c]
+#: looks
+Paper = Papier
+Night = Noc
+Dusk = Súmrak
+White = Biela
+Sepia = Sépia
+Mint = Mäta
+#: menu
+Go to = Prejsť na
+Chapters = Kapitoly
+Bookmarks = Záložky
+#. of a book: Serif, as in print, or Sans, the letters of the player
+Font = Písmo
+#. of the letters in a book: Medium, Large or Small. Where the words are too long: A, A+ and A-
+Size = Veľkosť
+#. the colors of a book's pages: Paper, Night, Dusk, White, Sepia, Mint, or Player for those of the player
+Colors = Farby
+#. the pages turn by themselves: Off, or after "10 s"
+Auto turn = Listovať
+Delete = Zmazať
+#: put_part
+#. how far one has read
+_% = _%
+#: menu_value
+Medium = Stredná
+Large = Veľká
+Small = Malá
+_ s = _ s
+#. the colors of the system, see Style
+Player = Štýl
+#: place_row
+#. the place where one was before; behind it stands how far that is: "Back to 4%"
+Back to = Späť na
+#: row_says
+Mark this page = Pridať záložku
+Delete this mark = Zmazať záložku
+#: panel_lines
+Your page is kept = Stránku si pamätá
+until you switch off = do vypnutia
+Page _ of _ = Strana _ z _
+Page _ = Strana _
+Chapter: _ min left = Kapitola: ešte _ min
+#: scene_list
+#. no chapters
+This book has none = V tejto knihe nie sú
+You find your marked pages here = Tu nájdeš označené strany
+#: scene_panel
+Cancel = Zrušiť
+Read = Čítať
+#: scene
+Can't read it = Nedá sa čítať
+This page is empty = Strana je prázdna
+Try the next page = Skús ďalšiu
+#: turn
+The end = Koniec
+The beginning = Začiatok
+#: key_apart
+#. the title of the question whether it is to be deleted
+Bookmark = Záložka
+#. there is no room for another one
+The list is full = Zoznam je plný
+#: here in other words than elsewhere
+#. for the chapters
+Searching = Hľadá
+
+[memos.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = jan|Január|januára
+February = feb|Február|februára
+March = mar|Marec|marca
+April = apr|Apríl|apríla
+May = máj|Máj|mája
+June = jún|Jún|júna
+July = júl|Júl|júla
+August = aug|August|augusta
+September = sep|September|septembra
+October = okt|Október|októbra
+November = nov|November|novembra
+December = dec|December|decembra
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D. S Y
+#: when
+Yesterday _ = Včera _
+#. with a time: "Today 14:32"
+Today _ = Dnes _
+#. the order of a date in front of a time: see "W, S D"
+S D = D. S
+#: why
+Getting ready = Pripravuje sa
+The card is full = Karta je plná
+Radio is recording = Rádio nahráva
+#: cure
+Try another card = Skús inú kartu
+Delete some first = Najprv uvoľni miesto
+#. the radio is recording, so the microphone cannot: it has to be stopped there
+Stop it in Radio = Zastav ho v Rádiu
+#: below_disc
+The player is full = Prehrávač je plný
+#: disc
+Record = Nahrávať
+#: row
+Just now = Práve teraz
+In the player = V prehrávači
+On the SD card = Na karte SD
+#: scene_menu
+#. in the menu of a recording: it is heard with another voice, and saved as a new one
+Change voice = Zmeniť hlas
+New name = Nový názov
+Delete = Zmazať
+#: scene
+One moment = Moment
+#. the button Play leads to the recording that plays already; as "Play"
+Show = Ukáž
+#. the button Play plays this recording. It stands beside "Delete", and both have 76 pixels together
+Play = Hrať
+#: find_space
+#. there is hardly any room for a recording
+Less than 1 min free = Voľné: ani 1 min
+#. there is room on the card for a recording of so many minutes
+_ min free = Voľné: _ min
+_ hours free = Voľné: _ h
+#: step
+#. the list shows only the newest recordings; the others are found in Files
+Older ones: in Files = Staršie: v Súboroch
+#: leap
+#. a place in the recording that one wants to find again
+Mark _ = Značka _
+#. the button Prev has led to the beginning of the recording
+Beginning = Začiatok
+#: stuck
+#. delete it: the storage in the player can only be changed over USB
+Needs a computer = Vie to len počítač
+
+[clockapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = jan|Január|januára
+February = feb|Február|februára
+March = mar|Marec|marca
+April = apr|Apríl|apríla
+May = máj|Máj|mája
+June = jún|Jún|júna
+July = júl|Júl|júla
+August = aug|August|augusta
+September = sep|September|septembra
+October = okt|Október|októbra
+November = nov|November|novembra
+December = dec|December|decembra
+#. days of the week: the short name, and behind | the whole one
+Monday = po|Pondelok
+Tuesday = ut|Utorok
+Wednesday = st|Streda
+Thursday = št|Štvrtok
+Friday = pi|Piatok
+Saturday = so|Sobota
+Sunday = ne|Nedeľa
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D. S Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = P U S Š P S N
+#: title_next
+#. the day of the week, all of it: the title of the Clock. It is the L from above, and stays as it is
+L = L
+#: scene_clock
+Set the time = Nastaviť čas
+Set the date = Nastaviť dátum
+What time is it? = Koľko je hodín?
+Set the clock = Nastav hodiny
+#. the order of a date, see above
+W, M D = W D. M
+#. the same where the day of the week stands at the top: only the day and the month
+M D = D. M
+12 hours = 12 hodín
+24 hours = 24 hodín
+Cancel = Zrušiť
+#. the button Play leads on from the time to the date
+Date = Dátum
+Done = Hotovo
+#: scene_alarm
+Alarm = Budík
+#. the day on which the alarm rings: "On Monday"
+On _ = _
+#. the time until the alarm rings: "In 7 h 30 min"
+In _ h _ min = O _ h _ min
+In _ min = O _ min
+No alarm = Žiadny budík
+#: scene_watch
+Stopwatch = Stopky
+#. of the stopwatch: "Lap 3"
+Lap _ = Kolo _
+#. of the stopwatch: the button M takes the time and goes on
+Lap = Kolo
+#. back to 0:00
+Reset = Nulovať
+Stop = Stop
+#. with what was asked about
+Go on = Ďalej
+Start = Štart
+#: scene_timer
+Time's up = Čas vypršal
+Timer = Minútka
+#. the time at which the timer ends: "Until 12:30"
+Until _ = Do _
++1 min = +1 min
+#. the button M gives the timer more time, before it runs
+Longer = Dlhšie
+#: scene_dates
+#. the title of the calendar: month and year, see above
+N Y = N Y
+Calendar = Kalendár
+Earlier = Skôr
+Today = Dnes
+Later = Neskôr
+
+[alarmsapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = jan|Január|januára
+February = feb|Február|februára
+March = mar|Marec|marca
+April = apr|Apríl|apríla
+May = máj|Máj|mája
+June = jún|Jún|júna
+July = júl|Júl|júla
+August = aug|August|augusta
+September = sep|September|septembra
+October = okt|Október|októbra
+November = nov|November|novembra
+December = dec|December|decembra
+#. days of the week: the short name, and behind | the whole one
+Monday = po|Pondelok
+Tuesday = ut|Utorok
+Wednesday = st|Streda
+Thursday = št|Štvrtok
+Friday = pi|Piatok
+Saturday = so|Sobota
+Sunday = ne|Nedeľa
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D. S Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = P U S Š P S N
+#: tune_names
+#. the name of a tune for the alarm: the light before the sun
+First light = Prvé svetlo
+Bells = Zvony
+#. the name of a tune for the alarm: it climbs
+Rising = Stúpanie
+Beeps = Pípanie
+#: its_name
+#. in the place of its name: its file is not there any more, or can't be played
+Song missing = Skladba chýba
+#: until
+#. the day on which the alarm rings: "On Monday"
+On _ = _
+In _ min = O _ min
+#. the time until the alarm rings: "In 7 h 30 min"
+In _ h _ min = O _ h _ min
+#: which_day
+Today = Dnes
+Tomorrow = Zajtra
+#: row_of_a_new_one
+New alarm = Nový budík
+#: about_it
+#. the time at which the timer ends: "Until 12:30"
+Until _ = Do _
+#: scene_list
+Set the clock = Nastav hodiny
+No alarm = Žiadny budík
+What time is it? = Koľko je hodín?
+Edit = Upraviť
+#: seconds
+_ s = _ s
+#: item_row
+#. a row with On or Off: every day another song of the folder
+New daily = Denne iná
+Volume = Hlasitosť
+#. a row with Off, 30 s, 1 min or 3 min: the alarm begins quietly, and so long it gets louder
+Fade in = Nábeh
+#. a row with 3 to 20 min: a button was pressed, and so much later the alarm rings again
+Snooze = Odložiť
+#. a row with On or Off: the alarm does not ring the next time, but after that again
+Skip next = Raz nie
+Delete = Zmazať
+#: scene_dial
+Alarm sound = Zvuk budíka
+#. this song, as the sound of the alarm
+Use it = Vziať
+OK = OK
+#: key_list
+#. there are 24 already
+No more alarms = Viac sa nedá
+#: here in other words than elsewhere
+#. the battery. In Files: there is no room on the storage
+Full = Naplno
+
+[toneapp.c]
+#: buttons
+Move = Posunúť
+#. without the equalizer
+Without = Bez
+Next = Ďalej
+Edit = Upraviť
+#: foot
+#. the first of the five sliders of the equalizer: Deep bass, Warmth, Voices, Clarity, Sparkle
+Deep bass = Hlboké basy
+Warmth = Teplo
+Voices = Hlasy
+Clarity = Čistota
+Sparkle = Iskra
+Treble = Výšky
+#: heard
+Not for the radio = Nie pre rádio
+#: key
+Choose a sound first = Najprv vyber zvuk
+
+[files.c]
+#: count_text
+_ file = súborov: _
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = súborov: _
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = ešte _ min
+_ s left = ešte _ s
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = jan|Január|januára
+February = feb|Február|februára
+March = mar|Marec|marca
+April = apr|Apríl|apríla
+May = máj|Máj|mája
+June = jún|Jún|júna
+July = júl|Júl|júla
+August = aug|August|augusta
+September = sep|September|septembra
+October = okt|Október|októbra
+November = nov|November|novembra
+December = dec|December|decembra
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D. S Y
+#: about
+Put one in = Vlož kartu
+#. there is no file system on the card, or a damaged one
+Can't be read = Nedá sa čítať
+Can't be changed = Nedá sa meniť
+#. first line of two, with "can copy to it": the storage inside the player
+Only a computer = Zapisovať sem
+#. first line of two, with "can only be read": the card
+It is locked and = Je zamknutá, dá
+It is damaged and = Je poškodená, dá
+#. second line, after "Only a computer"
+can copy to it = môže len počítač
+#. second line, after "It is locked and"
+can't be changed = sa len čítať
+#. "7.3 GB free"
+_ free = _ voľné
+#. whether steps are counted: on or off
+Counting = Počíta sa
+Parts can't be read = Časť sa nedá čítať
+#: read_folder
+Reading = Číta sa
+#: stays
+Only a computer can change it: Settings, Storage, Copy files = Zmeny len z PC: Nastavenia, Úložisko
+#: entry
+New folder = Nový priečinok
+#: foot_of_entry
+#. how many files and folders are in this folder: "12 inside". There is little room
+_ inside = vnútri _
+Empty = Prázdne
+#: scene_folder
+Keep a copy of your files = Maj kópiu svojich súborov
+Check the card. Copy what you can = Skontroluj kartu. Skopíruj, čo sa dá
+Copy here = Kopírovať sem
+Move here = Presunúť sem
+#: gauge
+#. below a number in a ring: "38%" / "full". If it is wider than 26 pixels it is left out
+full = plné
+#: scene_first
+Copy to = Kopírovať do
+Move to = Presunúť do
+#. where one is told how to do it: the names of the group and of its row
+Settings, Storage = Nastavenia, Úložisko
+#: scene_store
+Open = Otvoriť
+Check card = Test karty
+Format card = Formátovať
+Insert a card to see its files = Vlož kartu a uvidíš jej súbory
+#. with the size of the card in it: "14.8 GB"
+Format it to use its _ here = Naformátuj ju a využi tu jej _
+A computer may help: Settings, Storage, Copy files = Skús to z počítača: Nastavenia, Úložisko, Kopírovanie
+#. the card in the slot
+It does not answer. Try it in a computer = Neodpovedá. Skús ju v počítači
+Add files: Settings, Storage, Copy files = Z PC: Nastavenia, Úložisko
+#: scene_menu
+Copy to... = Kopírovať...
+Move to... = Presunúť...
+New name = Nový názov
+Delete = Zmazať
+Details = Podrobnosti
+File = Súbor
+Folder = Priečinok
+#: open_list
+#. none of the songs in a playlist is on the player
+Songs not found = Skladby chýbajú
+#: open_entry
+#. a folder has this name twice, so neither can be opened
+Two with this name = Dva rovnaké názvy
+#. there are too many folders in folders
+Too many folders = Priveľa priečinkov
+It is playing = Práve hrá
+#: taping
+Radio is recording = Rádio nahráva
+#: choose
+#. why a folder like Music can't be moved or get another name: the player looks for it in this place. A short message
+The player needs it = Tu je to potrebné
+#: play
+Insert a card = Vlož kartu
+#: look_first
+Can't be opened = Nedá sa otvoriť
+Song = Skladba
+Photo = Fotka
+Video = Video
+Book = Kniha
+#. of the player's system: the title above the question whether to install it
+New version = Nová verzia
+Playlist = Playlist
+#: look_inside
+Nothing in here = Nič tu nie je
+
+[stepsapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = jan|Január|januára
+February = feb|Február|februára
+March = mar|Marec|marca
+April = apr|Apríl|apríla
+May = máj|Máj|mája
+June = jún|Jún|júna
+July = júl|Júl|júla
+August = aug|August|augusta
+September = sep|September|septembra
+October = okt|Október|októbra
+November = nov|November|novembra
+December = dec|December|decembra
+#. days of the week: the short name, and behind | the whole one
+Monday = po|Pondelok
+Tuesday = ut|Utorok
+Wednesday = st|Streda
+Thursday = št|Štvrtok
+Friday = pi|Piatok
+Saturday = so|Sobota
+Sunday = ne|Nedeľa
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D. S Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = P U S Š P S N
+#: unit
+miles = míle
+km = km
+#: no_days
+#. the steps of each day are kept on one, and there is none
+Days need a card = Dni len s SD kartou
+#: thought
+Counting is off = Nepočíta
+#. the clock is not set, so nobody knows which day the steps belong to
+No day is kept yet = Dni sa neukladajú
+#. the time at which the goal of today is reached at this pace: "18:40"
+Done at _ = Hotovo o _
+#. says the player, when nobody has walked yet today
+Take me for a walk = Vezmi ma von
+#. the steps that are left to the goal, and how long they take: "1 155 to go, 14 min"
+_ to go, _ min = Ešte _, _ min
+#. how far somebody has walked on this day, and how long
+_ miles, _ min = _ mi, _ min
+#. how far somebody has walked on this day, and how long
+_ km, _ min = _ km, _ min
+#. the goal was reached on all of them
+_ days in a row = Dní v rade: _
+The best day so far = Zatiaľ najlepší deň
+#. so many steps are missing to the most that a day ever had
+_ to your best day = Do rekordu: _
+_ kcal = _ kcal
+#. an offer: the button VOL makes this number of steps the goal
+{VOL} Goal: _? = {VOL} Cieľ: _?
+#. the button VOL leads to the setting of the height
+{VOL} How tall are you? = {VOL} Koľko meriaš?
+#: scene_day
+#. so many steps a day are wished for
+Goal = Cieľ
+Today = Dnes
+Yesterday = Včera
+#. the order of a date beside the battery: W = Monday, short, L = Monday, all of it, D = 1 to 31, S = month, short, M = month in a date, N = month alone, Y = year. Other signs stay as they are
+W, S D = W D. S
+#. below the steps of a day: its goal, "of 8 000". If it is too long, the player writes "/ 8 000"
+of _ = z _
+#. so many steps on average
+You walk _ a day = Denne prejdeš _
+#. the goal, below "8 000"
+steps every day = krokov denne
+Cancel = Zrušiť
+Done = Hotovo
+_ steps = Krokov: _
+#. the button Play begins to count steps; there is little room
+Turn on = Zapni
+#. the button Play leads to the setting of the clock; there is little room
+Set clock = Čas
+#. the button Play leads to the calendar with all days; there is little room
+Month = Dni
+#. the title of the page for a walk, and of the button that leads there; there is little room
+Walk = Chôdza
+#: scene_month
+#. the title of the calendar: month and year, see above
+N Y = N Y
+#. a day of the week and of the month, above the calendar: "Tue 29"
+W D = W D.
+_ miles = _ mi
+_ km = _ km
+Open = Otvoriť
+#: per_unit
+#. how long one takes: "15:20" above, "a mile" below
+per mile = / míľa
+#. how long one takes: "9:30" above, "a km" below
+per km = na km
+#: record_of
+#. this walk
+Longest so far = Zatiaľ najdlhšia
+#. this walk
+Fastest so far = Zatiaľ najrýchlejšia
+#: scene_past
+#. how long a walk took: "42:10" above, this below
+time = čas
+steps = krokov
+#: scene_walk
+#. says the player during a walk, while somebody stands still
+Waiting for you = Čakám na teba
+Pause = Pauza
+Start = Štart
+#. the button that ends this walk
+End = Koniec
+#. with what was asked about
+Go on = Ďalej
+#: scene_height
+#. the title of a page after the first walk: how tall the listener is, with the number below it
+Your height = Tvoja výška
+_ cm = _ cm
+#: scene_goal
+Height = Výška
+Weight = Váha
+#. km or miles
+Units = Jednotky
+#. whether steps are counted: on or off
+Counting = Počítanie
+_ lb = _ lb
+_ kg = _ kg
+Nothing is counted = Nič sa nepočíta
+#. when steps are counted
+All day, in a pocket = Celý deň, vo vrecku
+#. how long one is, which follows from the height
+A step: _ inches = Krok: _ palcov
+#. how long one is, which follows from the height
+A step: _ cm = Krok: _ cm
+#. why the player asks for the weight: to work out the energy, in kcal
+for the kcal = pre kalórie
+Miles, feet, pounds = Míle, stopy, libry
+km, cm and kg = km, cm a kg
+#: scene_none
+No sensor = Bez senzora
+This player can't count steps = Prehrávač nevie počítať kroky
+
+[pulseapp.c]
+#: none_free
+Delete one first = Najprv zmaž jeden
+#: voice_name
+#. a sound of Pulse, like the next eleven; this one is the large, low drum
+Drum = Bubon
+Snare = Virbl
+#. a sound of Pulse: the small closed one, very short
+Cymbal = Činel
+#. a sound of Pulse: as if somebody knocks on wood
+Wood = Drevo
+#. a sound of Pulse: a drop of water
+Drop = Kvapka
+#. a sound of Pulse: a short tone of a synthesizer
+Synth = Synth
+Guitar = Gitara
+Piano = Klavír
+Bell = Zvon
+Glass = Sklo
+#. a sound of Pulse: several soft tones at once
+Chord = Akord
+#: row_drawn
+#. in Pulse: which tones a shape plays one after the other; a picture beside it shows them
+Melody = Melódia
+#. in Pulse: an octave lower, as it is, or an octave higher
+Pitch = Výška
+#. of one shape in Pulse, unlike the volume of the player
+Loudness = Sila
+Echo = Ozvena
+Tempo = Tempo
+#. the tones that all shapes of Pulse play in; the keys of a piano beside it show them
+Scale = Stupnica
+Volume = Hlasitosť
+#. makes a recording of what Pulse plays; it lies with the memos
+Record 1 minute = Nahrať 1 minútu
+#. one of the listener's own in Pulse
+Delete pattern = Zmazať vzor
+#: tick
+#. whoever shakes the player gets another pattern in Pulse
+Shake for a new one = Zatras: nový
+#: here in other words than elsewhere
+#. a sound of the equalizer, and the left end of its curve: the lowest tones (at the right: "Treble")
+Bass = Basa
+
+[liquidapp.c]
+#: job
+#. "it" is the player. The program Liquid says so when it opens
+Tilt or shake it = Nakloň či zatras
+
+[radioapp.c]
+#: record_in
+The player is full = Prehrávač je plný
+The card is full = Karta je plná
+Can't save: try again = Chyba: skús znova
+Getting ready = Pripravuje sa
+#: record
+No station yet = Zatiaľ bez stanice
+#: buttons
+#. the button Play looks for a station
+Find one = Nájsť stanicu
+List = Zoznam
+#: plug
+Plug in headphones = Pripoj slúchadlá
+#: reception
+Weak signal = Slabý signál
+Good signal = Dobrý signál
+#: title
+No station = Bez stanice
+#: line
+#. second line, after "Plug in headphones"
+as the antenna = ako anténu
+#. there is hardly any reception: the cable of the headphones is the antenna
+Let the cable hang = Nechaj kábel visieť
+#: menu
+Auto = Auto
+Europe = Európa
+America = Amerika
+Japan = Japonsko
+Stations = Stanice
+Find stations = Hľadať stanice
+Record = Nahrávať
+Stop = Stop
+#. the part of the world with its own radio band
+Region = Zóna
+#. how well the station comes in: opens a page with a curve
+Signal = Signál
+#: list
+No stations yet = Žiadne stanice
+Plug in headphones as the antenna = Pripoj slúchadlá ako anténu
+Find them all = Nájsť všetky
+#. the search for the names of the stations: "Names 3/12"
+Names _ = Mená _
+Find all again = Hľadať znova
+Start = Štart
+#. the radio plays each station for a moment: this one is to stay
+Stay = Zostať
+Listen = Pustiť
+#: options
+Remove = Odobrať
+#. the station that is taken out of the list
+Can be found again = Dá sa znova nájsť
+#. where a favorite station stands
+At the top of the list = Prvá v zozname
+Until you switch off = Do vypnutia
+#: places
+Automatic = Automaticky
+Europe, World = Európa, svet
+For most countries = Pre väčšinu krajín
+For the USA and Canada = Pre USA a Kanadu
+76 to 95 MHz = 76 až 95 MHz
+#: chip
+#. the strength of a station: No signal, Very weak, Weak, Good, Very good
+No signal = Bez signálu
+Very weak = Veľmi slabý
+Weak = Slabý
+Good = Dobrý
+Very good = Veľmi dobrý
+Paused = Pauza
+Go where the curve is highest = Choď tam, kde je krivka najvyššie
+#. with what was asked about
+Go on = Ďalej
+#. changes the frequency by a very small step
+Fine-tune = Doladiť
+#: heaven
+Finding stations = Hľadanie staníc
+_ station = staníc: _
+_ stations = staníc: _
+#: find
+Stop recording first = Zastav nahrávanie
+#: favour
+#. there is no room for another one
+The list is full = Zoznam je plný
+#: do_station
+#. the station that is taken out of the list
+It comes back with the next search = Pri ďalšom hľadaní sa vráti
+
+[fileask.c]
+#: count_text
+_ file = súborov: _
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = súborov: _
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = ešte _ min
+_ s left = ešte _ s
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = jan|Január|januára
+February = feb|Február|februára
+March = mar|Marec|marca
+April = apr|Apríl|apríla
+May = máj|Máj|mája
+June = jún|Jún|júna
+July = júl|Júl|júla
+August = aug|August|augusta
+September = sep|September|septembra
+October = okt|Október|októbra
+November = nov|November|novembra
+December = dec|December|decembra
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D. S Y
+#: answer
+#. of two files with the same name
+Keep both = Ponechať oba
+#. the other answer to "Go on"
+Not now = Teraz nie
+#. without the files that cannot be copied
+Copy the rest = Len zvyšok
+#. with what was asked about
+Go on = Pokračovať
+#. copies only what is not there yet, and leaves the others as they are
+Only new ones = Len nové
+#: scene_facts
+#. of the letters in a book: Medium, Large or Small. Where the words are too long: A, A+ and A-
+Size = Veľkosť
+#. how many folders a folder holds: below its name, before a number
+Folders = Priečinky
+#. the button Play leads on from the time to the date
+Date = Deň
+#. in which folder it lies: before the name of the folder
+In = V
+Can't be changed = Len na čítanie
+Hidden = Skrytý
+#: scene
+Stop = Stop
+OK = OK
+#: ask_sure
+Your radio stations = Tvoje stanice
+Your style = Tvoj štýl
+Your memos = Tvoje záznamy
+Your favorite songs = Obľúbené skladby
+#: consider
+#. with "3 files" in it: they are left out
+_ of over 4 GB: too big for this storage = Nad 4 GB je na toto úložisko priveľa, _
+#. with "3 files" in it: they are left out
+_ with a name this storage can't hold = Názov sa nedá zapísať, _
+Not all files = Nie všetky
+Can't do it = Nedá sa to
+It needs _, but only _ are free = Treba _, ale voľné je len _
+No space left = Nie je miesto
+The music stops = Hudba sa zastaví
+#: count
+It is gone = Už to tu nie je
+One of its folders can't be opened = Jeden z jeho priečinkov sa nedá otvoriť
+#: open
+Copy = Kopírovať
+Move = Presunúť
+Delete = Zmazať
+Details = Podrobnosti
+The card is no longer there = Karta už tu nie je
+It is playing right now. Pause the music first = Práve to hrá. Najprv hudbu pozastav
+A folder can't go into itself = Priečinok sa nezmestí sám do seba
+It is already here = Už to tu je
+#. there are too many folders in folders
+Too many folders = Priveľa priečinkov
+There is a folder with this name = Priečinok s týmto názvom už je tu
+There is a file with this name = Súbor s týmto názvom už je tu
+
+[filejob.c]
+#: count_text
+_ file = súborov: _
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = súborov: _
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = ešte _ min
+_ s left = ešte _ s
+#: scene
+One moment = Chvíľku
+Stop = Stop
+OK = OK
+#. "3 of 25" files
+_ of _ = _ z _
+#: add
+#. what stands between two sentences
+_. _ = _. _
+#: not_there
+Not everything was done = Nestihlo sa všetko
+#: fail
+It stopped halfway = Zastavilo sa to v polovici
+You took the card out = Karta bola vybratá
+Put it back in: the player repairs it = Vlož ju späť: prehrávač ju opraví
+Nothing can be saved there = Nič sa tam nedá uložiť
+Keep a copy of your files = Maj kópiu svojich súborov
+Not finished = Nedokončené
+#: halt
+Stopping = Zastavuje sa
+#: say_what_was_done
+Copied = Skopírované
+Moved = Presunuté
+Stopped = Zastavené
+#. the storage after files were deleted
+Now _ free = Teraz _ voľné
+It is full = Je plno
+#. with "3 files" in it
+_ deleted = Zmazaných _
+#. with a size in it, as "1.42 GB", or with "3 files"
+_ copied = Skopírovaných _
+Nothing deleted = Nič sa nezmazalo
+Nothing copied = Nič sa neskopírovalo
+#. with a number in it, of files
+_ could not be read = Neprečítané: _
+#. with a number in it, of files
+_ left out = Vynechané: _
+#. with a number in it, of files
+_ were there already = Už tam boli: _
+All are in their new place = Všetky sú na novom mieste
+Nothing is lost = Nič sa nestratilo
+#: repair
+The card is fine again = Karta je späť a v poriadku
+#: open
+Copying = Kopírovanie
+Moving = Presúvanie
+Deleting = Mazanie
+The alarm rang = Zazvonil budík
+
+[card.c]
+#: count_text
+_ file = súborov: _
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = súborov: _
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = ešte _ min
+_ s left = ešte _ s
+#: result
+Check card = Test karty
+Not finished = Nedokončené
+Formatted = Naformátované
+#: conclude
+It holds only about _ and loses all the rest. Use another card = Má len asi _ a zvyšok stráca. Použi inú kartu
+#. the card says that it has more room than it really has
+Fake card = Falošná karta
+#: use
+#. the card is formatted: "FAT32, with folders for your files."
+_, with folders for your files = _, s priečinkami pre tvoje súbory
+#. the card has been formatted
+Ready = Hotovo
+#: turn
+Broken card = Chybná karta
+It saves nothing new. Copy your files to another card = Neuloží nič nové. Skopíruj súbory na inú kartu
+#: format
+It loses your files. Use another card = Stráca tvoje súbory. Použi inú kartu
+#: verdict
+Fast enough, but it can't be changed = Dá sa len čítať, ale dosť rýchlo
+It can be read. Format it to use it here = Dá sa čítať. Naformátuj ju, aby sa dala použiť tu
+It is full, but fast enough = Je plná, ale dosť rýchla
+Fast enough for everything = Dosť rýchla na všetko
+Bad contact = Zlý kontakt
+Take the card out and put it in again = Vyber kartu a vlož ju znova
+Slow = Pomalá
+Songs may take a moment to start = Skladby začnú o chvíľu neskôr
+#. only a little slow, and only when files are copied to it
+Slow to write = Pomalý zápis
+It copies slowly, but it is fine = Len kopírovanie trvá dlho
+The card is fine = Karta je dobrá
+#: failed
+You took it out. Put it in and start again = Karta bola vybratá. Vlož ju a začni znova
+You took it out = Karta bola vybratá
+#. the card was exchanged in the middle
+Another card = Iná karta
+This is not the same card. Nothing on it was changed = Toto nie je tá istá karta. Nič sa na nej nezmenilo
+Damaged = Poškodená
+It saves nothing. Use another card = Nič neuloží. Použi inú kartu
+Copy your files to another card and use that one = Skopíruj súbory na inú kartu a používaj tú
+#: run
+Formatting = Formátovanie
+Checking = Test karty
+#: scene_asks
+#. with what was asked about
+Go on = Pokračovať
+#. the other answer to "Go on"
+Not now = Teraz nie
+The music stops = Hudba sa zastaví
+#: scene_works
+Leave the card in = Kartu nevyberaj
+Writing = Zápis
+Reading = Čítanie
+Stop = Stop
+#: scene_ended
+OK = OK
+#. beside Reads or Writes: "20 MB/s"
+_/s = _/s
+Writes = Zápis
+Reads = Čítanie
+#: begin
+#. what is on the card that is to be formatted: "3 GB of files"
+_ of files = Súbory: _
+Can't be read here = Tu sa nedá čítať
+Parts can't be read = Časť sa nedá čítať
+Almost empty = Takmer prázdna
+Delete all = Zmazať všetko
+#: open
+Stopped = Zastavené
+The alarm rang = Zazvonil budík
+Format card = Formátovať
+Locked = Zamknutá
+Too small = Príliš malá
+It can't be changed. Old cards do that: copy your files to another card = Nedá sa meniť. Staré karty to robia: skopíruj súbory na inú
+This card is too small to be formatted here = Táto karta je príliš malá, aby sa tu dala naformátovať
+
+[recapp.c]
+#: set_engine_error
+Can't save = Nedá sa uložiť
+Try another card = Skús inú kartu
+Restart the player = Reštartuj prehrávač
+#. the card
+Put it back in = Vlož ju späť
+No microphone = Bez mikrofónu
+Too long = Príliš dlhé
+#. a new recording: this one cannot become longer
+Begin a new one = Začni nový
+#. first line of two, with "recordings"
+Too many = Priveľa
+Delete old ones = Zmaž staré
+Storage full = Úložisko plné
+Card full = Karta je plná
+#. by deleting something
+Delete something = Uvoľni miesto
+#. the same the other way round: the next recording goes onto the SD card
+The card has room = Miesto na karte
+#. the recording has ended because the SD card is full or broken, which stands above. The next one goes into the player itself
+The player has room = Miesto v prehrávači
+#: room_left
+_ min left = ešte _ min
+_ hours left = ešte _ h
+Nearly full = Skoro plno
+#: headline
+Paused = Pauza
+#: ended
+Recording stopped = Záznam zastavený
+#. second line, after "Too many"
+recordings = nahrávok
+Memo not saved = Záznam sa neuložil
+#. with the name of a recording: "Memo 7 is saved"
+_ is saved = _ je uložený
+#. of a recording whose card was pulled out: minutes and seconds
+Saved up to _ = Uložené do _
+#. the seconds of that recording that are missing
+The last _ s are lost = Chýba koniec: _ s
+The last _ s is lost = Chýba koniec: _ s
+Back = Späť
+#: scene
+#. in the Recorder the button Back ends and saves the recording; with "Change voice" Play saves the new one. These may be two different words
+Save = Ulož
+#. the button M sets a mark in the recording. Up to 32 pixels; longer ones become a small flag
+Mark = Značka
+#: finish
+Too short, not kept = Krátke, zahodené
+#. the marks of a recording, for want of room; the recording itself is saved
+Marks not saved = Značky sa neuložili
+Saved = Uložené
+#: recapp_key
+Paused: try again = Pauza: skús to znova
+Can't set a mark = Značka nejde
+
+[usbapp.c]
+#: count_text
+_ file = súborov: _
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = súborov: _
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = ešte _ min
+_ s left = ešte _ s
+#: stay
+#. the computer copies
+Leave the cable in = Neodpájaj kábel
+#: not_all
+Not all saved = Niečo chýba
+#: words
+#. the player, into the computer
+Plug it in = Pripoj ho
+One moment = Moment
+No computer = Počítač chýba
+Some cables only charge: try another = Niektoré káble len nabíjajú: skús iný
+#. a program on the computer sends the files; nothing is left to do here
+The computer is copying = Počítač kopíruje
+Copying = Kopírovanie
+Reading = Čítanie
+Reconnect the player and copy the last files again = Pripoj prehrávač znova a skopíruj posledné súbory
+#. only the drive has to be ejected
+Almost done = Takmer hotovo
+#. "eject" as the computer calls it: what makes a drive safe to remove
+Eject the player on the computer, then unplug it = Vysuň prehrávač v počítači, potom ho odpoj
+Unplug now = Teraz odpoj
+Everything is saved = Všetko je uložené
+The last files are being saved = Ukladajú sa posledné súbory
+Unplugged = Odpojené
+Next time, eject the player first = Nabudúce prehrávač najprv vysuň
+#. the cable was pulled out before the last file was complete
+Too early = Priskoro
+The cable came out. Copy the last file once more = Kábel sa odpojil. Posledný súbor skopíruj znova
+Copy songs to the folder Music = Hudbu skopíruj do priečinka Music
+Copy photos to the folder Photos = Fotky skopíruj do priečinka Photos
+Copy videos to the folder Videos = Videá skopíruj do priečinka Videos
+Copy books to the folder Books = Knihy skopíruj do priečinka Books
+#. with a size in it, as "1.42 GB", or with "3 files"
+_ copied = Hotové: _
+The card is locked = Karta je zamknutá
+#. the computer can only copy to that: the storage in the player cannot be changed
+Use the SD card = Použi kartu SD
+#. the computer sees both: a song can be copied to the storage in the player or to the card
+Player or SD card = Prehrávač či karta
+You can only copy from the player = Súbory sa dajú kopírovať len z prehrávača
+#. the storage in the player cannot be read
+Insert an SD card to copy files to it = Vlož kartu SD a kopíruj na ňu súbory
+The computer says when it is done = Počítač povie, keď bude hotovo
+#. beside Reads or Writes: "20 MB/s"
+_/s = _/s
+#: scene
+#. with what was asked about
+Go on = Pokračovať
+Stop anyway = Aj tak skončiť
+#. the computer still uses the storage of the player
+Still in use = Ešte sa používa
+Eject it first, or files may get lost = Najprv ho vysuň, inak prídeš o súbory
+OK = OK
+#. the other answer to "Go on"
+Not now = Teraz nie
+#. everything is copied, and the cable can stay
+Keep charging = Nabíjať ďalej
+Stop = Stop
+
+[usbalarm.c]
+#: alarm_scene
+Alarm = Budík
+Timer = Minútka
+#. the alarm rings; a button puts it off for some minutes
+Any button: later = Tlačidlo: odložiť
+#. the alarm rings: this button is held, and it is switched off
+Hold {Back} Off = {Back} 2 s: vypnúť
+Press any button = Stlač tlačidlo
+
+[updateapp.c]
+#: count_text
+_ file = súborov: _
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = súborov: _
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = ešte _ min
+_ s left = ešte _ s
+#: with_computer
+To get a newer one, install it with a computer, like this one = Novšia sa nahrá z počítača, rovnako ako táto
+#: tell_about
+#. the file is not newer than what the player has
+Nothing to do = Netreba
+The player has version _ already = Prehrávač už má verziu _
+#. the file of a new version, as the cable came out too early
+Not complete = Nie je úplný
+Copy the file again. Wait until the computer is done before you unplug it = Skopíruj súbor znova. Kábel odpoj, až keď bude počítač hotový
+#. the file of a new version is for another model
+Wrong player = Iný prehrávač
+This file is for a different model. Nothing was changed = Tento súbor je pre iný model. Nič sa nezmenilo
+#. for the new version, as long as another one is there
+No room = Nie je miesto
+#. the new version cannot be installed from its file, only with a computer
+Not this way = Takto to nejde
+Go back to the first version in Settings, then update from there = V Nastaveniach sa vráť k prvej verzii a aktualizuj až z nej
+#: refused
+#. the new version: the player keeps the one it has
+Not saved = Neuložené
+The player restarts to put its storage in order. Then it asks you again = Prehrávač sa reštartuje a uprace svoje úložisko. Potom sa spýta znova
+The player can't store it. Nothing was changed = Prehrávač ju nemôže uložiť. Nič sa nezmenilo
+#: unread
+You took it out. Put it in and start again = Karta bola vybratá. Vlož ju a začni znova
+#: scene_work
+#. the new version is being written; below it stands how much is done
+Updating = Aktualizuje sa
+Restarting = Reštartuje sa
+Leave the card in = Kartu nevyberaj
+One moment = Moment
+#: scene
+#. the other answer to "Go on"
+Not now = Teraz nie
+#. the answer that installs the new version
+Update now = Aktualizovať
+#. of the player's system: the title above the question whether to install it
+New version = Nová verzia
+Version = Verzia
+The player restarts = Hneď sa reštartuje
+Charge it a little. Then it goes on by itself = Trochu ho nabi. Potom to pôjde samo ďalej
+#. to the version that was installed first
+Go back = Vrátiť sa
+Your songs and settings stay = Hudba aj nastavenia ostanú
+#. to the version with that number, the one that was installed first
+Back to _ = Späť na _
+Part of it is damaged. Go back, then copy its file again = Jej časť je poškodená. Vráť sa späť, potom skopíruj súbor znova
+#. the one that was installed with a computer
+The first version is still there, too = Prvá verzia tu ostáva tiež
+To get a newer one, copy its file onto the player = Ak chceš novšiu, skopíruj jej súbor do prehrávača
+OK = OK
+#: open
+#. the player, to the version it had before the update
+It went back = Vrátil sa späť
+Version _ did not start well. Nothing is lost. Wait for the next one = Verzia _ sa nespustila správne. Nič sa nestratilo. Počkaj na ďalšiu
+#: key
+#. the new version, after "Not now"
+It waits in Settings = Čaká v Nastaveniach
+
+[nameapp.c]
+#: count_text
+_ file = súborov: _
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = súborov: _
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = ešte _ min
+_ s left = ešte _ s
+#: change
+The name is full = Viac sa nezmestí
+#: scene
+New name = Nový názov
+New folder = Nový priečinok
+#: finish
+Type a name first = Zadaj názov
+Windows forbids it = Vo Windows sa nedá
+This name is taken = Názov je obsadený
+#: lay_out
+abcdefghijklm = aáäbcčdďeéfghiíjklĺľm
+nopqrstuvwxyz = nňoóôpqrŕsštťuúvwxyýzž
+
+[namejob.c]
+#: count_text
+_ file = súborov: _
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = súborov: _
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = ešte _ min
+_ s left = ešte _ s
+#: work
+#. the card was exchanged in the middle
+Another card = Iná karta
+This name is taken = Názov je obsadený
+#: scene
+Moving = Presúvanie
+New name = Nový názov
+New folder = Nový priečinok
+Moved = Presunuté
+Stopped = Zastavené
+One moment = Moment
+
+[epubapp.c]
+#: scene
+Can't read it = Nedá sa čítať
+Copy it once more = Skopíruj ju znova
+Locked = Zamknutá
+Only the shop's own app can open it = Otvorí ju len aplikácia obchodu
+#. for the new version, as long as another one is there
+No room = Nie je miesto
+Open it once more = Otvor ju znova
+Too large = Príliš veľká
+Make it ready on the computer first = Najprv ju preveď v počítači
+No room for it = Málo miesta
+Not while something is recorded = Nie počas nahrávania
+Only pictures = Len obrázky
+There is no text in this book = V tejto knihe nie je žiadny text
+Getting ready = Pripravuje sa
+Stop = Stop
+
+[recsetapp.c]
+#: tell
+_ MB an hour = _ MB za hodinu
+Voices stand out = Hlasy vyniknú
+All sounds stay = Zostane všetko
+Can't save there = Tam sa nedá
+Nearly full = Skoro plno
+#. there is room on the card for a recording of so many minutes
+_ min free = Voľné: _ min
+_ hours free = Voľné: _ h
+#: name
+Quality = Kvalita
+Save to = Ukladať
+Noise filter = Filter šumu
+#: value
+Best = Najlepšia
+Small = Úsporná
+Good = Dobrá
+#. the colors of the system, see Style
+Player = Prehrávač
+#: change
+The card is full = Karta je plná
+The player is full = Prehrávač je plný
+
+[aboutapp.c]
+#: look
+Processor = Procesor
+_% at _ MHz = _% pri _ MHz
+Running for = Beží už
+No fault for = Bez chyby už
+_ h _ min = _ h _ min
+#: scene
+#. of the player's system: the title above the question whether to install it
+New version = Nová verzia
+Version = Verzia
+
+[shelf.c]
+#: large
+#. "3 of 25" files
+_ of _ = _ z _
+#: words
+Next = Ďalej
+Can't play this = Nejde prehrať
+
+[ringapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = jan|Január|januára
+February = feb|Február|februára
+March = mar|Marec|marca
+April = apr|Apríl|apríla
+May = máj|Máj|mája
+June = jún|Jún|júna
+July = júl|Júl|júla
+August = aug|August|augusta
+September = sep|September|septembra
+October = okt|Október|októbra
+November = nov|November|novembra
+December = dec|December|decembra
+#. days of the week: the short name, and behind | the whole one
+Monday = po|Pondelok
+Tuesday = ut|Utorok
+Wednesday = st|Streda
+Thursday = št|Štvrtok
+Friday = pi|Piatok
+Saturday = so|Sobota
+Sunday = ne|Nedeľa
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D. S Y
+#: tune_names
+#. the name of a tune for the alarm: the light before the sun
+First light = Prvé svetlo
+Bells = Zvony
+#. the name of a tune for the alarm: it climbs
+Rising = Stúpanie
+Beeps = Pípanie
+#: tells_what
+Time's up = Čas vypršal
+Press any button = Stlač tlačidlo
+#. the alarm rings; a button puts it off for some minutes
+Any button: later = Tlačidlo: odložiť
+#. the alarm rings: this button is held, and it is switched off
+Hold {Back} Off = {Back} 2 s: vypnúť
+#: tells_next
+Good night = Dobrú noc
+Good morning = Dobré ráno
+Good day = Dobrý deň
+Good evening = Dobrý večer
+#. the alarm was put off for some minutes. Above it stands when, in large figures
+Rings again = Zazvoní znova
+Keep sleeping = Spi ďalej
+#. the alarm is off, and there is another one on the same day; its time stands below
+Next alarm = Ďalší budík
+The alarm is off = Budík je vypnutý
+#: scene
+Timer = Minútka
+#. the order of a date beside the battery: W = Monday, short, L = Monday, all of it, D = 1 to 31, S = month, short, M = month in a date, N = month alone, Y = year. Other signs stay as they are
+W, S D = W D. S
+#. the alarm rang, and nobody was there. Its time stands above
+Missed = Zmeškaný
+OK = OK
+#: tune_on
+#. the memory card is too slow for a song: a tune rings instead
+Slow card = Pomalá karta
+
+[bigapp.c]
+#: unknown
+#. an artist, an album or a genre whose name is not known
+Unknown = Neznámy
+#: still
+The card is full = Karta je plná
+#. the player is still finding songs
+Still finding songs = Ešte hľadá skladby
+#. all songs are known; their lists are being made, and so much of that is done
+Sorting: _% = Triedi sa: _%
+#. so many songs have been found; there will be more
+Songs so far: _ = Zatiaľ skladieb: _
+#: ours
+Artists = Interpreti
+Albums = Albumy
+Genres = Žánre
+Search = Hľadať
+#. the songs of this artist or genre
+Play all = Prehrať všetko
+#: scene
+#. there are too many artists or albums
+Too many to show = Všetko sa nezmestí
+Album by album = Album po albume
+letter by letter = po písmenách
+
+[bookshelf.c]
+#: large
+#. "3 of 25" files
+_ of _ = _ z _
+#: tell_time
+#. of a book
+_% read = Prečítané _%
+#. of a book that was never opened
+New = Nová
+_ min left = ešte _ min
+_ h left = ešte _ h
+_ h _ min left = ešte _ h _ min
+_ h _ min = _ h _ min
+
+[clipapp.c]
+#: voice_name
+#. of a recording: its voice is not changed. This one and the next nine answer: how does it sound?
+Original = Pôvodný
+#. a lower voice
+Deep = Hlboký
+#. a higher voice, like that of a child; neither a loud voice nor the height of something
+High = Vysoký
+#. a voice like that of a very large person
+Giant = Obor
+Robot = Robot
+#. somebody whispers
+Whisper = Šepot
+#. a voice like that of somebody from another planet
+Alien = Marťan
+#. a voice as through an old telephone
+Telephone = Telefón
+Echo = Ozvena
+#. a voice as in a church or in a concert hall, not in a corridor
+Hall = Veľká sála
+#: no_song
+Can't read it = Nedá sa čítať
+#: full
+The player is full = Prehrávač je plný
+The card is full = Karta je plná
+#: save_begins
+Too long = Príliš dlhé
+#: buttons
+#. in the Recorder the button Back ends and saves the recording; with "Change voice" Play saves the new one. These may be two different words
+Save = Uložiť
+Stop = Stop
+#. the button Play plays this recording. It stands beside "Delete", and both have 76 pixels together
+Play = Hrať
+#: play_key
+Choose a voice first = Najprv vyber hlas
+#: key
+Stopped = Zastavené
+
+[powermenu.c]
+#: scene_menu
+Power off = Vypnúť
+Lock buttons = Zámok tlačidiel
+#. the player is not switched off
+Stay on = Nechať zapnutý
+#. a computer is at the cable: it is not to copy anything
+Just charge = Len nabíjať
+Computer = Počítač
+The recording is saved first = Záznam sa najprv uloží
+#. of the clock, when the player is switched off now
+The timer stops = Minútka sa zastaví
+Hold {Play} to switch it on again = Znova ho zapneš podržaním {Play}
+#: scene_goodbye
+Goodbye = Dovidenia
+#: cable_in
+#. the player, into the computer
+Plug it in = Pripoj ho
+Connect the player to the computer = Pripoj prehrávač k počítaču
+#. the other answer to "Go on"
+Not now = Teraz nie
+#: power_leave
+Restarting = Reštartuje sa
+Start the installer on the computer. Unplug to go back = Spusti inštalátor v počítači. Späť: odpoj kábel
+#: taken
+The computer does the rest = Počítač urobí zvyšok
+#: power_repair
+One moment = Moment
+The player checks its storage = Prehrávač kontroluje svoje úložisko
+
+[shell/help.c]
+#: __attribute__
+#. below the row that leads to the original system
+To come back here, switch off and on = Späť sem: vypni a zapni
+#. below the row USB recovery
+For repairs with a computer = Na opravy s počítačom
+Even during a song = Aj uprostred skladby
+When nothing plays = Keď nič nehrá
+One moment = Moment
+Hold the button on your headphones until a light blinks = Drž tlačidlo na slúchadlách, až bliká svetlo
+Nothing found. Hold the button until a light blinks = Nič sa nenašlo. Drž tlačidlo, až bliká svetlo
+No answer. Hold the button until a light blinks = Bez odpovede. Drž tlačidlo, až bliká svetlo
+No answer. Is it switched on? = Bez odpovede. Sú zapnuté?
+Switch it on or bring it nearer = Zapni ich alebo ich prines bližšie
+#. the headphones are not in the list: the button on them
+Not in the list? Hold its button until a light blinks = Nie sú tu? Drž tlačidlo, až bliká svetlo
+Your songs and other files stay = Hudba aj iné súbory ostanú
+To use it later, connect it again = Na ďalšie použitie ho znova pripoj
+No music yet = Žiadna hudba
+No photos yet = Žiadne fotky
+No videos yet = Žiadne videá
+No books yet = Žiadne knihy
+No songs here = Žiadna hudba
+It plays MP3, FLAC, M4A, OGG, WMA, APE and WAV = Prehrá MP3, FLAC, M4A, OGG, WMA, APE a WAV
+No photos here = Žiadne fotky
+It shows JPEG, PNG, BMP and GIF = Zobrazí JPEG, PNG, BMP a GIF
+No videos here = Žiadne videá
+It shows AMV and AVI = Prehrá AMV a AVI
+No books here = Žiadne knihy
+It opens TXT and EPUB = Otvorí TXT a EPUB
+#: say_closed
+Nothing can be saved until you switch off and on = Nič sa neuloží, kým nevypneš a nezapneš
+Nothing can be saved until the player is charged = Nič sa neuloží, kým prehrávač nenabiješ
+Worn out: everything still plays, but nothing more can be saved = Opotrebovaná: všetko ďalej hrá, ale nič nové sa neuloží
+Everything still plays, but nothing is saved until a computer repairs it = Všetko ďalej hrá, ale nič sa neuloží, kým ju neopraví počítač
+#: say_new
+#. the same place, when there is a file with a newer version of the player's system: it can be had behind this row. One line; "there is a new version" is as good
+A new version waits = Čaká nová verzia

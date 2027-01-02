@@ -12,8 +12,10 @@
 #include "guard.h"
 #include "settings.h"
 #include "nand.h"
+#include "alarm.h"
 #include "bt.h"
 #include "mjpeg.h"
+#include "turned.h"
 #include "avi.h"
 
 enum { NO_FILM, PAUSED, WINDING, PLAYING };
@@ -25,6 +27,8 @@ static int runs;          /* how often a held one has repeated */
 static uint32_t until;    /* the keys of the film were used: what lies over the picture stays until then */
 static uint32_t again;    /* it went on where it was left: until then Prev goes to its beginning */
 static uint32_t lit;      /* the brightness was changed */
+static int view;          /* turned, with the buttons to the right or to the left; or upright (turned.h) */
+static int by_hand;       /* it was chosen in the menu, and stays so */
 
 /* ---- the sound on its way ---- */
 static uint32_t begin[PIECES]; /* the first sample of each piece */
@@ -42,6 +46,8 @@ static int16_t *piece(int i)
 static void pump(void)
 {
 	static int busy;
+	if (bt_state == BT_CONNECTED) /* they may have come in the middle of a picture, before tick() has seen it: from now on it is all for them */
+		guard_quiet();
 	while (state == PLAYING && !busy) {
 		uint32_t n, whole, in = 0;
 		const uint8_t *p = audio_playing(&n);
@@ -136,13 +142,6 @@ static uint32_t saved;    /* when that was */
 static int unsaved;       /* it can't be written: not tried again */
 static uint32_t rested;   /* 0, or since when the film rests, and the place where is not saved yet */
 
-WITH_FILM static void places_open(const char *path)
-{
-	FIL f;
-	if (path && f_open(&f, path, FA_READ) == FR_OK)
-		places_add(&f);
-}
-
 /* Next time the film goes on from here; from its beginning, if there is nothing there. */
 WITH_FILM static void remember(struct spot at)
 {
@@ -150,27 +149,35 @@ WITH_FILM static void remember(struct spot at)
 	UINT n;
 	FRESULT r;
 	int i = 0;
+	if (places_rev != store_rev || unread) /* another card, which knows other films; or once more */
+		places_read();
 	while (i < FILMS - 1 && places.of[i].film != id)
 		i++;
-	for (; i; i--)
-		places.of[i] = places.of[i - 1];
+	places.unwritten += (uint32_t)i >= places.unwritten;
+	memmove(places.of + 1, places.of, (uint32_t)i * sizeof(places.of[0]));
 	places.of[0].film = id;
 	places.of[0].at = at;
 	places.turn++;
-	places.sum = places_sum(&places);
+	if (view < 2 && (clock_ms() - saved > 20000 || (unsigned)lies_now() < 2)) /* whoever has watched for so long knows how to hold it */
+		places.how |= TURNED;
 	saved = clock_ms();
-	const char *path = unsaved ? 0 : own_file(PLACES_FILE);
+	struct places *all = (void *)strip;
+	*all = places;
+	all->sum = places_sum(all);
+	path_join((char *)(all + 1), file_dir, file_name);
+	const char *path = unsaved | unread ? 0 : own_file(PLACES_FILE); /* what a file knows is not replaced before it was read */
 	if (!path || !can_write(store_of(path)))
 		return;
 	if ((r = f_open(&f, path, FA_WRITE | FA_OPEN_ALWAYS)) == FR_OK) {
 		if ((r = f_lseek(&f, places.turn % 2 * SECTOR)) == FR_OK)
-			r = f_write(&f, &places, sizeof(places), &n);
-		if (f_close(&f) != FR_OK || r != FR_OK)
-			r = FR_DISK_ERR;
+			r = f_write(&f, strip, SECTOR, &n);
+		r |= f_close(&f);
 	}
 	if (r != FR_OK) {
 		unsaved = 1;
 		load_again();
+	} else if (n == SECTOR) {
+		places.unwritten = 0;
 	}
 }
 
@@ -182,7 +189,6 @@ static int drawing;                /* it is on its way there */
 static int fresh;                  /* it is still to be drawn */
 static uint32_t ahead;             /* when there was time left before a picture */
 static int over;                   /* there are no more */
-static int view;                   /* turned, with the buttons to the right or to the left; or upright */
 static int all;                    /* what is around the picture is to be drawn, too */
 static int fade;                   /* how much is to be seen of what lies over it: 0 to 16 */
 
@@ -233,21 +239,6 @@ static int entries(void);
 #define HIGH (ROW_H - 2)
 static int chosen_y; /* where its chosen row is in the page; far below, if there is none */
 
-/* The light of that row on a pixel of the page, as g_lit() has it: the film's strips are not those of gfx.h, and may be turned */
-WITH_FILM static uint16_t in_light(uint16_t c, int u, int v, int wide)
-{
-	static const uint8_t halo[GLOW] = { 5, 4, 3, 2, 1, 1 };
-	int at = v - chosen_y, step = at * 64 / HIGH, r = HIGH / 2, odd = u & 1; /* p, q: twice the distance from the middle of a round corner */
-	int p = 2 * (u < wide / 2 ? 3 + r - u : u - wide + 4 + r) - 1, q = 2 * (at < r ? r - at : at - r) - 1;
-	p = p > 0 ? p : 0, q = q > 0 ? q : 0;
-	int d = (int)(g_root((float)(p * p + q * q)) * 8) - 16 * r; /* 16ths of a pixel outside the edge */
-	if (d > -8 && d < 8 + 16 * GLOW)
-		c = g_mix(c, T->sel, halo[d < 8 ? 0 : (d - 8) >> 4] * fade / 16);
-	if (d < 8)
-		c = g_mix(c, g_mix(g_mix(T->sel, 0xffff, 5), g_mix(T->sel, 0, 1), (step >> 2) + ((v & 1 ? 3 - 2 * odd : 2 * odd) < (step & 3))), (d > -8 ? 8 - d : 16) * fade / 16);
-	return c;
-}
-
 #ifdef SIM
 void sim_work(unsigned us); /* what takes the player time takes the simulator's clock some, too: as counted there, at two cycles for each instruction */
 #define SPENT(cycles) sim_work((unsigned)(cycles) / 96)
@@ -259,12 +250,14 @@ void sim_work(unsigned us); /* what takes the player time takes the simulator's 
  * 75 such lines for each picture, and there may be 30 pictures a second. This takes 5 ms for each; g_mix() for every pixel took 14. */
 #define QUICK __attribute__((noinline, optimize("O2")))
 #define APART 0x07e0f81fu /* the three parts of a color with room between them: all are multiplied at once, as in g_mix() */
-QUICK static void darken(uint16_t *p, const uint16_t *end, int next, uint32_t under, uint32_t dark)
+
+/* k/32 of this color over them */
+QUICK static void cover(uint16_t *p, const uint16_t *end, int next, uint32_t color, uint32_t k)
 {
-	uint32_t rest = 16 - dark;
-	under = ((under | under << 16) & APART) * dark;
+	uint32_t rest = 32 - k;
+	color = ((color | color << 16) & APART) * k;
 	for (; p != end; p += next) {
-		uint32_t c = (((*p | (uint32_t)*p << 16) & APART) * rest + under) >> 4 & APART;
+		uint32_t c = (((*p | (uint32_t)*p << 16) & APART) * rest + color) >> 5 & APART;
 		*p = (uint16_t)(c | c >> 16);
 	}
 }
@@ -279,27 +272,41 @@ QUICK static void letters(uint16_t *p, const uint16_t *end, int next, const uint
 	}
 }
 
+/* The light of the chosen row on a pixel of the page, as g_lit() has it: the film's strips are not those of gfx.h, and may be turned */
+WITH_FILM static void in_light(uint16_t *c, int u, int v, int wide)
+{
+	int at = v - chosen_y, step = at < 0 ? 0 : at < HIGH ? at * 64 / HIGH : 63, r = HIGH / 2, odd = u & 1, line = v & 1;
+	int p = 2 * (u < wide / 2 ? 3 + r - u : u - wide + 4 + r) - 1, q = 2 * (at < r ? r - at : at - r) - 1; /* twice the distance from the middle of a round corner */
+	p = p > 0 ? p : 0, q = q > 0 ? q : 0;
+	int d = (int)(g_root((float)(p * p + q * q)) * 8) - 16 * r, glow = (22 + ((8 - d) * 9 >> 5)) * fade / 16; /* 16ths of a pixel outside the edge; 64ths */
+	uint16_t glass = g_shade(T->sel, (step >> 2) + ((line ? 3 - 2 * odd : 2 * odd) < (step & 3)));
+	if (d > -8 && glow > 0)
+		cover(c, c + 1, 1, glass, (uint32_t)(glow + (odd ^ line)) >> 1);
+	if (d < 8)
+		*c = g_mix(*c, glass, (d > -8 ? 8 - d : 16) * fade / 16);
+}
+
 static void lie_over(int x, int y, int w, int h)
 {
 	int turned = view < 2, n = turned ? w : h, high = turned ? LCD_W : LCD_H, wide = LCD_W + LCD_H - high;
 	int next = turned ? w : 1, step = view == 1 ? -1 : 1, u = view == 1 ? LCD_H - 1 - y : turned ? y : x;
 	uint16_t under = T->bg, pale = T->text;
-	if (!menu && (under >> 5 & 63) > (pale >> 5 & 63)) /* a light theme: no glare over a film */
+	if (!menu && on_paper()) /* no glare over a film */
 		under = T->text, pale = T->bg;
 	for (int k = 0; k < n; k++) {
 		int v = turned ? x + k : y + k;
 		if (!view)
 			v = LCD_W - 1 - v;
 		/* Dark as far as there are letters, whatever the film shows, and then a little less with every line */
-		int past = menu ? 0 : v < high / 2 ? v + 1 - TOP : high - 30 - v, dark = (past < 0 ? 13 : past < 13 ? 13 - past : 0) * fade / 16;
+		int past = menu ? 0 : v < high / 2 ? v + 1 - TOP : high - 30 - v, dark = (past < 0 ? 26 : past < 13 ? 26 - 2 * past : 0) * fade / 16;
 		const uint8_t *row = page_line(v, high);
 		uint16_t *p = strip + k * (turned ? 1 : w), *end = p + (turned ? h : w) * next;
 		uint16_t color[] = { v >= chosen_y && v < chosen_y + HIGH ? T->sel_text : pale, menu && v >= ROW_Y(M_DELETE - !film.whole) ? T->rec : T->accent };
 		if (dark)
-			darken(p, end, next, under, (uint32_t)dark);
+			cover(p, end, next, under, (uint32_t)dark);
 		if (v >= chosen_y - GLOW && v < chosen_y + HIGH + GLOW)
 			for (uint16_t *q = p; q != end; q += next)
-				*q = in_light(*q, u + step * (int)(q - p) / next, v, wide);
+				in_light(q, u + step * (int)(q - p) / next, v, wide);
 		if (row)
 			letters(p, end, next, row, u, step, color);
 		SPENT((dark ? 22 : 0) * (turned ? h : w) + (row ? 32 : 0) * (turned ? h : w));
@@ -326,10 +333,8 @@ static void around(int x, int y, int w, int h)
 /* The page is drawn in these colours, which stand for what is in the mask. x: where its left edge is: the strip is not as wide as
  * the display held sideways. */
 static const struct { uint16_t ink, tint, faint, dim; } pen = { 0x07e0, 0xf800, 0x02e0, 0x04e0 };
-#define A_SECOND (UI_REST / 2) /* in steps of ui_scroll */
 #define SIGN_W 21 /* so much less room has the name beside the sign of a button */
-static int moves;  /* the name is too long, and runs: while the film rests, and.. */
-static int to_run; /* ..once when it begins, until this step of ui_scroll. For the last second of that its end is there, and rests */
+static int moves; /* the name is too long, and runs, as the film rests */
 
 /* The film's name, or what is over it for now */
 WITH_FILM static void title(int x, int w)
@@ -346,19 +351,16 @@ WITH_FILM static void title(int x, int w)
 		return;
 	}
 	char name[128];
-	int back = !text && (int32_t)(again - clock_ms()) > 0, at = x + (back ? 6 : w - 23), step = ui_scroll;
+	int back = !text && (int32_t)(again - clock_ms()) > 0, at = x + (back ? 6 : w - 23), edge = toast[0] ? 4 : 6; /* as wide as in other programs */
 	pretty_name(name, sizeof(name), file_name);
-	if (!menu && (back || have_vol() || state != PLAYING)) { /* what the button does: M opens the menu */
+	if (!menu && !toast[0] && (back || have_vol() || state != PLAYING)) { /* what the button does: M opens the menu. A message has the line for itself */
 		g_icon(&k_ring, at, y - 1, pen.tint);
 		g_icon(back ? &k_prev : &k_menu, at + 4, y + 3, pen.ink);
 		w -= SIGN_W;
 		if (back)
 			text = "Start over", x += 20;
 	}
-	if (to_run && step > to_run - A_SECOND)
-		ui_scroll = to_run - A_SECOND;
-	moves |= ui_text(&f_body, x + 6, y, w - 12, text ? text : name, pen.ink, 1) && (to_run || state == PAUSED);
-	ui_scroll = step;
+	moves |= ui_text(&f_body, x + edge, y, w - 2 * edge, text ? text : name, pen.ink, 1) && state == PAUSED;
 }
 
 static void times(int x, int y, int w)
@@ -390,10 +392,11 @@ WITH_FILM static void choices(int x, int w)
 		if (e == M_WHOLE && places.how & WHOLE)
 			e = M_FULL;
 		g_icon(row[e].icon, x + 11, y + 4, i == sel ? pen.ink : pen.tint);
+		num_str(b, set.backlight);
+		FIT(&f_body, row[e].text, w - 38 - (e == M_LIGHT) * (g_width(&f_body, b) + 4));
 		g_text(&f_body, x + 27, y + 2, row[e].text, pen.ink);
 		if (e != M_LIGHT)
 			continue;
-		num_str(b, set.backlight);
 		g_text(&f_body, x + w - 11 - g_width(&f_body, b), y + 2, b, i == sel ? pen.ink : pen.dim);
 	}
 }
@@ -402,6 +405,18 @@ static uint32_t shade(uint32_t c)
 {
 	uint32_t ink = c >> 8 & 7, tint = c >> 13;
 	return tint > ink ? tint | 8 : ink;
+}
+
+/* Keeps what has been drawn in the strip, that is at x, v of the page: the shade of each pixel, two in a byte */
+static void keep_strip(int x, int v, int high)
+{
+	const uint16_t *p = strip;
+	for (int k = 0; k < STRIP_H; k++) {
+		uint8_t *to = v + k < high ? page_line(v + k, high) : 0;
+		for (int i = 0; i < LCD_W / 2; i++, p += 2)
+			if (to && x / 2 + i < LCD_H / 2)
+				to[x / 2 + i] = (uint8_t)(shade(p[0]) | shade(p[1]) << 4);
+	}
 }
 
 /* part: only the lines with the name, which may have moved */
@@ -419,13 +434,7 @@ static void make_page(int part)
 				choices(-x, wide);
 			else
 				times(-x, high - 30, wide);
-			const uint16_t *p = strip;
-			for (int k = 0; k < STRIP_H; k++) {
-				uint8_t *to = v + k < high ? page_line(v + k, high) : 0;
-				for (int i = 0; i < LCD_W / 2; i++, p += 2)
-					if (to && x / 2 + i < LCD_H / 2)
-						to[x / 2 + i] = (uint8_t)(shade(p[0]) | shade(p[1]) << 4);
-			}
+			keep_strip(x, v, high);
 			SPENT(120000);
 			wdt_feed();
 		}
@@ -480,7 +489,7 @@ static void fit(void)
 /* What is over the picture is wanted. */
 static int wanted(void)
 {
-	return state != PLAYING || (int32_t)(until - clock_ms()) > 0 || ui_scroll < to_run || toast[0] || app_volume() >= 0;
+	return state != PLAYING || (int32_t)(until - clock_ms()) > 0 || toast[0] || app_volume() >= 0;
 }
 
 /* That of the picture which begins at p, or of what is in memory of it */
@@ -515,7 +524,7 @@ static int picture(void)
 	if (wanted())
 		fade = fade < 11 ? fade + 6 : 16;
 	else
-		fade = fade > 4 ? fade - 4 : 0, to_run = 0;
+		fade = fade > 4 ? fade - 4 : 0;
 	if (!was)
 		ui_scroll = 0; /* a long title begins with its beginning */
 	int calm = idle(), due = all || !was || clock_ms() - made_t > (calm ? 200 : 400); /* rather a page that is late than a picture */
@@ -560,18 +569,19 @@ static uint32_t go_there(void)
 	return s ? picture_ms(s->n[PICTURE]) - LEFT_BACK : 0;
 }
 
-/* For so many steps a name stays that is too long: until its end is clear of the edge, where letters fade, and has been there for a second. That
- * makes 9 seconds at most */
-WITH_FILM static int run_of_name(void)
+static int leaving, ended;
+static uint32_t pressed; /* the last button before that */
+static void leave(const char *why)
 {
-	char name[128];
-	pretty_name(name, sizeof(name), file_name);
-	int more = g_width(&f_body, name) + 12 + (have_vol() ? SIGN_W : 0) - (view < 2 ? LCD_H : LCD_W);
-	return more <= 0 ? 0 : UI_REST + 2 * A_SECOND + (more < 5 * A_SECOND ? more : 5 * A_SECOND);
+	if (why)
+		app_say(why);
+	leaving = 1;
+	pressed = hand_t;
+	key_inject = KEY_BACK;
 }
 
 /* Opens the film file_name: it goes on where it was left. If it is none, that is said. */
-WITH_FILM static void load_film(void)
+WITH_FILM static void begin_film(void)
 {
 	struct walk *w = &walk[PICTURE];
 	uint32_t ms;
@@ -594,7 +604,7 @@ WITH_FILM static void load_film(void)
 	for (int i = 0; i < 10 && !shown_size && next(PICTURE, 1000); i++)
 		to_show();
 	film.by = film.bits && next(SOUND, 300) && sound_ms(walk[SOUND].size) > picture_ms(1);
-	view = film.w > film.h ? (int)(places.how & LEFT) : 2;
+	view = turned_begin(film.w > film.h ? (int)(places.how & LEFT) : UPRIGHT, app_next == FROM_SHELF);
 	if (!shown_size || !picture())
 		return;
 	app_full = goes_on = all = 1;
@@ -605,9 +615,20 @@ WITH_FILM static void load_film(void)
 	if (film.stream[SOUND] != NONE && !film.bits)
 		app_say("Can't play its sound");
 	again = clock_ms() + (ms ? 4000 : 0);
-	to_run = ms ? 0 : run_of_name();
 	jump(ms);
 	saved = clock_ms();
+}
+
+/* One reading that fails does not make it a file that is none: the storage gets three more chances. */
+static void load_film(void)
+{
+	for (int i = 0; i < 4; i++) {
+		begin_film();
+		if (state != NO_FILM || !failed || (store_of(file_dir) == CARD && disk_card() != 1))
+			return;
+		disk_forget(store_of(file_dir));
+	}
+	leave("Can't read it");
 }
 
 static void stop(void)
@@ -615,7 +636,6 @@ static void stop(void)
 	at_ms = now();
 	state = PAUSED;
 	audio_halt();
-	to_run = 0;
 	rested = clock_ms() | 1;
 }
 
@@ -627,32 +647,13 @@ static void save(void)
 	remember(walk[film.by].here);
 }
 
-static int leaving;
-static void leave(const char *why)
-{
-	if (why)
-		app_say(why);
-	leaving = 1;
-	key_inject = KEY_BACK;
-}
-
-/* At the end: the next one that can be shown, if there is one. */
-WITH_FILM static void finish(void)
+/* At the end. The shelf shows then what comes next, and goes on with it. */
+static void finish(void)
 {
 	static const struct spot none;
-	uint32_t t = clock_ms();
-	char was[256];
-	strcpy(was, file_name);
 	remember(none);
 	state = NO_FILM; /* its last picture stays until there is something else */
-	while (clock_ms() - t < 1000 && file_step(1) && name_cmp(file_name, was) > 0) {
-		load_film();
-		if (state != NO_FILM) {
-			app_draw(0, LCD_H);
-			return;
-		}
-	}
-	strcpy(file_name, was);
+	ended = 1;
 	leave(0);
 }
 
@@ -667,7 +668,7 @@ WITH_FILM static void trouble(void)
 	state = menu ? PAUSED : WINDING;
 	audio_drop();
 	if ((store_of(file_dir) == CARD && disk_card() != 1) || (tries && clock_ms() - last < 400))
-		return; /* out: main.c sees to that. Or it gets a moment */
+		return; /* out: the shell sees to that. Or it gets a moment */
 	tries = clock_ms() - last < 10000 ? tries + 1 : 1;
 	last = clock_ms();
 	if (tries > 4)
@@ -719,6 +720,52 @@ static void choose(uint32_t t)
 		finish();
 }
 
+static void turn(int to)
+{
+	view = to;
+	if (film.w > film.h && view < 2)
+		places.how = (places.how & ~LEFT) | (uint32_t)view;
+	mjpeg.stale = 1;
+	all = 1;
+}
+
+/* Reads sound on, and writes down where the film is at a moment when what has been read lasts for that */
+static void hear_and_save(void)
+{
+	brim = state == PLAYING && clock_ms() - saved > 60000 && sound_at(250) < RING && !nand_due(); /* writing may take so long */
+	hear();
+	if (brim && (no_more || gone || put - taken > RING - READ))
+		remember(walk[film.by].here);
+	if (rested && state == PAUSED && !drawing && (int32_t)(clock_ms() - rested) > 300 && clock_ms() - hand_t > 1000)
+		save();
+}
+
+/* Draws the picture in work on for a while, or chooses the next one */
+static void draw_on(void)
+{
+	uint32_t t = cycles();
+	int way = drawing || by_hand ? view : turned(view);
+	if (way != view)
+		turn(way);
+	if (!drawing)
+		choose(t);
+	while (drawing && cycles() - t < SLICE)
+		if (!(drawing = mjpeg_row()) && chosen && state == PLAYING) {
+			uint32_t took = (drawn - chosen + clock_ms() - chosen) / 2;
+			early = took > early ? (early + took + 1) / 2 : (early * 7 + took) / 8; /* rather too early than too late */
+			early = early < 100 ? early : 100;
+		}
+}
+
+/* The next picture is read before its time comes */
+static void read_ahead(void)
+{
+	if (film.whole && in_memory(walk[PICTURE].to.at, 8)) /* what comes next begins behind it */
+		past_whole();
+	if ((int32_t)(held - (walk[PICTURE].to.at - begins)) <= WINDOW - FLASH_PAGE)
+		window(PICTURE, walk[PICTURE].to.at, WINDOW);
+}
+
 static void tick(void)
 {
 	guard_poll();
@@ -742,28 +789,11 @@ static void tick(void)
 		if (goes_on)
 			play();
 	}
-	brim = state == PLAYING && clock_ms() - saved > 60000 && sound_at(250) < RING && !nand_due(); /* writing may take so long */
+	hear_and_save();
+	draw_on();
 	hear();
-	if (brim && (no_more || gone || put - taken > RING - READ))
-		remember(walk[film.by].here);
-	if (rested && state == PAUSED && !drawing && (int32_t)(clock_ms() - rested) > 300 && clock_ms() - hand_t > 1000)
-		save();
-	uint32_t t = cycles();
-	if (!drawing)
-		choose(t);
-	while (drawing && cycles() - t < SLICE)
-		if (!(drawing = mjpeg_row()) && chosen && state == PLAYING) {
-			uint32_t took = (drawn - chosen + clock_ms() - chosen) / 2;
-			early = took > early ? (early + took + 1) / 2 : (early * 7 + took) / 8; /* rather too early than too late */
-			early = early < 100 ? early : 100;
-		}
-	hear();
-	if (drawing || state != PLAYING)
-		return;
-	if (film.whole && in_memory(walk[PICTURE].to.at, 8)) /* what comes next begins behind it */
-		past_whole();
-	if ((int32_t)(held - (walk[PICTURE].to.at - begins)) <= WINDOW - FLASH_PAGE)
-		window(PICTURE, walk[PICTURE].to.at, WINDOW);
+	if (!drawing && state == PLAYING)
+		read_ahead();
 }
 
 static void scene(void)
@@ -773,7 +803,7 @@ static void scene(void)
 		return;
 	char name[128];
 	pretty_name(name, sizeof(name), file_name);
-	ui_status(name, T->dim);
+	ui_names(name, T->dim);
 	ui_page(56, &i_video, "Can't play this", "Make it ready on the computer first");
 	if (deletable())
 		ui_button(3, KEY_Y, &k_menu, "Delete");
@@ -785,10 +815,14 @@ static int open(void)
 		return 0;
 	memset(mem, 0, CODEC_MEM);
 	make_steps();
-	places_open(own_file(PLACES_FILE));
-	places_open(PLACES_FILE);
+	places_read();
 	feed_also = pump;
-	int asked = clock_ms() - hand_t < 2000; /* or it is back after an alarm, and rests until somebody presses Play */
+	/* Somebody has pressed Play, two seconds ago if the shelf has told how to hold it. Or it follows another film: that has ended six seconds ago
+	 * at most, and headphones that were pulled out since then keep the speaker off as well. Or else it is back after an alarm (app_end()), and
+	 * rests until somebody presses Play */
+	int follows = app_next == FROM_SHELF && app_page, asked = follows || clock_ms() - hand_t < 3000;
+	if (follows)
+		app_page = 0;
 	if (asked)
 		guard_user_play();
 	load_film();
@@ -805,6 +839,7 @@ static void menu_open(void)
 	menu = 1;
 	sel = fade = 0;
 	all = 1;
+	keys_anew();
 }
 
 static void menu_close(uint32_t ms)
@@ -817,18 +852,10 @@ static void menu_close(uint32_t ms)
 		jump(ms); /* the menu was where the sound had been */
 }
 
-static void turn(void)
-{
-	view = (view + 1) % 3;
-	if (film.w > film.h && view < 2)
-		places.how = (places.how & ~LEFT) | (uint32_t)view;
-	mjpeg.stale = 1;
-}
-
 /* The film's file goes. 0 = that is done */
 WITH_FILM static int erase(void)
 {
-	app_say("Deleting...");
+	app_say("Deleting");
 	if (state != NO_FILM && picture()) /* a large file takes a while */
 		while (mjpeg_row())
 			;
@@ -839,7 +866,6 @@ WITH_FILM static int erase(void)
 		return 1;
 	}
 	app_say("Deleted");
-	file_step(1); /* the one to be highlighted in the list */
 	return 0;
 }
 
@@ -852,7 +878,7 @@ WITH_FILM static void menu_key(int k)
 		menu_close(at_ms);
 	} else if (k == KEY_PLAY || k == KEY_NEXT || k == KEY_PREV) {
 		if (e == M_TURN)
-			turn();
+			by_hand = 1, turn((view + 1) % 3);
 		else if (e == M_WHOLE)
 			places.how ^= WHOLE, menu_close(at_ms);
 		else if (e == M_LIGHT)
@@ -865,9 +891,60 @@ WITH_FILM static void menu_key(int k)
 	all = 1;
 }
 
+/* Back, or the power button, after whose menu it goes on */
+static int stop_for(int k)
+{
+	int was = state == PLAYING || (state == WINDING && goes_on);
+	stop();
+	save(); /* at once, as the player may be switched off now */
+	guard_quiet();
+	if (was)
+		state = WINDING, goes_on = 1;
+	return k == KEY_POWER;
+}
+
+static void play_or_pause(void)
+{
+	if (state == PLAYING || (state == WINDING && goes_on)) {
+		stop();
+		app_play(0);
+	} else if (app_play(1)) {
+		play();
+	}
+}
+
+/* M and Down: the volume of players without buttons for it, while the film plays. Otherwise the menu and the light */
+static void volume_or_menu(int k)
+{
+	if (!have_vol() && state == PLAYING) {
+		key_inject = k == KEY_MENU ? KEY_VOLUP : KEY_VOLDN;
+	} else if (k == KEY_DOWN) {
+		light_step();
+		lit = clock_ms();
+	} else {
+		menu_open();
+	}
+}
+
+/* Ten seconds on or back; held, the steps grow. to_begin: back to the beginning of the film */
+static void wind(int k, int to_begin)
+{
+	uint32_t t = now(), step = 10000, end = length_ms();
+	if (state != WINDING)
+		goes_on = state == PLAYING, runs = 0;
+	if (k == KEY_FWD || k == KEY_RWD)
+		step *= 1 + (uint32_t)runs++ / 4;
+	if (k == KEY_PREV || k == KEY_RWD)
+		jump(t > step && !to_begin ? t - step : 0);
+	else if (k == KEY_NEXT || t + step + 3000 < end)
+		jump(t + step);
+	else /* its last seconds are still to be seen */
+		jump(end > t + 3000 ? end - 3000 : t);
+}
+
 static int key(int k)
 {
-	int back = k == KEY_PREV || k == KEY_RWD, over_again = k == KEY_PREV && (int32_t)(again - clock_ms()) > 0;
+	int to_begin = k == KEY_PREV && (int32_t)(again - clock_ms()) > 0;
 	if (k == KEY_YES)
 		return erase();
 	if (menu) {
@@ -875,69 +952,41 @@ static int key(int k)
 		return 1;
 	}
 	if (state == NO_FILM) {
-		if (k == KEY_NEXT || k == KEY_PREV) {
-			if (file_step(back ? -1 : 1))
-				load_film();
-			app_draw(0, LCD_H); /* if there is no other, too: the card may be out, and nothing can be deleted then */
-		} else if (k == KEY_MENU && deletable()) {
+		if (k == KEY_MENU && deletable())
 			app_ask(&i_video, 0, 0, 0);
-		}
 		return k != KEY_BACK;
 	}
-	if (k == KEY_BACK || k == KEY_POWER) {
-		int was = state == PLAYING || (state == WINDING && goes_on);
-		stop();
-		save(); /* at once, as the player may be switched off now */
-		guard_quiet();
-		if (was) /* after the power menu */
-			state = WINDING, goes_on = 1;
-		return k == KEY_POWER;
-	}
-	uint32_t t = now(), step = 10000, end = length_ms();
+	if (k == KEY_BACK || k == KEY_POWER)
+		return stop_for(k);
 	until = clock_ms() + 3000;
-	to_run = ui_scroll = 0;
+	ui_scroll = 0;
 	again = clock_ms();
 	all = 1; /* a film that rests is drawn once a second otherwise */
-	if (k == KEY_PLAY && (state == PLAYING || (state == WINDING && goes_on))) {
-		stop();
-		app_play(0);
-	} else if (k == KEY_PLAY) {
-		if (app_play(1))
-			play();
-	} else if (k == KEY_MENU || k == KEY_DOWN) {
-		if (!have_vol() && state == PLAYING) {
-			key_inject = k == KEY_MENU ? KEY_VOLUP : KEY_VOLDN;
-		} else if (k == KEY_DOWN) {
-			light_step();
-			lit = clock_ms();
-		} else {
-			menu_open();
-		}
-	} else {
-		if (state != WINDING)
-			goes_on = state == PLAYING, runs = 0;
-		if (k == KEY_FWD || k == KEY_RWD)
-			step *= 1 + (uint32_t)runs++ / 4;
-		if (back)
-			jump(t > step && !over_again ? t - step : 0);
-		else if (k == KEY_NEXT || t + step + 3000 < end)
-			jump(t + step);
-		else /* its last seconds are still to be seen */
-			jump(end > t + 3000 ? end - 3000 : t);
-	}
+	if (k == KEY_PLAY)
+		play_or_pause();
+	else if (k == KEY_MENU || k == KEY_DOWN)
+		volume_or_menu(k);
+	else
+		wind(k, to_begin);
 	return 1;
 }
 
 static void close(void)
 {
-	if (leaving) /* it may be closed because the card is out, just before that key comes */
-		key_inject = KEY_NONE;
+	if (leaving) {
+		ended &= !key_inject || hand_t == pressed; /* unless somebody has pressed Back at that very moment: then nothing follows */
+		key_inject = KEY_NONE; /* it may be closed because the card is out, just before that key comes */
+		hand_t = pressed;      /* and if it has come, nobody has pressed it */
+	}
+	if (ended && app_next == FROM_SHELF && !ringing)
+		app_page = (uint8_t)(1 + view);
 	if (state == PLAYING || state == WINDING) /* switched off meanwhile */
 		stop();
 	if (rested && state != NO_FILM)
 		save();
 	state = NO_FILM;
 	feed_also = 0;
+	turned_end();
 	audio_drop();
 	guard_off();
 	settings_save();

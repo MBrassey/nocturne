@@ -1,4 +1,4 @@
-"""The settings that the player's clock keeps (os/src/settings.c). Most versions of the system have more of them than the one before,
+"""The settings that the player's clock keeps (os/src/keep.c). Most versions of the system have more of them than the one before,
 in other places. So that an update forgets nothing, the installer puts them where the new system looks for them."""
 
 import clock
@@ -11,10 +11,14 @@ ORDERS = {  # KEPT_VER: names and bits, from the first one after the check sum o
        "photos 3 clock 2 secs 10 alone 1 song 26 radio 8",
     8: "look 7 vol 5 jack_guard 1 order 3 tone 4 scr_off 2 idle 2 bt_auto 1 chime_off 1 bt_mark 12 bands 20 limit 2 speed 4 region 2 "
        "photos 3 clock 2 language 5 secs 10 alone 1 song 24 radio 8",
+    9: "look 7 vol 5 jack_guard 1 order 3 tone 4 scr_off 2 idle 2 bt_auto 1 chime_off 1 charge_dark 1 bt_mark 12 bands 20 limit 2 speed 3 viz 1 region 2 "
+       "photos 3 clock 2 language 5 secs 10 alone 1 song 23 radio 8",
 }
 NEWEST = max(ORDERS)
+BEGUN = NEWEST + 1  # KEPT_NEW: the same order, but what is in it began with the defaults, and a file that is there counts more
+ORDERS[BEGUN] = ORDERS[NEWEST]
 # Up to order 7 there were seven other themes, and the listener's own as number 7. What they become: the default one the default of today, the
-# others the colour nearest to them (settings.c has the same list). Since then theme and backlight are one number: theme * LEVELS + backlight (kept.h)
+# others the colour nearest to them (keep.c has the same list). Since then theme and backlight are one number: theme * LEVELS + backlight (kept.h)
 NEAREST = [0, 1, 5, 7, 8, 5, 3, 9]
 NTHEMES, LEVELS = 9, 11
 
@@ -88,7 +92,7 @@ def device_mark(address):
 def renewed(words):
     """What the new system understands, or None if there is nothing to change"""
     found = unpack(words)
-    if not found or found[0] == NEWEST:
+    if not found or found[0] >= NEWEST:
         return None
     was, values = dict(fields(found[0])), found[1]
     if "theme" in values:
@@ -98,6 +102,7 @@ def renewed(words):
     elif values.get("bt_mark"):
         values["bt_mark"] = short_mark(values["bt_mark"])
     values["song"] >>= was["song"] - dict(fields(NEWEST))["song"]  # the upper bits of a sum
+    values["clock"] = values.get("clock", 0) | 1  # every player began with 24 hours then, and spoke English: am and pm come once (keep.c)
     return pack(values)
 
 

@@ -18,14 +18,14 @@ on the user's computer.
 
 | `tools/` | |
 |---|---|
-| `nocturne.py` | the commands; updates of the installer itself |
+| `nocturne.py` | the commands; updates of the installer itself. In a source tree that was never built it gets the newest release, and goes on with that |
 | `flash.py` | the order of work: read, recognize, save, write, compare, finish |
 | `parts.py` | takes the maker's USB loader and storage driver out of the maker's update |
 | `usb.py` | USB without a library for Python |
 | `image.py` | [the new firmware image](start.md#the-firmware-image); what a system on a player is |
 | `copies.py` | what the computer keeps of the players |
-| `report.py` | the text about a player that Nocturne does not know, or that needs a repair |
-| `mend.py`, `tables.py`, `os/boot/mend.c` | the look at [the storage's tables](mend.md#before-an-installation) before anything is written |
+| `report.py` | the text about a player that Nocturne does not know, or whose storage it cannot repair |
+| `mend.py`, `tables.py`, `remedy.py`, `os/boot/mend.c` | the look at [the storage's tables](mend.md#before-an-installation) before anything is written, and [their repair](mend.md#putting-the-tables-in-order) |
 | `screen.py`, `os/boot/panel.c`, `os/boot/watch.c` | the progress on the player, and calls with a time limit |
 | `clock.py`, `kept.py` | the player's clock; settings in the order of the new version |
 | `bootlogo.py`, `os/boot/page.c` | the boot program and [the startup picture](start.md#the-startup-picture) behind it |
@@ -37,7 +37,7 @@ on the user's computer.
 | Chip | `Loader.__init__`, by its number | refused |
 | Storage | `Session.prepare`, by the 8 bytes of its name (`parts.CHIP`) | refused, with a report |
 | Boot program | `bootlogo.starts()`, by the SHA-256 of all of it but the fields in `bootlogo.FILLED` | refused, with a report |
-| Tables of the storage | `Job.look_at_tables()`, by what the next start would make of them | refused, with a report, unless the player [is not finished](#broken-off-while-it-was-writing) |
+| Tables of the storage | `Job.look_at_tables()`, by what the next start would make of them | [put in order](mend.md#putting-the-tables-in-order). If nothing helps, refused, with a report, unless the player [is not finished](#broken-off-while-it-was-writing) |
 | System | `image.kind()` | any will do, if it is complete |
 
 What is installed is always built from the known original out of the maker's update, never from what is on the player. So the system on the
@@ -58,7 +58,9 @@ these exceptions, where something was begun already (`Job.plan()`):
 The boot program is there twice, and the player starts from the second copy if the first one is bad. A copy that is not complete is no
 reason to refuse: it is repaired with the other one. But if both are complete and not the same program, or want systems of different
 sizes, the player counts as one with another boot program, and that place is not written in any case. If the first one has Nocturne's
-picture, they were the same when that was written: then the second one is only damaged, and is repaired (`bootlogo.expected()`). A program
+picture, they were the same when that was written: then the second one is only damaged, and is repaired (`bootlogo.expected()`). The same goes
+for a second one that has all words of the first one, some of them in other places. Its sum is right, but nobody makes such a program: it was
+not kept as it was written, and the computer stopped before it saw that. A program
 of Nocturne's own in one of them makes no difference: it is taken out before anything is compared (`bootlogo.makers()`). If neither copy
 can be read, perhaps only the reading went wrong: each is read up to three times, and then the installer asks to try it once more. With
 Nocturne on the player it does everything else first, and says that only the startup picture is not finished (`bootlogo.unsure()`).
@@ -87,8 +89,8 @@ somebody has to choose it there.
 4. The original system goes into a file, which is read again and compared; the same with the startup picture.
 5. A look at the tables of the storage (`Job.look_at_tables()`). The driver that can write puts them in order when it starts, and with some
    of them [the player loses songs](mend.md#before-an-installation). So this comes before the first start of that driver, whatever it is
-   needed for, and such a player is refused. It takes five seconds on a real player. Afterwards the tables stay in order: neither writing nor
-   the restarts on the way change that.
+   needed for, and puts such tables [in order](mend.md#putting-the-tables-in-order) by itself. The look takes five seconds on a real player.
+   Afterwards the tables stay in order: neither writing nor the restarts on the way change that.
 6. The driver that can write. It has to find the same 16 sectors: another player may have been connected meanwhile. The copy on the disk is
    compared once more, and a note says that this player is not finished. **The first write comes after that.**
 7. Write, read back and compare, up to three times; then the finishing command, and compare once more. The note goes.
@@ -162,9 +164,20 @@ That program counts in the player's memory how many starts in a row came to noth
 | It does not come back | the run ends without a fault, as the cable may be out, and says what to do. The file `not-seen` stays |
 
 A player that does not start with the first copy stays dark, and the second one is of no use, as the sum of the first is right. So
-Nocturne's program has to have a way to USB recovery that always works: whoever holds Play for 40 seconds gets there. The next run finds
+Nocturne's program has to have a way to USB recovery that always works: whoever pulls the cable out and holds Play for 40 seconds gets there. The next run finds
 the player waiting and the file `not-seen`, and gives it the maker's program back before anything else, and above all without another
-restart (`Job.way_back()`). If the player is running when it is connected, it has started, and only the second copy is missing.
+restart (`Job.way_back()`). Should its storage be out of order as well, the driver that can write
+[puts that right first](mend.md#after-one-that-broke-off), and not a start of the player. If the player is running when it is connected, it
+has started, and only the second copy is missing.
+
+Once a player gets the maker's program back, it keeps that. The file `its-own-program` says so, from before the first byte of it is written, and
+stays. So wherever this run or a later one breaks off, no installation from this computer gives the player Nocturne's program again, not even that of a
+later version: with that the person would sit before a dark screen once more, and nobody would have asked for it. Each installation says in one sentence
+that the player works with its own program, and that `nocturne install --startup` tries the other one. That is good for one try. If the player is seen
+starting with it, the note is taken back; if not, it gets the maker's program again.
+
+If the first copy cannot be read then, it may be that program. In that case the run ends there and asks to try it once more. Above all it writes no
+system: with that begun, a player that stays dark could not even start once to put its storage in order.
 
 ### A copy that is not kept
 
@@ -186,7 +199,7 @@ the first one is right while it is written.
 
 The loader waits like that only as long as the cable is in and the computer awake. Without them it restarts the player, or stands still for good.
 So the person is told that the player waits, and to leave it alone (`WAITS`), only if it is there at that moment. Otherwise it is
-`BROKE_OFF`: put the cable in again, run the same command, and hold Play if the screen stays dark.
+`BROKE_OFF`: put the cable in again, run the same command, and if the screen stays dark, hold Play without the cable.
 
 From the first write there until the restart nothing is drawn, as the player would hang (`Loader.written`). Ctrl-C and the like wait until
 it is certain what the player would start with (`undisturbed()`).
@@ -210,10 +223,11 @@ restore` takes it out again. With True, every installation puts the final one in
 - The driver now and then never finishes its start. `watch.c` calls it with a time limit; the computer then keeps a report
   (`tools/player.py hung`), restarts the player into USB recovery and tries again. The limit is a minute (`PATIENT`): at its start the
   driver makes the tables that the original system has not made yet, which took 13 seconds for 11 of them in a model of the storage, and
-  there may be more. After 12 seconds the computer says what the player is doing. If the driver that can only read has not come to its end by
-  then, the installer looks at the tables [without it](mend.md#after-one-that-broke-off), and the player gets one usual start, which puts nearly
-  everything in order that this driver cannot. A storage that does not answer three times is given up (`ENOUGH`), and only then the
-  person is asked to restart the player by hand. The chip check has no such work, and gets 12 seconds.
+  there may be more. After 12 seconds the computer says what the player is doing. If the driver that can only read has not come to its end
+  within the minute, the installer looks at the tables [without it](mend.md#after-one-that-broke-off), and the player gets one usual start,
+  which puts nearly everything in order that this driver cannot. If that does not help, the driver that can write has its turn. A storage
+  that does not answer three times is given up (`ENOUGH`), and only then the person is asked to restart the player by hand. The chip check
+  has no such work, and gets 12 seconds.
 - From the first request to write the system until the finishing command the tables of the first chip say that they are being changed. The driver that
   can only read waits for ever then. The one that can write, and the player's own start, make them anew:
   [Broken off while it was writing](#broken-off-while-it-was-writing).
@@ -237,7 +251,8 @@ In `~/.local/share/nocturne/player` (`tools/copies.py`). Files with digits in th
 | `boot-<12>.bin` | the program that starts a player, with the storage's notes in it, before anything of it is written. Nothing uses this file: it is for a repair by hand, should both copies on the player ever be lost |
 | `job-<number>.json` | a player that is not finished: its first sector, the size of its system, what it came with, and whether its boot program is the known one |
 | `no-screen` | so many runs in a row broke off with progress on the player's screen; after two it stays dark |
-| `not-seen` | a player has got a startup program of Nocturne's, and has not been seen starting with it. If its first copy cannot be read then, that counts as this program |
+| `its-own-program` | the players that were not seen starting with Nocturne's startup program, and work with the one that they came with: the first sector of the system of each |
+| `not-seen` | nobody knows whether a player starts with what is on it: it has got a startup program of Nocturne's and was not seen running since then, or it was restarted for the sake of its storage and did not come back by itself. If its first copy cannot be read then, that counts as Nocturne's program |
 
 ## Nocturne's own files
 
@@ -287,16 +302,24 @@ the player, or stands still until somebody holds Play. The start after that puts
 What helps is one usual start. The boot program finds such tables and makes all of them anew, which is 20 pages in the first chip. If the
 storage was in order, nothing gets lost with that. Then it starts the system, or goes to USB recovery by itself if that is not complete. So
 `Job.mended()` has `tools/mend.py` look at the tables [without the maker's driver](mend.md#after-one-that-broke-off), and if they are like
-that, it restarts the player in the usual way and connects again. The computer writes nothing for this. With a note on this computer that
-comes first. On another one it comes after the first minute in which `read.bin` did not answer. Then the player gets that start whatever the tables
-say, unless something would be lost.
+that, it restarts the player in the usual way and connects again. The computer writes nothing for this. With a note on this computer every
+connection begins with that look. On another one it comes after the first minute in which `read.bin` did not answer. Then the player gets that
+start whatever the tables say, unless something would be lost: then they are [put in order from here](mend.md#putting-the-tables-in-order). `write.bin`
+makes the tables anew as well when it starts. It does that for a player that may not start with [what is in its first copy](#the-boot-area),
+and if the usual start did not help.
+
+A computer that has never seen this player cannot know that it stays dark with Nocturne's startup program, for instance if another computer has put
+that there. It finds out with the first restart. So before each one a note is kept (`Job.away()`, and `Session.note()` if a driver did not
+answer), until the player has come back by itself, which is before the person is asked to do anything. Without a whole system it goes to USB
+recovery, and that is as good: it says nothing against the startup program. If it does not come back, the command ends with what a person can do,
+which is to hold Play for 40 seconds, and the next run counts on no start any more.
 
 The driver takes an empty block of 8 MB for each block of the system when the first request for it comes, and does not copy the old contents. So the
 system is not complete any more after the very first request, even if the new one is the same, until the last one has arrived.
 
-A player that was broken off has to be finished even if its storage needs a repair: it does not start any more. The person is told that some songs may be
-lost, but the look must not end that. Only tables that the boot program itself would never get past are refused in any case. `nocturne check`,
-and a computer without a note, refuse all that are in danger, as nobody knows there what has happened.
+A player that was broken off has to be finished even if its storage cannot be repaired: it does not start any more. The person is told that some songs
+may be lost, but that must not end the installation. Only tables that the boot program itself would never get past are refused in any case. A
+computer without a note refuses all that cannot be repaired, as nobody knows there what has happened, and `nocturne check` writes nothing.
 
 ## The last sentences
 
@@ -308,6 +331,7 @@ and a computer without a note, refuse all that are in danger, as nobody knows th
 | it was read, and is not complete | it cannot start; leave it connected, and run the same command again |
 | it was not read, but the tables were being changed | perhaps it is not complete, and cannot start; the same |
 | nothing was read, and a note is here | an installation is not finished; if that was on this player, the same |
+| it was restarted, and no player is there any more | if its screen stays dark, it may not start with what is on it: pull the cable out, hold Play for 40 seconds, connect it, and run the same command |
 | nothing at all | connect the player, and run the same command again |
 
 It never says that nothing was written to the player: an earlier run may have done that, also one on another computer. And holding Play for 30 seconds
@@ -320,7 +344,7 @@ a player stays dark that should work.
 chip check, the header fields of both copies of the boot program with its pins, the sums of its sectors, and the list of files with their
 sums. No contents, and none of the fields that belong to the single player.
 
-A player whose storage needs a repair gets the same kind of file, called **Damaged storage**. It has all that `mend.told()` says of the tables.
+A player whose storage cannot be repaired gets the same kind of file, called **Damaged storage**. It has all that `mend.told()` says of the tables.
 
 With the first one can see whether only the system is another one or the pins, too, and compare with the packages of the maker. Before such a player
 is added to `bootlogo.KNOWN`, its pins and its storage have to be understood: they are in the storage drivers as well (`parts.assemble()`).

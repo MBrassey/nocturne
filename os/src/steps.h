@@ -17,7 +17,9 @@ struct day {
 	uint32_t steps; /* in 256ths */
 	uint32_t time;  /* how long they took, in pieces of STEPS_TIME ms */
 	uint32_t walk_steps, walk_time; /* the same since the walk began: that may go on over midnight */
-	uint32_t none[2];
+	uint32_t goal;  /* the one of that day, as .steps; 0 = a day of version 0.9.0, which did not write it down */
+	uint32_t told;  /* two days as clock_days() counts them (stepsapp.c): when somebody last thought about the goal, and in the lower half when it
+	                 * was celebrated */
 	uint32_t sum;   /* steps_sum() */
 };
 struct wish {
@@ -43,25 +45,28 @@ _Static_assert(offsetof(struct day, sum) == 28 && offsetof(struct wish, sum) == 
 
 extern struct pace {
 	int16_t raw[4];      /* what the sensor said last: three directions, 4096 = 1 g */
-	uint8_t there;       /* 0 = there is no sensor, and nothing happens at all; AWAKE; ASLEEP: no counting is wanted */
+	uint8_t there;       /* 0 = there is no sensor, and nothing happens at all; AWAKE; ASLEEP: no counting is wanted; LENT: but to know how it is held */
 	uint8_t sure;        /* WALKING.. */
 	uint8_t turn, wait;  /* steps.c */
 	uint32_t due, next;
-	int period;          /* ..and so long it takes from one step to the next, PERIOD = 40 ms */
+	uint32_t lies;       /* how the player was held at the last sixteen looks, two bits for each: 0 = that was not clear, or as in turned.h + 1 */
+	uint8_t held;        /* turned.c */
+	uint8_t making;      /* 1 = the file is not complete yet */
+	uint16_t period;     /* ..and so long it takes from one step to the next, PERIOD = 40 ms */
 	int slow, a, b;
 	uint32_t kept, kept_time; /* so much of today is in the file */
 	int8_t v[110];
 } pace;
-enum { AWAKE = 1, ASLEEP };
+enum { AWAKE = 1, ASLEEP, LENT };
 #define WALKING (pace.sure > 2)
 #define PERIOD 16
 
 void steps_poll(void);
 uint32_t steps_late(void);  /* it was midnight, or the clock has been set: the new date; otherwise 0 */
-int steps_open(FIL *f);     /* the file, ready to be read and written; 0 = there is no place for it */
-void steps_day(void);       /* wherever the settings are saved: today goes into the file, if there is a place for one, and then a new day begins if it is time */
+/* steps_open() and steps_day(), what writes today into the file: steps_keep.h */
 
 /* The sensor, for wires(): a DA213 or one like it. Only registers that its data sheet describes are written. */
 #define SENSOR 0x4e
+void sensor_on(int on); /* it works, or sleeps. Nobody counts steps: then it is awake only for a page that has to know how the player is held (turned.h) */
 
 #endif

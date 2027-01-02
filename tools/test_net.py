@@ -28,6 +28,7 @@ from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PRIMASK, UC_ARM_REG_R0, 
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bootlogo
+import clock
 import flash
 import image
 import kept
@@ -431,6 +432,12 @@ class World:
         self.today = self.today_at.go(60)
         self.good = put(empty, self.record)
         self.flashes = {"good": self.good, "none": without_tables(self.good), "stands still": damaged(self.good, self.record, self.no_block)}
+        ends = []  # milliseconds until such a start ends by itself, and until one ends because Play is held
+        for tables, play in ("stands still", 0), ("good", 40000):
+            p = self.player(tables, play=((0, play),))
+            p.go(12, enough=("restart",))
+            ends.append(p.starts[0].ended)
+        self.stands, self.held = ends
 
     @staticmethod
     def no_block(v):
@@ -451,12 +458,13 @@ PLAY = 0, 2, 5, 7, 40  # seconds that it is held down
 STATES = list(itertools.product(TABLES, COUNTS, PLAY, (0, 1), (683, 682), (0, 1)))  # the boot program calls a battery below 683 empty
 
 
-def told(tables, count, play, cable, battery, wish):
-    """What a person has to see, by the rules in docs/dev/net.md and nothing else; and how many starts are counted in the end"""
+def told(tables, count, play, cable, battery, wish, first):
+    """What a person has to see, by the rules in docs/dev/net.md and nothing else; and how many starts are counted in the end. first: with numbers in
+    the tables that make it stand still, a start ends by itself before Play has been down for long enough"""
     seen, n, asked, left = [], count or 0, False, play
     empty = battery < 683 and not cable
     # seconds until a start is ended because it stands still. With these numbers in the tables it works for some time before that
-    stands = {"good": None, "none": None, "stands still": 5.6}.get(tables, 2.2)
+    stands = {"good": None, "none": None, "stands still": W.stands / 1000}.get(tables, 2.2)
     while True:
         if cable and (n >= 6 or wish):
             return seen + ["recovery"], 0
@@ -466,7 +474,7 @@ def told(tables, count, play, cable, battery, wish):
         if mode:
             return seen + [f"{mode}, {'cable' if cable else 'no cable'}"] + ["recovery"] * cable, n
         seen.append("black" if tables == "no answer" else "picture")
-        if left > 5.5 and not (stands and stands < 5.5):
+        if left > 5.5 and (not stands or tables == "stands still" and not first):
             asked = True
             seen.append("restart")
         elif stands:
@@ -508,12 +516,15 @@ def late(p, held):
 
 def state(s):
     tables, count, play, cable, battery, wish = s
-    want, n = told(*s)
-    long = 45 if play == 40 else 25 if "restart" in want else 12
+    # what comes first counts. Both can come within a few hundredths of a second, and either will do then
+    ways = [told(*s, first) for first in (False, True) if first == (W.stands < W.held) or abs(W.stands - W.held) < 50]
+    long = 45 if play == 40 else 25 if "restart" in ways[0][0] else 12
     p = W.player(tables, cable=ALWAYS if cable else (), play=((0, play * 1000),), battery=battery, wish=net_sim.WISH if wish else None,
                  notes=None if count is None else pair(count) + pair(0), seed=hash(s) & 0xFFFF)
-    p.go(60 if tables == "none" and "loader" in want else long)
-    seen, odd = happened(p.log), late(p, play > 5) + untouched(p) + miscounted(p, n)
+    p.go(60 if tables == "none" and "loader" in ways[0][0] else long)
+    seen = happened(p.log)
+    want, n = next((way for way in ways if way[0] == seen), ways[0])
+    odd = late(p, play > 5) + untouched(p) + miscounted(p, n)
     return s, seen == want and not odd and not p.flash.wrong, want, seen, odd, [round(ms) for ms, _ in p.log], p.flash.wrong[:2]
 
 
@@ -564,12 +575,30 @@ def breaks(s):
     net_sim.watch(s.u, UC_HOOK_MEM_WRITE, do, 0xC0150018, 0xC015001B)
 
 
+def astray(s):
+    """The boot loader crashes in every start when it looks for updates (os/boot/newest.c): nobody else reads the storage in this way then."""
+    def do(*_):
+        if s.loaders:
+            s.lost = True
+            s.u.emu_stop()
+    s.u.hook_add(UC_HOOK_CODE, do, begin=0x113AC8, end=0x113AC8)
+
+
 def another(s):
     """What the boot program has taken for the boot loader is something else, and crashes at once."""
     def do(*_):
         s.lost = True
         s.u.emu_stop()
     s.u.hook_add(UC_HOOK_CODE, do, begin=net_sim.LOADER, end=net_sim.LOADER)
+
+
+def unreadable(s):
+    """The boot loader crashes in every start, whatever it reads from the firmware."""
+    def do(*_):
+        if s.loaders:
+            s.lost = True
+            s.u.emu_stop()
+    s.u.hook_add(UC_HOOK_CODE, do, begin=0x11485E, end=0x11485E)
 
 
 def alone(p):
@@ -610,6 +639,10 @@ def stories():
         ("both can hardly be read", {"flash": spoiled([(0, 0, True, False), (1, 0, True, False)])}, 12, normal, 0),
         ("what it takes for the boot loader is something else", {"begins": another, "cable": ALWAYS}, 25,
          ["picture", "loader", "crash", "restart"] * 3 + [ready, "recovery"], 4),
+        ("the boot loader crashes at updates: it counts that itself, and after three it does without them", {"begins": astray, "cable": ALWAYS}, 25,
+         ["picture", "loader", "crash", "restart"] * 3 + normal, 0),
+        ("the boot loader crashes at everything: after its own three it is the net that counts", {"begins": unreadable, "cable": ALWAYS}, 40,
+         ["picture", "loader", "crash", "restart"] * 6 + [ready, "recovery"], 4),
         ("the boot program crashes", {"begins": breaks, "cable": ALWAYS}, 12, ["picture", "crash", "restart"] * 3 + [ready, "recovery"], 4),
         ("it crashes at once, before the memory is switched on that the words need",
          {"records": [changed(main, u32(0x60000001))] * 2, "cable": ALWAYS}, 12, ["crash", "restart"] * 6 + ["recovery"], 0, alone),
@@ -810,8 +843,8 @@ class OnModel:
     record, if that has a net in it already"""
     held, timeout, restart = False, 8000, flash.Loader.restart  # the real one, with all that it leaves in memory before
 
-    def __init__(self, theme, first=None, **how):
-        first = first or W.maker
+    def __init__(self, theme, first=None, hands=None, **how):
+        first, self.hands = first or W.maker, hands
         self.p = Player(put(W.good, first, W.maker), [first, W.maker], W.names, clock=clock_with(theme), **how)
         self.registers = {at: v or 0 for at, v in try_net.EXPECTED.items() if at != 0xC0150004}  # there the storage says that it is ready
         self.registers.update({0xC0010028: 1 << 30, 0xC0010040: 700, 0xC001003C: self.p.battery, 0xC001002C: 2 * self.p.down()})
@@ -840,12 +873,16 @@ class OnModel:
         self.p.memory[at - 0x100000:at - 0x100000 + len(data)] = data
 
     def peek(self, at, size):
+        if self.hands and self.hands.hangs:
+            raise usb.NoReply("The player does not answer.")
         return bytes(self.p.memory[at - 0x100000:at - 0x100000 + size])
 
     def words(self, at, n):
         return struct.unpack(f"<{n}I", self.peek(at, 4 * n))
 
     def jump(self, at):
+        if at == try_net.HANGS_AT | 1:
+            return self.hands.begins(self)
         self.away = True
         self.p.go(40, enough=("system", "original system", "off", "crash"), entry=at, registers=self.registers)
 
@@ -858,9 +895,125 @@ class OnModel:
             return True
         if "recovery" not in what[-2:]:
             return False
+        self.asks()
+        return True
+
+    def asks(self):
         if self.p.last.recovery[1]:  # the net is beside it, and leaves this when the first program comes from the computer: os/host/net_test.c
             self.write(NOTES + 8, pair(3))
+
+
+def hanging(memory, seconds):
+    """Runs the program of the stage hard for so many seconds of the player's clock. Returns the memory then, whether it has ended by itself,
+    and what is not as it should be"""
+    u, reads, fed, odd = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS), [0], [0], set()
+    u.ctl_set_cpu_model(UC_CPU_ARM_CORTEX_M4)
+    u.mem_map(0x100000, 0x38000)
+    u.mem_map(0xC0030000, 0x1000)
+    u.mem_write(0x100000, bytes(memory))
+    at, code = try_net.HANGS_AT, try_net.HANGS
+
+    def asks(u, _, a, n, v, __):
+        if a != clock.TIME:
+            odd.add(f"reads {a:#x}")
+        reads[0] += 1
+        now = reads[0] // 40  # so often it looks in a second
+        if now > seconds:
+            u.emu_stop()
+        u.mem_write(clock.TIME, u32(now // 3600 << 16 | now // 60 % 60 << 8 | now % 60))
+        if reads[0] - fed[0] > 40:
+            odd.add("does not feed the watchdog")
+        if not u.reg_read(UC_ARM_REG_PRIMASK):
+            odd.add("lets interrupts through")
+
+    def tells(u, _, a, n, v, __):
+        if (a, v) == (0xC003001C, 0x1D):
+            fed[0] = reads[0]
+        else:
+            odd.add(f"writes {v:#x} to {a:#x}")
+    u.hook_add(UC_HOOK_MEM_READ, asks, begin=0xC0030000, end=0xC0030FFF)
+    u.hook_add(UC_HOOK_MEM_WRITE, tells, begin=0xC0030000, end=0xC0030FFF)
+    ended = [False]
+
+    def end(u, *_):
+        ended[0] = True
+        u.emu_stop()
+    u.hook_add(UC_HOOK_CODE, end, begin=at + len(code) - 2, end=at + len(code) - 2)
+    u.emu_start(at | 1, 0x100000, count=400 * (seconds + 2))
+    after = u.mem_read(0x100000, 0x38000)
+    changed = [i for i in range(0, 0x38000, 4) if after[i:i + 4] != memory[i:i + 4]]
+    if changed != [try_net.player.RECORD + 4 * try_net.KNOWN - 0x100000] * ended[0]:
+        odd.add(f"changes the memory at {[hex(0x100000 + i) for i in changed[:4]]}")
+    return bytearray(after), ended[0], sorted(odd)
+
+
+class Hands:
+    """What somebody does with a player that hangs, and what becomes of it. hold: for how many seconds Play is down, None: they do not even pull
+    the cable out. chip: what 30 seconds of that do: "off", "again" (it starts at once and keeps its memory) or None. press: seconds that Play is
+    down when it is switched on after that. back: when the cable goes in again. It has a time of its own. wrong: something else is not right"""
+    NOW, CHIP = 1000., 30
+
+    def __init__(self, hold, chip, press=3, back=60, wrong=None):
+        self.hold, self.chip, self.press, self.back, self.wrong = hold, chip, press, back, wrong
+        self.now, self.hangs, self.pulled, self.m, self.odd, self.mode = self.NOW, False, None, None, [], None
+
+    def monotonic(self):
+        return self.now
+
+    def sleep(self, secs):
+        self.now += secs
+
+    strftime = staticmethod(time.strftime)
+
+    def begins(self, m):
+        self.m, self.hangs, self.since = m, self.wrong != "it does not begin", self.now
+
+    def gone(self, secs):
+        if self.wrong == "it crashes":
+            return True
+        self.now += min(secs, 7)
+        if secs < 100 or self.hold is None:
+            return False
+        self.pulled = self.now
         return True
+
+    def plugged(self):
+        """The mode in which the player is there again, or None"""
+        if self.wrong == "it does not come back" or self.now < self.pulled + self.back:
+            return None
+        if self.hangs:
+            self.goes_on()
+        return self.mode if self.now >= self.there else None
+
+    def goes_on(self):
+        p, begun = self.m.p, self.pulled + 3  # they press Play then
+        works = self.chip and self.hold >= self.CHIP
+        ends = begun + self.CHIP - self.since if works else self.back if self.wrong == "it starts by itself" else 1000
+        p.memory, by_itself, self.odd = hanging(p.memory, int(ends))
+        assert by_itself == (ends == 1000), "it ends by itself after four minutes, and not before"
+        start = self.since + (try_net.LONGEST + 11 if by_itself else ends)
+        play = begun + self.hold - start
+        if works and self.chip == "off":
+            p.memory = bytearray(p.rng.randbytes(0x38000))
+            start, play = begun + self.hold + 12, self.press
+        p.play, p.cable = ((0, p.ms + 1000 * play),), ((p.ms + 1000 * max(0, self.pulled + self.back - start), 1e9),)
+        p.log, self.hangs = [], False
+        p.go(max(40, self.pulled + self.back - start + 20))
+        self.there = max(start + 8, self.pulled + self.back)
+        if p.log[-1][1] == "system":
+            self.mode = try_net.flash.RUNNING
+            self.nocturne(1 if works and self.chip == "off" else 4)
+        else:
+            self.mode = try_net.flash.RECOVERY
+            self.m.asks()
+
+    def nocturne(self, woken):
+        """What the system leaves of its start: crash_init() in os/src/crash.c, and settings.c if the memory was without power"""
+        m, last = self.m, list(self.m.words(try_net.player.RECORD, 32))
+        if last[0] != try_net.RUN:
+            last = [try_net.RUN, 1, *[0] * 15, 1, *[0] * 14]
+        m.write(try_net.player.LAST, struct.pack("<32I", *last))
+        m.write(try_net.player.RECORD, struct.pack("<32I", try_net.RUN, 3, *[0] * 28, woken, 0))
 
 
 def clock_with(theme):
@@ -869,14 +1022,19 @@ def clock_with(theme):
 
 def trial(stage, theme, how, broken=None, more=()):
     """What try_net.py says at the end of a stage, on this player"""
-    m = OnModel(theme, **how)
-    on = {"connect": lambda *a, **k: None, "gone": lambda _: m.away or stage == "hard" and m.reset(), "opened": lambda _: None}
+    m, hands = OnModel(theme, **how), how.get("hands")
+    on = {"connect": lambda *a, **k: None, "gone": hands.gone if hands else lambda _: m.away, "opened": lambda _: None,
+          "plugged": hands and hands.plugged}
     for name, do in on.items():
         setattr(try_net.flash, name, do)
+    try_net.time = hands or time
     try_net.player.Memory, try_net.player.kit = lambda _: m, lambda: None
     try_net.player.back_to_recovery, try_net.player.report = m.back, lambda _: None
     try_net.shot.read = lambda _: list(m.p.last.screen)
-    try_net.screen.Registers = lambda _: argparse.Namespace(peek=lambda at: u32(dict(zip(kept.REGISTERS, m.p.clock)).get(at, m.registers.get(at, 0))))
+    seconds = {} if not hands or hands.wrong == "its clock stands still" else {clock.TIME: lambda: int(hands.now)}
+    registers = {**dict(zip(kept.REGISTERS, m.p.clock)), **seconds}
+    try_net.screen.Registers = lambda _: argparse.Namespace(
+        peek=lambda at: u32(registers[at]() if at in seconds else registers.get(at, m.registers.get(at, 0))))
     if broken:
         broken(m)
     with tempfile.TemporaryDirectory() as place, contextlib.redirect_stdout(io.StringIO()) as out:
@@ -887,7 +1045,7 @@ def trial(stage, theme, how, broken=None, more=()):
         files = [] if "--stored" in more else [str(place / "record.bin"), "--picture", str(place / "startup.pic")]
         wrong = try_net.main([stage, *files, *more])
     said = out.getvalue().strip().split("\n")
-    left = m.peek(NOTES, 32) + m.peek(try_net.WISH, 4)
+    left = m.p.memory[NOTES - 0x100000:][:32] + m.p.memory[try_net.WISH - 0x100000:][:4]
     return not wrong and said[-1].startswith(f"RIGHT: stage {stage}") and not any(left), said[:-1], happened(m.p.log), out.getvalue()
 
 
@@ -914,11 +1072,50 @@ STORED = (  # the same from the storage
     ("last", ["recovery"], {}),
     ("cable", [*HANDS, "restart", *HANDS[:2]], {"cable": ((0, 3000), (15000, 1e9))}),
     ("play", ["picture", "restart", "asked, cable", "recovery"], {"play": ((0, 1e9),)}),
-    ("hard", ["picture", "restart", "asked, cable", "recovery"], {"play": ((0, 1e9),)}),
+)
+EMPTY, KEPT = "The player's memory was empty: it was really off.", "The player's memory was kept: its chip has restarted it."
+PLAYED, STARTED = "Play was still down when it started. The net restarted it after 5.5", "Nocturne has started after that, switched on by "
+HANDS_LATE = "asked, no cable", "restart", "asked, cable", "recovery"
+HARD = (  # a player that hangs, and what somebody does with it; what the net does, with the final one and with the quiet one; what is said
+    (dict(hold=33, chip="off"), ["picture", "loader", "system"], None, (EMPTY, STARTED + "a long press of Play.")),
+    (dict(hold=36, chip="off", press=9), ["picture", "restart", *HANDS_LATE], ["picture", "loader", "system"], (EMPTY,)),
+    (dict(hold=32, chip="again"), ["picture", "loader", "system"], None, (KEPT, STARTED + "a reset.")),
+    (dict(hold=45, chip="again"), ["picture", "restart", *HANDS_LATE], None, (KEPT, PLAYED)),
+    (dict(hold=45, chip="again", back=43), ["picture", "restart", *HANDS_LATE], None, (KEPT, PLAYED)),
+    (dict(hold=45, chip="again", back=36), ["picture", "restart", "asked, cable", "recovery"], None, (KEPT, PLAYED)),
+)
+NOT_SO = (  # and when it is not right
+    (dict(hold=40, chip=None), "The player has ended this by itself, after 4 minutes: Play was not held for long enough, or that does nothing."),
+    (dict(hold=12, chip="off"), "The player has ended this by itself, after 4 minutes"),
+    (dict(hold=None, chip="off"), "Nobody has pulled the cable out. The player starts again by itself after 4 minutes."),
+    (dict(hold=5, chip="off", back=9, wrong="it starts by itself"), "It was away from the computer for 9 s, which is too short for that."),
+    (dict(hold=33, chip="off", wrong="it does not come back"), "The player did not come back."),
+    (dict(hold=33, chip="off", wrong="it crashes"), "The player has gone, and nobody was told to pull the cable out yet."),
+    (dict(hold=33, chip="off", wrong="it does not begin"), "The player still answers, so it does not hang."),
+    (dict(hold=33, chip="off", wrong="its clock stands still"), "The player's clock stands still"),
 )
 
 
+class Leaves:
+    """Notes what a restart leaves in memory. The player that it asks is gone, as it should be"""
+    held = False
+
+    def __init__(self, stay=False, **how):
+        self.wrote = {}
+        flash.end_loader(self, stay, **how)
+
+    def write(self, at, data):
+        self.wrote[at] = bytes(data)
+
+    def ask(self, *_, **__):
+        raise usb.Problem("gone")
+
+
 def trials(rng):
+    # every trial of the system itself begins with that number as well, and nand_try() in os/src/nand.c looks for what a good start leaves instead
+    own, other = Leaves(watched=True), Leaves()
+    check(own.wrote[NOTES] == pair(1) == try_net.left_before(own, "net", 0, True)[:8] and other.wrote[NOTES] == bytes(8),
+          "a net that is only being tried looks after every trial of the system, too, and after no other start", own.wrote, other.wrote)
     for more in (), ("--quiet",):
         for stage, want, how in TRIALS:
             if more and stage == "net":
@@ -994,6 +1191,28 @@ def trials(rng):
         check(not ok and words in out, f"a trial that does not go well says so: {words}", seen, out)
 
 
+def hung(rng):
+    """The stage hard: a player that hangs, and somebody who does what the program says, or something else"""
+    for quiet in False, True:
+        more, first = ("--stored", *["--quiet"] * quiet), W.quiet if quiet else W.record
+        for hands, want, other, words in HARD:
+            theme, hands = rng.randrange(9), Hands(**hands)
+            want = other if quiet and other else ["black" if w == "picture" and hands.chip == "again" and quiet else w for w in want]
+            if quiet and hands.chip == "off":
+                want = ["the picture in the record" if w == "picture" else w for w in want]
+            ok, said, seen, out = trial("hard", theme, {"first": first, "hands": hands}, more=more)
+            words = [w for w in words if w != PLAYED or want[-1] == "recovery"]
+            what = f"a player that hangs{', with the quiet net' * quiet}: {hands.hold} s of Play, the chip starts it {hands.chip}"
+            check(ok and seen == want and all(w in out for w in words) and not hands.odd, f"{what}: {' '.join(words)}", seen, ok, said, hands.odd)
+        for hands, words in NOT_SO:
+            hands = Hands(**hands)
+            try:
+                ok, _, seen, out = trial("hard", 0, {"first": first, "hands": hands}, more=more)
+            except try_net.Problem as e:
+                ok, seen, out = False, [], str(e)
+            check(not ok and words in out and not hands.odd, f"a player that hangs, and it is not right: {words}", seen, out, hands.odd)
+
+
 def main():
     global W
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -1014,6 +1233,7 @@ def main():
         W = World(a.original.read_bytes(), a.record.read_bytes(), a.seed)
         check(W.today[-2:] == ["loader", "system"], "the player's own boot record starts in this model", W.today)
         trials(rng)
+        hung(rng)
         with multiprocessing.get_context("fork").Pool(jobs) as pool:
             as_today(pool)
             several(pool, coloured, range(40), "clocks: the startup picture is in the chosen colour, or in teal")

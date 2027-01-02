@@ -154,7 +154,7 @@ static uint32_t amount(int kind, const uint8_t *p, uint32_t size)
  * another. 0 = not found in so many ms: s is where it goes on */
 static int find(int who, struct spot *s, int kinds, uint32_t most)
 {
-	for (uint32_t t = clock_ms(); s->at + 8 < film.size && !failed; s->at++) {
+	for (uint32_t t = clock_ms(); s->at < film.size - 8 && !failed; s->at++) {
 		if (!(s->at & 1023) && clock_ms() - t > most)
 			break;
 		const uint8_t *p = look(who, s->at, 8);
@@ -176,7 +176,7 @@ static struct walk {
 
 static uint32_t listed; /* the entry in the list of the chunk that the pictures are at, as far as one can tell by counting */
 
-static int at_end(int who) { return walk[who].to.at + 8 >= film.size; }
+static int at_end(int who) { return walk[who].to.at >= film.size - 8; } /* no sum: a damaged list may lead anywhere below 4 GB */
 
 /* Goes on to the next picture, or to the next sound. 0 = there is none, or it was not found in so many ms. most = 0: only as far as
  * the file is in memory */
@@ -328,6 +328,48 @@ static int brim;               /* as much as there is room for is wanted: someth
 
 static uint8_t *ring(uint32_t i) { return (i & INBUF ? more_in : song_in) + i % INBUF; }
 
+/* Takes on what is left of the chunk in work, which goes on there: as much as can be had at once, and as there is room for */
+static void take_rest(uint32_t room)
+{
+	uint32_t n = rest, there = in_memory(rest_at, 1) ? begins + held - rest_at : BLOCK - rest_at % BLOCK;
+	if (n > room)
+		n = room;
+	if (n > INBUF - put % INBUF)
+		n = INBUF - put % INBUF;
+	if (n > there)
+		n = there;
+	memcpy(ring(put), look(SOUND, rest_at, 1), n);
+	rest -= n;
+	rest_at += n;
+	put += n;
+}
+
+/* The next chunk of sound has been found: how much of it is wanted */
+static void take_chunk(const struct walk *w)
+{
+	uint32_t before = w->here.n[SOUND], skip = 0, from = gone ? made / film.samples * film.block : 0;
+	far = 0;
+	rest = w->size;
+	rest_at = w->data;
+	if (!film.amv) {
+		if (from > before)
+			skip = from - before < rest ? from - before : rest;
+		rest_at += skip;
+		rest = (rest - skip) / film.block * film.block;
+	} else if (rest < 8 || from >= w->to.n[SOUND]) {
+		rest = 0;
+	} else { /* the head goes with it, its length put right */
+		uint32_t many = w->to.n[SOUND] - before;
+		const uint8_t *p = look(SOUND, rest_at, 8);
+		for (int i = 0; i < 8; i++)
+			*ring(put++) = i < 4 ? p[i] : (uint8_t)(many >> 8 * (i - 4));
+		rest_at += 8;
+		rest = (many + 1) / 2;
+	}
+	if (gone && rest)
+		made = (before + skip) / film.block * film.samples, gone = 0;
+}
+
 /* Reads sound on. Unless there is little left, only what the pictures have brought with them. Films may have none for a while, or
  * for the rest of their time: when it has run out it is looked for a moment now and then, and so many pictures ahead at most. */
 #define PICTURES_AHEAD 500
@@ -336,51 +378,21 @@ static void hear(void)
 	struct walk *w = &walk[SOUND];
 	uint32_t t = clock_ms(), most = patience ? patience : gone ? A_MOMENT : 4 * A_MOMENT;
 	while (!no_more && !failed && clock_ms() - t <= most) {
-		uint32_t room = RING - (put - taken), at = rest ? rest_at : w->to.at, n = rest;
+		uint32_t room = RING - (put - taken), at = rest ? rest_at : w->to.at;
 		int enough = !brim && (at >= begins || patience) && (room < RING / 2 || RING - room > sound_at(60) + A_PIECE);
 		if (room < 16 || (enough && !in_memory(at, 16)))
 			return;
 		if (rest) {
-			if (n > room)
-				n = room;
-			if (n > INBUF - put % INBUF)
-				n = INBUF - put % INBUF;
-			uint32_t there = in_memory(at, 1) ? begins + held - at : BLOCK - at % BLOCK;
-			if (n > there)
-				n = there;
-			memcpy(ring(put), look(SOUND, at, 1), n);
-			rest -= n;
-			rest_at += n;
-			put += n;
+			take_rest(room);
 		} else if (far && gone && (clock_ms() - far < 3 * A_MOMENT || w->to.n[PICTURE] > walk[PICTURE].to.n[PICTURE] + PICTURES_AHEAD)) {
 			return;
 		} else if (!film.bits || !next(SOUND, enough ? 0 : most)) {
 			no_more = !film.bits || at_end(SOUND);
 			if (!enough || no_more)
-				far = clock_ms() | 1;
+				far = not_0(clock_ms());
 			return;
 		} else {
-			uint32_t before = w->here.n[SOUND], skip = 0, from = gone ? made / film.samples * film.block : 0;
-			far = 0;
-			rest = w->size;
-			rest_at = w->data;
-			if (!film.amv) {
-				if (from > before)
-					skip = from - before < rest ? from - before : rest;
-				rest_at += skip;
-				rest = (rest - skip) / film.block * film.block;
-			} else if (rest < 8 || from >= w->to.n[SOUND]) {
-				rest = 0;
-			} else { /* the head goes with it, its length put right */
-				uint32_t many = w->to.n[SOUND] - before;
-				const uint8_t *p = look(SOUND, rest_at, 8);
-				for (int i = 0; i < 8; i++)
-					*ring(put++) = i < 4 ? p[i] : (uint8_t)(many >> 8 * (i - 4));
-				rest_at += 8;
-				rest = (many + 1) / 2;
-			}
-			if (gone && rest)
-				made = (before + skip) / film.block * film.samples, gone = 0;
+			take_chunk(w);
 		}
 	}
 }
@@ -402,8 +414,8 @@ static void go(uint32_t ms)
 	}
 	walk[PICTURE].to = walk[PICTURE].here = s;
 	first = listed;
-	if (film.entries)
-		look_up(&s, SOUND, sound_at(ms));
+	if (film.entries && !look_up(&s, SOUND, sound_at(ms)) && !film.entries) /* it is wrong: the sound is looked for beside the picture */
+		s = walk[PICTURE].to;
 	listed = first;
 	walk[SOUND].to = walk[SOUND].here = s;
 	walk[PICTURE].lost = walk[SOUND].lost = !found;
@@ -443,6 +455,60 @@ static int16_t moved(int c, int code)
 
 static int byte(void) { return *ring(taken++); }
 
+/* The next samples go to p, and each of these says how many. One that is not packed: */
+static inline int plain(int16_t *p, int sides)
+{
+	for (int c = 0; c < sides; c++) {
+		int low = film.bits > 8 ? byte() : 0;
+		p[c] = (int16_t)((byte() ^ (film.bits > 8 ? 0 : 128)) << 8 | low);
+	}
+	return 1;
+}
+
+/* The head of a block, which has the first one. In AMV files it has none, but says how many follow: */
+static inline int block_head(int16_t *p, int sides)
+{
+	for (int c = 0; c < sides; c++) {
+		int low = byte();
+		p[c] = (int16_t)(ear[c].value = (int16_t)(byte() << 8 | low));
+		ear[c].index = byte() % 89;
+		taken++;
+	}
+	if (!film.amv) {
+		left = film.samples - 1;
+		return 1;
+	}
+	for (int i = 0; i < 32; i += 8)
+		left |= (uint32_t)byte() << i;
+	return 0;
+}
+
+/* Two out of a byte, or one if that is the last of its block: */
+static inline int packed_amv(int16_t *p)
+{
+	int b = byte();
+	p[0] = moved(0, b >> 4);
+	left--;
+	if (!left)
+		return 1;
+	p[2] = moved(0, b & 15);
+	left--;
+	return 2;
+}
+
+/* Eight, for each side out of four bytes: */
+static inline int packed(int16_t *p, int sides)
+{
+	for (int c = 0; c < sides; c++)
+		for (int i = 0; i < 16; i += 4) {
+			int b = byte();
+			p[i + c] = moved(c, b & 15);
+			p[i + 2 + c] = moved(c, b >> 4);
+		}
+	left -= 8;
+	return 8;
+}
+
 /* A piece from the ring, for both sides. Returns how many samples: PIECE - 8 or fewer if there were no more */
 static int decode(int16_t *to)
 {
@@ -453,45 +519,19 @@ static int decode(int16_t *to)
 		if (film.bits != 4) {
 			if (there < film.block || !film.bits)
 				break;
-			for (int c = 0; c < sides; c++) {
-				int low = film.bits > 8 ? byte() : 0;
-				p[c] = (int16_t)((byte() ^ (film.bits > 8 ? 0 : 128)) << 8 | low);
-			}
-			n++;
-		} else if (!left) { /* a block begins */
+			n += plain(p, sides);
+		} else if (!left) {
 			if (there < 8)
 				break;
-			for (int c = 0; c < sides; c++) {
-				int low = byte();
-				p[c] = (int16_t)(ear[c].value = (int16_t)(byte() << 8 | low));
-				ear[c].index = byte() % 89;
-				taken++;
-			}
-			if (film.amv) {
-				for (int i = 0; i < 32; i += 8)
-					left |= (uint32_t)byte() << i;
-			} else {
-				left = film.samples - 1;
-				n++;
-			}
+			n += block_head(p, sides);
 		} else if (film.amv) {
 			if (!there)
 				break;
-			int b = byte();
-			p[0] = moved(0, b >> 4);
-			n++, left--;
-			if (left)
-				p[2] = moved(0, b & 15), n++, left--;
+			n += packed_amv(p);
 		} else {
 			if (there < 4 * film.channels)
 				break;
-			for (int c = 0; c < sides; c++)
-				for (int i = 0; i < 16; i += 4) {
-					int b = byte();
-					p[i + c] = moved(c, b & 15);
-					p[i + 2 + c] = moved(c, b >> 4);
-				}
-			n += 8, left -= 8;
+			n += packed(p, sides);
 		}
 	}
 	if (sides == 1)

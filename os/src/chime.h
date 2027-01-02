@@ -3,7 +3,7 @@
 #ifndef A02_CHIME_H
 #define A02_CHIME_H
 
-enum { SND_START, SND_RECOVERY, SND_INSTALLED, SND_GOAL, SND_OWN };
+enum { SND_START, SND_RECOVERY, SND_INSTALLED, SND_GOAL, SND_IN, SND_OUT /* of a socket */, SND_OWN };
 
 extern int chime_n, chime_which; /* the next piece of which sound; chime_n < 0: there is none */
 

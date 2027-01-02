@@ -49,6 +49,7 @@ def kind_of(b):
 # ---------- what a camera has noted ----------
 
 DATE = re.compile(rb"((?:19|20)\d\d):(0[1-9]|1[0-2]):(0[1-9]|[12]\d|3[01]) [0-2]\d:[0-5]\d:[0-5]\d")
+NO_DAY = "    :  :     :  :  "  # as EXIF has it
 IN_NAME = re.compile(r"(?<!\d)((?:19|20)\d\d)([-_.]?)(0[1-9]|1[0-2])\2(0[1-9]|[12]\d|3[01])(?!\d)")
 
 
@@ -382,12 +383,10 @@ def look(path):
 
 
 def day_of(path):
-    """When a photo was taken that does not say it: many programs write it into the name, and otherwise there is the date of the file"""
-    now = time.localtime(path.stat().st_mtime)
+    """When a photo was taken that does not say it: many programs write it into the name. The date of the file is that of a download or of a copy as often as
+    not, so nobody knows then, and the player has its name at the top"""
     named = IN_NAME.search(path.name)
-    if named and named[1] <= str(time.localtime().tm_year):
-        return f"{named[1]}:{named[3]}:{named[4]} 12:00:00"
-    return time.strftime("%Y:%m:%d %H:%M:%S", now)
+    return f"{named[1]}:{named[3]}:{named[4]} 12:00:00" if named and named[1] <= str(time.localtime().tm_year) else NO_DAY
 
 
 def fitted(size, long, short, longest):

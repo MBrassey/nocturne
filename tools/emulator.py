@@ -1,4 +1,4 @@
-"""Hooks on memory for the tests that run the player's programs in Unicorn: watch() instead of hook_add().
+"""For the tests that run the player's programs in Unicorn: system() puts Nocturne into memory. And watch() instead of hook_add().
 
 Unicorn 2.1.4 loses its way when a hook watches a load or a store that stands in an IT block (instructions with a condition). What is left of
 that condition stays behind, and at the beginning of the next piece of code one instruction is left out, without a word."""
@@ -15,6 +15,14 @@ def watch(u, kind, do, begin, end):
         state = u.reg_read(UC_ARM_REG_XPSR)
         if state & CONDITION: u.reg_write(UC_ARM_REG_XPSR, state & ~CONDITION)
     u.hook_add(kind, both, begin=begin, end=end)
+
+
+def system(u, folder, first):
+    """All four parts of the system (os/ in folder) and what only its start needs, in their places: the very first lines of os/src/start.s
+    run here, up to the first one that they have unpacked (__codec_start)"""
+    for at, name in (0x120000, 'a02os.bin'), (0x300000, 'more.bin'), (0x200000, 'side.bin'):
+        u.mem_write(at, (folder / name).read_bytes())
+    u.emu_start(0x120001, first)
 
 
 def test(watch=watch):

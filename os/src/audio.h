@@ -21,7 +21,8 @@ void audio_start(uint32_t hz, int middle); /* empties the queue. middle: what co
 void audio_resume(uint32_t hz); /* after audio_halt(): goes on with what was queued */
 void audio_volume(uint32_t vol);
 /* 16-bit LE stereo interleaved. 0 = queued: a stop may change what is in it. Otherwise the output is halted and the
- * buffer was not taken: -1 by the wait hook, -2 because the DMA stopped. */
+ * buffer was not taken: -1 by the wait hook, -2 because the DMA stopped. Without bytes it only waits until
+ * there is room. */
 int audio_queue(const void *pcm, uint32_t bytes);
 const void *audio_playing(uint32_t *bytes); /* what is heard now */
 void audio_pump(void); /* the next piece moves up, and the queue is filled again. wdt_feed() does that */
@@ -33,7 +34,10 @@ void audio_set_wait_hook(int (*hook)(void));
 /* Beside the queue: plays `bytes` at `ring` at 48 kHz over and over, from byte `from` on, until audio_halt(). */
 void audio_ring(void *ring, uint32_t bytes, uint32_t from);
 uint32_t audio_left(void); /* bytes until its end */
-extern uint32_t audio_idle; /* cycles the last wait for a free buffer took: spare time */
+extern int audio_n;        /* so many pieces are in the queue, with the one that is heard */
+extern int audio_most;     /* so many pieces wait at most: AUDIO_BUFS - 2 after audio_start(), fewer where a buffer has something else to do */
+extern int audio_ending;   /* what comes next may be late: to run out is no failure then, and player_pump() is asked only when nothing waits behind the last */
+extern uint32_t audio_idle; /* cycles spent waiting for room, since the shell looked last: spare time */
 extern uint32_t audio_underruns, audio_timeouts; /* timeouts: DMA never completed (halted) */
 
 #endif

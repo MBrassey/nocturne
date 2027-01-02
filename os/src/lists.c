@@ -1,6 +1,7 @@
 /* See lists.h. Nothing of a list is kept in memory: it is read again from its start whenever something of it is needed. */
 #include <string.h>
 #include "lists.h"
+#include "keys.h"
 #include "library.h"
 #include "app.h"
 #include "player.h"
@@ -16,13 +17,7 @@
 #define MOST (4u << 20) /* of any text: with a hostile one it comes to an end, too */
 _Static_assert(sizeof(struct work) <= sizeof(strip) && sizeof(WORK->in) == SECTOR + 4, "drawing buffer");
 
-static EXTRA struct {
-	FIL *file;
-	const char *path;
-	uint32_t at, end; /* of what is in WORK->in */
-	int wide;      /* two bytes for a character: the first byte of the mark that says so. 0xff = the lower one comes first */
-	uint32_t line; /* where in the file the line begins */
-} text;
+EXTRA struct reader reader;
 
 /* After an error the card is started again by the next try, and files that were open are not any more. */
 static int opened(FIL *f, const char *path)
@@ -31,7 +26,7 @@ static int opened(FIL *f, const char *path)
 		return 0;
 	player_fill();
 	FRESULT r = f_open(f, path, FA_READ);
-	if (r == FR_DISK_ERR)
+	if (store_again(r, path))
 		r = f_open(f, path, FA_READ);
 	return r == FR_OK;
 }
@@ -39,10 +34,10 @@ static int opened(FIL *f, const char *path)
 void text_begin(FIL *f, const char *path)
 {
 	f_tell(f) = 0; /* reading begins there without f_lseek(), too */
-	text.file = f;
-	text.path = path;
-	text.at = text.end = 0;
-	text.wide = 0;
+	reader.file = f;
+	reader.path = path;
+	reader.at = reader.end = 0;
+	reader.wide = 0;
 }
 
 /* The next character, -1 at the end. What is not UTF-8 is taken for Windows-1252, which differs from Latin-1 only here: */
@@ -51,39 +46,40 @@ static int character(void)
 	static const uint16_t win[32] = { 0x20ac, 0x81, 0x201a, 0x192, 0x201e, 0x2026, 0x2020, 0x2021, 0x2c6, 0x2030, 0x160, 0x2039, 0x152, 0x8d, 0x17d, 0x8f,
 		0x90, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014, 0x2dc, 0x2122, 0x161, 0x203a, 0x153, 0x9d, 0x17e, 0x178 };
 	uint8_t *in = WORK->in;
-	uint32_t left = text.end - text.at;
+	uint32_t left = reader.end - reader.at;
 	if (left < 4) { /* no character is longer */
 		UINT n = 0;
-		uint32_t at = (uint32_t)f_tell(text.file);
+		uint32_t at = (uint32_t)f_tell(reader.file);
 		wdt_feed();
 		player_fill();
-		memmove(in, in + text.at, left);
-		if (at < MOST && f_read(text.file, in + left, SECTOR, &n) != FR_OK && opened(text.file, text.path)) {
-			f_lseek(text.file, at);
-			f_read(text.file, in + left, SECTOR, &n);
+		wait_sign();
+		memmove(in, in + reader.at, left);
+		if (at < MOST && f_read(reader.file, in + left, SECTOR, &n) != FR_OK && opened(reader.file, reader.path)) {
+			f_lseek(reader.file, at);
+			f_read(reader.file, in + left, SECTOR, &n);
 		}
-		text.at = 0;
-		text.end = left += n;
+		reader.at = 0;
+		reader.end = left += n;
 		in[left] = '\n';
 	}
-	if (left < (text.wide ? 2 : 1))
+	if (left < (reader.wide ? 2 : 1))
 		return -1;
-	const char *p = (char *)in + text.at;
-	int c = in[text.at], d = in[text.at + 1];
-	text.at += 2;
-	if (text.wide)
-		return text.wide == 0xff ? d << 8 | c : c << 8 | d;
+	const char *p = (char *)in + reader.at;
+	int c = in[reader.at], d = in[reader.at + 1];
+	reader.at += 2;
+	if (reader.wide)
+		return reader.wide == 0xff ? d << 8 | c : c << 8 | d;
 	if (c + d == 0xff + 0xfe) {
-		text.wide = c;
+		reader.wide = c;
 		return '\n';
 	}
-	text.at--;
+	reader.at--;
 	if (c < 0x80)
 		return c;
 	d = (int)g_next(&p);
-	if (d == 0xfffd) /* that is no letter */
+	if (d == 0xfffd && (c != 0xef || p != (char *)in + reader.at + 2)) /* that is no letter. But it may stand there itself, in names that some program has broken */
 		return c < 0xa0 ? win[c - 0x80] : c;
-	text.at = (uint32_t)(p - (char *)in);
+	reader.at = (uint32_t)(p - (char *)in);
 	return d;
 }
 int text_line(void)
@@ -92,7 +88,7 @@ int text_line(void)
 	int n = 0, c;
 	do {
 		if (!n)
-			text.line = (uint32_t)f_tell(text.file) - text.end + text.at;
+			reader.line = (uint32_t)f_tell(reader.file) - reader.end + reader.at;
 		c = character();
 		if (c == '\t')
 			c = ' ';
@@ -134,6 +130,17 @@ uint32_t list_open(const char *path)
 
 char *list_name(void) { return path_name(WORK->line); }
 
+int list_letters(char *to)
+{
+	const char *p = to;
+	for (; (*to = *p); to++, p++)
+		if (*p == '%' && hex_digit(p[1]) > 1 && hex_digit(p[2]) >= 0) {
+			*to = (char)(hex_digit(p[1]) << 4 | hex_digit(p[2]));
+			p += 2;
+		}
+	return p != to;
+}
+
 /* In a folder, too, a name of more than 255 bytes is none that the player has. */
 int list_next(void)
 {
@@ -141,14 +148,10 @@ int list_next(void)
 	if (list.memory)
 		return (uint32_t)list.n < waiting.n ? ++list.n : 0;
 	while (text_line()) {
-		if (!memcmp(line, "File", 4) && (p = strchr(line, '='))) /* PLS: File1=path */
+		if (list_is_pls(list.path) && !memcmp(line, "File", 4) && (p = strchr(line, '='))) /* File1=path */
 			memmove(line, p + 1, strlen(p));
-		p = strcpy(WORK->written, line);
-		for (char *to = line; (*to = *p); to++, p++) /* some programs write all paths like web addresses */
-			if (*p == '%' && hex_digit(p[1]) > 1 && hex_digit(p[2]) >= 0) {
-				*to = (char)(hex_digit(p[1]) << 4 | hex_digit(p[2]));
-				p += 2;
-			}
+		strcpy(WORK->written, line);
+		list_letters(line);
 		if (*WORK->written != '#' && player_supported(line) && strlen(list_name()) < sizeof(play_name))
 			return ++list.n;
 	}
@@ -197,41 +200,37 @@ static uint32_t sum_before(char *p)
 {
 	char c = *p;
 	*p = 0;
-	uint32_t sum = name_sum(WORK->line, 32);
+	uint32_t sum = name_sum(WORK->written, 32);
 	*p = c;
 	return sum;
 }
 
+/* Does this end of the entry lead to a song: as it is written, since "%20" may be part of a name, or else with the letters that stand there for? */
+static int leads(const char *p)
+{
+	return seen(strcpy(WORK->line, p)) || (list_letters(WORK->line) && seen(WORK->line));
+}
+
 /* The path may come from another computer. The longest end of it that is there counts, of the last MOST_ENDS and the whole. If it
  * begins as the last one did, that is the first guess. */
-#define MOST_ENDS 12
-static int found(void)
+int list_find(void)
 {
-	char *p = WORK->line;
+	char *p = WORK->written;
 	int ends = 0;
-	if (sum_before(p + list.cut) == list.sum && seen(p + list.cut))
+	if (list.memory)
+		return song_find(waiting.song[(uint8_t)(list.n - 1)], ~0u, 10000);
+	if (strlen(p) > list.cut && sum_before(p + list.cut) == list.sum && leads(p + list.cut))
 		return 1;
 	for (char *q = p; *q; q++)
 		ends += *q == '/';
-	while (!seen(p))
+	while (!leads(p))
 		do {
 			if (!ends--)
 				return 0;
 			p = strchr(p, '/') + 1;
 		} while (ends >= MOST_ENDS);
-	list.cut = (uint32_t)(p - WORK->line);
+	list.cut = (uint32_t)(p - WORK->written);
 	list.sum = sum_before(p);
-	return 1;
-}
-int list_find(void)
-{
-	if (list.memory)
-		return song_find(waiting.song[(uint8_t)(list.n - 1)], ~0u, 10000);
-	while (!found()) {
-		if (!strcmp(WORK->line, WORK->written))
-			return 0;
-		strcpy(WORK->line, WORK->written); /* "%20" may be part of its name, too */
-	}
 	return 1;
 }
 
@@ -245,16 +244,17 @@ static int fav_next(void)
 {
 	uint32_t t0 = clock_ms();
 	while (clock_ms() - t0 < 3000 && list_next())
-		if (list_plays() && list_find() && same_name(WORK->path, play_dir))
+		if (list_plays() && list_find() && same_name(list_name(), play_name) && same_name(WORK->path, play_dir))
 			return 1;
 	return 0;
 }
 
-/* The list that somebody has put on a card counts as long as there is none in the player. If there is none at all, list.path is where it
- * belongs. */
+/* If there is none where it belongs, the list in the other storage counts: that of a card, or that of a player whose place a card has taken. If
+ * there is none at all, list.path is where it belongs. */
 void fav_look(void)
 {
-	favourite = ((list_open(own_file(favourites)) || list_open(favourites) || list_open(own_file(favourites))) && fav_next()) != fav_due;
+	const char *here = own_file(favourites);
+	favourite = ((list_open(here) || list_open(other_file(here)) || list_open(here)) && fav_next()) != fav_due;
 }
 
 /* Whenever the power goes away, the list is as before or as it should be, for nothing in it is written anew: a song goes behind its
@@ -271,13 +271,15 @@ void fav_save(void)
 	fav_look();
 	int bad = f_open(&f, list.path, FA_WRITE | FA_OPEN_APPEND), most = 100;
 	if (favourite) {
+		if (bad) /* where a card has taken the place of the player, its list counts from now on */
+			bad = own_open(&f, favourites, FA_WRITE | FA_OPEN_APPEND);
 		*line = '\n';
 		path_join(line + 1, play_dir, play_name);
 		write_well(&f, line, strlen(line), &n);
 		bad |= line[n];
 	} else {
 		do {
-			bad |= f_lseek(&f, text.line);
+			bad |= f_lseek(&f, reader.line);
 			bad |= f_write(&f, "#", 1, &n);
 		} while (--most && fav_next());
 	}

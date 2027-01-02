@@ -9,7 +9,6 @@ running the same command again completes it.
 What has to be known is the inside of the player: its chip, its storage and its boot program. The system on it may be any: what
 gets installed does not depend on it, and a system that is not the usual one is saved as it is."""
 import contextlib
-import functools
 import os
 import signal
 import struct
@@ -30,7 +29,7 @@ import report
 import screen
 from copies import Copies, digits
 from image import OWN, personal
-from usb import NO_ACCESS, NORMAL, RECOVERY, RUNNING, NoReply, Problem, Running, Usb, connected, eject, found, plugged, reason, wait_for
+from usb import NO_ACCESS, NOCTURNE, NORMAL, RECOVERY, RUNNING, NoReply, Problem, Running, Usb, connected, eject, found, plugged, reason, wait_for
 
 SEC, STEP = 512, 32
 LOADER, CODE, CHIP_AT = 0x118000, 0x11E000, 0x125400
@@ -38,6 +37,7 @@ VARIABLES = (0x108000, 0x118000), (0x12555C, 0x130000)  # of the storage driver,
 BLOCKS = 0x1250C0, b"\x72\xb6", b"\x00\xbf"  # it stops interrupts there, and with them the timer that ends it; does nothing
 MARK, STAY = 0x130000, struct.pack("<I", 0xADF0ADF0)  # after a restart: back to recovery mode
 COUNT = 0x137DA0  # two words: there a startup program of Nocturne's own counts the starts that came to nothing. After six comes USB recovery
+ONE = 0x57C0DE01  # one so far, and behind it the same with every bit turned round: then one that is only being tried looks after the next start, too
 # Is there while the player must not restart (Job.write_copy()). A new loader clears it. It is the end of the memory for pictures: nothing is
 # drawn any more by then
 HELD = 0x137BE8, b"Nocturne: do not restart"
@@ -53,7 +53,8 @@ STEPS = (("reading the player", "read"), ("writing", "write"), ("checking", "che
 
 SYSTEMS = {"original": "the usual original system", "nocturne": "Nocturne", "other": "another version of the original system"}
 
-HOLD = "Hold Play for 30 seconds, then let go. If nothing happens, pull the cable out, do it once more and plug it in again."
+# With the cable in, a player that hangs does not react to that
+HOLD = "Pull the cable out and hold Play for 30 seconds, then let go and plug it in again."
 BY_HAND = "It was the same every time, so the player has to be restarted by hand now. " + HOLD
 WAITING = """Waiting for the player: connect the cable and switch it on. If a song is playing, stop it.
 If the original system asks what the cable is for, choose "Charge & transfer" on the player.
@@ -67,14 +68,15 @@ SAID_NO = "Somebody has pressed Back on the player, so it goes on as before. Whe
 IN_ORDER = """Something was being written to this player's storage, and that broke off. So the player restarts now, and puts it in order by itself.
 That can take a minute: please leave it connected."""
 DAMAGED_TABLES = "it needs a repair"
+IN_ORDER_HERE = "Something was not saved to its end in this player's storage. That is put right first."
 NOT_READY = """The player's storage does not get ready. So the player restarts now, and puts it in order by itself.
 That can take a minute: please leave it connected."""
 # How a command ends: Job.closing(). Of what was not read nobody knows whether it is complete: an earlier run can have been broken off, also one on
 # another computer
 AGAIN = """To try again, connect the player, leave it connected and run the same command.
-If its screen still stays dark then, hold Play for 30 seconds, then let go: that restarts it."""
+If its screen still stays dark then, pull the cable out and hold Play for 30 seconds, then let go: that restarts it."""
 UNCHANGED = """The player's system is complete, so it works as before. To try again, run the same command.
-If its screen stays dark, hold Play for 30 seconds, then let go: that restarts it."""
+If its screen stays dark, pull the cable out and hold Play for 30 seconds, then let go: that restarts it."""
 INCOMPLETE = "The player's system is not complete, so it cannot start"
 PERHAPS = """Something was being written to this player's storage, and that broke off. Perhaps its system is not complete, and then it cannot start.
 Leave it connected and {}."""
@@ -83,52 +85,62 @@ Leave it connected and {}."""
 CHECKING, SEEN = "Restarting once to check, please leave the cable in.", "It has started."
 SECOND = "It has started, but not with its new startup program."
 UNSEEN = "The player is not back yet: that can take a minute. If its cable is out, please put it in again."
-LATER = """Everything is on the player. The computer does not see it any more: that is fine if you have pulled the cable out.
-One small thing is left, the second copy of what the player starts with. The next 'nocturne install' does that.
-If the player's screen stays dark, hold Play for 40 seconds, then let go, connect it and run the same command again."""
-ALONE = """The player was not seen starting with Nocturne's own startup program. So it gets back the one that it came with, and works with
-that. The next 'nocturne install' tries the other one again."""
+LATER = f"""Everything is on the player. The computer does not see it any more: that is fine if you have pulled the cable out.
+One small thing is left, the second copy of what the player starts with. The next '{NOCTURNE} install' does that.
+If the player's screen stays dark, hold Play for 40 seconds without the cable, then let go, connect it and run the same command again."""
+NOT_BACK = """If the player's screen stays dark now, perhaps it does not start with what is on it. That can be put right:
+pull the cable out and hold Play for 40 seconds, then let go. Connect it again, leave it connected and {}."""
+DARK = "\nIf its screen stays dark, first pull the cable out and hold Play for 40 seconds, then let go and connect it again."
+ALONE = "The player was not seen starting with Nocturne's own startup program. So it works with the one that it came with."
+ONCE_MORE = f"To try the other one once more, run '{NOCTURNE} install --startup'."
 DOUBT = """The new system is complete. What is left: seeing whether the player starts with it, and the second copy of its startup picture.
-If the player's screen stays dark, hold Play for 40 seconds, then let go.
+If the player's screen stays dark, pull the cable out and hold Play for 40 seconds, then let go.
 Then connect it and run the same command again."""
 RESCUE = """The player has not got its old startup program back yet. Connect it and run the same command again.
-If its screen stays dark, hold Play for 40 seconds first, then let go."""
+If its screen stays dark, first pull the cable out and hold Play for 40 seconds, then let go and connect it again."""
 PICTURE = """The new system is complete. Only its startup picture is not finished.
-If the player's screen stays dark, hold Play for 30 seconds, then let go: that starts it.
+If the player's screen stays dark, pull the cable out and hold Play for 30 seconds, then let go: that starts it.
 To finish the picture, connect the player and run the same command again."""
-WAITS = """The player waits for this computer now. Leave the cable in, do not press any button on the player, and do not let the
-computer go to sleep. Run 'nocturne {}' once more now."""
+WAITS = f"""The player waits for this computer now. Leave the cable in, do not press any button on the player, and do not let the
+computer go to sleep. Run '{NOCTURNE} {{}}' once more now."""
 # The maker's loader does not wait without a cable, or while the computer sleeps: it restarts the player, or stands still for good
-BROKE_OFF = """The connection to the player broke off, and its startup picture is not finished.
-Put the cable in again and leave it in. Then run 'nocturne {}' once more.
-If the player's screen stays dark, or shows the same picture for more than a minute, hold Play for 30 seconds, then let go."""
+BROKE_OFF = f"""The connection to the player broke off, and its startup picture is not finished.
+Put the cable in again and leave it in. Then run '{NOCTURNE} {{}}' once more.
+If the player's screen stays dark, or shows the same picture for more than a minute, pull the cable out and hold Play for 30 seconds,
+then let go and put the cable in again."""
 COMES_BACK = """Put the cable in again and leave it in: this goes on by itself.
-If the player's screen stays dark, or shows the same picture for more than a minute, hold Play for 30 seconds, then let go."""
+If the player's screen stays dark, or shows the same picture for more than a minute, pull the cable out and hold Play for 30 seconds,
+then let go and put the cable in again."""
 ONE_LEFT = """You can use the player. But only one of the two copies of the program that starts it is still there, and this version of
 Nocturne cannot put the other one right. Please tell the person who gave you Nocturne."""
 NEVER = """Nocturne does not write anything to such a player.
-If its screen stays dark, hold Play for 30 seconds, then let go: that restarts it."""
+If its screen stays dark, pull the cable out and hold Play for 30 seconds, then let go: that restarts it."""
 UNFIT = """The player's system is complete, so it works as before.
-If its screen stays dark, hold Play for 30 seconds, then let go: that restarts it."""
+If its screen stays dark, pull the cable out and hold Play for 30 seconds, then let go: that restarts it."""
 UNREADY = """Until the repair the player may not start, and some of its songs can get lost, 8 MB at a time.
-'nocturne update' gets a new version of Nocturne when there is one. Then run the same command again."""
+{}"""
 REPAIR = """The player works as before. But keep its songs on a computer, too: until the repair some of them can get lost, 8 MB at a time.
-'nocturne update' gets a new version of Nocturne when there is one. Then run the same command again.
-If the player's screen stays dark, hold Play for 30 seconds, then let go: that restarts it."""
+{}
+If the player's screen stays dark, pull the cable out and hold Play for 30 seconds, then let go: that restarts it."""
+INSTALLS = f"'{NOCTURNE} install' does that repair before anything else."
+UPDATES = f"'{NOCTURNE} update' gets a new version of Nocturne when there is one. Then run the same command again."
 FIRST = """The storage of this player needs a repair, too, and some of its songs can get lost now, 8 MB at a time. But the player does not
 start any more before it is finished, so that comes first."""
-DAMAGED = """The system on this player is damaged. If it was left unfinished on another computer, go on there.
-Otherwise run 'nocturne restore' here, and after that 'nocturne install'."""
+DAMAGED = f"""The system on this player is damaged. If it was left unfinished on another computer, go on there.
+Otherwise run '{NOCTURNE} restore' here, and after that '{NOCTURNE} install'."""
 OTHER = "This is not the player that was read before. Connect only that one."
 UNSTEADY = "The player's storage does not give the same answer twice, so "
-ELSEWHERE = """This player came with another version of the original system. The copy of it is not on this computer, but on the
-one that installed Nocturne on this player first. Run 'nocturne restore' there. If that is not possible any more, Nocturne can
-stay on the player: 'nocturne install' sees to it that it is complete."""
-SPOILED = """The saved copy of this player's original system is damaged, so it cannot be put back. Nocturne can stay on the player:
-'nocturne install' sees to it that it is complete."""
+ELSEWHERE = f"""This player came with another version of the original system. The copy of it is not on this computer, but on the
+one that installed Nocturne on this player first. Run '{NOCTURNE} restore' there. If that is not possible any more, Nocturne can
+stay on the player: '{NOCTURNE} install' sees to it that it is complete."""
+SPOILED = f"""The saved copy of this player's original system is damaged, so it cannot be put back. Nocturne can stay on the player:
+'{NOCTURNE} install' sees to it that it is complete."""
 UNREAD = "The program that starts this player could not be read. Run the same command once more. The rest is for when it says this again."
 STRANGE = "This player was made differently: the program that starts it is not the one that Nocturne knows."
 GOING_ON = "Going on as soon as the player is there again."
+NOT_SEEN = "not-seen"  # a note that is there while a player has a program of which nobody knows whether it starts,
+AWAY = b"The player had to be restarted, and has not come back by itself.\n"  # or for that reason
+ITS_OWN = "its-own-program"  # a note about the players that work with the startup program that they came with: the first sector of the system of each
 UNFINISHED = """The player is not finished and cannot start until it is. That can be put right:
 connect it to this computer, leave it connected and run the same command again."""
 
@@ -149,8 +161,16 @@ class Unfit(Problem):
         self.facts = facts
 
 
+class NotFound(Problem):
+    """No player came within the time that a person needs to connect one"""
+
+
 class Advice(Problem):
     """It says itself what to do."""
+
+
+class Worn(Problem):
+    """The player's storage needs a repair, and this command only looks"""
 
 
 class Loader(Usb):
@@ -245,8 +265,8 @@ class Session(Loader):
             raise Unfit("This player has different storage inside, so Nocturne cannot be installed on it.", storage=r)
         self.load(kit, self.driver)
 
-    def load(self, kit, driver):
-        """Starts one of the storage drivers. Now and then a start never ends. A timer on the player notices that, or
+    def load(self, kit, driver, secs=PATIENT):
+        """Starts one of the storage drivers. Now and then a start never ends. A timer on the player notices that, after so many seconds, or
         else the watchdog, which is off again before anything is read or written."""
         self.stage = "starting the storage driver"
         self.arm()  # every time: a driver has a buffer where the mark is
@@ -258,7 +278,7 @@ class Session(Loader):
         late.daemon = True
         late.start()
         try:
-            r = self.limited(CODE + 0x200, PATIENT)
+            r = self.limited(CODE + 0x200, secs)
         except Hung as e:
             self.give_up(e)
         finally:
@@ -271,8 +291,18 @@ class Session(Loader):
         self.timeout = 60000
 
     def note(self, hung):
+        """The report, and that nobody has seen the player since then: only a start can show whether it comes back"""
         if self.reports:
             parts.save(self.reports / f"hung-{datetime.now():%Y%m%d-%H%M%S-%f}.bin", hung.report)
+            if not (self.reports / NOT_SEEN).exists():
+                parts.save(self.reports / NOT_SEEN, AWAY)
+
+    @classmethod
+    def is_back(cls):
+        """It has come back by itself"""
+        note = cls.reports and cls.reports / NOT_SEEN
+        if note and note.exists() and note.read_bytes() == AWAY:
+            note.unlink()
 
     def give_up(self, hung):
         """The player restarts into recovery mode, for another try from there."""
@@ -309,14 +339,15 @@ class Session(Loader):
         self.ask(0x10, 1, FINISH << 24, out=bytes(510) + b"\xaa\xbb")
 
 
-def end_loader(u, stay):
-    """The player restarts, into recovery mode (stay) or into its own system. Unless it must not: then it goes on waiting."""
+def end_loader(u, stay, watched=False):
+    """The player restarts, into recovery mode (stay) or into its own system. Unless it must not: then it goes on waiting. watched: a startup
+    program that is only being tried looks after that start as well"""
     if u.held:
         return
     u.timeout = 3000
     try:
         u.write(MARK, STAY if stay else bytes(4))
-        u.write(COUNT, bytes(8))
+        u.write(COUNT, struct.pack("<2I", ONE, ~ONE & 0xFFFFFFFF) if watched else bytes(8))
         screen.restart(u)
     except Problem:  # as it should be: it does not answer any more
         pass
@@ -366,9 +397,12 @@ slow.said = False
 
 
 def progress(what, f):
-    if progress.shown != (what, int(f * 100)):
-        progress.shown = what, int(f * 100)
-        print(f"\r{what} {int(f * 100)}%", end="\n" if f == 1 else "", flush=True)
+    """In a terminal the number changes in its place. Anywhere else each tenth is a line of its own"""
+    live = sys.stdout.isatty()
+    now = what, int(f * 100) if live else int(f * 10) * 10
+    if progress.shown != now:
+        progress.shown = now
+        print(f"{chr(13) * live}{what} {now[1]}%", end="" if live and f < 1 else "\n", flush=True)
 
 
 progress.shown = None
@@ -477,8 +511,9 @@ def connect(hint=0, at_once=False):
                 told = not gone(120)
             hint, end = time.time() + 15, time.time() + 300  # it may start its own system now
         time.sleep(0.3)
-    raise Problem("No player found. Use a cable that also carries data (not one only for charging), plug it straight into the computer, "
-                  "and switch the player on. If Nocturne is on it, choose Settings, System, USB recovery on the player.")
+    raise NotFound("No player found. Use a cable that also carries data (not one only for charging), plug it straight into the computer, "
+                   "and switch the player on. If Nocturne is on it, choose Settings, System, Other systems, USB recovery on the player. "
+                   "Before version 1.0 USB recovery is in System itself.")
 
 
 def again(session, stay=True, hint=15):
@@ -488,6 +523,12 @@ def again(session, stay=True, hint=15):
         if not gone(300):
             raise Problem("The player was not restarted.")
     return connect(hint)
+
+
+def alone(session, hint):
+    """The player starts its own system, and nobody helps it. Returns what connect() does, and whether that was before somebody was asked to do anything"""
+    since = time.time()
+    return again(session, False, hint), time.time() < since + hint
 
 
 def patched(program, at, old, new):
@@ -537,21 +578,23 @@ def light(session, skip):
         session.screen = screen.Screen(session)
 
 
-def begin(kit, driver, hint=0, session=None, at_once=False, left=False, kind=Session, look=None, first=False):
+def begin(kit, driver, hint=0, session=None, at_once=False, left=False, kind=Session, look=None, always=False):
     """A session with that driver: `session`, if it can change to it, else a new one, however often the player has to be
     restarted for it. left: it may also be the one of a player that must not restart (.held), as it was left: Job.settle()
-    look: what makes the next session after the driver did not come to its end, instead of `kind`: Job.mended(). first: also the first one"""
-    after = functools.partial(look, hung=True) if look else kind
-    lost, way = 0, look if first else kind
+    look(kit, driver, ran, hung): makes every session, instead of `kind`, once a driver did not come to its end. hung: that was just now. always: it
+    makes the first ones, too. ran: what connect() has said"""
+    lost, hung, since = 0, [], 0
     for i in range(START_TRIES):
         try:
             if session:
                 session.load(kit, driver)
                 return session
             ran = connect(hint, at_once)
+            if hung and time.time() < since + hint:  # nobody was asked to do anything
+                Session.is_back()
             if ran is None and not left:
                 raise Problem(OTHER)
-            session = way(kit, driver, ran is None)
+            session = look(kit, driver, ran, bool(hung)) if always else kind(kit, driver, ran is None)
             session.ran = session.ran or bool(ran)
             return session
         except NoReply as e:
@@ -559,13 +602,13 @@ def begin(kit, driver, hint=0, session=None, at_once=False, left=False, kind=Ses
                 session.close()
                 session = None
             hung = [x.secs for x in (e, e.__cause__) if isinstance(x, Hung)]
-            lost, way = lost + sum(hung), after if hung else kind
+            lost, always = lost + sum(hung), always or look and hung
             if i + 1 == START_TRIES or lost >= ENOUGH:
                 raise Problem(f"{e}\n{BY_HAND}" if hung else str(e)) from e
             print(e)
             if gone(12):
                 print("The player restarts by itself. Trying again.")
-            hint = 15
+            hint, since = 15, time.time()
 
 
 def the_same(read, before):
@@ -585,6 +628,11 @@ def own_head(old, orig):
     return old[:SEC] if good else None
 
 
+def of_one(head, other):
+    """Whether these first sectors of two systems are of the same player"""
+    return all(head[a:e] == other[a:e] for a, e in OWN)
+
+
 class Found:
     """What is on a player, and what the player came with."""
     boot, sectors = None, 0  # both copies of its boot program (bootlogo.Boot.both), and the size of system that it expects, 0 if unknown
@@ -598,15 +646,16 @@ class Found:
     alone = False  # it does not start with Nocturne's own program there, and keeps the maker's alone
 
     def unread(self):
-        """Neither copy of its boot program is complete. Perhaps only the reading went wrong."""
-        return bool(self.boot) and all(bootlogo.says(*g) is None for g in self.boot)
+        """Nobody knows what its boot program is, as no copy of it is complete. Perhaps only the reading went wrong."""
+        return bool(self.boot) and (all(bootlogo.says(*g) is None for g in self.boot) or bootlogo.unsure(self.boot))
 
 
 class Job:
     """One run of a command. It goes on if the cable comes off."""
 
-    def __init__(self, home, version, package=None, loader=None, net=None, command="install"):
-        """net: one of bootlogo.NETS, which goes into the first copy of the boot program and only there. command: the one to run again"""
+    def __init__(self, home, version, package=None, loader=None, net=None, command="install", once_more=False):
+        """net: one of bootlogo.NETS, which goes into the first copy of the boot program and only there. command: the one to run again. once_more: the person
+        wants Nocturne's startup program also on a player that was not seen starting with it. So does whoever names one"""
         if net and not (bootlogo.ROOT / "os/boot" / bootlogo.NETS.get(net, "none")).exists():
             raise Problem(f"There is no startup program called '{net}' in this version.")
         try:
@@ -618,12 +667,14 @@ class Job:
         self.orig, self.version, self.new = self.usual["original.lfi"], version, None
         self.copies = Copies(home / "player")
         self.skip = self.copies.place / "no-screen"
-        self.unseen = self.copies.place / "not-seen"  # is there while a player has a program of which nobody knows whether it starts
+        self.unseen, self.its_own = self.copies.place / NOT_SEEN, self.copies.place / ITS_OWN
         self.s, self.begun = None, None  # the session; what to say if it ends now that something is being written
         self.handed = False  # its settings and the time
-        self.net, self.command = net, command
+        self.net, self.command, self.once_more = net, command, once_more or bool(net)
         self.waits = False  # the player must not restart, as far as anybody knows
+        self.arrived = False  # the system that this is about is on the player, whole
         self.whole, self.changing = None, False  # is its system complete? None: it was not read yet; something was being written there
+        self.started, self.mending = False, False  # it was restarted once, so that it puts its storage in order by itself; that was begun from here
         Session.reports = self.copies.place
 
     def build(self):
@@ -640,7 +691,7 @@ class Job:
             try:
                 return work(15 if i else 0)
             except (Problem, KeyboardInterrupt, OSError) as e:
-                if progress.shown and progress.shown[1] < 100:
+                if progress.shown and progress.shown[1] < 100 and sys.stdout.isatty():
                     print()
                 if not isinstance(e, NoReply) or i + 1 == RUNS:
                     raise Problem(f"{reason(e)}\n{self.reported(e) if isinstance(e, Unfit) else ''}{self.closing(e)}")
@@ -655,17 +706,23 @@ class Job:
             return (WAITS if there else BROKE_OFF).format("install" if self.command == "check" else self.command)
         if self.begun:
             return self.begun
+        dark = self.unseen.exists() and isinstance(e, NotFound)  # perhaps it does not start with what is on it
         if "storage" in facts:
             return NEVER
-        if "tables" in facts:
-            return REPAIR if self.whole else UNREADY
-        if self.whole:
+        if "tables" in facts or isinstance(e, Worn):
+            return (REPAIR if self.whole else UNREADY).format(INSTALLS if isinstance(e, Worn) else UPDATES)
+        if self.whole and not dark:
             return UNFIT if isinstance(e, (Unfit, Advice)) else UNCHANGED
         if self.command == "check":
-            again = "run 'nocturne install'"
+            again = f"run '{NOCTURNE} install'"
         if self.whole is False:
-            return INCOMPLETE + (" until then." if isinstance(e, Advice) else "." if isinstance(e, Unfit) else f". Leave it connected and {again}.")
-        return PERHAPS.format(again) if self.changing else BEGUN.format(again) if self.copies.notes() else AGAIN
+            hopeless = isinstance(e, Unfit) and str(e) != UNREAD
+            said = INCOMPLETE + (" until then." if isinstance(e, Advice) else "." if hopeless else f". Leave it connected and {again}.")
+        elif self.changing or self.copies.notes():
+            said = (PERHAPS if self.changing else BEGUN).format(again)
+        else:
+            return NOT_BACK.format(again) if dark else AGAIN
+        return said + DARK * dark
 
     def reported(self, e):
         path = report.save(self.version, str(e), **e.facts)
@@ -675,9 +732,9 @@ Please send it to the person who gave you Nocturne, or to {report.WHERE}
 """ if path else ""
 
     # ---- nothing is written yet
-    def light(self):
+    def light(self, session=None):
         if not self.dark:
-            light(self.s, self.skip)
+            light(session or self.s, self.skip)
 
     def leave(self, e):
         """The player goes back to its own system, or waits for another try if it did not answer."""
@@ -692,7 +749,8 @@ Please send it to the person who gave you Nocturne, or to {report.WHERE}
         """Connects, and finds out what is on the player. step=None: only looking, otherwise a system that is not known is read until
         it was the same twice."""
         p, self.s, self.kit, self.dark = Found(), None, self.usual, broken_off(self.skip) >= 2
-        self.s = begin(self.kit, "read.bin", hint, left=True, look=self.mended, first=bool(self.copies.notes()))
+        self.s = begin(self.kit, "read.bin", hint, left=True, look=self.mended,
+                       always=self.mending or bool(self.copies.notes()) or self.unseen.exists())
         self.waits = self.s.held
         if self.waits:
             self.settle(p, step)
@@ -711,12 +769,25 @@ Please send it to the person who gave you Nocturne, or to {report.WHERE}
                 self.read(p, start, step)
         return p
 
-    def mended(self, kit, driver, left, hung=False):
+    def mended(self, kit, driver, ran, hung):
         """For begin(). The driver that can only read waits for ever if an earlier run has broken off while it wrote the system. hung: it did"""
         import mend
-        if left:
-            return Session(kit, driver, left)
-        return mend.mended(kit, driver, self.command != "check" and bool(self.copies.notes()), lambda: setattr(self, "changing", True), hung)
+        return Session(kit, driver, True) if ran is None else mend.mended(kit, driver, self, not ran, hung)
+
+    def unfinished(self):
+        """There is a note here about an installation that was not finished, on whatever player"""
+        return self.command != "check" and bool(self.copies.notes())
+
+    def away(self, yes):
+        """The player starts by itself now, and nobody knows whether it can: that is noted until it has come back by itself"""
+        if yes:
+            parts.save(self.unseen, b"")
+        else:
+            self.unseen.unlink(missing_ok=True)
+
+    def in_doubt(self):
+        """A player that waits may be the one that does not start with what is in its first copy. Then way_back() has to come before any restart"""
+        return self.command != "check" and self.unseen.exists()
 
     def look_at_boot(self, p):
         try:
@@ -772,7 +843,7 @@ Please send it to the person who gave you Nocturne, or to {report.WHERE}
         """A player that is not finished: what this computer noted about it, and what its first sector tells"""
         mine = p.head or own_head(p.system, self.orig)
         for path, head, note in self.copies.notes():
-            same = not mine or all(head[a:e] == mine[a:e] for a, e in OWN)
+            same = not mine or of_one(head, mine)
             same = same and note.get("size", len(self.orig)) == len(p.system) and note.get("boot", bool(p.sectors)) == bool(p.sectors)
             if same and (not p.head or (note.get("came") or "")[:8] == (p.came or "")[:8]):
                 p.note, p.head, p.came = path, p.head or head, p.came or note.get("came")
@@ -793,7 +864,7 @@ Please send it to the person who gave you Nocturne, or to {report.WHERE}
         # driver, and its boot program another system.
         begun = p.note or p.whose == "nocturne" or restore and (p.whole or p.whose == "original")
         if not p.sectors and not begun:
-            more = {"original": "\nIts original system is not complete. 'nocturne restore' puts that right.",
+            more = {"original": f"\nIts original system is not complete. '{NOCTURNE} restore' puts that right.",
                     None: "\nThe system on it is damaged. The maker's own update for this player can put that right."}
             raise Unfit(UNREAD if p.unread() else STRANGE + ("" if p.whole else more.get(p.whose, "")), boot=p.boot, lfi=p.system)
         if restore:
@@ -815,21 +886,21 @@ Please send it to the person who gave you Nocturne, or to {report.WHERE}
 
     def look_at_tables(self, p):
         """The driver that can write puts the tables of the storage in order when it starts, and with some of them it loses songs: docs/dev/mend.md.
-        So this comes before its first start, and such a player is refused. Only one that does not start any more has to be finished in any case."""
+        So this comes before its first start, and puts them in order without a loss. If it cannot, such a player is refused. Only one that does not
+        start any more has to be finished in any case."""
         import mend
         try:
-            self.s = mend.check(self.kit, self.s)
-            p.tables = "in order"
-        except (Unfit, Advice, NoReply) as e:
+            self.s, p.tables = mend.check(self.kit, self.s, self)
+        except (Unfit, Worn, NoReply) as e:
             if not isinstance(e, NoReply):
-                p.tables = DAMAGED_TABLES if isinstance(e, Unfit) else "in order after the next start"
+                p.tables = DAMAGED_TABLES
             if self.whole is not False:
                 raise
             self.s = begin(self.kit, "read.bin", 15, self.s)
 
     # ---- the commands
     def examine(self, hint=0):
-        """Says what the player is like and whether it can take Nocturne. The player is as it was before."""
+        """Says what the player is like and whether it can take Nocturne. The player is as it was before. Returns whether there is something to install"""
         why, target, before = None, None, broken_off(self.skip)
         try:
             p = self.look(hint, None)
@@ -856,7 +927,8 @@ Please send it to the person who gave you Nocturne, or to {report.WHERE}
         now = image.version(p.system) if p.whose == "nocturne" and p.whole else ""
         print(f"This player has Nocturne {now} already." if target == p.system else
               f"This player can take Nocturne {self.version}." + (f" It has {now} now." if now else "" if p.whole else
-                                                                  " Its system is not complete now: 'nocturne install' puts that right."))
+                                                                  f" Its system is not complete now: '{NOCTURNE} install' puts that right."))
+        return target != p.system
 
     def facts(self, p):
         """(what, how it is) in words"""
@@ -879,10 +951,14 @@ Please send it to the person who gave you Nocturne, or to {report.WHERE}
             yield "Copy of its original system", "on the computer that installed Nocturne on it first" if p.came else "not on this computer"
 
     def transfer(self, restore, hint=0):
+        """Returns whether all is done. False: everything is on the player, but it was not seen starting with it"""
         name = "the original system" if restore else f"Nocturne {self.version}"
         try:
             p = self.look(hint)
             target = self.plan(p, restore)
+            self.arrived = p.system == target
+            if not restore and not self.once_more and self.has_its_own(p):
+                self.keeps_its_own(p)
             if p.own:
                 copy = self.copies.keep(p.own)
                 print(f"A checked copy of the original system is in {copy}")
@@ -896,9 +972,10 @@ Please send it to the person who gave you Nocturne, or to {report.WHERE}
                 print(FIRST)
             if p.system == target:
                 print(f"The player already has {name}.")
-                if self.startup(p, restore, p.boot):
+                done = self.startup(p, restore, p.boot)
+                if done:
                     self.finished(restore)
-                return
+                return done
             self.s = begin(self.kit, "write.bin", 15, self.s)
         except (Problem, KeyboardInterrupt, OSError) as e:
             self.leave(e)
@@ -927,10 +1004,12 @@ Please send it to the person who gave you Nocturne, or to {report.WHERE}
             if self.s.read_all(len(target), 3) != target:
                 raise Problem("The last check failed.")
             p.note.unlink(missing_ok=True)
-            self.whole = True
+            self.whole = self.arrived = True
             print(f"{name[0].upper()}{name[1:]} is on the player, and every byte was checked.")
-            if self.startup(p, restore):
+            done = self.startup(p, restore)
+            if done:
                 self.finished(restore)
+            return done
         except BaseException:
             if self.s.h and not self.begun:  # nothing has been written: back to its own system
                 end_loader(self.s, False)
@@ -986,12 +1065,13 @@ Please send it to the person who gave you Nocturne, or to {report.WHERE}
                 step = self.next(p, restore, got, changed)
                 if not step:
                     self.unseen.unlink(missing_ok=True)
+                    if not p.alone and bootlogo.modified(got[0][0]) and not bootlogo.doubtful(got, p.seen):
+                        self.starts_with_ours(p)
                     break
                 self.doubt(got, p.seen)
                 if step == bootlogo.RESTART:
                     if not chances:
-                        print(ALONE)
-                        p.alone = True
+                        self.keeps_its_own(p)
                         continue
                     chances -= 1
                     p.seen = self.restart_to_check(got[0][0])
@@ -1027,11 +1107,15 @@ Please send it to the person who gave you Nocturne, or to {report.WHERE}
         """While it is not known whether the player starts with what is in its first copy, any restart may be the last one that the
         computer sees. Whatever happens then, the next run has to know that, and the person what to do. got: what both copies are, or
         will be in a moment"""
-        self.begun = DOUBT if bootlogo.doubtful(got, seen, self.unseen.exists()) else PICTURE
-        if self.begun == DOUBT:
+        unsure = bootlogo.doubtful(got, seen, self.unseen.exists())
+        if unsure:
             parts.save(self.unseen, b"")
         else:
             self.unseen.unlink(missing_ok=True)
+        if self.arrived:
+            self.begun = DOUBT if unsure else PICTURE
+        else:  # settle() and way_back() come before the system: closing() says how that is
+            self.begun = RESCUE if unsure else None
 
     def write_copy(self, p, restore, b, got, copy, want):
         """Writes one copy of the boot program. Returns what both are then. b: a session's, with the driver for it.
@@ -1044,12 +1128,12 @@ Please send it to the person who gave you Nocturne, or to {report.WHERE}
         known = [want] + [other[0]] * bootlogo.works(other)  # it may start with these, and with what is there now if that has run
         if bootlogo.works(got[copy]) and not bootlogo.doubtful(got, seen):
             known.append(got[copy][0])
-        if bootlogo.doubtful(then, p.seen):
-            self.doubt(then, p.seen)
         if not self.s.written:
             restarts = self.next(p, restore, then, True) == bootlogo.RESTART
             light_once(self.s, self.skip, 0.99 if copy else 0.97, restarts)
             self.preflight(b)  # if that does not work, nothing has been written yet
+        if bootlogo.doubtful(then, p.seen):
+            self.doubt(then, p.seen)
         print(f"Startup picture, copy {copy + 1} of 2: do not unplug the player.")
         with undisturbed():
             self.s.written = True
@@ -1106,7 +1190,7 @@ Please send it to the person who gave you Nocturne, or to {report.WHERE}
         (first, _), second = b.both()
         if not bootlogo.right(*second):
             raise Problem("The place of its startup picture could not be read.")
-        self.begun = PICTURE
+        self.begun = PICTURE if self.arrived else None
         self.write_copy(p, False, b, [(first, [(0, bootlogo.CHANGES)]), second], 0, second[0])
         again(self.s)
         self.s.close()
@@ -1115,12 +1199,17 @@ Please send it to the person who gave you Nocturne, or to {report.WHERE}
     def way_back(self, p, restore):
         """The player has got Nocturne's own program, was not seen starting with it, and now waits for the computer. Perhaps it never
         starts with that program. So before anything else, and above all before any restart, it gets the maker's again."""
-        if not self.unseen.exists() or not bootlogo.expected(p.boot) or not bootlogo.doubtful(p.boot, p.seen, True):
+        if not self.unseen.exists() or p.seen:
             return
-        print(ALONE)
-        self.begun, p.alone, b = RESCUE, True, bootlogo.Boot(self.s)
+        if not bootlogo.unsure(p.boot):  # else it may be that program, and then no system may be written: the player could not start to finish that
+            if not bootlogo.expected(p.boot) or not bootlogo.doubtful(p.boot, p.seen, True):
+                return
+        self.begun, b = RESCUE, bootlogo.Boot(self.s)
         if not any(bootlogo.right(*g) for g in p.boot):
+            if self.whole is False or self.changing or self.copies.notes():  # it cannot start, or perhaps not, whatever is there: that says more
+                self.begun = None
             raise Problem("The place of its startup picture could not be read.")
+        self.keeps_its_own(p)
         want, (_, second) = self.wanted(p, p.boot, restore), p.boot
         for copy in ([] if bootlogo.works(second) or bootlogo.vague(*second) else [1]) + [0]:  # the second one only if it is damaged for certain
             self.s.load(self.only(b, copy), "one.bin")
@@ -1129,6 +1218,34 @@ Please send it to the person who gave you Nocturne, or to {report.WHERE}
         again(self.s)
         self.s.close()
         self.s, self.begun = begin(self.kit, "read.bin", 15), None
+
+    def keeps_its_own(self, p):
+        """It was not seen starting with Nocturne's startup program, and works with the one that it came with. From now on this computer never gives it the
+        other one by itself, wherever this or a later run breaks off. That takes the person's word, which is good for one try"""
+        if p.alone:
+            return
+        print(ALONE)
+        if self.command == "install":
+            print(ONCE_MORE)
+        p.alone, self.once_more = True, False
+        if not self.has_its_own(p):
+            parts.save(self.its_own, b"".join([*self.with_their_own(), p.head]))
+
+    def with_their_own(self):
+        """The first sector of the system of each player that works with the startup program that it came with"""
+        data = self.its_own.read_bytes() if self.its_own.exists() else b""
+        return [data[i:i + SEC] for i in range(0, len(data) - SEC + 1, SEC)]
+
+    def has_its_own(self, p):
+        return any(of_one(head, p.head) for head in self.with_their_own())
+
+    def starts_with_ours(self, p):
+        """It was seen starting with Nocturne's startup program: whatever was noted about it before is over"""
+        others = [head for head in self.with_their_own() if not of_one(head, p.head)]
+        if others:
+            parts.save(self.its_own, b"".join(others))
+        else:
+            self.its_own.unlink(missing_ok=True)
 
     def session_for(self, copy, b, got):
         """A session with the driver that can write only this copy of the boot program. b, got: what is known of the player"""
@@ -1213,16 +1330,18 @@ Please send it to the person who gave you Nocturne, or to {report.WHERE}
             print("The player does not restart by itself. " + HOLD + " Then switch it on.")
 
 
-def run(home, restore, version, package=None, loader=None, net=None):
-    job = Job(home, version, package, loader, net, "restore" if restore else "install")
+def run(home, restore, version, package=None, loader=None, net=None, once_more=False):
+    """Returns whether all is done"""
+    job = Job(home, version, package, loader, net, "restore" if restore else "install", once_more)
     if not restore:
         job.build()
-    job.run(lambda hint: job.transfer(restore, hint))
+    return job.run(lambda hint: job.transfer(restore, hint))
 
 
 def check(home, version, package=None):
+    """Returns whether there is something to install"""
     job = Job(home, version, package, command="check").build()
-    job.run(job.examine)
+    return job.run(job.examine)
 
 
 def light_once(s, skip, part, restarts):

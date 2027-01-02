@@ -7,9 +7,9 @@ Everything happens in a temporary home folder; sudo and the download addresses a
 import ast
 import contextlib
 import fcntl
+import hashlib
 import http.server
 import io
-import json
 import os
 import shlex
 import shutil
@@ -28,6 +28,7 @@ TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
 import flash
 import image
+import mkupdate
 import nocturne
 import parts
 import screen
@@ -80,20 +81,67 @@ def changed(where, **values):
             setattr(where, k, v)
 
 
-def scripts(dist, tmp):
+@contextlib.contextmanager
+def surrounded(values):
+    """The environment has nothing but these, also for the programs that are started"""
+    old = dict(os.environ)
+    try:
+        os.environ.clear()
+        os.environ.update(values)
+        yield
+    finally:
+        os.environ.clear()
+        os.environ.update(old)
+
+
+# Python runs this before any program that has its folder in PYTHONPATH. Whatever is connected to this computer: there is no USB device then. The user may use the
+# player, unless ASKS says that there is no rule for it yet. WINDOWS: what Python lacks there. WSL: as the Linux inside Windows calls itself
+STAND_IN = """import ctypes, ctypes.util, os, pathlib, platform, sys
+class Nothing:
+    def __getattr__(self, name):
+        def f(*_): return 0
+        setattr(self, name, f)
+        return f
+dll, find, read = ctypes.CDLL, ctypes.util.find_library, pathlib.Path.read_bytes
+ctypes.CDLL = lambda name, *a, **k: Nothing() if "usb" in str(name) else dll(name, *a, **k)
+ctypes.util.find_library = lambda name: "libusb" if "usb" in name else find(name)
+def without_the_rule(path):
+    if path.parent.name == "rules.d": raise FileNotFoundError(path)
+    return read(path)
+os.geteuid = lambda: 1000 if "ASKS" in os.environ else 0
+if "ASKS" in os.environ: pathlib.Path.read_bytes = without_the_rule
+if "WINDOWS" in os.environ: sys.modules["fcntl"] = None
+if "WSL" in os.environ: platform.release = lambda: "5.15.90.1-microsoft-standard-WSL2"
+"""
+
+
+def computer(tmp, newest):
+    """An empty home folder, and the environment for programs: a computer without window and USB, where nobody knows the password. newest: a folder with the newest
+    release"""
     home, fakes = tmp / "it's my home", tmp / "fakes"
-    home.mkdir()
-    program(fakes, "sudo", "exit ${SUDO_CODE:-0}")
-    env = {"HOME": str(home), "PATH": f"{fakes}:{os.environ['PATH']}", "NOCTURNE_BASE": dist.as_uri(), "TMPDIR": str(tmp / "t")}
-    (tmp / "t").mkdir()
+    for folder in home, tmp / "t", tmp / "stand-in":
+        folder.mkdir()
+    for asker in "sudo", "pkexec":
+        program(fakes, asker, f"echo {asker} \"$*\" >> '{tmp / 'asked'}'; exit 1")
+    (tmp / "stand-in/sitecustomize.py").write_text(STAND_IN)
+    return home, {"HOME": str(home), "PATH": f"{fakes}:{os.environ['PATH']}", "NOCTURNE_BASE": newest.as_uri(), "TMPDIR": str(tmp / "t"),
+                  "PYTHONPATH": str(tmp / "stand-in"), "PYTHONDONTWRITEBYTECODE": "1"}
+
+
+def ran(env, *command, **how):
+    """(exit code, all it said). Nobody can type an answer, and whatever waits for one is a mistake"""
+    r = subprocess.run([*map(str, command)], **{"env": env, "stdin": subprocess.DEVNULL, "stdout": subprocess.PIPE, "stderr": subprocess.STDOUT, "text": True, "timeout": 120, **how})
+    return r.returncode, r.stdout
+
+
+def scripts(dist, tmp):
+    home, env = computer(tmp, dist)
 
     def sh(shell=("sh",), script=SCRIPT, **more):
-        r = subprocess.run(list(shell), input=script, env={**env, **more}, capture_output=True, text=True, cwd=tmp)
-        return r.returncode, r.stdout + r.stderr
+        return ran({**env, **more}, *shell, input=script, stdin=None, cwd=tmp)
 
     def command(*a, **more):
-        r = subprocess.run([home / ".local/bin/nocturne", *a], env={**env, **more}, capture_output=True, text=True)
-        return r.returncode, r.stdout + r.stderr
+        return ran({**env, **more}, home / ".local/bin/nocturne", *a)
 
     version = (TOOLS.parent / "VERSION").read_text().strip()
     base = home / ".local/share/nocturne"
@@ -102,7 +150,7 @@ def scripts(dist, tmp):
             shutil.rmtree(home / ".local", ignore_errors=True)
             code, text = sh(shell)
             usage = command()[1]
-            check(f"install.sh with {shell[0]}", not code and "install" in text and usage.startswith("Nocturne for") and
+            check(f"install.sh with {shell[0]}", not code and text.endswith(f"{NEXT}\n") and usage.startswith("Nocturne for") and
                   (base / "current/VERSION").read_text().strip() == version and not list((tmp / "t").iterdir()), text)
             check("  nobody is led to the developers' way to start it", "nocturne install" in usage and " start" not in usage + text, usage + text)
     there = base / "current"
@@ -126,11 +174,19 @@ def scripts(dist, tmp):
     (base / "current").symlink_to(base / "versions/0.0.1")
     code, text = sh()
     check("over an older version", not code and os.readlink(base / "current").endswith("/" + version), text)
-    code, text = sh(SUDO_CODE="1")
-    rule = Path("/etc/udev/rules.d/70-mp3-recovery.rules")
-    asks = sys.platform.startswith("linux") and not (rule.exists() and rule.read_bytes() == (TOOLS / rule.name).read_bytes())
-    check("no password given" if asks else "no password needed here", not code and ("Done." in text) != asks, text)
-    check("run with sudo", sh(SUDO_USER="me")[0] == 1 and all(command(x, SUDO_USER="me")[0] == 1 for x in ("install", "check")))
+    for asks, what in ({"ASKS": "1"}, "nobody can type the password"), ({"ASKS": "1", "DISPLAY": ":99"}, "a window that nobody sees"):
+        said = [sh(**asks), *(command(c, **asks) for c in ("setup", "check", "install", "restore"))]
+        check(f"{what}: each command says what to type, and ends", all(code == 1 and "\n  ~/.local/bin/nocturne setup\n" in text and "Done" not in text for code, text in said), said)
+    for who in "SUDO_USER", "PKEXEC_UID":
+        check(f"run as the administrator ({who})", sh(**{who: "1"})[0] == 1 and all(command(x, **{who: "1"})[0] == 1 for x in ("install", "check")))
+    links = tmp / "no curl"
+    links.mkdir()
+    for folder in env["PATH"].split(":")[::-1]:
+        for f in Path(folder).glob("*"):
+            if f.name != "curl" and not (links / f.name).is_symlink():
+                (links / f.name).symlink_to(f)
+    code, text = sh(PATH=str(links))
+    check("without curl", not code and text.endswith(f"{NEXT}\n"), text)
 
     with open(base / "lock", "w") as f:
         fcntl.flock(f, fcntl.LOCK_EX)
@@ -142,9 +198,10 @@ def scripts(dist, tmp):
     r = subprocess.run([sys.executable, "-c", "import flash, mend, nocturne, book, video"], cwd=there / "tools", env=env, capture_output=True, text=True)
     check("the package has every module that the tools use", not r.returncode, r.stderr)
     need = [path for _, path, _ in image.ADD] + [path for _, path in nocturne.IMAGE] + [
-        f"tools/{nocturne.RULE}", "os/boot/stub.bin", "os/boot/panel.bin", "os/boot/page.bin", "os/boot/mend.bin", "os/art/startup.pic", str(screen.ART.relative_to(screen.ROOT))]
+        f"tools/{nocturne.RULE}", "os/boot/stub.bin", "os/boot/panel.bin", "os/boot/page.bin", "os/boot/mend.bin", "os/boot/mend_write.bin", "os/art/startup.pic", str(screen.ART.relative_to(screen.ROOT))]
     need = [path for path in need if not (there / path).is_file()]
     check("  and every file", not need, need)
+    for_the_player(there, dist, version)
     whole(there.resolve(), base, dist, version)
 
     shutil.rmtree(home / ".local")
@@ -169,7 +226,90 @@ def scripts(dist, tmp):
     for name in ("sh", "sed", "awk", "mktemp", "rm"):
         (few / name).symlink_to(shutil.which(name))
     code, text = sh([shutil.which("sh")], PATH=str(few))
-    check("without python3 and curl", code == 1 and "python3 curl" in text, text)
+    check("without python3", code == 1 and "python3 tar gzip" in text, text)
+
+
+NEXT = "type:  ~/.local/bin/nocturne install"  # how the installation of the command ends
+NEW = "99.1"  # a release that says how it was called
+
+
+def release(folder):
+    """A release whose command only says what it was asked to do, and ends with 3"""
+    d = folder / f"nocturne-{NEW}"
+    (d / "tools").mkdir(parents=True)
+    (d / "VERSION").write_text(NEW + "\n")
+    (d / "tools/nocturne.py").write_text("import os, sys\nprint('told', os.environ['NOCTURNE_HOME'] if 'NOCTURNE_HOME' in os.environ else '', sys.argv[1:])\nsys.exit(3)\n")
+    sums = "".join(f"{hashlib.sha256((d / f).read_bytes()).hexdigest()}  {f}\n" for f in ("VERSION", "tools/nocturne.py"))
+    (d / "files.sum").write_text(f"{sums}{hashlib.sha256(sums.encode()).hexdigest()}  -\n")
+    package = folder / f"{d.name}.tar.gz"
+    with tarfile.open(package, "w:gz") as t:
+        t.add(d, d.name)
+    (folder / "SHA256SUMS").write_text(f"{hashlib.sha256(package.read_bytes()).hexdigest()}  {package.name}\n")
+    return folder
+
+
+def sources(tmp, dist):
+    """Somebody has the source code, from git or as a ZIP file, and only wants to use Nocturne"""
+    tmp.mkdir()
+    new, clone = release(tmp / "release"), tmp / "the clone"
+    home, env = computer(tmp, new)
+    for name in "os/Makefile", "VERSION", "install.sh", *(f"tools/{f.name}" for f in TOOLS.glob("*.*")):
+        (clone / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(TOOLS.parent / name, clone / name)
+    tool, typed, there = clone / "tools/nocturne.py", home / ".local/bin/nocturne", home / ".local/share/nocturne"
+    offline = {**env, "NOCTURNE_BASE": (tmp / "no internet").as_uri()}
+
+    code, text = ran(offline, "python3", tool, "check")
+    check("the source code without the internet: it says so", code == 1 and "Check the internet connection" in text and "Traceback" not in text and not typed.exists(), text)
+    for n, a in enumerate((["check"], ["install"], ["restore"], ["add", "my film.mp4", "--card"], ["lists"], ["update"], ["status"], ["setup"])):
+        code, text = ran(env, "python3", tool, *a)
+        want = [*a, "--offline"] if a == ["install"] else a
+        check(f"{a[0]} in the source code: the newest release does it", code == 3 and text.endswith(f"told  {want}\n") and len(text.splitlines()) == (2 if n else 4) and
+              ("Getting" in text) == (not n), text)
+        code, text = ran(env, typed, *a)
+        check("  and the command is there from now on", code == 3 and text == f"told {there} {a}\n", text)
+    mine = typed.read_text()
+    code, text = ran(offline, "python3", tool, "status")
+    check("  later also without the internet", code == 3 and "told" in text and text.count("\n") < 5, text)
+    shutil.rmtree(home / ".local")
+    code, text = ran({**env, "NOCTURNE_BASE": dist.as_uri()}, "sh", "install.sh", cwd=clone)
+    check("install.sh in the source code, which makes the same command", not code and text.endswith(f"{NEXT}\n") and typed.read_text() == mine, text)
+    for what in "os/build/", "os/parts/", "os/files.sum":
+        begun = clone / what
+        begun.mkdir() if what.endswith("/") else begun.write_text("")
+        code, text = ran(env, "python3", tool, "install")
+        check(f"a build that has {what} stays as it is", code == 1 and "make -C os all" in text and "sh install.sh" in text and "99.1" not in text, text)
+        begun.rmdir() if what.endswith("/") else begun.unlink()
+    code, text = ran(env, "python3", tool, "start")
+    check("  and so does what is only for developers", code == 1 and "make -C os all" in text, text)
+
+
+def elsewhere(tmp, dist):
+    """Computers that cannot do it"""
+    tmp.mkdir()
+    home, env = computer(tmp, dist)
+    tool = TOOLS / "nocturne.py"
+    for what, more in ("Windows", {"WINDOWS": "1"}), ("Linux inside Windows", {"WSL": "1"}):
+        for a in ["install"], ["check"], ["restore"], ["setup"]:
+            code, text = ran({**env, **more}, "python3", tool, *a)
+            check(f"{what}, {a[0]}: a computer with Linux is needed once", code == 1 and nocturne.LINUX in text and "Traceback" not in text and not list(home.iterdir()), text)
+    program(tmp / "fakes", "uname", "echo MINGW64_NT-10.0-19045")
+    code, text = ran(env, "sh", TOOLS.parent / "install.sh")
+    check("  install.sh says the same", code == 1 and text.strip() == nocturne.LINUX and not list(home.iterdir()), text)
+
+
+def for_the_player(there, dist, version):
+    """The file with which a player takes over this version by itself (os/src/updateapp.c). there: the folder with this version, as install.sh has made it"""
+    files = [dist / f"nocturne-{version}.tar.gz", dist / f"Nocturne-{version}.nocturne"]
+    sums = [f"{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.name}" for f in files]
+    check("the sums of both files of a release", (dist / "SHA256SUMS").read_text().splitlines() == sums, sums)
+    name, news, parts_of = mkupdate.parse(files[1].read_bytes())
+    other = [path for part, path, _ in image.ADD if parts_of.get(part) != image.pad((there / path).read_bytes())]
+    check("the file for the player is this version, with the same parts as the package and what os/news.txt says",
+          (name, news, other, set(parts_of) - {part for part, *_ in image.ADD}) == (version, mkupdate.news_of(version), [], {"NOCLOAD BIN"}), (name, news, other, list(parts_of)))
+    about, *lines = (TOOLS.parent / "os/news.txt").read_text("utf-8").splitlines()
+    wrong = [*mkupdate.faults(lines)]
+    check("  that has room on the display", 0 < len(lines) < 4 and mkupdate.number(about) and not wrong, (about, lines, wrong))
 
 
 def whole(there, base, dist, version):
@@ -190,7 +330,7 @@ def whole(there, base, dist, version):
         r = says(nocturne.check if a[0] == "check" else nocturne.permanent, list(a))[1]
         return bool(asked), r
     with changed(nocturne, ROOT=there, HOME=base, allow=lambda: None, setup=lambda: None), changed(
-            flash, run=lambda *_: asked.append(1), check=lambda *_: asked.append(1)):
+            flash, run=lambda *_: asked.append(1) or True, check=lambda *_: asked.append(1)):
         fine = [goes_on(c, "--offline") for c in ("install", "restore", "check")] == [(True, None)] * 3
         for f, contents in files.items():
             for what, change in kinds.items():
@@ -209,8 +349,7 @@ def whole(there, base, dist, version):
         text = goes_on("install", "--offline")[1]
         check("  if there are many, the first ones", text and "and 1 more" in text, text)
         package, ran = dist / f"nocturne-{version}.tar.gz", []
-        answers = {"SHA256SUMS": (dist / "SHA256SUMS").read_bytes(), package.name: package.read_bytes(),
-                   "latest": json.dumps({"tag_name": f"v{version}", "assets": [{"name": n, "browser_download_url": n} for n in ("SHA256SUMS", package.name)]}).encode()}
+        answers = {"SHA256SUMS": (dist / "SHA256SUMS").read_bytes(), package.name: package.read_bytes()}
         with changed(parts, download=lambda url, _: answers[url.rpartition("/")[2]]), changed(nocturne.sys, argv=["nocturne", "install"]), \
                 changed(nocturne.os, execv=lambda _, a: ran.append(a) or sys.exit(0)):
             try:
@@ -291,8 +430,7 @@ def pieces(tmp):
         check("  and without curl", fails_with(OSError, parts.download, "https://example.invalid", 100))
         os.environ["PATH"] = path
 
-    for what, answer in (("a login page", b"<html>"), ("a list", b"[]"), ("no files", b'{"tag_name": "v99.0", "assets": []}'),
-                         ("an odd version", b'{"tag_name": "new"}')):
+    for what, answer in ("a login page", b"<html>"), ("nothing", b""), ("no letters", bytes(range(256))), ("an odd version", b"0" * 64 + b"  nocturne-new.tar.gz"):
         with changed(parts, download=lambda *_, answer=answer: answer):
             check(f"looking for a new version brings {what}", fails_with(nocturne.NoAnswer, nocturne.update))
 
@@ -301,7 +439,7 @@ def pieces(tmp):
     with changed(parts, compiler=lambda: None, openers=lambda: [], fetch=None):
         text = says(parts.prepare, folder)[1]
         check("without compiler and .rar program: said before the download", text and "again" in text, text)
-        for tool, _, names in usb.INSTALL:
+        for tool, _, _, names in usb.INSTALL:
             with changed(usb.shutil, which=lambda n, tool=tool: n == tool), changed(usb.sys, platform="linux"):
                 text = usb.how_to_install(*names)
             check(f"  on a computer with {tool}", " ".join(names.values()) in text, text)
@@ -320,34 +458,7 @@ def pieces(tmp):
     db.write_bytes(b"")
     check("odd characters in the folder's name", "unexpected contents" in (says(parts.assemble, db)[1] or ""))
 
-    # looking at the player begins with this computer
-    def no_usb():
-        raise usb.Problem("no libusb")
-    with changed(nocturne, HOME=tmp / "new home", allow=lambda: None, Usb=no_usb), changed(parts, compiler=lambda: None, openers=lambda: []):
-        with changed(usb.shutil, which=lambda n: n == "apt-get"), changed(usb.sys, platform="linux"):
-            text = says(nocturne.check, ["check"])[1]
-        check("check: what is missing on this computer is said first", text and "libusb-1.0-0 gcc libc6-dev libarchive-tools" in text, text)
-    full = lambda _: shutil._ntuple_diskusage(10**12, 10**12 - 10**8, 10**8)
-    with changed(nocturne, HOME=tmp / "new home", allow=lambda: None, Usb=lambda: None), changed(shutil, disk_usage=full):
-        text = says(nocturne.check, ["check"])[1]
-        check("  and that there is no room for a copy", text and "disk is nearly full" in text and "200 MB" in text, text)
-
-    # access to the player
-    root, log = tmp / "it's; false" / "x", tmp / "log"
-    (root / "tools").mkdir(parents=True)
-    shutil.copy(TOOLS / nocturne.RULE, root / "tools")
-    program(tmp / "admin", "sudo", f"printf '%s' \"$3\" > '{log}'")
-    rules = tmp / "rules.d"
-    rules.mkdir()
-    with changed(nocturne, ROOT=root, RULES=rules), changed(nocturne.sys, platform="linux"), changed(nocturne.os, geteuid=lambda: 1000), \
-            changed(nocturne.os, environ={"PATH": f"{tmp / 'admin'}:{path}"}):
-        check("access is set up", says(nocturne.allow)[1] is None and str(root / "tools" / nocturne.RULE) in shlex.split(log.read_text()))
-        log.unlink()
-        (rules / nocturne.RULE).write_text("an older rule")
-        check("an older rule is renewed", says(nocturne.allow)[1] is None and log.exists())
-        log.unlink()
-        shutil.copy(TOOLS / nocturne.RULE, rules)
-        check("the same rule is left alone", says(nocturne.allow)[1] is None and not log.exists())
+    prepared(tmp)
     rule = (TOOLS / nocturne.RULE).read_text()
     check("the rule covers every way a player shows up", all(f"{p:04x}" in rule.split("idProduct", 1)[1] for p in usb.PRODUCTS.values()))
 
@@ -359,12 +470,116 @@ def pieces(tmp):
         check("a package with odd paths", "unexpected contents" in (says(nocturne.unpack, evil.read_bytes(), "9")[1] or ""))
 
 
+class Screen(io.StringIO):
+    """A terminal"""
+    def isatty(self):
+        return True
+
+
+def how_far():
+    """What takes long says so: in a terminal the number changes in its place, and whatever else reads it gets a few lines"""
+    for where, lines in (Screen(), 1), (io.StringIO(), 11):
+        flash.progress.shown = None
+        with contextlib.redirect_stdout(where):
+            for i in range(1001):
+                flash.progress("Step 2 of 4: writing", i / 1000)
+        text = where.getvalue()
+        check(f"how far it is, in {lines} line{'s' * (lines > 1)}", text.count("\n") == lines and text.endswith("writing 100%\n") and ("\r" in text) == (lines == 1), text[-200:])
+    said, now = [], [0.]
+    with changed(parts.time, monotonic=lambda: now[0]):
+        told = parts.every(10, lambda done, size: said.append((done, size)))
+        for i in range(1000):
+            now[0] += .1
+            told(i, 1000)
+    check("a download says every ten seconds how much is there", len(said) == 9 and said[0][0] < 110, said)
+    data = bytes(range(256)) * 1000
+    with changed(parts.urllib.request, urlopen=lambda *_, **__: contextlib.closing(io.BytesIO(data))):
+        check("  and all of it comes", parts.download("http://x", len(data), lambda done, size: said.append(done)) == data and said[-1] == len(data) and
+              "larger than expected" in str(fails_with(OSError, parts.download, "http://x", len(data) - 1)))
+
+
+def prepared(tmp):
+    """What this computer needs before a player is connected: room, access and programs. All of it takes the password once"""
+    def no_usb():
+        raise usb.Problem("no libusb")
+    full = lambda _: shutil._ntuple_diskusage(10**12, 10**12 - 10**8, 10**8)
+    with changed(nocturne, HOME=tmp / "new home", rights=lambda: "", Usb=lambda: None), changed(shutil, disk_usage=full):
+        text = says(nocturne.check, ["check"])[1]
+        check("there is no room for a copy of the system: that is said first", text and "disk is nearly full" in text and "200 MB" in text, text)
+
+    # a computer with apt-get: sudo and pkexec do what they are told, as soon as somebody gives the password
+    root, rules, log, bins = tmp / "it's; false" / "x", tmp / "rules.d", tmp / "log", tmp / "admin"
+    (root / "tools").mkdir(parents=True)
+    shutil.copy(TOOLS / nocturne.RULE, root / "tools")
+    program(bins, "udevadm", "true")
+    program(bins, "install", 'for x; do a=$b; b=$x; done; cp "$a" "$b"')
+    program(bins, "apt-get", f'echo "$*" >> \'{log}\'; echo "Setting up $*"; case "$*" in *${{APT:-nothing}}*) exit 1; esac')
+    program(bins, "sudo", f"""if [ "$1" = -n ]; then shift; [ "$KNOWS" = nobody ] || exit 1; else [ "$KNOWS" = terminal ] || exit 1; fi; echo sudo >> '{log}'; exec "$@" """)
+    program(bins, "pkexec", f"""[ "$KNOWS" != late ] || exec sleep 60; [ "$KNOWS" = window ] || exit 126; echo pkexec >> '{log}'; exec "$@" """)
+    get, apt = "libusb-1.0-0 gcc libc6-dev libarchive-tools", "-y --no-remove -o DPkg::Lock::Timeout=120 install "
+
+    def attempt(knows, *, terminal=False, window=True, there=(), has=(), command=False, **more):
+        """What is said, the problem at the end, what was done, and how long that took. there: rules, and has: programs that the computer has already.
+        command: `nocturne setup`, and not the first step of installing. APT: what cannot be installed"""
+        shutil.rmtree(rules, ignore_errors=True)
+        log.write_text("")
+        rules.mkdir()
+        for what in there:
+            what.write_bytes((TOOLS / nocturne.RULE).read_bytes())
+        environ = {"PATH": f"{bins}:/usr/bin:/bin", "HOME": str(tmp), "KNOWS": knows, **({"DISPLAY": ":99"} if window else {}), **more}
+        done = lambda: get in log.read_text() and more.get("APT") not in get.split()
+        needed = lambda _: [] if more.get("NEED") == "nothing" or done() else ["compiler", "rar"]
+        begun = time.time()
+        with changed(nocturne, HOME=tmp / "new home", ROOT=root, RULES=rules, ASKING=1, terminal=lambda: terminal, Usb=lambda: None if done() or "NEED" in more else no_usb()), \
+                changed(nocturne.sys, platform="linux"), changed(nocturne.os, geteuid=lambda: 1000), surrounded(environ), changed(parts, needed=needed), \
+                changed(usb.shutil, which=lambda n: str(bins / n) if (bins / n).exists() or n in has else None), changed(nocturne.time, sleep=lambda _: None):
+            out, problem = says(nocturne.setup, command)
+        return out, problem, log.read_text().splitlines(), time.time() - begun
+
+    for knows, how in ("window", {}), ("terminal", {"terminal": True, "window": False}), ("nobody", {"window": False}):
+        out, problem, log_, _ = attempt(knows, **how)
+        check(f"access and programs with the password once ({knows if knows != 'nobody' else 'a computer that asks for none'})", problem is None and out.endswith("This computer is ready.\n") and
+              log_ == ["pkexec" if knows == "window" else "sudo", f"{apt}ffmpeg", apt + get] and (rules / nocturne.RULE).read_bytes() == (TOOLS / nocturne.RULE).read_bytes() and
+              f"access to the player and these programs: {get} ffmpeg." in out and ("A window asks" in out) == (knows == "window"), (out, problem, log_))
+    out, problem, log_, _ = attempt("window", NEED="nothing", has=["ffmpeg"])
+    check("  only access", problem is None and log_ == ["pkexec"] and "programs" not in out, (out, problem, log_))
+    out, problem, log_, _ = attempt("window", there=[rules / nocturne.RULE], has=["ffmpeg"])
+    check("  only programs", problem is None and "access" not in out and log_ == ["pkexec", apt + get], (out, problem, log_))
+    out, problem, log_, _ = attempt("window", NEED="nothing", there=[rules / nocturne.RULE])
+    check("  nothing: then nobody is asked. Installing does not need ffmpeg", problem is None and log_ == [] and out == "This computer is ready.\n", (out, problem, log_))
+    out, problem, log_, _ = attempt("window", NEED="nothing", there=[rules / nocturne.RULE], command=True)
+    check("  only ffmpeg, which 'nocturne setup' gets, too", problem is None and log_ == ["pkexec", f"{apt}ffmpeg"] and "these programs: ffmpeg." in out, (out, problem, log_))
+    for knows, more in ("no", {"NEED": "nothing", "there": [rules / nocturne.RULE]}), ("window", {"APT": "ffmpeg"}):
+        out, problem, log_, _ = attempt(knows, command=True, **more)
+        check(f"  only ffmpeg is missing in the end ({'nobody gave the password' if knows == 'no' else 'the computer does not get it'}): the player can be installed", problem is None and
+              "This computer is ready.\nOnly ffmpeg is not there" in out, (out, problem, log_))
+    rules.mkdir(exist_ok=True)
+    with changed(nocturne, ROOT=root, RULES=rules), changed(nocturne.os, geteuid=lambda: 1000):
+        (rules / nocturne.RULE).write_text("an older rule")
+        older = nocturne.rights()
+        shutil.copy(TOOLS / nocturne.RULE, rules)
+        check("an older rule is renewed, and the same one left alone", str(root / "tools" / nocturne.RULE) in shlex.split(older) and not nocturne.rights(), older)
+    out, problem, log_, _ = attempt("window", APT="gcc")
+    check("the programs could not be installed: it says what to type", problem and f"sudo apt-get install {get}" in problem and log_[2:] == [apt + get, "update", apt + get] and
+          "Setting up" in problem, (out, problem, log_))
+    for knows, how, what in (("no", {}, "the window was closed"), ("late", {}, "nobody came to the window"), ("no", {"window": False}, "neither a window nor a terminal"),
+                             ("no", {"window": False, "terminal": True}, "a wrong password in the terminal")):
+        out, problem, log_, took = attempt(knows, **how)
+        check(f"{what}: it ends, and says what to type", problem and f"\n  {usb.NOCTURNE} setup\n" in problem and log_ == [] and took < 20, (out, problem, log_, took))
+    with changed(usb.shutil, which=lambda _: None), changed(usb.sys, platform="linux"):
+        check("a computer that installs programs in a way nobody knows here", usb.installer("libusb", "rar") == ("", "") and "bsdtar or unrar" in usb.how_to_install("rar"))
+
+
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     with tempfile.TemporaryDirectory() as t:
         tmp = Path(t).resolve()
-        scripts(Path(sys.argv[1]).resolve(), tmp)
+        dist = Path(sys.argv[1]).resolve()
+        scripts(dist, tmp)
+        sources(tmp / "sources", dist)
+        elsewhere(tmp / "elsewhere", dist)
+        how_far()
         pieces(tmp)
     print(f"{failed} failed")
     sys.exit(failed > 0)

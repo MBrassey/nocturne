@@ -3,18 +3,17 @@
  *
  *   coverfind.c  decides what is to be done next. Goes through a folder, finds the picture in it or in a song, and learns
  *                what a JPEG has.
- *   coverfilm.c  finds one in a film, and tells how long that is.
  *   coverjpeg.c  makes the cover from JPEG,
  *   covermore.c  from BMP,
  *   coverpng.c   and from PNG.
  *   coverkeep.c  writes it into the file of covers.
- *   coverbook.c  has nothing to do with them. It works in the same way, below a short list of books.
+ *   coverviz.c   has nothing to do with them: it is the second look of Now playing (viz.h). It has the whole place for itself.
  *
  * One of them is loaded at a time (load.h), to where the wallpaper is: art_wall. Meanwhile style.c draws that from the firmware image;
- * the next screen without covers brings it back (main.c). What lies where in these 10.5 KB (link.ld):
+ * the next screen without covers brings it back (shell/buttons.c). What lies where in these 10.5 KB (link.ld):
  *
- *   the part in memory               up to __cover_most bytes, read by load() with nothing else touched
- *   its own variables                behind it. They hold anything when it is loaded
+ *   the part in memory               up to __cover_most bytes
+ *   its own variables                behind it. They are 0 when it is loaded, as load() sees to all up to __cover_room
  *   struct art and what jpeg.h has   at the end: what the parts hand to each other. They stay until the wallpaper or a program
  *                                    is loaded; then cover_part is 0, and all begins anew.
  *
@@ -28,16 +27,13 @@
 #ifndef A02_COVERART_H
 #define A02_COVERART_H
 #include <stdint.h>
+#include "blocks.h"
 #include "covers.h"
 #include "ff.h"
 
-/* Sixteen pixels, 4 each way: two colours, and for each pixel 3 bits for how much of the second one it has (cover_mix[], of 16),
- * the first pixel in the lowest ones. */
-struct block { uint16_t a, b; uint8_t mix[6]; };
 #define SMALL 48                                          /* pixels, each way */
 #define SMALL_BLOCKS (SMALL / 4 * SMALL / 4)
 #define SMALL_BYTES (SMALL_BLOCKS * sizeof(struct block))
-static inline uint32_t cover_mix(uint32_t m) { return (m * 147 + 28) >> 6; } /* 0 2 5 7 9 11 14 16 */
 extern struct block cover_blocks[CSLOTS * SMALL_BLOCKS];  /* each of the tiles in sight; or a large one, which has them all */
 
 /* ---------- what covers.c and the parts both know ---------- */
@@ -63,19 +59,21 @@ extern struct covers {
 	FIL file;
 } covers;
 
-enum { GO, FIND, JPEG, MORE, KEEP, PNG, BOOK, FILM, COVER_PARTS = FILM, IDLE, DRAW }; /* what a part gives: it goes on; this part is to go on; there is nothing
+enum { GO, FIND, JPEG, MORE, KEEP, PNG, VIZ, COVER_PARTS = VIZ, IDLE, DRAW }; /* what a part gives: it goes on; this part is to go on; there is nothing
                                                                        * to do now; DRAW + i: the tile of entry i is to be drawn again */
+_Static_assert(VIZ == A_VIZ, "covers.h has another number for the second look of the visualizer");
 struct cover_part {
 	uint32_t magic;
-	int (*work)(int top);    /* a few ms of it. The tiles from entry `top` on are in sight; or it is COVER_SONG or one of those behind it.
-	                          * Below 0, only for BOOK: the list with ~top is being drawn */
+	int (*work)(int top);    /* a few ms of it. The tiles from entry `top` on are in sight; or it is COVER_SONG or COVER_LARGE */
 };
 #define COVER_MAGIC 0x31564f43u
 #ifdef SIM
 #define COVER_HEAD(name) const struct cover_part name
-extern const struct cover_part cover_find, cover_jpeg, cover_more, cover_keep, cover_png, cover_book, cover_film;
+#define VIZ_HEAD(name) const struct viz_part name
+extern const struct cover_part cover_find, cover_jpeg, cover_more, cover_keep, cover_png;
 #else
 #define COVER_HEAD(name) const struct cover_part __attribute__((used, section(".app_head"))) name
+#define VIZ_HEAD(name) const struct viz_part __attribute__((used, section(".app_head"))) name
 #endif
 
 /* ---------- the file of covers ---------- */

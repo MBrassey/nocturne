@@ -5,7 +5,7 @@ codec_test.py [part of a file name]"""
 import array, math, os, random, struct, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-import ape, id3, mp2, mp4, oggs
+import ape, edges, id3, mp2, mp4, oggs
 HERE = Path(__file__).resolve().parent
 ONLY = sys.argv[1] if len(sys.argv) > 1 else ""
 SECS = 7
@@ -105,8 +105,11 @@ def check(d, name):
     b, less = array.array("f", raw), 0
     if name.endswith(".wma"):  # there is one frame more, which only fades in; and the length is written in whole ms
         b, less = b[(512 if hz <= 16000 else 1024 if hz <= 22050 else 2048) * channels:], hz * channels // 1000
+    if name.endswith(("m4a", "mp4")):  # the file says how much at both ends is no music: that is left out, to the sample
+        b = b[1024 * channels:(1024 + SECS * hz) * channels]
     if hz > 64000:
         b, hz = between(f, hz, channels) if vorbis else halved(b, channels), hz // 2
+    b = edges.slope([32768 * y for y in b], channels=channels)
     if channels == 1:
         ok(a[0::2] == a[1::2], "the same on both sides")
         a = a[0::2]
@@ -114,12 +117,12 @@ def check(d, name):
         ok(abs(len(a) - len(b)) <= 3 * 1152 * channels, f"{len(a) // channels} samples of about {len(b) // channels}")
     else:
         n = min(len(a), len(b))
-        d2 = [x - max(-32768, min(32767, y * 32768)) for x, y in zip(a, b)]
+        d2 = [x - max(-32768, min(32767, y)) for x, y in zip(a, b)]
         if vorbis and FILES[name][0] > 64000:  # before and behind the sound ffmpeg takes it for silence
             d2 = d2[1000:-1000]
         most, rms = max(map(abs, d2), default=99), math.sqrt(sum(x * x for x in d2) / max(n, 1))
         if off == "noise":
-            loud = [10 * math.log10(sum(float(x) ** 2 for x in v[:n]) / n + 1e-9) for v in (a, [y * 32768 for y in b[:n]])]
+            loud = [10 * math.log10(sum(float(x) ** 2 for x in v[:n]) / n + 1e-9) for v in (a, b)]
             good, what = abs(loud[0] - loud[1]) < .1, f"as loud within {abs(loud[0] - loud[1]):.2f} dB"
         elif off == "rms":
             good, what = rms < .35 and most <= (2 if FILES[name][0] > 64000 else 1), f"off by {rms:.2f} steps, {most:.1f} at most"  # halved: rounded twice
@@ -133,11 +136,12 @@ def check(d, name):
         whole, starts, fast = pcm(d, f)[0], [], FILES[name][0] > 64000
         for t in (1, 4):
             part = pcm(d, f, t)[0]
-            skip = 0 if vorbis or name.endswith(".wma") else 2 * (2100 if off == "rms" else 400 if fast else 0)  # AAC: each block needs the one before; halving: its filter too
+            skip = 0 if vorbis or name.endswith(".wma") else 2 * (2100 if off == "rms" else 1100 if fast else 0)  # AAC: each block needs the one before; halving: its filter too
+            want = edges.slope(whole[len(whole) - len(part):])
             at = (len(whole) - len(part)) / 2 / hz
             starts.append(at)
             if vorbis and at != t or not (t - 1.05 <= at <= t + .01 and at > t - (1.05 if hz < 16000 else .3)) or \
-                    max(abs(x - y) for x, y in zip(part[skip:], whole[len(whole) - len(part) + skip:])) > (fast and not vorbis):
+                    max(abs(x - y) for x, y in zip(part[skip:], want[skip:])) > (fast and not vorbis):
                 break
         else:
             t = 0
@@ -316,10 +320,10 @@ def left(d):
             subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"aevalsrc={sound}:d=3:s=44100", "-ac", "2", *(how or "").split(), f if how is not None else f"{f}.wav"], check=True)
             if how is None:
                 pack(f"{f}.wav", f, ["level=2000"])
-        a = pcm(d, d / f"still.{kind}", places=[2, 0], before=d / f"loud.{kind}")[0]
-        heard = [max(map(abs, x), default=0) for x in (a[:len(a) // 3], a[-(len(a) // 3):])]
-        if any(heard) or max(a, default=0) < 20000:
-            bad.append(f"{kind}: up to {heard[0]} at its beginning, {heard[1]} back there")
+        a = pcm(d, d / f"still.{kind}", places=[2, 0], before=d / f"loud.{kind}")[0]  # four pieces of silence, four loud ones, and four of silence
+        loud = [i // 2 for i, x in enumerate(a) if x]
+        if max(a, default=0) < 20000 or min(loud[0], len(a) // 2 - 1 - loud[-1]) < 3 * 882:  # the shortest piece; some of the first one may be left out
+            bad.append(f"{kind}: {loud[:1]} to {loud[-1:]} of {len(a) // 2} are not silent")
     yield ("FAIL " if bad else "ok   ") + f"silence after a loud song and after a loud place, {len(kinds)} kinds" + "".join(f"; {b}" for b in bad)
     # one channel, one band in use, a pulse in it, and all of that 0
     block = "000 0000 10010110 0 00 0 000001 0 0001 00001 0 1 00 000000 00000 0000 0 0 0 111".replace(" ", "").ljust(64, "0")
@@ -336,11 +340,13 @@ def behind(d):
                        "a cover of 30 KB": id3.ape(30000), "a cover larger than the song, and ID3v1": id3.ape(900000) + tag, "ID3v1 before APE": tag + id3.ape(5000), "two bytes": b"\xff\0"}.items():
         (d / "behind.mp3").write_bytes(plain + more)
         a, told = pcm(d, d / "behind.mp3")
-        good = a == want and (f"of {SECS} s" in told or f"of {SECS + 1} s" in told)
+        # The encoder works in whole frames and is late by 576 samples, the decoder by 529. What it has added at the end is only left out if that is sure to be the last frame
+        added = -(len(want) // 2 + 576 + 529) % 1152 if what in ("Lyrics3", "two bytes") else 0
+        good = a[:len(want)] == want and len(a) == len(want) + 2 * added and (f"of {SECS} s" in told or f"of {SECS + 1} s" in told)
         yield ("ok   " if good else "FAIL ") + f"MP3 with {what} behind it: {(len(a) - len(want)) // 2:+} samples{'' if good else '; ' + told}"
     (d / "mixed.mp3").write_bytes(plain * 2)
-    a = pcm(d, d / "mixed.mp3")[0]
-    yield ("ok   " if a[:len(want)] == want and len(a) >= 2 * len(want) else "FAIL ") + f"MP3 twice in one file: {(len(a) - 2 * len(want)) // 2:+} samples"
+    a = pcm(d, d / "mixed.mp3")[0]  # what its first frame says is not about all of it: so nothing is left out
+    yield ("ok   " if a[2 * (576 + 529):][:len(want)] == want and len(a) >= 2 * len(want) else "FAIL ") + f"MP3 twice in one file: {(len(a) - 2 * len(want)) // 2:+} samples"
 
 
 def damaged(d):
@@ -412,7 +418,7 @@ def worst(d):
                              ("with 90 blocks of nothing before the sound", "before.flac", flac(576, 5760, *[block(576 * i, same) for i in range(10)], more=[bytes(5000)] * 90)),
                              ("with 990 of them", "refused.flac", flac(576, 5760, *[block(576 * i, same) for i in range(10)], more=[bytes(5000)] * 990))):
         a, told = heard(name, data, step=1000)
-        yield line(f"FLAC {what}", "refused" in told if "refused" in name else "played" in told and len(a) >= 9 * 1152 and set(a) == {0x1234}, told)
+        yield line(f"FLAC {what}", "refused" in told if "refused" in name else "played" in told and len(a) >= 9 * 1152 and a == edges.slope(array.array("h", [0x1234]) * len(a)), told)
 
     data = (d / "good.ogg").read_bytes()
     first, _, *rest = oggs.packets(data)
@@ -422,9 +428,12 @@ def worst(d):
     a, told = heard("mixed.ogg", data[:len(data) // 2] + bytes(60 << 20), step=1000)
     third = len(whole) // 3
     yield line("Ogg, half of it and 60 MB of zeros", "played" in told and a[:third] == whole[:third], told)
-    many = b"".join(x for i in range(30) for x in oggs.stream([first, _, *rest[:12]], i + 1)) + bytes(250000)
-    (a, told), (b, reads) = heard("mixed.ogg", many), heard("mixed.ogg", many, places=[0, 4])  # on to one of the last
-    yield line("Ogg with 30 songs, one after the other, and something else behind them", "played" in told and "reads" in reads and len(b) > 0, f"{told}, {reads}")
+    many = b"".join(x for i in range(40) for x in oggs.stream([first, _, *rest[:60]], i + 1)) + bytes(250000)
+    a, told = heard("mixed.ogg", many)
+    at = len(a) // 88200 - 1
+    b, reads = heard("mixed.ogg", many, places=[0, at], step=1000)  # on to the last but one. Each song on the way has to be opened, and meanwhile the buttons are asked
+    there = b[len(b) // 3 * 2:]
+    yield line("Ogg with 40 songs, one after the other, and something else behind them", "played" in told and "reads" in reads and at > 9 and len(there) > 1000 and there == a[at * 88200:][:len(there)], f"{told}, second {at}: {reads}")
 
     sound = mp4.adts((d / "stream.aac").read_bytes())
     plain, u32 = mp4.m4a(sound), mp4.u32
@@ -581,7 +590,7 @@ def far(d):
         part, told = pcm(d, f, t)
         at = (len(whole) - len(part)) // 2
         starts.append(f"{at / hz:.2f}")
-        if part != whole[2 * at:] or not (at == t * hz or at % per == 0 and t * hz - per < at < t * hz) or f"shown {SECS}" not in told:
+        if part != edges.slope(whole[2 * at:]) or not (at == t * hz or at % per == 0 and t * hz - per < at < t * hz) or f"shown {SECS}" not in told:
             bad.append(t)
     yield ("FAIL " if bad else "ok   ") + f"APE at the highest level, from {', '.join(map(str, range(1, SECS - 1)))} s: at {', '.join(starts)}"
     to = [3, 1, 6, 5, 2, 1, 5, 6, 0, 4, 3]

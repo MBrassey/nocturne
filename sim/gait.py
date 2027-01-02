@@ -192,6 +192,7 @@ def recorded(path):
 
 
 def main(files):
+    subprocess.run(["make", "-s", "-C", Path(__file__).resolve().parent, "sim"], check=True)
     for path in files:
         moves = recorded(path)
         with tempfile.NamedTemporaryFile() as f:

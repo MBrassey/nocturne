@@ -1,0 +1,2013 @@
+# Nocturne in Vietnamese: all texts on the screen
+#
+# English = translation
+#
+# _ is a place where a number or a name is put in: it has to be in the translation as well, wherever it belongs there.
+# {Back}, {Play}, {Next}, {M} and {VOL} are the signs of these buttons.
+# There is little room on the screen: short words, and rather another one than a longer one. mklang.py says what is too long.
+# After a change: python3 tools/mklang.py
+
+[shell/ways.c]
+#: go_home
+Continue the radio? = Nghe tiếp radio?
+Continue your song? = Nghe tiếp bài hát?
+
+[shell/home.c]
+#: tiles
+Music = Nhạc
+Bluetooth = Bluetooth
+#. the name of a tile that shows the song itself; nobody sees it yet
+Now playing = Đang phát
+#. the menu with photos, videos, books, recorder, clock and equalizer; in the radio: more about this station
+More = Thêm
+Radio = Radio
+Settings = Cài đặt
+#. the menu that switches off or locks the buttons, and the settings for battery and switching off by itself
+Power = Nguồn
+#: music_word
+Bad card = Lỗi thẻ
+No card = Chưa có
+#: now_title
+#. for the chapters
+Searching = Đang tìm
+#. nothing is playing yet
+Choose a song = Chọn bài hát
+#: home_tile
+#. also below the sign for Bluetooth, instead of a name that is too long
+Connected = Đã kết nối
+#: home_play
+#. the song that is to play is on a card that was taken out
+Put the card back in = Hãy lắp lại thẻ
+
+[shell/rows.c]
+#: on_off
+On = Bật
+Off = Tắt
+#: leads_to
+Switch on = Bật
+Connect = Kết nối
+Try again = Hãy thử lại
+#: scene_empty
+SD card = Thẻ SD
+#. the player shows its storages to a computer as drives: the name of the setting, and the title of its pages
+Copy files = Chép tệp
+#: scene_explained
+Menu = Menu
+#: list_title
+Style = Kiểu
+#. go on with headphones or speaker: the title above "Reconnect" and "Use speaker"
+Play where? = Nghe ở đâu?
+#: scene_list
+The radio waits = Radio đang chờ
+The video waits = Video đang chờ
+The music waits = Nhạc đang chờ
+
+[shell/music.c]
+#: enter
+Name too long = Tên quá dài
+#: music_play
+Can't play file = Không phát được
+
+[shell/choices.c]
+#: store_word
+_ TB = _ TB
+#. the size of a storage or a file
+_ GB = _ GB
+#. with the number of the check that failed
+Error _ = Lỗi _
+Error = Lỗi
+#. there is no such storage
+None = Không
+#: store_free
+#. "7.3 of 14.8 GB free" of a storage; only the second one has a unit
+_ of _ free = còn _ / _
+#: group_tile
+Sound = Âm thanh
+Screen = Màn hình
+Storage = Bộ nhớ
+#. the group of settings with version, language and resetting
+System = Hệ thống
+Other systems = Hệ thống khác
+#: repeat_name
+#. repeat all songs
+All = Tất cả
+#. repeat one song
+One = Một bài
+#: off_name
+#. also: the screen never goes off, there is no limit, this station is no favorite
+No = Không
+15 s = 15 s
+30 s = 30 s
+60 s = 60 s
+#: idle_name
+30 min = 30 phút
+60 min = 60 phút
+10 min = 10 phút
+#: rows
+Shuffle = Trộn bài
+Repeat = Lặp lại
+Sleep = Ngủ
+Equalizer = Chỉnh âm
+#. no louder than this
+Vol. limit = Tối đa
+Brightness = Độ sáng
+Screen off = Tắt sau
+#. the player switches off when it is not used
+Auto off = Tự tắt
+#. the row "Battery" is called so while the cable is in; and the row that says what is on the screen meanwhile: Liquid or Dark
+Charging = Sạc
+Battery = Pin
+#. when the plug of the headphones is pulled out
+Auto pause = Tự dừng
+#. the ones of the player itself, when it is switched on and off
+Chimes = Âm báo
+#. the storage in the player itself, unlike the SD card
+Built-in = Máy
+#. there is little room: "AΩЯ" stands in the same row, for those who cannot read the language that is set
+Language = Tiếng
+This player = Máy này
+Reset settings = Đặt lại
+Stay here = Ở lại đây
+#. the one of the maker, which is still there
+Original system = Hệ thống gốc
+#. a mode of the player in which a computer can install a system
+USB recovery = Chế độ USB
+#. how fast the song plays, from 0.75x to 2x: a row in its menu
+Speed = Tốc độ
+#. a row in the menu of a song: a passage of it is to be repeated, and begins here
+Repeat part = Lặp một đoạn
+#. in the menu of a song, while a part of it repeats: this part is saved as a recording of its own
+Save this part = Lưu đoạn này
+#. opens the folder of the song that plays
+Show in folder = Mở thư mục
+#. this song is to wake somebody: a new alarm with it
+Use as alarm = Làm báo thức
+#. shows them or not while the song plays
+Lyrics = Lời bài hát
+Delete song = Xóa bài hát
+Favorite = Thích
+#: choice
+#. short for Equalizer, where there is no room for it
+EQ = EQ
+#. what is on the screen while the battery charges: nothing
+Dark = Tối
+#. what is on the screen while the battery charges, and a program in More: a luminous liquid that moves when the player is tilted
+Liquid = Chất lỏng
+#. the battery. In Files: there is no room on the storage
+Full = Đầy
+#. the same row while the passage plays over and over
+Stop repeating = Ngừng lặp
+#. the same row when the beginning is chosen: the passage ends here
+Repeat to here = Lặp đến đây
+#. the recording that plays, in its menu
+Delete memo = Xóa ghi âm
+Delete it = Xóa
+Yes = Có
+#: change
+#. the button Next leads from the ready-made sounds to the single sliders
+{Next} Edit = {Next} Chỉnh
+Unplug: it pauses = Rút ra: tạm dừng
+Unplug: it plays on = Rút ra: vẫn phát
+
+[shell/question.c]
+#: scene_ask
+#. what is deleted
+You can't get it back = Không lấy lại được
+Are you sure? = Chắc chứ?
+#: app_ask
+#. the first of two answers to "Delete it?"
+Keep it = Giữ lại
+#: ask_first
+All settings = Mọi cài đặt
+#. all settings: they are not reset
+Keep them = Giữ lại
+#. all settings
+Reset them = Đặt lại
+Remove it = Bỏ thiết bị
+#: ask_over
+Settings are reset = Cài đặt như mới
+Removed = Đã bỏ
+#: ask_tape
+Recording = Đang ghi
+It ends, and is saved = Dừng và được lưu lại
+Keep recording = Ghi tiếp
+Stop it = Dừng ghi
+
+[shell/nowplaying.c]
+#: np_step
+#. what two buttons do while a song is on the screen: its menu; another picture of its sound
+{M} Menu  {VOL} View = {M} Menu  {VOL} Kiểu
+
+[shell/playing.c]
+#: set_speed
+#. the player can't decode this kind of song any faster, so the speed stays
+This song: no faster = Đã nhanh nhất rồi
+#: part_step
+#. after "Repeat part": at the end of the passage, open the menu once more with M and press Play
+At its end: {M}, {Play} = Ở cuối đoạn: {M}, {Play}
+#: delete_it
+Deleted = Đã xóa
+Can't delete it = Không xóa được
+#: goes_on
+Can't open: try again = Lỗi: hãy thử lại
+#: silence
+Card removed = Đã rút thẻ
+
+[shell/phones.c]
+#: away_word
+#. of the Bluetooth headphones
+Signal lost = Mất sóng
+#. for the Bluetooth headphones, which are not in reach
+Waiting = Chờ
+Connecting = Đang nối
+#: bt_word
+No answer = Không trả lời
+#: parted
+#. the connection to Bluetooth headphones broke off
+Connection lost = Mất kết nối
+Disconnected = Đã ngắt
+#: bt_events
+Couldn't connect = Không kết nối được
+#: phones_row
+Find devices = Tìm thiết bị
+#: phone_row
+Disconnect = Ngắt kết nối
+#: out_row
+#. go on playing without the lost headphones
+Use speaker = Dùng loa
+#. for the lost headphones
+Keep waiting = Chờ tiếp
+#. to the lost headphones
+Reconnect = Kết nối lại
+
+[shell/programs.c]
+#: app_begin
+Can't show this file = Không mở được tệp
+#: more_row
+#. a bar below the folders with songs; it leads to the Library, where they are listed by artist, album or name
+Find music = Tìm nhạc
+Photos = Ảnh
+Videos = Video
+Books = Sách
+Recorder = Ghi âm
+Clock = Đồng hồ
+Alarms = Báo thức
+Files = Tệp
+Steps = Số bước
+#. the name of the synthesizer, which plays rhythms with turning shapes; it stays as it is in languages with Latin letters
+Pulse = Pulse
+
+[shell/storages.c]
+#: card_tick
+Can't read card = Lỗi thẻ nhớ
+Card ready = Thẻ đã sẵn sàng
+
+[shell/rest.c]
+#: sleep_word
+_ min = _ phút
+#: locked
+Hold {Back} to unlock = Giữ {Back} để mở khóa
+Unlocked = Đã mở khóa
+#: wake
+#. the player does not switch itself off now
+Staying on = Vẫn bật
+#. how the player is switched off from here
+Hold {Back} to switch off = Giữ {Back} để tắt máy
+#: sleep_tick
+#. minutes until the sleep timer, very short, at the top beside the battery: "15m"
+_m = _m
+#. the player is about to switch itself off
+Any button: stay on = Nhấn nút: vẫn bật
+#: battery_tick
+Battery low = Pin yếu
+Charge it now = Hãy sạc ngay
+#. the battery is nearly empty, and an alarm is on: the player needs power to ring
+Charge it: alarm set = Sạc đi: có báo thức
+
+[shell/buttons.c]
+#: step_in_rows
+#. in a long list: this button leads to the names that begin with the next letter
+{Next} Next letter = {Next} Chữ cái tiếp theo
+
+[library.c]
+#: pretty_name
+#. the name of a recording: "Memo 7"
+Memo _ = Ghi âm _
+#: or_closed
+#. why something was not saved: the storage in the player takes nothing now, and Settings, Storage says what helps. Where there is no room, "see Settings" says enough
+Built-in: see Settings = Máy: xem Cài đặt
+#: no_place
+Insert an SD card = Hãy lắp thẻ SD
+Card is locked = Thẻ bị khóa
+Can't write to card = Thẻ bị khóa
+#: no_save
+#. the favorites could not be written; perhaps the storage is full
+Can't save: is it full? = Bộ nhớ đầy?
+#: ent_name
+All songs = Tất cả bài hát
+All photos = Tất cả ảnh
+All videos = Tất cả video
+All books = Tất cả sách
+#. songs that lie in no folder
+Others = Khác
+#. the folder with the recordings of the microphone
+Memos = Ghi âm
+#. the player's own playlist, among the folders of Music
+Favorites = Yêu thích
+#: folder_name
+Songs = Bài hát
+
+[places.c]
+#: place_recall
+#. a long recording goes on where it was left, such as "From 1:23:45"
+From _ = Từ _
+
+[eq.c]
+#: LIST
+#. a sound of the equalizer, and the left end of its curve: the lowest tones (at the right: "Treble")
+Bass = Trầm
+Rock = Rock
+#. a sound of the equalizer, for speech
+Voice = Giọng
+#. a sound of the equalizer
+Clear = Trong
+#. a sound of the equalizer
+Soft = Êm
+Pop = Pop
+Jazz = Jazz
+Classical = Cổ điển
+Hip hop = Hip hop
+Dance = Dance
+#. a sound of the equalizer: the one the listener has made
+My own = Riêng
+
+[ui.c]
+#: themes
+#. the names of the nine colors the whole system can have: Teal, Blue, Purple, Pink, Red, Orange, Yellow, Green, Grey
+Teal = Ngọc lam
+Blue = Lam
+Purple = Tím
+Pink = Hồng
+Red = Đỏ
+Orange = Cam
+Yellow = Vàng
+Green = Lục
+Grey = Xám
+#: custom_name
+#. colors from the user's own files, instead of one of the nine
+Custom = Riêng
+
+[tapes.c]
+#: place_said
+#. a recording: it went into the player itself, as the SD card did not take it
+Saved in the player = Đã lưu trong máy
+#. a recording: it went onto the SD card, as the player itself did not take it
+Saved on the card = Đã lưu vào thẻ
+#: take
+#. the same where the player's own storage is meant
+Parts are missing = Bị thiếu vài đoạn
+#. while something is recorded: the card is too slow, and parts of the recording are missing
+Slow card: parts lost = Thẻ chậm: mất đoạn
+#: tape_stop
+#. a recording has ended, and its last parts are written
+Saving... = Đang lưu...
+#: tape_end
+Recording cut short = Bản ghi bị ngắt
+#. the recording stopped, and what was recorded is saved
+Storage full: saved = Đầy, nhưng đã lưu
+Card full: saved = Thẻ đầy: đã lưu
+#. the same when the recording is over
+Saved, parts missing = Đã lưu, thiếu đoạn
+#. the recording of the radio
+Saved in Memos = Đã lưu ở Ghi âm
+
+[bt.c]
+#: bt_name
+#. one that has not told its name
+Bluetooth device = Thiết bị BT
+#: bt_awaited
+Headphones = Tai nghe
+
+[alarm.c]
+#: clock_half
+am = SA
+pm = CH
+
+[coverfind.c]
+#: tell
+#. what is in a folder that is alone on the screen: "24 songs"; so are the next ones
+_ songs = _ bài hát
+_ song = _ bài hát
+_ photos = _ ảnh
+_ photo = _ ảnh
+_ videos = _ video
+_ video = _ video
+_ books = _ sách
+_ book = _ sách
+_ folders = _ thư mục
+_ folder = _ thư mục
+
+[steps.c]
+#: judge
+#. the steps wished for this day are made
+Goal reached = Đã đạt mục tiêu
+
+[libapp.c]
+#: unknown
+#. an artist, an album or a genre whose name is not known
+Unknown = Không rõ
+#: still
+#. the player is still finding songs
+Still finding songs = Đang tìm bài hát
+#: ours
+Artists = Nghệ sĩ
+Albums = Album
+Genres = Thể loại
+Search = Tìm
+#. the songs of this artist or genre
+Play all = Phát tất cả
+#: scene
+#. there are too many artists or albums
+Too many to show = Không đủ chỗ
+Album by album = Từng album
+letter by letter = từng chữ cái
+
+[photos.c]
+#: why_scene
+#. first line of two, with "Copy it once more"
+Damaged photo = Ảnh bị hỏng
+Copy it once more = Hãy chép lại
+#. first line of two, with "Save it anew"
+Unusual JPEG = JPEG hiếm gặp
+Save it once more = Hãy lưu lại
+#. first line of two, with "Save it as RGB"
+For printing = Ảnh dùng để in
+Save it as RGB = Lưu thành RGB
+#. first line of two, with "Save it as JPEG"
+Rare kind of file = Loại tệp hiếm
+Save it as JPEG = Lưu thành JPEG
+Can't read it = Lỗi khi đọc
+Open it once more = Hãy mở lại
+Too large = Quá lớn
+Save it smaller = Hãy lưu nhỏ hơn
+No room for it = Không đủ chỗ
+The song has to wait while you look at it = Bài hát sẽ chờ trong khi bạn xem
+Not while something is recorded = Không được khi đang ghi
+Open = Mở
+#. "3 of 25" files
+_ of _ = _ / _
+#: menu_scene
+Zoom in = Phóng to
+#. the photo, by a quarter
+Turn = Xoay
+Slideshow = Trình chiếu
+#. how long a slideshow shows it: "Each photo 5 s"
+Each photo = Mỗi ảnh
+#. of the photos in a slideshow: Repeat, Once or Shuffle
+Order = Thứ tự
+Wallpaper = Hình nền
+Delete = Xóa
+Once = Một lần
+_ s = _ s
+Can't save = Không lưu được
+#: title
+#. the date of a photo: _ is the day, # the year. The same for the other months
+Jan _, # = _/1/#
+Feb _, # = _/2/#
+Mar _, # = _/3/#
+Apr _, # = _/4/#
+May _, # = _/5/#
+Jun _, # = _/6/#
+Jul _, # = _/7/#
+Aug _, # = _/8/#
+Sep _, # = _/9/#
+Oct _, # = _/10/#
+Nov _, # = _/11/#
+Dec _, # = _/12/#
+#: around
+#. the button Back shows the whole photo again
+Whole = Toàn ảnh
+
+[videos.c]
+#: title
+Reconnecting = Đang nối lại
+Start over = Từ đầu
+#: choices
+#. the photo, by a quarter
+Turn = Xoay
+#. makes the picture smaller, so that all of it is to be seen
+Whole film = Toàn bộ hình
+Delete = Xóa
+#. makes the picture larger, so that it fills the display; its edges are lost
+Full screen = Đầy màn hình
+#: begin_film
+#. the film plays, but its sound is of a kind the player does not know
+Can't play its sound = Không có tiếng
+#: load_film
+Can't read it = Lỗi khi đọc
+#: scene
+Can't play this = Không hỗ trợ
+Make it ready on the computer first = Hãy chuyển đổi trước trên máy tính
+#: erase
+Deleting = Đang xóa
+
+[books.c]
+#: looks
+Paper = Giấy
+Night = Đêm
+Dusk = Tối
+White = Trắng
+Sepia = Nâu
+Mint = Bạc hà
+#: menu
+Go to = Đến
+Chapters = Chương
+Bookmarks = Dấu trang
+#. of a book: Serif, as in print, or Sans, the letters of the player
+Font = Kiểu chữ
+#. of the letters in a book: Medium, Large or Small. Where the words are too long: A, A+ and A-
+Size = Cỡ chữ
+#. the colors of a book's pages: Paper, Night, Dusk, White, Sepia, Mint, or Player for those of the player
+Colors = Màu
+#. the pages turn by themselves: Off, or after "10 s"
+Auto turn = Tự lật
+Delete = Xóa
+#: put_part
+#. how far one has read
+_% = _%
+#: menu_value
+Medium = Vừa
+Large = Lớn
+Small = Nhỏ
+_ s = _ s
+#. the colors of the system, see Style
+Player = Máy
+#: place_row
+#. the place where one was before; behind it stands how far that is: "Back to 4%"
+Back to = Về lại
+#: row_says
+Mark this page = Đánh dấu trang
+Delete this mark = Xóa dấu trang
+#: panel_lines
+Your page is kept = Trang đọc được giữ
+until you switch off = cho tới khi tắt máy
+Page _ of _ = Trang _/_
+Page _ = Trang _
+Chapter: _ min left = Chương: còn _ phút
+#: scene_list
+#. no chapters
+This book has none = Sách này không có
+You find your marked pages here = Các trang đã đánh dấu nằm ở đây
+#: scene_panel
+Cancel = Hủy
+Read = Đọc
+#: scene
+Can't read it = Lỗi khi đọc
+This page is empty = Trang này trống
+Try the next page = Hãy thử trang sau
+#: turn
+The end = Hết
+The beginning = Đầu sách
+#: key_apart
+#. the title of the question whether it is to be deleted
+Bookmark = Dấu trang
+#. there is no room for another one
+The list is full = Danh sách đã đầy
+
+[memos.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = 1|Tháng 1|tháng 1
+February = 2|Tháng 2|tháng 2
+March = 3|Tháng 3|tháng 3
+April = 4|Tháng 4|tháng 4
+May = 5|Tháng 5|tháng 5
+June = 6|Tháng 6|tháng 6
+July = 7|Tháng 7|tháng 7
+August = 8|Tháng 8|tháng 8
+September = 9|Tháng 9|tháng 9
+October = 10|Tháng 10|tháng 10
+November = 11|Tháng 11|tháng 11
+December = 12|Tháng 12|tháng 12
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D/S/Y
+#: when
+Yesterday _ = Hôm qua _
+#. with a time: "Today 14:32"
+Today _ = Hôm nay _
+#. the order of a date in front of a time: see "W, S D"
+S D = D/S
+#: why
+Getting ready = Đang chuẩn bị
+The card is full = Thẻ đã đầy
+Radio is recording = Radio đang ghi
+#: cure
+Try another card = Hãy thử thẻ khác
+Delete some first = Hãy dọn bớt trước
+#. the radio is recording, so the microphone cannot: it has to be stopped there
+Stop it in Radio = Dừng ở mục Radio
+#: below_disc
+The player is full = Máy đã đầy
+#: disc
+Record = Ghi âm
+#: row
+Just now = Vừa xong
+In the player = Trong máy
+On the SD card = Trong thẻ SD
+#: scene_menu
+#. in the menu of a recording: it is heard with another voice, and saved as a new one
+Change voice = Đổi giọng
+New name = Tên mới
+Delete = Xóa
+#: scene
+One moment = Chờ chút
+#. the button Play leads to the recording that plays already; as "Play"
+Show = Xem
+#. the button Play plays this recording. It stands beside "Delete", and both have 76 pixels together
+Play = Nghe
+#: find_space
+#. there is hardly any room for a recording
+Less than 1 min free = Còn dưới 1 phút
+#. there is room on the card for a recording of so many minutes
+_ min free = Còn _ phút
+_ hours free = Còn _ giờ
+#: step
+#. the list shows only the newest recordings; the others are found in Files
+Older ones: in Files = Cũ hơn: trong Tệp
+#: leap
+#. a place in the recording that one wants to find again
+Mark _ = Dấu _
+#. the button Prev has led to the beginning of the recording
+Beginning = Đầu
+#: stuck
+#. delete it: the storage in the player can only be changed over USB
+Needs a computer = Chỉ từ máy tính
+
+[clockapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = 1|Tháng 1|tháng 1
+February = 2|Tháng 2|tháng 2
+March = 3|Tháng 3|tháng 3
+April = 4|Tháng 4|tháng 4
+May = 5|Tháng 5|tháng 5
+June = 6|Tháng 6|tháng 6
+July = 7|Tháng 7|tháng 7
+August = 8|Tháng 8|tháng 8
+September = 9|Tháng 9|tháng 9
+October = 10|Tháng 10|tháng 10
+November = 11|Tháng 11|tháng 11
+December = 12|Tháng 12|tháng 12
+#. days of the week: the short name, and behind | the whole one
+Monday = T2|Thứ Hai
+Tuesday = T3|Thứ Ba
+Wednesday = T4|Thứ Tư
+Thursday = T5|Thứ Năm
+Friday = T6|Thứ Sáu
+Saturday = T7|Thứ Bảy
+Sunday = CN|Chủ Nhật
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D/S/Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = 2 3 4 5 6 7 CN
+#: title_next
+#. the day of the week, all of it: the title of the Clock. It is the L from above, and stays as it is
+L = L
+#: scene_clock
+Set the time = Chỉnh giờ
+Set the date = Chỉnh ngày
+What time is it? = Mấy giờ rồi?
+Set the clock = Chỉnh giờ
+#. the order of a date, see above
+W, M D = W, D M
+#. the same where the day of the week stands at the top: only the day and the month
+M D = D M
+12 hours = 12 giờ
+24 hours = 24 giờ
+Cancel = Hủy
+#. the button Play leads on from the time to the date
+Date = Ngày
+Done = Xong
+#: scene_alarm
+Alarm = Báo thức
+#. the day on which the alarm rings: "On Monday"
+On _ = _
+#. the time until the alarm rings: "In 7 h 30 min"
+In _ h _ min = Còn _ h _ ph
+In _ min = Còn _ phút
+No alarm = Không báo thức
+#: scene_watch
+Stopwatch = Bấm giờ
+#. of the stopwatch: "Lap 3"
+Lap _ = Vòng _
+#. of the stopwatch: the button M takes the time and goes on
+Lap = Vòng
+#. back to 0:00
+Reset = Xóa
+Stop = Dừng
+#. with what was asked about
+Go on = Tiếp tục
+Start = Chạy
+#: scene_timer
+Time's up = Hết giờ
+Timer = Hẹn giờ
+#. the time at which the timer ends: "Until 12:30"
+Until _ = Đến _
++1 min = +1 phút
+#. the button M gives the timer more time, before it runs
+Longer = Thêm
+#: scene_dates
+#. the title of the calendar: month and year, see above
+N Y = N/Y
+Calendar = Lịch
+Earlier = Trước
+Today = Hôm nay
+Later = Sau
+
+[alarmsapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = 1|Tháng 1|tháng 1
+February = 2|Tháng 2|tháng 2
+March = 3|Tháng 3|tháng 3
+April = 4|Tháng 4|tháng 4
+May = 5|Tháng 5|tháng 5
+June = 6|Tháng 6|tháng 6
+July = 7|Tháng 7|tháng 7
+August = 8|Tháng 8|tháng 8
+September = 9|Tháng 9|tháng 9
+October = 10|Tháng 10|tháng 10
+November = 11|Tháng 11|tháng 11
+December = 12|Tháng 12|tháng 12
+#. days of the week: the short name, and behind | the whole one
+Monday = T2|Thứ Hai
+Tuesday = T3|Thứ Ba
+Wednesday = T4|Thứ Tư
+Thursday = T5|Thứ Năm
+Friday = T6|Thứ Sáu
+Saturday = T7|Thứ Bảy
+Sunday = CN|Chủ Nhật
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D/S/Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = 2 3 4 5 6 7 CN
+#: tune_names
+#. the name of a tune for the alarm: the light before the sun
+First light = Bình minh
+Bells = Chuông
+#. the name of a tune for the alarm: it climbs
+Rising = Vươn lên
+Beeps = Bíp bíp
+#: its_name
+#. in the place of its name: its file is not there any more, or can't be played
+Song missing = Thiếu bài hát
+#: until
+#. the day on which the alarm rings: "On Monday"
+On _ = _
+In _ min = Còn _ phút
+#. the time until the alarm rings: "In 7 h 30 min"
+In _ h _ min = Còn _ h _ ph
+#: which_day
+Today = Hôm nay
+Tomorrow = Ngày mai
+#: row_of_a_new_one
+New alarm = Thêm báo thức
+#: about_it
+#. the time at which the timer ends: "Until 12:30"
+Until _ = Đến _
+#: scene_list
+Set the clock = Chỉnh giờ
+No alarm = Không báo thức
+What time is it? = Mấy giờ rồi?
+Edit = Chỉnh
+#: seconds
+_ s = _ s
+#: item_row
+#. a row with On or Off: every day another song of the folder
+New daily = Đổi bài
+Volume = Âm lượng
+#. a row with Off, 30 s, 1 min or 3 min: the alarm begins quietly, and so long it gets louder
+Fade in = To dần
+#. a row with 3 to 20 min: a button was pressed, and so much later the alarm rings again
+Snooze = Báo lại
+#. a row with On or Off: the alarm does not ring the next time, but after that again
+Skip next = Bỏ 1 lần
+Delete = Xóa
+#: scene_dial
+Alarm sound = Nhạc báo thức
+#. this song, as the sound of the alarm
+Use it = Chọn
+OK = OK
+#: key_list
+#. there are 24 already
+No more alarms = Đã đủ báo thức
+#: here in other words than elsewhere
+#. the battery. In Files: there is no room on the storage
+Full = Tối đa
+
+[toneapp.c]
+#: buttons
+Move = Di chuyển
+#. without the equalizer
+Without = Gốc
+Next = Tiếp
+Edit = Chỉnh
+#: foot
+#. the first of the five sliders of the equalizer: Deep bass, Warmth, Voices, Clarity, Sparkle
+Deep bass = Trầm sâu
+Warmth = Ấm
+Voices = Giọng
+Clarity = Rõ nét
+Sparkle = Sáng
+Treble = Cao
+#: heard
+Not for the radio = Không cho radio
+#: key
+Choose a sound first = Hãy chọn âm trước
+
+[files.c]
+#: count_text
+_ file = _ tệp
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ tệp
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = còn _ phút
+_ s left = còn _ giây
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = 1|Tháng 1|tháng 1
+February = 2|Tháng 2|tháng 2
+March = 3|Tháng 3|tháng 3
+April = 4|Tháng 4|tháng 4
+May = 5|Tháng 5|tháng 5
+June = 6|Tháng 6|tháng 6
+July = 7|Tháng 7|tháng 7
+August = 8|Tháng 8|tháng 8
+September = 9|Tháng 9|tháng 9
+October = 10|Tháng 10|tháng 10
+November = 11|Tháng 11|tháng 11
+December = 12|Tháng 12|tháng 12
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D/S/Y
+#: about
+Put one in = Hãy lắp thẻ
+#. there is no file system on the card, or a damaged one
+Can't be read = Lỗi khi đọc
+Can't be changed = Không sửa được
+#. first line of two, with "can copy to it": the storage inside the player
+Only a computer = Chỉ máy tính mới
+#. first line of two, with "can only be read": the card
+It is locked and = Thẻ bị khóa,
+It is damaged and = Thẻ bị hỏng,
+#. second line, after "Only a computer"
+can copy to it = chép vào đây được
+#. second line, after "It is locked and"
+can't be changed = chỉ đọc được
+#. "7.3 GB free"
+_ free = còn _
+#. whether steps are counted: on or off
+Counting = Đang đếm
+Parts can't be read = Một phần bị lỗi
+#: read_folder
+Reading = Đang đọc
+#: stays
+Only a computer can change it: Settings, Storage, Copy files = Chỉ đổi được từ PC: Cài đặt, Bộ nhớ, Chép tệp
+#: entry
+New folder = Thư mục mới
+#: foot_of_entry
+#. how many files and folders are in this folder: "12 inside". There is little room
+_ inside = có _ mục
+Empty = Trống
+#: scene_folder
+Keep a copy of your files = Hãy giữ một bản sao các tệp
+Check the card. Copy what you can = Kiểm tra thẻ. Chép những gì có thể
+Copy here = Chép vào đây
+Move here = Đặt ở đây
+#: gauge
+#. below a number in a ring: "38%" / "full". If it is wider than 26 pixels it is left out
+full = đầy
+#: scene_first
+Copy to = Chép vào
+Move to = Chuyển vào
+#. where one is told how to do it: the names of the group and of its row
+Settings, Storage = Cài đặt, Bộ nhớ
+#: scene_store
+Open = Mở
+Check card = Kiểm tra thẻ
+Format card = Định dạng thẻ
+Insert a card to see its files = Lắp thẻ để xem các tệp của nó
+#. with the size of the card in it: "14.8 GB"
+Format it to use its _ here = Định dạng để dùng _ của thẻ ở đây
+A computer may help: Settings, Storage, Copy files = Thử từ PC: Cài đặt, Bộ nhớ, Chép tệp
+#. the card in the slot
+It does not answer. Try it in a computer = Thẻ không trả lời. Hãy thử trên máy tính
+Add files: Settings, Storage, Copy files = Từ PC: Cài đặt, Bộ nhớ, Chép tệp
+#: scene_menu
+Copy to... = Chép...
+Move to... = Chuyển...
+New name = Tên mới
+Delete = Xóa
+Details = Chi tiết
+File = Tệp
+Folder = Thư mục
+#: open_list
+#. none of the songs in a playlist is on the player
+Songs not found = Không thấy bài hát
+#: open_entry
+#. a folder has this name twice, so neither can be opened
+Two with this name = Trùng tên
+#. there are too many folders in folders
+Too many folders = Quá nhiều thư mục
+It is playing = Đang phát
+#: taping
+Radio is recording = Radio đang ghi
+#: choose
+#. why a folder like Music can't be moved or get another name: the player looks for it in this place. A short message
+The player needs it = Máy cần nó ở đây
+#: play
+Insert a card = Hãy lắp thẻ
+#: look_first
+Can't be opened = Không mở được
+Song = Bài hát
+Photo = Ảnh
+Video = Video
+Book = Sách
+#. of the player's system: the title above the question whether to install it
+New version = Phiên bản mới
+Playlist = Playlist
+#: look_inside
+Nothing in here = Không có gì ở đây
+
+[stepsapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = 1|Tháng 1|tháng 1
+February = 2|Tháng 2|tháng 2
+March = 3|Tháng 3|tháng 3
+April = 4|Tháng 4|tháng 4
+May = 5|Tháng 5|tháng 5
+June = 6|Tháng 6|tháng 6
+July = 7|Tháng 7|tháng 7
+August = 8|Tháng 8|tháng 8
+September = 9|Tháng 9|tháng 9
+October = 10|Tháng 10|tháng 10
+November = 11|Tháng 11|tháng 11
+December = 12|Tháng 12|tháng 12
+#. days of the week: the short name, and behind | the whole one
+Monday = T2|Thứ Hai
+Tuesday = T3|Thứ Ba
+Wednesday = T4|Thứ Tư
+Thursday = T5|Thứ Năm
+Friday = T6|Thứ Sáu
+Saturday = T7|Thứ Bảy
+Sunday = CN|Chủ Nhật
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D/S/Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = 2 3 4 5 6 7 CN
+#: unit
+miles = dặm
+km = km
+#: no_days
+#. the steps of each day are kept on one, and there is none
+Days need a card = Cần thẻ SD để lưu
+#: thought
+Counting is off = Không đếm
+#. the clock is not set, so nobody knows which day the steps belong to
+No day is kept yet = Chưa lưu ngày nào
+#. the time at which the goal of today is reached at this pace: "18:40"
+Done at _ = Xong lúc _
+#. says the player, when nobody has walked yet today
+Take me for a walk = Đưa tôi đi dạo nhé
+#. the steps that are left to the goal, and how long they take: "1 155 to go, 14 min"
+_ to go, _ min = Còn _, _ phút
+#. how far somebody has walked on this day, and how long
+_ miles, _ min = _ dặm, _ phút
+#. how far somebody has walked on this day, and how long
+_ km, _ min = _ km, _ phút
+#. the goal was reached on all of them
+_ days in a row = _ ngày liên tiếp
+The best day so far = Ngày tốt nhất
+#. so many steps are missing to the most that a day ever had
+_ to your best day = Còn _ tới kỷ lục
+_ kcal = _ kcal
+#. an offer: the button VOL makes this number of steps the goal
+{VOL} Goal: _? = {VOL} Đích: _?
+#. the button VOL leads to the setting of the height
+{VOL} How tall are you? = {VOL} Chiều cao?
+#: scene_day
+#. so many steps a day are wished for
+Goal = Đích
+Today = Hôm nay
+Yesterday = Hôm qua
+#. the order of a date beside the battery: W = Monday, short, L = Monday, all of it, D = 1 to 31, S = month, short, M = month in a date, N = month alone, Y = year. Other signs stay as they are
+W, S D = W, D/S
+#. below the steps of a day: its goal, "of 8 000". If it is too long, the player writes "/ 8 000"
+of _ = / _
+#. so many steps on average
+You walk _ a day = Trung bình: _
+#. the goal, below "8 000"
+steps every day = bước mỗi ngày
+Cancel = Hủy
+Done = Xong
+_ steps = _ bước
+#. the button Play begins to count steps; there is little room
+Turn on = Bật
+#. the button Play leads to the setting of the clock; there is little room
+Set clock = Giờ
+#. the button Play leads to the calendar with all days; there is little room
+Month = Tháng
+#. the title of the page for a walk, and of the button that leads there; there is little room
+Walk = Đi bộ
+#: scene_month
+#. the title of the calendar: month and year, see above
+N Y = N/Y
+#. a day of the week and of the month, above the calendar: "Tue 29"
+W D = W D
+_ miles = _ dặm
+_ km = _ km
+Open = Mở
+#: per_unit
+#. how long one takes: "15:20" above, "a mile" below
+per mile = / dặm
+#. how long one takes: "9:30" above, "a km" below
+per km = / km
+#: record_of
+#. this walk
+Longest so far = Dài nhất
+#. this walk
+Fastest so far = Nhanh nhất
+#: scene_past
+#. how long a walk took: "42:10" above, this below
+time = t.gian
+steps = bước
+#: scene_walk
+#. says the player during a walk, while somebody stands still
+Waiting for you = Đang chờ bạn
+Pause = Dừng
+Start = Chạy
+#. the button that ends this walk
+End = Xong
+#. with what was asked about
+Go on = Tiếp tục
+#: scene_height
+#. the title of a page after the first walk: how tall the listener is, with the number below it
+Your height = Chiều cao
+_ cm = _ cm
+#: scene_goal
+Height = Chiều cao
+Weight = Cân nặng
+#. km or miles
+Units = Đơn vị
+#. whether steps are counted: on or off
+Counting = Đếm
+_ lb = _ lb
+_ kg = _ kg
+Nothing is counted = Không đếm gì cả
+#. when steps are counted
+All day, in a pocket = Cả ngày, trong túi
+#. how long one is, which follows from the height
+A step: _ inches = Một bước: _ inch
+#. how long one is, which follows from the height
+A step: _ cm = Một bước: _ cm
+#. why the player asks for the weight: to work out the energy, in kcal
+for the kcal = để tính calo
+Miles, feet, pounds = Dặm, foot, pound
+km, cm and kg = km, cm và kg
+#: scene_none
+No sensor = Thiếu cảm biến
+This player can't count steps = Máy này không đếm bước được
+
+[pulseapp.c]
+#: none_free
+Delete one first = Hãy xóa một mẫu
+#: voice_name
+#. a sound of Pulse, like the next eleven; this one is the large, low drum
+Drum = Trống
+Snare = Trống con
+#. a sound of Pulse: the small closed one, very short
+Cymbal = Chũm chọe
+#. a sound of Pulse: as if somebody knocks on wood
+Wood = Gỗ
+#. a sound of Pulse: a drop of water
+Drop = Giọt nước
+#. a sound of Pulse: a short tone of a synthesizer
+Synth = Synth
+Guitar = Ghi-ta
+Piano = Piano
+Bell = Chuông
+Glass = Kính
+#. a sound of Pulse: several soft tones at once
+Chord = Hợp âm
+#: row_drawn
+#. in Pulse: which tones a shape plays one after the other; a picture beside it shows them
+Melody = Giai điệu
+#. in Pulse: an octave lower, as it is, or an octave higher
+Pitch = Cao độ
+#. of one shape in Pulse, unlike the volume of the player
+Loudness = Độ mạnh
+Echo = Tiếng vang
+Tempo = Nhịp độ
+#. the tones that all shapes of Pulse play in; the keys of a piano beside it show them
+Scale = Âm giai
+Volume = Âm lượng
+#. makes a recording of what Pulse plays; it lies with the memos
+Record 1 minute = Ghi âm 1 phút
+#. one of the listener's own in Pulse
+Delete pattern = Xóa mẫu
+#: tick
+#. whoever shakes the player gets another pattern in Pulse
+Shake for a new one = Lắc: mẫu mới
+#: here in other words than elsewhere
+#. a sound of the equalizer, and the left end of its curve: the lowest tones (at the right: "Treble")
+Bass = Bass
+
+[liquidapp.c]
+#: job
+#. "it" is the player. The program Liquid says so when it opens
+Tilt or shake it = Nghiêng hoặc lắc
+
+[radioapp.c]
+#: record_in
+The player is full = Máy đã đầy
+The card is full = Thẻ đã đầy
+Can't save: try again = Lỗi: hãy thử lại
+Getting ready = Đang chuẩn bị
+#: record
+No station yet = Chưa có đài
+#: buttons
+#. the button Play looks for a station
+Find one = Tìm một đài
+List = Danh sách
+#: plug
+Plug in headphones = Cắm tai nghe
+#: reception
+Weak signal = Sóng yếu
+Good signal = Sóng tốt
+#: title
+No station = Chưa có đài
+#: line
+#. second line, after "Plug in headphones"
+as the antenna = làm ăng-ten
+#. there is hardly any reception: the cable of the headphones is the antenna
+Let the cable hang = Hãy để dây thõng
+#: menu
+Auto = Tự động
+Europe = Châu Âu
+America = Châu Mỹ
+Japan = Nhật
+Stations = Đài
+Find stations = Tìm đài
+Record = Ghi âm
+Stop = Dừng
+#. the part of the world with its own radio band
+Region = Vùng
+#. how well the station comes in: opens a page with a curve
+Signal = Tín hiệu
+#: list
+No stations yet = Chưa có đài
+Plug in headphones as the antenna = Cắm tai nghe để làm ăng-ten
+Find them all = Tìm tất cả
+#. the search for the names of the stations: "Names 3/12"
+Names _ = Tên _
+Find all again = Tìm lại
+Start = Bắt đầu
+#. the radio plays each station for a moment: this one is to stay
+Stay = Ở lại
+Listen = Nghe
+#: options
+Remove = Bỏ
+#. the station that is taken out of the list
+Can be found again = Có thể tìm lại
+#. where a favorite station stands
+At the top of the list = Ở đầu danh sách
+Until you switch off = Cho tới khi tắt máy
+#: places
+Automatic = Tự động
+Europe, World = Âu, thế giới
+For most countries = Hầu hết các nước
+For the USA and Canada = Cho Mỹ và Canada
+76 to 95 MHz = 76 - 95 MHz
+#: chip
+#. the strength of a station: No signal, Very weak, Weak, Good, Very good
+No signal = Mất sóng
+Very weak = Rất yếu
+Weak = Yếu
+Good = Tốt
+Very good = Rất tốt
+Paused = Tạm dừng
+Go where the curve is highest = Đến nơi đường cong cao nhất
+#. with what was asked about
+Go on = Tiếp tục
+#. changes the frequency by a very small step
+Fine-tune = Dò kỹ
+#: heaven
+Finding stations = Đang tìm đài
+_ station = _ đài
+_ stations = _ đài
+#: find
+Stop recording first = Hãy dừng ghi trước
+#: favour
+#. there is no room for another one
+The list is full = Danh sách đã đầy
+#: do_station
+#. the station that is taken out of the list
+It comes back with the next search = Sẽ có lại ở lần dò sau
+#: here in other words than elsewhere
+Remove it = Bỏ đài này
+
+[fileask.c]
+#: count_text
+_ file = _ tệp
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ tệp
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = còn _ phút
+_ s left = còn _ giây
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = 1|Tháng 1|tháng 1
+February = 2|Tháng 2|tháng 2
+March = 3|Tháng 3|tháng 3
+April = 4|Tháng 4|tháng 4
+May = 5|Tháng 5|tháng 5
+June = 6|Tháng 6|tháng 6
+July = 7|Tháng 7|tháng 7
+August = 8|Tháng 8|tháng 8
+September = 9|Tháng 9|tháng 9
+October = 10|Tháng 10|tháng 10
+November = 11|Tháng 11|tháng 11
+December = 12|Tháng 12|tháng 12
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D/S/Y
+#: answer
+#. of two files with the same name
+Keep both = Giữ cả hai
+#. the other answer to "Go on"
+Not now = Để sau
+#. without the files that cannot be copied
+Copy the rest = Chép nốt
+#. with what was asked about
+Go on = Tiếp tục
+#. copies only what is not there yet, and leaves the others as they are
+Only new ones = Chỉ tệp mới
+#: scene_facts
+#. of the letters in a book: Medium, Large or Small. Where the words are too long: A, A+ and A-
+Size = Kích cỡ
+#. how many folders a folder holds: below its name, before a number
+Folders = Thư mục
+#. the button Play leads on from the time to the date
+Date = Ngày
+#. in which folder it lies: before the name of the folder
+In = Ở
+Can't be changed = Chỉ đọc
+Hidden = Ẩn
+#: scene
+Stop = Dừng
+OK = OK
+#: ask_sure
+Your radio stations = Đài radio của bạn
+Your style = Kiểu của bạn
+Your memos = Bản ghi âm của bạn
+Your favorite songs = Bài hát bạn thích
+#: consider
+#. with "3 files" in it: they are left out
+_ of over 4 GB: too big for this storage = _ lớn hơn 4 GB: quá lớn cho bộ nhớ này
+#. with "3 files" in it: they are left out
+_ with a name this storage can't hold = _ có tên không ghi được
+Not all files = Chưa hết
+Can't do it = Không được
+It needs _, but only _ are free = Cần _, nhưng chỉ còn trống _
+No space left = Hết chỗ
+The music stops = Nhạc sẽ dừng
+#: count
+It is gone = Nó không còn ở đó
+One of its folders can't be opened = Có một thư mục bên trong không mở được
+#: open
+Copy = Chép
+Move = Chuyển
+Delete = Xóa
+Details = Chi tiết
+The card is no longer there = Thẻ không còn ở đó
+It is playing right now. Pause the music first = Đang phát bài này. Hãy tạm dừng nhạc trước
+A folder can't go into itself = Thư mục không thể nằm trong chính nó
+It is already here = Nó đã ở đây rồi
+#. there are too many folders in folders
+Too many folders = Quá nhiều thư mục
+There is a folder with this name = Đã có thư mục tên này
+There is a file with this name = Đã có tệp tên này
+
+[filejob.c]
+#: count_text
+_ file = _ tệp
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ tệp
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = còn _ phút
+_ s left = còn _ giây
+#: scene
+One moment = Chờ chút
+Stop = Dừng
+OK = OK
+#. "3 of 25" files
+_ of _ = _ / _
+#: add
+#. what stands between two sentences
+_. _ = _. _
+#: not_there
+Not everything was done = Chưa làm xong hết
+#: fail
+It stopped halfway = Nó dừng giữa chừng
+You took the card out = Thẻ đã bị rút
+Put it back in: the player repairs it = Lắp lại: máy sẽ sửa thẻ
+Nothing can be saved there = Không lưu được gì ở đó
+Keep a copy of your files = Hãy giữ một bản sao các tệp
+Not finished = Chưa xong
+#: halt
+Stopping = Đang dừng
+#: say_what_was_done
+Copied = Đã chép
+Moved = Đã chuyển
+Stopped = Đã dừng
+#. the storage after files were deleted
+Now _ free = Giờ còn _
+It is full = Đã đầy
+#. with "3 files" in it
+_ deleted = Đã xóa _
+#. with a size in it, as "1.42 GB", or with "3 files"
+_ copied = Đã chép _
+Nothing deleted = Không xóa gì
+Nothing copied = Không chép gì
+#. with a number in it, of files
+_ could not be read = Không đọc được: _
+#. with a number in it, of files
+_ left out = Bỏ qua: _
+#. with a number in it, of files
+_ were there already = Đã có sẵn: _
+All are in their new place = Tất cả đã ở chỗ mới
+Nothing is lost = Không mất gì cả
+#: repair
+The card is fine again = Thẻ đã trở lại và ổn
+#: open
+Copying = Đang chép
+Moving = Đang chuyển
+Deleting = Đang xóa
+The alarm rang = Báo thức đã reo
+
+[card.c]
+#: count_text
+_ file = _ tệp
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ tệp
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = còn _ phút
+_ s left = còn _ giây
+#: result
+Check card = Kiểm tra thẻ
+Not finished = Chưa xong
+Formatted = Đã định dạng
+#: conclude
+It holds only about _ and loses all the rest. Use another card = Chỉ chứa được khoảng _, phần còn lại bị mất. Hãy dùng thẻ khác
+#. the card says that it has more room than it really has
+Fake card = Thẻ giả
+#: use
+#. the card is formatted: "FAT32, with folders for your files."
+_, with folders for your files = _, có sẵn thư mục cho tệp của bạn
+#. the card has been formatted
+Ready = Sẵn sàng
+#: turn
+Broken card = Thẻ hỏng
+It saves nothing new. Copy your files to another card = Thẻ không lưu gì mới nữa. Hãy chép tệp sang thẻ khác
+#: format
+It loses your files. Use another card = Thẻ làm mất tệp của bạn. Hãy dùng thẻ khác
+#: verdict
+Fast enough, but it can't be changed = Chỉ đọc được, nhưng đủ nhanh
+It can be read. Format it to use it here = Đọc được. Hãy định dạng để dùng ở đây
+It is full, but fast enough = Đã đầy, nhưng đủ nhanh
+Fast enough for everything = Đủ nhanh cho mọi việc
+Bad contact = Tiếp xúc kém
+Take the card out and put it in again = Rút thẻ ra rồi lắp lại
+Slow = Chậm
+Songs may take a moment to start = Bài hát có thể bắt đầu hơi trễ
+#. only a little slow, and only when files are copied to it
+Slow to write = Ghi chậm
+It copies slowly, but it is fine = Chỉ việc chép là lâu
+The card is fine = Thẻ tốt
+#: failed
+You took it out. Put it in and start again = Thẻ đã bị rút. Lắp lại rồi làm lại từ đầu
+You took it out = Thẻ đã bị rút
+#. the card was exchanged in the middle
+Another card = Thẻ khác
+This is not the same card. Nothing on it was changed = Đây không phải thẻ lúc nãy. Trên thẻ này không có gì thay đổi
+Damaged = Bị hỏng
+It saves nothing. Use another card = Thẻ không lưu gì. Hãy dùng thẻ khác
+Copy your files to another card and use that one = Chép tệp sang thẻ khác rồi dùng thẻ đó
+#: run
+Formatting = Đang định dạng
+Checking = Đang kiểm tra
+#: scene_asks
+#. with what was asked about
+Go on = Tiếp tục
+#. the other answer to "Go on"
+Not now = Để sau
+The music stops = Nhạc sẽ dừng
+#: scene_works
+Leave the card in = Đừng rút thẻ
+Writing = Đang ghi
+Reading = Đang đọc
+Stop = Dừng
+#: scene_ended
+OK = OK
+#. beside Reads or Writes: "20 MB/s"
+_/s = _/s
+Writes = Ghi
+Reads = Đọc
+#: begin
+#. what is on the card that is to be formatted: "3 GB of files"
+_ of files = _ dữ liệu
+Can't be read here = Không đọc được
+Parts can't be read = Một phần bị lỗi
+Almost empty = Gần như trống
+Delete all = Xóa hết
+#: open
+Stopped = Đã dừng
+The alarm rang = Báo thức đã reo
+Format card = Định dạng thẻ
+Locked = Bị khóa
+Too small = Quá nhỏ
+It can't be changed. Old cards do that: copy your files to another card = Không sửa được nữa. Thẻ cũ hay như vậy: hãy chép tệp sang thẻ khác
+This card is too small to be formatted here = Thẻ này quá nhỏ để định dạng ở đây
+
+[recapp.c]
+#: set_engine_error
+Can't save = Không lưu được
+Try another card = Hãy thử thẻ khác
+Restart the player = Khởi động lại máy
+#. the card
+Put it back in = Hãy lắp lại thẻ
+No microphone = Không có micrô
+Too long = Quá dài
+#. a new recording: this one cannot become longer
+Begin a new one = Bắt đầu bản mới
+#. first line of two, with "recordings"
+Too many = Quá nhiều
+Delete old ones = Hãy xóa bản cũ
+Storage full = Bộ nhớ đầy
+Card full = Thẻ đầy
+#. by deleting something
+Delete something = Hãy dọn bớt
+#. the same the other way round: the next recording goes onto the SD card
+The card has room = Thẻ còn chỗ
+#. the recording has ended because the SD card is full or broken, which stands above. The next one goes into the player itself
+The player has room = Máy còn chỗ
+#: room_left
+_ min left = còn _ phút
+_ hours left = còn _ giờ
+Nearly full = Sắp đầy
+#: headline
+Paused = Tạm dừng
+#: ended
+Recording stopped = Đã dừng ghi
+#. second line, after "Too many"
+recordings = bản ghi
+Memo not saved = Bản ghi chưa lưu
+#. with the name of a recording: "Memo 7 is saved"
+_ is saved = _ đã lưu
+#. of a recording whose card was pulled out: minutes and seconds
+Saved up to _ = Đã lưu đến _
+#. the seconds of that recording that are missing
+The last _ s are lost = Mất _ s cuối
+The last _ s is lost = Mất _ s cuối
+Back = Lùi
+#: scene
+#. in the Recorder the button Back ends and saves the recording; with "Change voice" Play saves the new one. These may be two different words
+Save = Lưu
+#. the button M sets a mark in the recording. Up to 32 pixels; longer ones become a small flag
+Mark = Dấu
+#: finish
+Too short, not kept = Quá ngắn, đã bỏ
+#. the marks of a recording, for want of room; the recording itself is saved
+Marks not saved = Dấu chưa được lưu
+Saved = Đã lưu
+#: recapp_key
+Paused: try again = Tạm dừng: thử lại
+Can't set a mark = Chưa đánh dấu
+
+[usbapp.c]
+#: count_text
+_ file = _ tệp
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ tệp
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = còn _ phút
+_ s left = còn _ giây
+#: stay
+#. the computer copies
+Leave the cable in = Cứ để cáp cắm
+#: not_all
+Not all saved = Chưa lưu hết
+#: words
+#. the player, into the computer
+Plug it in = Cắm cáp vào
+One moment = Chờ chút
+No computer = Không có PC
+Some cables only charge: try another = Có cáp chỉ để sạc: hãy thử cáp khác
+#. a program on the computer sends the files; nothing is left to do here
+The computer is copying = Máy tính đang chép
+Copying = Đang chép
+Reading = Đang đọc
+Reconnect the player and copy the last files again = Kết nối lại máy và chép lại các tệp cuối
+#. only the drive has to be ejected
+Almost done = Sắp xong
+#. "eject" as the computer calls it: what makes a drive safe to remove
+Eject the player on the computer, then unplug it = Ngắt an toàn trên máy tính rồi rút cáp
+Unplug now = Rút cáp ra
+Everything is saved = Đã lưu hết
+The last files are being saved = Đang lưu các tệp cuối
+Unplugged = Đã rút cáp
+Next time, eject the player first = Lần sau, hãy ngắt an toàn trước khi rút
+#. the cable was pulled out before the last file was complete
+Too early = Sớm quá
+The cable came out. Copy the last file once more = Cáp bị tuột. Hãy chép lại tệp cuối cùng
+Copy songs to the folder Music = Chép nhạc vào thư mục Music
+Copy photos to the folder Photos = Chép ảnh vào thư mục Photos
+Copy videos to the folder Videos = Chép video vào thư mục Videos
+Copy books to the folder Books = Chép sách vào thư mục Books
+#. with a size in it, as "1.42 GB", or with "3 files"
+_ copied = Đã chép _
+The card is locked = Thẻ đang bị khóa
+#. the computer can only copy to that: the storage in the player cannot be changed
+Use the SD card = Hãy dùng thẻ SD
+#. the computer sees both: a song can be copied to the storage in the player or to the card
+Player or SD card = Máy hoặc thẻ SD
+You can only copy from the player = Chỉ chép được tệp từ máy nghe nhạc ra
+#. the storage in the player cannot be read
+Insert an SD card to copy files to it = Hãy lắp thẻ SD để chép tệp vào thẻ
+The computer says when it is done = Máy tính sẽ báo khi xong
+#. beside Reads or Writes: "20 MB/s"
+_/s = _/s
+#: scene
+#. with what was asked about
+Go on = Tiếp tục
+Stop anyway = Vẫn dừng
+#. the computer still uses the storage of the player
+Still in use = Vẫn đang dùng
+Eject it first, or files may get lost = Hãy ngắt an toàn trước, kẻo mất tệp
+OK = OK
+#. the other answer to "Go on"
+Not now = Để sau
+#. everything is copied, and the cable can stay
+Keep charging = Sạc tiếp
+Stop = Dừng
+
+[usbalarm.c]
+#: alarm_scene
+Alarm = Báo thức
+Timer = Hẹn giờ
+#. the alarm rings; a button puts it off for some minutes
+Any button: later = Nhấn nút: báo lại
+#. the alarm rings: this button is held, and it is switched off
+Hold {Back} Off = Giữ {Back} để tắt
+Press any button = Nhấn nút bất kỳ
+
+[updateapp.c]
+#: count_text
+_ file = _ tệp
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ tệp
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = còn _ phút
+_ s left = còn _ giây
+#: with_computer
+To get a newer one, install it with a computer, like this one = Muốn có bản mới hơn, hãy cài bằng máy tính, như bản này
+#: tell_about
+#. the file is not newer than what the player has
+Nothing to do = Không cần
+The player has version _ already = Máy đã có phiên bản _
+#. the file of a new version, as the cable came out too early
+Not complete = Tệp chưa đủ
+Copy the file again. Wait until the computer is done before you unplug it = Hãy chép lại tệp. Chờ máy tính xong rồi mới rút cáp
+#. the file of a new version is for another model
+Wrong player = Nhầm máy
+This file is for a different model. Nothing was changed = Tệp này dành cho mẫu máy khác. Không có gì thay đổi
+#. for the new version, as long as another one is there
+No room = Không đủ chỗ
+#. the new version cannot be installed from its file, only with a computer
+Not this way = Không được
+Go back to the first version in Settings, then update from there = Trong Cài đặt, hãy quay về phiên bản đầu, rồi cập nhật từ đó
+#: refused
+#. the new version: the player keeps the one it has
+Not saved = Chưa lưu
+The player restarts to put its storage in order. Then it asks you again = Máy khởi động lại để sắp xếp bộ nhớ. Sau đó máy sẽ hỏi lại
+The player can't store it. Nothing was changed = Máy không lưu được. Không có gì thay đổi
+#: unread
+You took it out. Put it in and start again = Thẻ đã bị rút. Lắp lại rồi làm lại từ đầu
+#: scene_work
+#. the new version is being written; below it stands how much is done
+Updating = Đang cập nhật
+Restarting = Khởi động lại
+Leave the card in = Đừng rút thẻ
+One moment = Chờ chút
+#: scene
+#. the other answer to "Go on"
+Not now = Để sau
+#. the answer that installs the new version
+Update now = Cập nhật ngay
+#. of the player's system: the title above the question whether to install it
+New version = Phiên bản mới
+Version = Phiên bản
+The player restarts = Máy khởi động lại
+Charge it a little. Then it goes on by itself = Hãy sạc một chút. Sau đó máy tự làm tiếp
+#. to the version that was installed first
+Go back = Quay về
+Your songs and settings stay = Bài hát và cài đặt vẫn còn
+#. to the version with that number, the one that was installed first
+Back to _ = Về bản _
+Part of it is damaged. Go back, then copy its file again = Một phần bị hỏng. Hãy quay về, rồi chép lại tệp của nó
+#. the one that was installed with a computer
+The first version is still there, too = Phiên bản đầu vẫn còn đó
+To get a newer one, copy its file onto the player = Muốn có bản mới hơn, hãy chép tệp của nó vào máy
+OK = OK
+#: open
+#. the player, to the version it had before the update
+It went back = Đã về bản cũ
+Version _ did not start well. Nothing is lost. Wait for the next one = Phiên bản _ khởi động không tốt. Không mất gì cả. Hãy chờ bản sau
+#: key
+#. the new version, after "Not now"
+It waits in Settings = Đang chờ ở Cài đặt
+
+[nameapp.c]
+#: count_text
+_ file = _ tệp
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ tệp
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = còn _ phút
+_ s left = còn _ giây
+#: change
+The name is full = Hết chỗ rồi
+#: scene
+New name = Tên mới
+New folder = Thư mục mới
+#: finish
+Type a name first = Nhập tên trước đã
+Windows forbids it = Windows không cho
+This name is taken = Tên này đã có
+#: lay_out
+abcdefghijklm = aăâbcdđeêghiklm
+nopqrstuvwxyz = noôơpqrstuưvxyzàáảãạ
+
+[namejob.c]
+#: count_text
+_ file = _ tệp
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ tệp
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = còn _ phút
+_ s left = còn _ giây
+#: work
+#. the card was exchanged in the middle
+Another card = Thẻ khác
+This name is taken = Tên này đã có
+#: scene
+Moving = Đang chuyển
+New name = Tên mới
+New folder = Thư mục mới
+Moved = Đã chuyển
+Stopped = Đã dừng
+One moment = Chờ chút
+
+[epubapp.c]
+#: scene
+Can't read it = Lỗi khi đọc
+Copy it once more = Hãy chép lại
+Locked = Bị khóa
+Only the shop's own app can open it = Chỉ ứng dụng của cửa hàng mới mở được
+#. for the new version, as long as another one is there
+No room = Không đủ chỗ
+Open it once more = Hãy mở lại
+Too large = Quá lớn
+Make it ready on the computer first = Hãy chuyển đổi trước trên máy tính
+No room for it = Không đủ chỗ
+Not while something is recorded = Không được khi đang ghi
+Only pictures = Chỉ có hình ảnh
+There is no text in this book = Sách này không có chữ
+Getting ready = Đang chuẩn bị
+Stop = Dừng
+
+[recsetapp.c]
+#: tell
+_ MB an hour = _ MB mỗi giờ
+Voices stand out = Giọng nói rõ hơn
+All sounds stay = Giữ mọi âm thanh
+Can't save there = Không lưu ở đó
+Nearly full = Sắp đầy
+#. there is room on the card for a recording of so many minutes
+_ min free = Còn _ phút
+_ hours free = Còn _ giờ
+#: name
+Quality = Chất âm
+Save to = Lưu vào
+Noise filter = Lọc tiếng ồn
+#: value
+Best = Tốt nhất
+Small = Nhỏ
+Good = Tốt
+#. the colors of the system, see Style
+Player = Máy
+#: change
+The card is full = Thẻ đã đầy
+The player is full = Máy đã đầy
+
+[aboutapp.c]
+#: look
+Processor = Bộ xử lý
+_% at _ MHz = _% ở _ MHz
+Running for = Đã chạy
+No fault for = Chạy không lỗi
+_ h _ min = _ h _ ph
+#: scene
+#. of the player's system: the title above the question whether to install it
+New version = Phiên bản mới
+Version = Phiên bản
+
+[shelf.c]
+#: large
+#. "3 of 25" files
+_ of _ = _ / _
+#: words
+Next = Tiếp
+Can't play this = Không hỗ trợ
+
+[ringapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = 1|Tháng 1|tháng 1
+February = 2|Tháng 2|tháng 2
+March = 3|Tháng 3|tháng 3
+April = 4|Tháng 4|tháng 4
+May = 5|Tháng 5|tháng 5
+June = 6|Tháng 6|tháng 6
+July = 7|Tháng 7|tháng 7
+August = 8|Tháng 8|tháng 8
+September = 9|Tháng 9|tháng 9
+October = 10|Tháng 10|tháng 10
+November = 11|Tháng 11|tháng 11
+December = 12|Tháng 12|tháng 12
+#. days of the week: the short name, and behind | the whole one
+Monday = T2|Thứ Hai
+Tuesday = T3|Thứ Ba
+Wednesday = T4|Thứ Tư
+Thursday = T5|Thứ Năm
+Friday = T6|Thứ Sáu
+Saturday = T7|Thứ Bảy
+Sunday = CN|Chủ Nhật
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D/S/Y
+#: tune_names
+#. the name of a tune for the alarm: the light before the sun
+First light = Bình minh
+Bells = Chuông
+#. the name of a tune for the alarm: it climbs
+Rising = Vươn lên
+Beeps = Bíp bíp
+#: tells_what
+Time's up = Hết giờ
+Press any button = Nhấn nút bất kỳ
+#. the alarm rings; a button puts it off for some minutes
+Any button: later = Nhấn nút: báo lại
+#. the alarm rings: this button is held, and it is switched off
+Hold {Back} Off = Giữ {Back} để tắt
+#: tells_next
+Good night = Chúc ngủ ngon
+Good morning = Chào buổi sáng
+Good day = Chào bạn
+Good evening = Chào buổi tối
+#. the alarm was put off for some minutes. Above it stands when, in large figures
+Rings again = Sẽ báo lại
+Keep sleeping = Ngủ tiếp nhé
+#. the alarm is off, and there is another one on the same day; its time stands below
+Next alarm = Báo thức kế tiếp
+The alarm is off = Đã tắt báo thức
+#: scene
+Timer = Hẹn giờ
+#. the order of a date beside the battery: W = Monday, short, L = Monday, all of it, D = 1 to 31, S = month, short, M = month in a date, N = month alone, Y = year. Other signs stay as they are
+W, S D = W, D/S
+#. the alarm rang, and nobody was there. Its time stands above
+Missed = Đã lỡ
+OK = OK
+#: tune_on
+#. the memory card is too slow for a song: a tune rings instead
+Slow card = Thẻ chậm
+
+[bigapp.c]
+#: unknown
+#. an artist, an album or a genre whose name is not known
+Unknown = Không rõ
+#: still
+The card is full = Thẻ đã đầy
+#. the player is still finding songs
+Still finding songs = Đang tìm bài hát
+#. all songs are known; their lists are being made, and so much of that is done
+Sorting: _% = Đang sắp xếp: _%
+#. so many songs have been found; there will be more
+Songs so far: _ = Đến giờ: _ bài hát
+#: ours
+Artists = Nghệ sĩ
+Albums = Album
+Genres = Thể loại
+Search = Tìm
+#. the songs of this artist or genre
+Play all = Phát tất cả
+#: scene
+#. there are too many artists or albums
+Too many to show = Không đủ chỗ
+Album by album = Từng album
+letter by letter = từng chữ cái
+
+[bookshelf.c]
+#: large
+#. "3 of 25" files
+_ of _ = _ / _
+#: tell_time
+#. of a book
+_% read = Đã đọc _%
+#. of a book that was never opened
+New = Mới
+_ min left = còn _ phút
+_ h left = còn _ h
+_ h _ min left = còn _ h _ ph
+_ h _ min = _ h _ ph
+
+[clipapp.c]
+#: voice_name
+#. of a recording: its voice is not changed. This one and the next nine answer: how does it sound?
+Original = Giọng gốc
+#. a lower voice
+Deep = Trầm
+#. a higher voice, like that of a child; neither a loud voice nor the height of something
+High = Cao
+#. a voice like that of a very large person
+Giant = Khổng lồ
+Robot = Robot
+#. somebody whispers
+Whisper = Thì thầm
+#. a voice like that of somebody from another planet
+Alien = Sao Hỏa
+#. a voice as through an old telephone
+Telephone = Điện thoại
+Echo = Tiếng vang
+#. a voice as in a church or in a concert hall, not in a corridor
+Hall = Hội trường
+#: no_song
+Can't read it = Lỗi khi đọc
+#: full
+The player is full = Máy đã đầy
+The card is full = Thẻ đã đầy
+#: save_begins
+Too long = Quá dài
+#: buttons
+#. in the Recorder the button Back ends and saves the recording; with "Change voice" Play saves the new one. These may be two different words
+Save = Lưu
+Stop = Dừng
+#. the button Play plays this recording. It stands beside "Delete", and both have 76 pixels together
+Play = Nghe
+#: play_key
+Choose a voice first = Chọn giọng trước
+#: key
+Stopped = Đã dừng
+
+[powermenu.c]
+#: scene_menu
+Power off = Tắt máy
+Lock buttons = Khóa phím
+#. the player is not switched off
+Stay on = Không tắt
+#. a computer is at the cable: it is not to copy anything
+Just charge = Chỉ sạc
+Computer = Máy tính
+The recording is saved first = Bản ghi được lưu trước
+#. of the clock, when the player is switched off now
+The timer stops = Hẹn giờ sẽ dừng
+Hold {Play} to switch it on again = Giữ {Play} để bật lại
+#: scene_goodbye
+Goodbye = Tạm biệt
+#: cable_in
+#. the player, into the computer
+Plug it in = Cắm cáp vào
+Connect the player to the computer = Hãy nối máy với máy tính
+#. the other answer to "Go on"
+Not now = Để sau
+#: power_leave
+Restarting = Khởi động lại
+Start the installer on the computer. Unplug to go back = Chạy trình cài đặt trên máy tính. Rút cáp để quay lại
+#: taken
+The computer does the rest = Máy tính sẽ làm phần còn lại
+#: power_repair
+One moment = Chờ chút
+The player checks its storage = Máy đang kiểm tra bộ nhớ
+
+[shell/help.c]
+#: __attribute__
+#. below the row that leads to the original system
+To come back here, switch off and on = Quay lại đây: tắt rồi bật máy
+#. below the row USB recovery
+For repairs with a computer = Để sửa máy bằng máy tính
+Even during a song = Kể cả khi đang phát nhạc
+When nothing plays = Khi không phát gì
+One moment = Chờ chút
+Hold the button on your headphones until a light blinks = Giữ nút trên tai nghe đến khi đèn nháy
+Nothing found. Hold the button until a light blinks = Không thấy gì. Giữ nút đến khi đèn nháy
+No answer. Hold the button until a light blinks = Không trả lời. Giữ nút đến khi đèn nháy
+No answer. Is it switched on? = Không trả lời. Nó đã bật chưa?
+Switch it on or bring it nearer = Bật nó hoặc đưa lại gần
+#. the headphones are not in the list: the button on them
+Not in the list? Hold its button until a light blinks = Không thấy? Giữ nút đến khi đèn nháy
+Your songs and other files stay = Bài hát và tệp khác vẫn còn
+To use it later, connect it again = Muốn dùng lại, hãy kết nối lại
+No music yet = Chưa có nhạc
+No photos yet = Chưa có ảnh
+No videos yet = Chưa có video
+No books yet = Chưa có sách
+No songs here = Không có bài
+It plays MP3, FLAC, M4A, OGG, WMA, APE and WAV = Phát được MP3, FLAC, M4A, OGG, WMA, APE và WAV
+No photos here = Không có ảnh
+It shows JPEG, PNG, BMP and GIF = Xem được JPEG, PNG, BMP và GIF
+No videos here = Không có video
+It shows AMV and AVI = Xem được AMV và AVI
+No books here = Không có sách
+It opens TXT and EPUB = Mở được TXT và EPUB
+#: say_closed
+Nothing can be saved until you switch off and on = Không lưu được gì cho đến khi bạn tắt rồi bật máy
+Nothing can be saved until the player is charged = Không lưu được gì cho đến khi máy được sạc
+Worn out: everything still plays, but nothing more can be saved = Đã mòn: mọi thứ vẫn phát được, nhưng không lưu thêm được gì
+Everything still plays, but nothing is saved until a computer repairs it = Mọi thứ vẫn phát được, nhưng phải sửa bằng máy tính mới lưu được
+#: say_new
+#. the same place, when there is a file with a newer version of the player's system: it can be had behind this row. One line; "there is a new version" is as good
+A new version waits = Có phiên bản mới

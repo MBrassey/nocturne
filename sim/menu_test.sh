@@ -39,12 +39,17 @@ for with in silent playing; do
 	SET="$(tile 5)play,wait:300,expect:screen=6"
 	for r in "${ROWS[@]}"; do
 		at="expect:screen=6,expect:sel=$(row $r)" pic=shot:$P/$with-set-$r.ppm
-		out="back,wait:300,expect:screen=6,until:text=Settings,expect:sel=$(tile_of $r),back,wait:300,expect:screen=0,expect:sel=5,$Q"
+		tile=$(tile_of $r); [[ $tile = [a-z]* ]] && tile=$(tile_of $tile)
+		out="back,wait:300,expect:screen=6,until:text=Settings,expect:sel=$tile,back,wait:300,expect:screen=0,expect:sel=5,$Q"
 		case $r in
 		copy) t "$with: copying files, without a cable" "$SET,$(to copy)$at,play,$W,expect:screen=12,expect:text=Plug it in\$,expect:quiet,$pic,back,$W,$at,${out%5,$Q}$([ $with = playing ] && echo "2,expect:quiet,play,wait:900,expect:speaker" || echo 5)" ;;
-		reset | original | usb) t "$with: $r asks first" "$SET,$(to $r)$at,play,$W,expect:screen=9,expect:sel=0,$pic,play,$W,$at,$out" ;;
+		reset) t "$with: $r asks first" "$SET,$(to $r)$at,play,$W,expect:screen=9,expect:sel=0,$pic,play,$W,$at,$out" ;;
+		leave) t "$with: what leaves the system lies behind a row that stays" "$SET,$(to $r)$at,play,$W,expect:screen=6,expect:sel=0,expect:on=Stay here\$,$pic,play,$W,$at,$out" ;;
+		stay | original | usb) t "$with: $r is seen, and Back" "$SET,$(to $r)$at,$W,$pic,back,$W,expect:screen=6,expect:sel=$(row leave),$out" ;;
 		own | card) t "$with: $r opens Files" "$SET,$(to $r)$at,play,$W,expect:screen=12,$pic,back,$W,$at,$out" ;;
 		style) t "$with: every style" "$SET,$(to style)$at,play,wait:300,expect:screen=5,play,$W,down,play,$W,down,play,$W,$pic,expect:screen=5,back,$W,$at,$out" ;;
+		about) t "$with: this player, and its version" "$SET,$(to about)$at,play,wait:900,expect:screen=12,expect:text=Nocturne ,$pic,play,$W,expect:screen=12,expect:text=Version\$,play,wait:900,expect:text=Nocturne ,back,$W,$at,$out" ;;
+		language) t "$with: the languages" "$SET,$(to language)$at,play,wait:300,expect:screen=12,expect:text=English\$,play,$W,down,play,$W,$pic,back,$W,$at,$out" ;;
 		*) t "$with: setting $r" "$SET,$(to $r)$at,$W,play,$W,$at,$pic,play,$W,play,$W,$at,$out" ;;
 		esac
 	done
@@ -61,16 +66,16 @@ for with in silent playing; do
 	t "$with: Bluetooth off, on" "$BT,m,wait:200,expect:sel=0,play,$W,expect:bt=0,shot:$P/$with-btoff.ppm,play,wait:4500,expect:bt=5"
 done
 S="$SONG,m,$W,expect:screen=8"
-for n in 0 1 2 3; do t "this song: entry $n" "$S,$(down $n)expect:sel=$n,play,$W,expect:screen=8,shot:$P/song$n.ppm,play,$W,back,wait:300,expect:screen=100,gaps:0,expect:speaker"; done
-t "sleep timer says what it does" "$S,$(down 2)play,$W,expect:text=Off in 15 min,shot:$P/sleep.ppm,play,$W,expect:text=Off in 30 min,play,$W,play,$W,expect:text=Sleep timer off"
+for n in 0 1 2 3 4; do t "this song: entry $n" "$S,$(down $n)expect:sel=$n,play,$W,expect:screen=8,shot:$P/song$n.ppm,play,$W,back,wait:300,expect:screen=100,gaps:0,expect:speaker"; done
+t "the sleep timer: its row shows what is set" "$S,$(down 2)play,$W,expect:on=15 min,shot:$P/sleep.ppm,play,$W,expect:on=30 min,play,$W,play,$W,expect:on=Off"
 t "song at volume 0 shows the volume" "$(for i in {1..13}; do echo -n voldn,; done)wait:2000,$SONG,expect:text=0\$,shot:$P/volume0.ppm"
 TONES=(Bass Rock Pop Jazz Classical "Hip hop" Dance Voice Clear Soft "My own" Off)
 t "equalizer: all twelve, heard at once" "$S,$(down 3)$(for n in "${TONES[@]}"; do printf 'play,wait:300,expect:text=%s$,' "$n"; done)gaps:0,expect:speaker,shot:$P/tone.ppm"
 t "the card's size, no built-in one" "$SETTINGS$(to card)$W,expect:text=0.2 GB\$,expect:text=Error 1\$"
-t "original system: how to return" "$SETTINGS$(to original)play,$W,expect:screen=9,expect:text=switch off and on,shot:$P/original.ppm"
+t "original system: how to return" "$SETTINGS$(to original)$W,expect:screen=6,expect:text=switch off and on,shot:$P/original.ppm"
 t "a held button does not interrupt the speaker" "$SONG,$W,expect:speaker,ladder:300,wait:900,expect:speaker,ladder:837,$W,expect:speaker,gaps:0"
 t "a song chosen with a long press" "play,wait:300,play,wait:300,ladder:0,wait:1500,ladder:837,$W,expect:screen=100,expect:speaker"
-t "this song: show in folder" "$S,$(down 5)play,$W,expect:screen=1,shot:$P/song4.ppm,play,$W,expect:screen=100,gaps:0,expect:speaker"
+t "this song: show in folder" "$S,$(down 7)play,$W,expect:screen=1,shot:$P/song4.ppm,play,$W,expect:screen=100,gaps:0,expect:speaker"
 t "song: pause, next, prev, volume" "$SONG,play,$W,expect:quiet,play,$W,expect:speaker,next,$W,expect:speaker,prev,$W,expect:speaker,volup,$W,voldn,$W,shot:$P/song.ppm,expect:screen=100"
 t "the amplifier rests while a song is paused" "$SONG,$W,expect:amp=1,play,wait:3000,expect:amp=0,expect:quiet,play,$W,expect:amp=1,expect:speaker"
 t "record, mark, pause, save, listen" "next,next,next,next,wait:200,prev,wait:200,expect:sel=3,$REC,$W,expect:screen=12,play,$W,expect:screen=4,m,wait:400,shot:$P/rec1.ppm,play,$W,shot:$P/rec2.ppm,play,$W,back,$W,expect:screen=12,expect:text=Saved\$,expect:text=Memo 1\$,shot:$P/rec3.ppm,play,$W,expect:screen=100,expect:speaker,shot:$P/rec4.ppm,back,$W,expect:screen=12,back,$W,back,$W,expect:screen=0"
@@ -88,11 +93,11 @@ t "sleep timer ends in the recorder" "$S,$(down 2)play,$W,back,wait:300,back,wai
 HOLD=$'Hold \xee\x80\x81 to unlock' # the sign of the button Back, U+E001
 LOCK="power,$W,down,wait:200,shot:$P/lock.ppm,expect:text=$HOLD,play,$W" # and any button but a held Back does nothing
 off() { WANT="POWER OFF" check "$1" "" "wait:3500,$2"; }
-TEN="$SETTINGS$(to idle)$(rep 3 play,wait:300,)expect:text=10 min\$,expect:text=Off after 10 min\$,back,$W,back,$W,$(rep 5 prev,wait:120,)expect:sel=0,"
+TEN="$SETTINGS$(to idle)$(rep 3 play,wait:300,)expect:on=10 min\$,back,$W,back,$W,$(rep 5 prev,wait:120,)expect:sel=0,"
 t "left alone for nearly half an hour" "wait:1790000,expect:dark"
 off "left alone for half an hour" "wait:1801000"
-t "never, if so wished" "$SETTINGS$(to idle)$(rep 2 play,wait:300,)expect:text=No\$,expect:text=Stays on,wait:4000000,expect:dark"
-t "on the cable it stays on" "${TEN}usb:1,wait:1300000,expect:dark,usb:0,wait:590000,expect:dark"
+t "never, if so wished" "$SETTINGS$(to idle)$(rep 2 play,wait:300,)expect:on=No\$,wait:4000000,expect:dark"
+t "on the cable it stays on, and lit" "${TEN}usb:1,wait:1300000,expect:light,expect:screen=12,usb:0,wait:590000,expect:dark"
 off "..until ten minutes after that" "${TEN}usb:1,wait:1300000,usb:0,wait:602000"
 t "a button starts the time afresh" "${TEN}wait:590000,voldn,wait:590000,expect:dark"
 t "music goes on, and a pause may last ten minutes" "$TEN$SONG,wait:650000,expect:dark,expect:speaker,gaps:0,play,wait:590000,expect:quiet"
@@ -122,7 +127,7 @@ t "card pulled out in Music" "play,$W,expect:nent=10,cardout,wait:2500,expect:sc
 t "card pulled out in one of its folders" "play,$W,$(rep 9 next,wait:120,)play,$W,expect:nent=3,cardout,wait:2500,expect:screen=1,expect:nent=9"
 t "card pulled out in a built-in folder" "play,$W,play,$W,expect:nent=2,cardout,wait:2500,expect:screen=1,expect:nent=2,play,$W,expect:screen=100,expect:speaker"
 # nothing can be written into the player, and it has started anew four times for that: its songs are not to be read any more, and a card comes
-WANT=done: check "card put in, and the built-in folder on show is gone" "BUILTIN_WRITE=1 LASTHOW=9:3" "wait:3500,cardout,wait:2500,play,$W,next,wait:120,play,$W,expect:nent=2,down,wait:120,play,$W,expect:screen=100,back,$W,expect:sel=1,wait:7000,expect:quiet,cardin,wait:3000,expect:screen=1,expect:nent=0,expect:sel=0,play,$W,back,$W,expect:nent=1,expect:text=Test"
+WANT=done: check "card put in, and the built-in folder on show is gone" "BUILTIN_WRITE=0 LASTHOW=9:3" "wait:3500,cardout,wait:2500,play,$W,next,wait:120,play,$W,expect:nent=2,down,wait:120,play,$W,expect:screen=100,back,$W,expect:sel=1,shut:3,wait:7000,expect:quiet,cardin,wait:3000,expect:screen=1,expect:nent=0,expect:sel=0,play,$W,back,$W,expect:nent=1,expect:text=Test"
 t "card pulled out, options of a built-in song open" "$SONG,m,$W,expect:screen=8,cardout,wait:4000,expect:text=Card removed,back,$W,expect:screen=100,back,$W,expect:screen=1,expect:nent=2,wait:2500,expect:nent=2"
 t "card put in, options of a built-in song open" "cardout,wait:2500,$SONG,m,$W,expect:screen=8,cardin,wait:4000,back,$W,expect:screen=100,back,$W,expect:screen=1,expect:nent=2,wait:2500,expect:nent=2"
 CARDSONG="play,$W,$(rep 9 next,wait:120,)play,$W,play,wait:400,expect:screen=100"
@@ -137,14 +142,14 @@ t "card exchanged quickly" "play,$W,expect:nent=10,wait:900,card:$D/other.img,wa
 t "card exchanged while its song pauses" "$CARDSONG,play,$W,card:$D/other.img,wait:3500,expect:quiet,back,$W,back,$W,expect:nent=18"
 t "the same card put back quickly" "play,$W,expect:nent=10,down,wait:900,cardout,wait:300,cardin,wait:3000,expect:nent=10,expect:text=Card ready"
 # More: each entry opens, and leads back to where it was opened
-for n in photos videos books; do t "more: $n, none there" "$(down 2)play,$W,expect:screen=11,$(to_entry $n)play,$W,expect:screen=1,expect:text=Copy some from,expect:text=Show me how\$,shot:$P/no$n.ppm,play,$W,expect:screen=12,expect:text=Plug it in\$,back,$W,expect:screen=1,back,$W,expect:screen=11,$(at_entry $n),back,$W,expect:screen=0,expect:sel=3"; done
+for n in photos videos books; do t "more: $n, none there" "$(down 2)play,$W,expect:screen=11,$(to_entry $n)play,$W,expect:screen=1,expect:text=No $n yet\$,expect:text=Copy files\$,shot:$P/no$n.ppm,play,$W,expect:screen=12,expect:text=Plug it in\$,back,$W,expect:screen=1,back,$W,expect:screen=11,$(at_entry $n),back,$W,expect:screen=0,expect:sel=3"; done
 CLOCK="$(down 2)expect:sel=3,play,$W,shot:$P/more.ppm,$(to_entry clock)play,$W,"
 t "more: the clock" "${CLOCK}expect:screen=12,back,$W,expect:screen=11,$(at_entry clock),back,$W,expect:screen=0"
 t "more, with a song" "$SONG,back,$W,back,$W,back,$W,${CLOCK}expect:screen=12,wait:3000,back,$W,back,$W,expect:screen=0,gaps:0,expect:speaker"
 WANT=done: check "a program that cannot be read" NOPROGRAM=1 "wait:3500,${CLOCK}expect:screen=11,expect:text=Can't open,play,$W,expect:screen=11,back,$W,expect:screen=0,prev,$W,prev,$W,prev,$W,expect:sel=0,play,$W,expect:nent=10"
 WANT=done: check "nor the recorder" NOPROGRAM=1 "wait:3500,$(down 2)$REC,$W,expect:screen=11,expect:text=Can't open,back,$W,expect:screen=0"
 t "recorder needs a card" "cardout,wait:2500,$(down 2)$REC,$W,expect:screen=12,expect:text=Insert an SD card\$,play,$W,expect:screen=12,expect:text=Insert an SD card\$"
-recovery="$SONG,play,$W,back,$W,back,$W,back,$W,expect:screen=0,$SETTINGS$(to usb)expect:text=USB recovery,play,$W,expect:screen=9,down,$W,play,wait:3000"
+recovery="$SONG,play,$W,back,$W,back,$W,back,$W,expect:screen=0,$SETTINGS$(to usb)expect:on=USB recovery\$,play,wait:3000"
 WANT="USB RECOVERY\$" check "USB recovery with a song loaded" "" "wait:3500,usb:1,$recovery"
 WANT="USB RECOVERY\$" check "USB recovery waits for the cable" "" "wait:3500,$recovery,expect:text=Plug it in,wait:4000,usb:1,wait:3000"
 WANT=done: check "USB recovery without a cable" "" "wait:3500,$recovery,expect:text=Plug it in,back,$W,expect:screen=6,expect:text=USB recovery"
@@ -162,6 +167,20 @@ WANT=RESTART check "a lost table: once more" "CHANGED=45 LASTHOW=1" wait:3000
 WANT=RESTART check "..also right after an installation" "CHANGED=45 LASTHOW=6" wait:3000
 WANT=RESTART check "..and with the third start, too" "CHANGED=45 LASTHOW=9:2" wait:3000
 WANT=done: check "..but not for ever" "CHANGED=45 LASTHOW=9:3" wait:3500,expect:screen=0
+# an update cannot be read without that storage: then the installed version runs instead (update.h)
+WANT=RESTART check "an update and a lost table: once more" "UPDATE=155648 CHANGED=45 LASTHOW=9:2" wait:3000
+WANT="REBOOT INSTALLED, LASTHOW=9:4" check "..and then the installed version" "UPDATE=155648 CHANGED=45 LASTHOW=9:3" wait:3000
+WANT=done: check "..which does not begin all that again" "CHANGED=45 LASTHOW=9:4" wait:3500,expect:screen=0
+WANT="REBOOT INSTALLED, LASTHOW=9:4" check "an update, and the storage is refused for good" "UPDATE=155648 CHANGED=31" wait:3000
+# something could not be saved: a new start opens the storage again, but only when nobody looks, and nothing is open, sounds or pauses
+OWN=BUILTIN_WRITE=0
+WANT="for the storage, in the dark" check "closed: a new start, but not before it is dark" $OWN "wait:3500,shut,wait:25000,expect:light,expect:screen=0,wait:9000"
+WANT=done: check "..not beside a song" $OWN "wait:3500,$SONG,shut,wait:90000,expect:dark,expect:speaker"
+WANT=done: check "..nor beside one that pauses" $OWN "wait:3500,$SONG,play,$W,shut,wait:90000,expect:dark,expect:quiet,play,$W,expect:speaker"
+WANT=done: check "..nor beside a program" $OWN "wait:3500,${CLOCK}expect:screen=12,shut,wait:90000,expect:dark,expect:screen=12"
+WANT="for the storage, in the dark" check "..but once that is closed" $OWN "wait:3500,${CLOCK}expect:screen=12,shut,wait:90000,expect:dark,next,$W,expect:light,back,$W,expect:screen=11,wait:25000,expect:light,wait:9000"
+WANT=done: check "..and not if that does not help" $OWN "wait:3500,shut:-6,wait:90000,expect:dark,play,$W,expect:light"
+WANT=done: check "such a start stays dark and quiet" "$OWN LASTHOW=9:256" "wait:300,expect:dark,expect:quiet,wait:9000,expect:dark,expect:quiet,next,$W,expect:light,expect:screen=0,expect:quiet"
 C=empty
 t "a card without songs beside it" "wait:4000,expect:stores=3,play,$W,expect:nent=9"
 printf '%200s' x > "$D/junk.img"; truncate -s 40M "$D/junk.img"; C=junk
@@ -201,10 +220,11 @@ MUSIC="back,$W,back,$W,expect:screen=0,$(rep 3 prev,wait:120,)play,$W,expect:tex
 t "recording on the card" "$LISTED,shot:$P/rec-list.ppm,$RECORD,wait:3000,shot:$P/rec-on.ppm,back,$W,expect:text=Saved\$,$MUSIC,expect:nent=7"
 t "recording without a card" "cardout,wait:2500,$LISTED,$RECORD,wait:3000,play,$W,shot:$P/rec-pause.ppm,play,wait:3000,back,$W,expect:text=Saved\$,shot:$P/rec-saved.ppm,play,wait:1000,expect:screen=100,expect:text=Memo 5\$,back,$W,expect:screen=12,$MUSIC,expect:nent=4"
 t "card pulled out before a recording: the next is in the player" "$LISTED,cardout,wait:4000,expect:screen=12,expect:text=Card removed,$RECORD,wait:3000,back,$W,expect:text=Memo 5\$,expect:text=Saved\$"
-t "card put in during a recording in the player" "cardout,wait:2500,$LISTED,$RECORD,wait:3000,cardin,wait:3000,back,$W,expect:text=Saved\$,wait:3000,expect:text=Card ready,$MUSIC,expect:nent=7"
+# until the card has started nothing is written: that may take longer than there is room for what is heard, and then it says so
+t "card put in during a recording in the player" "cardout,wait:2500,$LISTED,$RECORD,wait:3000,cardin,wait:3000,back,$W,expect:text=Saved,wait:3000,expect:text=Card ready,$MUSIC,expect:nent=7"
 unset BUILTIN BUILTIN_WRITE
 C=junk
-t "unreadable card, nothing else" "wait:2500,expect:text=Bad card\$,play,$W,expect:screen=1,expect:text=Can't read card,expect:text=You can check,expect:text=Show me how\$,shot:$P/junk.ppm"
+t "unreadable card, nothing else" "wait:2500,expect:text=Bad card\$,play,$W,expect:screen=1,expect:text=Can't read card\$,expect:text=SD card\$,shot:$P/junk.ppm"
 C=many
 F7="play,wait:300,$(down 3)play,$W,play,wait:400,expect:screen=100"
 t "Music opens where the song is" "$F7,back,$W,back,$W,back,$W,expect:screen=0,play,$W,expect:screen=1,expect:sel=6,expect:text=Folder 7,shot:$P/many.ppm,gaps:0"
@@ -220,8 +240,10 @@ t "locked: a recording goes on" "$(down 2)$REC,$W,play,$W,$LOCK,expect:screen=4,
 NIGHT="wait:33000,expect:dark" LIGHT="wait:900,expect:lit<180"
 t "in the dark a key is heard first, then the light comes" "$SONG,$NIGHT,play,$LIGHT,expect:hush<40,$NIGHT,play,$LIGHT,expect:speaker,$NIGHT,volup,wait:60,expect:loud>142,$LIGHT,expect:text=13\$,$NIGHT,next,$LIGHT,expect:text=b\$,back,$W,back,$W,back,$W,expect:screen=0,$NIGHT,voldn,wait:60,expect:loud<143,$LIGHT,expect:text=12\$,expect:speaker,gaps:0"
 t "power menu from a dark screen" "wait:33000,expect:dark,power,wait:500,expect:light,expect:text=Power off,back,wait:300,$SONG,wait:33000,expect:dark,power,wait:500,expect:text=Power off,back,$W,expect:speaker"
+t "after the power menu the time of the light begins anew" "power,wait:24000,back,wait:24000,expect:light,wait:9000,expect:dark"
+t "..and so does that of the page about charging" "usb:1,wait:1000,power,wait:15000,back,$W,expect:screen=0,wait:12000,expect:screen=12"
 C=empty
-t "nothing to play anywhere" "play,$W,expect:screen=1,expect:text=No music yet,expect:text=Show me how\$,shot:$P/empty.ppm,play,$W,expect:screen=12,expect:text=Plug it in\$,back,$W,expect:screen=1,expect:text=No music yet"
+t "nothing to play anywhere" "play,$W,expect:screen=1,expect:text=No music yet\$,expect:text=Copy files\$,shot:$P/empty.ppm,play,$W,expect:screen=12,expect:text=Plug it in\$,back,$W,expect:screen=1,expect:text=No music yet"
 truncate -s 40M "$D/hollow.img" && mkfs.fat -F 32 "$D/hollow.img" >/dev/null && mmd -i "$D/hollow.img" ::Music ::Music/Empty ::Music/Full && mcopy -i "$D/hollow.img" "$D/s.wav" ::Music/Full/s.wav || exit 1
 C=hollow
 t "a folder without songs" "play,$W,expect:nent=2,play,$W,expect:text=No songs here,expect:text=It plays MP3,expect:text=APE and WAV,shot:$P/hollow.ppm,back,$W,expect:nent=2"

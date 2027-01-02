@@ -1,0 +1,2008 @@
+# Nocturne in Hebrew: all texts on the screen
+#
+# English = translation
+#
+# _ is a place where a number or a name is put in: it has to be in the translation as well, wherever it belongs there.
+# {Back}, {Play}, {Next}, {M} and {VOL} are the signs of these buttons.
+# There is little room on the screen: short words, and rather another one than a longer one. mklang.py says what is too long.
+# After a change: python3 tools/mklang.py
+
+[shell/ways.c]
+#: go_home
+Continue the radio? = להמשיך ברדיו?
+Continue your song? = להמשיך בשיר?
+
+[shell/home.c]
+#: tiles
+Music = מוזיקה
+Bluetooth = בלוטות'
+#. the name of a tile that shows the song itself; nobody sees it yet
+Now playing = מתנגן כעת
+#. the menu with photos, videos, books, recorder, clock and equalizer; in the radio: more about this station
+More = עוד
+Radio = רדיו
+Settings = הגדרות
+#. the menu that switches off or locks the buttons, and the settings for battery and switching off by itself
+Power = חשמל
+#: music_word
+Bad card = כרטיס פגום
+No card = אין כרטיס
+#: now_title
+#. for the chapters
+Searching = מחפש
+#. nothing is playing yet
+Choose a song = בחרו שיר
+#: home_tile
+#. also below the sign for Bluetooth, instead of a name that is too long
+Connected = מחובר
+#: home_play
+#. the song that is to play is on a card that was taken out
+Put the card back in = החזירו את הכרטיס
+
+[shell/rows.c]
+#: on_off
+On = פועל
+Off = כבוי
+#: leads_to
+Switch on = הפעלה
+Connect = חיבור
+Try again = ניסיון נוסף
+#: scene_empty
+SD card = כרטיס
+#. the player shows its storages to a computer as drives: the name of the setting, and the title of its pages
+Copy files = העתקת קבצים
+#: scene_explained
+Menu = תפריט
+#: list_title
+Style = סגנון
+#. go on with headphones or speaker: the title above "Reconnect" and "Use speaker"
+Play where? = איפה לנגן?
+#: scene_list
+The radio waits = הרדיו מחכה
+The video waits = הסרטון מחכה
+The music waits = המוזיקה מחכה
+
+[shell/music.c]
+#: enter
+Name too long = השם ארוך מדי
+#: music_play
+Can't play file = אי אפשר לנגן
+
+[shell/choices.c]
+#: store_word
+_ TB = _ TB
+#. the size of a storage or a file
+_ GB = _ GB
+#. with the number of the check that failed
+Error _ = שגיאה _
+Error = שגיאה
+#. there is no such storage
+None = אין
+#: store_free
+#. "7.3 of 14.8 GB free" of a storage; only the second one has a unit
+_ of _ free = _ מ-_ פנוי
+#: group_tile
+Sound = צליל
+Screen = מסך
+Storage = אחסון
+#. the group of settings with version, language and resetting
+System = מערכת
+Other systems = מערכות אחרות
+#: repeat_name
+#. repeat all songs
+All = הכול
+#. repeat one song
+One = אחד
+#: off_name
+#. also: the screen never goes off, there is no limit, this station is no favorite
+No = לא
+15 s = 15 שנ'
+30 s = 30 שנ'
+60 s = 60 שנ'
+#: idle_name
+30 min = 30 דק'
+60 min = 60 דק'
+10 min = 10 דק'
+#: rows
+Shuffle = ערבוב
+Repeat = חזרה
+Sleep = שינה
+Equalizer = אקולייזר
+#. no louder than this
+Vol. limit = גבול עוצמה
+Brightness = בהירות
+Screen off = כיבוי מסך
+#. the player switches off when it is not used
+Auto off = כיבוי אוט'
+#. the row "Battery" is called so while the cable is in; and the row that says what is on the screen meanwhile: Liquid or Dark
+Charging = בטעינה
+Battery = סוללה
+#. when the plug of the headphones is pulled out
+Auto pause = השהיה אוט'
+#. the ones of the player itself, when it is switched on and off
+Chimes = צלילים
+#. the storage in the player itself, unlike the SD card
+Built-in = מובנה
+#. there is little room: "AΩЯ" stands in the same row, for those who cannot read the language that is set
+Language = שפה
+This player = הנגן הזה
+Reset settings = איפוס הגדרות
+Stay here = להישאר
+#. the one of the maker, which is still there
+Original system = מערכת מקורית
+#. a mode of the player in which a computer can install a system
+USB recovery = שחזור USB
+#. how fast the song plays, from 0.75x to 2x: a row in its menu
+Speed = מהירות
+#. a row in the menu of a song: a passage of it is to be repeated, and begins here
+Repeat part = חזרה על קטע
+#. in the menu of a song, while a part of it repeats: this part is saved as a recording of its own
+Save this part = שמירת הקטע
+#. opens the folder of the song that plays
+Show in folder = הצגה בתיקייה
+#. this song is to wake somebody: a new alarm with it
+Use as alarm = כשעון מעורר
+#. shows them or not while the song plays
+Lyrics = מילים
+Delete song = מחיקת השיר
+Favorite = מועדף
+#: choice
+#. short for Equalizer, where there is no room for it
+EQ = EQ
+#. what is on the screen while the battery charges: nothing
+Dark = חשוך
+#. what is on the screen while the battery charges, and a program in More: a luminous liquid that moves when the player is tilted
+Liquid = נוזל
+#. the battery. In Files: there is no room on the storage
+Full = מלא
+#. the same row while the passage plays over and over
+Stop repeating = הפסקת החזרה
+#. the same row when the beginning is chosen: the passage ends here
+Repeat to here = חזרה עד כאן
+#. the recording that plays, in its menu
+Delete memo = מחיקת ההקלטה
+Delete it = מחיקה
+Yes = כן
+#: change
+#. the button Next leads from the ready-made sounds to the single sliders
+{Next} Edit = {Next} עריכה
+Unplug: it pauses = ניתוק: השהיה
+Unplug: it plays on = ניתוק: ממשיך
+
+[shell/question.c]
+#: scene_ask
+#. what is deleted
+You can't get it back = אי אפשר לשחזר
+Are you sure? = בטוחים?
+#: app_ask
+#. the first of two answers to "Delete it?"
+Keep it = להשאיר
+#: ask_first
+All settings = כל ההגדרות
+#. all settings: they are not reset
+Keep them = להשאיר
+#. all settings
+Reset them = לאפס
+Remove it = הסרה
+#: ask_over
+Settings are reset = ההגדרות אופסו
+Removed = הוסר
+#: ask_tape
+Recording = מקליט
+It ends, and is saved = היא תסתיים ותישמר
+Keep recording = להמשיך להקליט
+Stop it = עצירה
+
+[shell/nowplaying.c]
+#: np_step
+#. what two buttons do while a song is on the screen: its menu; another picture of its sound
+{M} Menu  {VOL} View = {M} תפריט  {VOL} מראה
+
+[shell/playing.c]
+#: set_speed
+#. the player can't decode this kind of song any faster, so the speed stays
+This song: no faster = השיר: לא מהר יותר
+#: part_step
+#. after "Repeat part": at the end of the passage, open the menu once more with M and press Play
+At its end: {M}, {Play} = בסופו: {M}, {Play}
+#: delete_it
+Deleted = נמחק
+Can't delete it = אי אפשר למחוק
+#: goes_on
+Can't open: try again = לא נפתח: נסו שוב
+#: silence
+Card removed = הכרטיס הוצא
+
+[shell/phones.c]
+#: away_word
+#. of the Bluetooth headphones
+Signal lost = האות אבד
+#. for the Bluetooth headphones, which are not in reach
+Waiting = ממתין
+Connecting = מתחבר
+#: bt_word
+No answer = אין תשובה
+#: parted
+#. the connection to Bluetooth headphones broke off
+Connection lost = החיבור אבד
+Disconnected = נותק
+#: bt_events
+Couldn't connect = החיבור נכשל
+#: phones_row
+Find devices = חיפוש מכשירים
+#: phone_row
+Disconnect = ניתוק
+#: out_row
+#. go on playing without the lost headphones
+Use speaker = שימוש ברמקול
+#. for the lost headphones
+Keep waiting = להמשיך לחכות
+#. to the lost headphones
+Reconnect = חיבור מחדש
+
+[shell/programs.c]
+#: app_begin
+Can't show this file = אי אפשר להציג
+#: more_row
+#. a bar below the folders with songs; it leads to the Library, where they are listed by artist, album or name
+Find music = חיפוש מוזיקה
+Photos = תמונות
+Videos = סרטונים
+Books = ספרים
+Recorder = מקליט
+Clock = שעון
+Alarms = מעוררים
+Files = קבצים
+Steps = צעדים
+#. the name of the synthesizer, which plays rhythms with turning shapes; it stays as it is in languages with Latin letters
+Pulse = פולס
+
+[shell/storages.c]
+#: card_tick
+Can't read card = הכרטיס לא נקרא
+Card ready = הכרטיס מוכן
+
+[shell/rest.c]
+#: sleep_word
+_ min = _ דק'
+#: locked
+Hold {Back} to unlock = החזיקו {Back} לשחרור
+Unlocked = הנעילה בוטלה
+#: wake
+#. the player does not switch itself off now
+Staying on = נשאר דלוק
+#. how the player is switched off from here
+Hold {Back} to switch off = החזיקו {Back} לכיבוי
+#: sleep_tick
+#. minutes until the sleep timer, very short, at the top beside the battery: "15m"
+_m = _ד'
+#. the player is about to switch itself off
+Any button: stay on = כל כפתור: נשאר דלוק
+#: battery_tick
+Battery low = הסוללה חלשה
+Charge it now = הטעינו עכשיו
+#. the battery is nearly empty, and an alarm is on: the player needs power to ring
+Charge it: alarm set = הטעינו: יש מעורר
+
+[shell/buttons.c]
+#: step_in_rows
+#. in a long list: this button leads to the names that begin with the next letter
+{Next} Next letter = {Next} האות הבאה
+
+[library.c]
+#: pretty_name
+#. the name of a recording: "Memo 7"
+Memo _ = הקלטה _
+#: or_closed
+#. why something was not saved: the storage in the player takes nothing now, and Settings, Storage says what helps. Where there is no room, "see Settings" says enough
+Built-in: see Settings = מובנה: ראו הגדרות
+#: no_place
+Insert an SD card = הכניסו כרטיס SD
+Card is locked = הכרטיס נעול
+Can't write to card = אי אפשר לכתוב לכרטיס
+#: no_save
+#. the favorites could not be written; perhaps the storage is full
+Can't save: is it full? = לא נשמר: אולי מלא?
+#: ent_name
+All songs = כל השירים
+All photos = כל התמונות
+All videos = כל הסרטונים
+All books = כל הספרים
+#. songs that lie in no folder
+Others = אחרים
+#. the folder with the recordings of the microphone
+Memos = הקלטות
+#. the player's own playlist, among the folders of Music
+Favorites = מועדפים
+#: folder_name
+Songs = שירים
+
+[places.c]
+#: place_recall
+#. a long recording goes on where it was left, such as "From 1:23:45"
+From _ = מ-_
+
+[eq.c]
+#: LIST
+#. a sound of the equalizer, and the left end of its curve: the lowest tones (at the right: "Treble")
+Bass = בס
+Rock = רוק
+#. a sound of the equalizer, for speech
+Voice = דיבור
+#. a sound of the equalizer
+Clear = צלול
+#. a sound of the equalizer
+Soft = רך
+Pop = פופ
+Jazz = ג'ז
+Classical = קלאסי
+Hip hop = היפ הופ
+Dance = ריקוד
+#. a sound of the equalizer: the one the listener has made
+My own = משלי
+
+[ui.c]
+#: themes
+#. the names of the nine colors the whole system can have: Teal, Blue, Purple, Pink, Red, Orange, Yellow, Green, Grey
+Teal = טורקיז
+Blue = כחול
+Purple = סגול
+Pink = ורוד
+Red = אדום
+Orange = כתום
+Yellow = צהוב
+Green = ירוק
+Grey = אפור
+#: custom_name
+#. colors from the user's own files, instead of one of the nine
+Custom = מותאם
+
+[tapes.c]
+#: place_said
+#. a recording: it went into the player itself, as the SD card did not take it
+Saved in the player = נשמר בנגן
+#. a recording: it went onto the SD card, as the player itself did not take it
+Saved on the card = נשמר בכרטיס
+#: take
+#. the same where the player's own storage is meant
+Parts are missing = חסרים חלקים
+#. while something is recorded: the card is too slow, and parts of the recording are missing
+Slow card: parts lost = הכרטיס איטי מדי
+#: tape_stop
+#. a recording has ended, and its last parts are written
+Saving... = שומר...
+#: tape_end
+Recording cut short = ההקלטה נקטעה
+#. the recording stopped, and what was recorded is saved
+Storage full: saved = האחסון מלא: נשמר
+Card full: saved = הכרטיס מלא: נשמר
+#. the same when the recording is over
+Saved, parts missing = נשמר, חסרים חלקים
+#. the recording of the radio
+Saved in Memos = נשמר בהקלטות
+
+[bt.c]
+#: bt_name
+#. one that has not told its name
+Bluetooth device = מכשיר בלוטות'
+#: bt_awaited
+Headphones = אוזניות
+
+[alarm.c]
+#: clock_half
+am = AM
+pm = PM
+
+[coverfind.c]
+#: tell
+#. what is in a folder that is alone on the screen: "24 songs"; so are the next ones
+_ songs = _ שירים
+_ song = _ שיר
+_ photos = _ תמונות
+_ photo = _ תמונה
+_ videos = _ סרטונים
+_ video = _ סרטון
+_ books = _ ספרים
+_ book = _ ספר
+_ folders = _ תיקיות
+_ folder = _ תיקייה
+
+[steps.c]
+#: judge
+#. the steps wished for this day are made
+Goal reached = היעד הושג
+
+[libapp.c]
+#: unknown
+#. an artist, an album or a genre whose name is not known
+Unknown = לא ידוע
+#: still
+#. the player is still finding songs
+Still finding songs = עדיין מחפש שירים
+#: ours
+Artists = אמנים
+Albums = אלבומים
+Genres = סוגים
+Search = חיפוש
+#. the songs of this artist or genre
+Play all = ניגון הכול
+#: scene
+#. there are too many artists or albums
+Too many to show = רבים מכדי להציג
+Album by album = אלבום אחרי אלבום
+letter by letter = אות אחרי אות
+
+[photos.c]
+#: why_scene
+#. first line of two, with "Copy it once more"
+Damaged photo = תמונה פגומה
+Copy it once more = העתיקו אותה שוב
+#. first line of two, with "Save it anew"
+Unusual JPEG = סוג JPEG נדיר
+Save it once more = שמרו אותה מחדש
+#. first line of two, with "Save it as RGB"
+For printing = מיועד להדפסה
+Save it as RGB = שמרו בתור RGB
+#. first line of two, with "Save it as JPEG"
+Rare kind of file = סוג קובץ נדיר
+Save it as JPEG = שמרו בתור JPEG
+Can't read it = אי אפשר לקרוא
+Open it once more = פתחו שוב
+Too large = גדולה מדי
+Save it smaller = שמרו אותה קטנה יותר
+No room for it = אין לה מקום
+The song has to wait while you look at it = השיר ימתין בזמן שמסתכלים עליה
+Not while something is recorded = לא בזמן הקלטה
+Open = פתיחה
+#. "3 of 25" files
+_ of _ = _ מתוך _
+#: menu_scene
+Zoom in = הגדלה
+#. the photo, by a quarter
+Turn = סיבוב
+Slideshow = מצגת
+#. how long a slideshow shows it: "Each photo 5 s"
+Each photo = כל תמונה
+#. of the photos in a slideshow: Repeat, Once or Shuffle
+Order = סדר
+Wallpaper = רקע למסך
+Delete = מחיקה
+Once = פעם אחת
+_ s = _ שנ'
+Can't save = אי אפשר לשמור
+#: title
+#. the date of a photo: _ is the day, # the year. The same for the other months
+Jan _, # = _ בינו' #
+Feb _, # = _ בפבר' #
+Mar _, # = _ במרץ #
+Apr _, # = _ באפר' #
+May _, # = _ במאי #
+Jun _, # = _ ביוני #
+Jul _, # = _ ביולי #
+Aug _, # = _ באוג' #
+Sep _, # = _ בספט' #
+Oct _, # = _ באוק' #
+Nov _, # = _ בנוב' #
+Dec _, # = _ בדצמ' #
+#: around
+#. the button Back shows the whole photo again
+Whole = שלמה
+
+[videos.c]
+#: title
+Reconnecting = מתחבר מחדש
+Start over = מההתחלה
+#: choices
+#. the photo, by a quarter
+Turn = סיבוב
+#. makes the picture smaller, so that all of it is to be seen
+Whole film = כל התמונה
+Delete = מחיקה
+#. makes the picture larger, so that it fills the display; its edges are lost
+Full screen = מסך מלא
+#: begin_film
+#. the film plays, but its sound is of a kind the player does not know
+Can't play its sound = אין תמיכה בצליל
+#: load_film
+Can't read it = אי אפשר לקרוא
+#: scene
+Can't play this = אי אפשר לנגן
+Make it ready on the computer first = המירו אותו קודם במחשב
+#: erase
+Deleting = מוחק
+
+[books.c]
+#: looks
+Paper = נייר
+Night = לילה
+Dusk = דמדומים
+White = לבן
+Sepia = ספיה
+Mint = מנטה
+#: menu
+Go to = מעבר אל
+Chapters = פרקים
+Bookmarks = סימניות
+#. of a book: Serif, as in print, or Sans, the letters of the player
+Font = גופן
+#. of the letters in a book: Medium, Large or Small. Where the words are too long: A, A+ and A-
+Size = גודל
+#. the colors of a book's pages: Paper, Night, Dusk, White, Sepia, Mint, or Player for those of the player
+Colors = צבעים
+#. the pages turn by themselves: Off, or after "10 s"
+Auto turn = גלילה לבד
+Delete = מחיקה
+#: put_part
+#. how far one has read
+_% = _%
+#: menu_value
+Medium = בינוני
+Large = גדול
+Small = קטן
+_ s = _ שנ'
+#. the colors of the system, see Style
+Player = צבעי הנגן
+#: place_row
+#. the place where one was before; behind it stands how far that is: "Back to 4%"
+Back to = חזרה אל
+#: row_says
+Mark this page = סימון העמוד
+Delete this mark = מחיקת הסימנייה
+#: panel_lines
+Your page is kept = העמוד נשמר
+until you switch off = עד לכיבוי
+Page _ of _ = עמוד _ מתוך _
+Page _ = עמוד _
+Chapter: _ min left = הפרק: נשארו _ דק'
+#: scene_list
+#. no chapters
+This book has none = אין פרקים בספר
+You find your marked pages here = כאן יופיעו העמודים שסימנתם
+#: scene_panel
+Cancel = ביטול
+Read = קריאה
+#: scene
+Can't read it = אי אפשר לקרוא
+This page is empty = העמוד הזה ריק
+Try the next page = נסו את העמוד הבא
+#: turn
+The end = הסוף
+The beginning = ההתחלה
+#: key_apart
+#. the title of the question whether it is to be deleted
+Bookmark = סימנייה
+#. there is no room for another one
+The list is full = הרשימה מלאה
+
+[memos.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = ינו'|ינואר|בינואר
+February = פבר'|פברואר|בפברואר
+March = מרץ|מרץ|במרץ
+April = אפר'|אפריל|באפריל
+May = מאי|מאי|במאי
+June = יוני|יוני|ביוני
+July = יולי|יולי|ביולי
+August = אוג'|אוגוסט|באוגוסט
+September = ספט'|ספטמבר|בספטמבר
+October = אוק'|אוקטובר|באוקטובר
+November = נוב'|נובמבר|בנובמבר
+December = דצמ'|דצמבר|בדצמבר
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: when
+Yesterday _ = אתמול _
+#. with a time: "Today 14:32"
+Today _ = היום _
+#. the order of a date in front of a time: see "W, S D"
+S D = D S
+#: why
+Getting ready = מתכונן
+The card is full = הכרטיס מלא
+Radio is recording = הרדיו מקליט
+#: cure
+Try another card = נסו כרטיס אחר
+Delete some first = מחקו קודם כמה
+#. the radio is recording, so the microphone cannot: it has to be stopped there
+Stop it in Radio = עצרו אותו ברדיו
+#: below_disc
+The player is full = הנגן מלא
+#: disc
+Record = הקלטה
+#: row
+Just now = הרגע
+In the player = בנגן
+On the SD card = בכרטיס SD
+#: scene_menu
+#. in the menu of a recording: it is heard with another voice, and saved as a new one
+Change voice = שינוי הקול
+New name = שם חדש
+Delete = מחיקה
+#: scene
+One moment = רגע אחד
+#. the button Play leads to the recording that plays already; as "Play"
+Show = הצגה
+#. the button Play plays this recording. It stands beside "Delete", and both have 76 pixels together
+Play = ניגון
+#: find_space
+#. there is hardly any room for a recording
+Less than 1 min free = נשארה פחות מדקה
+#. there is room on the card for a recording of so many minutes
+_ min free = נשארו _ דק'
+_ hours free = נשארו _ שעות
+#: step
+#. the list shows only the newest recordings; the others are found in Files
+Older ones: in Files = ישנות יותר: בקבצים
+#: leap
+#. a place in the recording that one wants to find again
+Mark _ = סימון _
+#. the button Prev has led to the beginning of the recording
+Beginning = התחלה
+#: stuck
+#. delete it: the storage in the player can only be changed over USB
+Needs a computer = דרוש מחשב
+
+[clockapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = ינו'|ינואר|בינואר
+February = פבר'|פברואר|בפברואר
+March = מרץ|מרץ|במרץ
+April = אפר'|אפריל|באפריל
+May = מאי|מאי|במאי
+June = יוני|יוני|ביוני
+July = יולי|יולי|ביולי
+August = אוג'|אוגוסט|באוגוסט
+September = ספט'|ספטמבר|בספטמבר
+October = אוק'|אוקטובר|באוקטובר
+November = נוב'|נובמבר|בנובמבר
+December = דצמ'|דצמבר|בדצמבר
+#. days of the week: the short name, and behind | the whole one
+Monday = ב'|יום שני
+Tuesday = ג'|יום שלישי
+Wednesday = ד'|יום רביעי
+Thursday = ה'|יום חמישי
+Friday = ו'|יום שישי
+Saturday = ש'|שבת
+Sunday = א'|יום ראשון
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = ב ג ד ה ו ש א
+#: title_next
+#. the day of the week, all of it: the title of the Clock. It is the L from above, and stays as it is
+L = L
+#: scene_clock
+Set the time = כיוון השעה
+Set the date = כיוון התאריך
+What time is it? = מה השעה?
+Set the clock = כיוון השעון
+#. the order of a date, see above
+W, M D = W, D M
+#. the same where the day of the week stands at the top: only the day and the month
+M D = D M
+12 hours = 12 שעות
+24 hours = 24 שעות
+Cancel = ביטול
+#. the button Play leads on from the time to the date
+Date = יום
+Done = סיום
+#: scene_alarm
+Alarm = שעון מעורר
+#. the day on which the alarm rings: "On Monday"
+On _ = ב_
+#. the time until the alarm rings: "In 7 h 30 min"
+In _ h _ min = עוד _ ש' _ דק'
+In _ min = עוד _ דק'
+No alarm = אין מעורר
+#: scene_watch
+Stopwatch = שעון עצר
+#. of the stopwatch: "Lap 3"
+Lap _ = הקפה _
+#. of the stopwatch: the button M takes the time and goes on
+Lap = הקפה
+#. back to 0:00
+Reset = איפוס
+Stop = עצירה
+#. with what was asked about
+Go on = המשך
+Start = התחלה
+#: scene_timer
+Time's up = הזמן נגמר
+Timer = טיימר
+#. the time at which the timer ends: "Until 12:30"
+Until _ = עד _
++1 min = +1 דק'
+#. the button M gives the timer more time, before it runs
+Longer = עוד זמן
+#: scene_dates
+#. the title of the calendar: month and year, see above
+N Y = N Y
+Calendar = לוח שנה
+Earlier = הקודם
+Today = היום
+Later = הבא
+
+[alarmsapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = ינו'|ינואר|בינואר
+February = פבר'|פברואר|בפברואר
+March = מרץ|מרץ|במרץ
+April = אפר'|אפריל|באפריל
+May = מאי|מאי|במאי
+June = יוני|יוני|ביוני
+July = יולי|יולי|ביולי
+August = אוג'|אוגוסט|באוגוסט
+September = ספט'|ספטמבר|בספטמבר
+October = אוק'|אוקטובר|באוקטובר
+November = נוב'|נובמבר|בנובמבר
+December = דצמ'|דצמבר|בדצמבר
+#. days of the week: the short name, and behind | the whole one
+Monday = ב'|יום שני
+Tuesday = ג'|יום שלישי
+Wednesday = ד'|יום רביעי
+Thursday = ה'|יום חמישי
+Friday = ו'|יום שישי
+Saturday = ש'|שבת
+Sunday = א'|יום ראשון
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = ב ג ד ה ו ש א
+#: tune_names
+#. the name of a tune for the alarm: the light before the sun
+First light = אור ראשון
+Bells = פעמונים
+#. the name of a tune for the alarm: it climbs
+Rising = עלייה
+Beeps = צפצופים
+#: its_name
+#. in the place of its name: its file is not there any more, or can't be played
+Song missing = השיר חסר
+#: until
+#. the day on which the alarm rings: "On Monday"
+On _ = ב_
+In _ min = עוד _ דק'
+#. the time until the alarm rings: "In 7 h 30 min"
+In _ h _ min = עוד _ ש' _ דק'
+#: which_day
+Today = היום
+Tomorrow = מחר
+#: row_of_a_new_one
+New alarm = מעורר חדש
+#: about_it
+#. the time at which the timer ends: "Until 12:30"
+Until _ = עד _
+#: scene_list
+Set the clock = כיוון השעון
+No alarm = אין מעורר
+What time is it? = מה השעה?
+Edit = עריכה
+#: seconds
+_ s = _ שנ'
+#: item_row
+#. a row with On or Off: every day another song of the folder
+New daily = חדש כל יום
+Volume = עוצמה
+#. a row with Off, 30 s, 1 min or 3 min: the alarm begins quietly, and so long it gets louder
+Fade in = מתגבר
+#. a row with 3 to 20 min: a button was pressed, and so much later the alarm rings again
+Snooze = נודניק
+#. a row with On or Off: the alarm does not ring the next time, but after that again
+Skip next = לדלג פעם
+Delete = מחיקה
+#: scene_dial
+Alarm sound = צליל המעורר
+#. this song, as the sound of the alarm
+Use it = בחירה
+OK = אישור
+#: key_list
+#. there are 24 already
+No more alarms = אין עוד מקום
+#: here in other words than elsewhere
+#. the battery. In Files: there is no room on the storage
+Full = מקסימום
+
+[toneapp.c]
+#: buttons
+Move = העברה
+#. without the equalizer
+Without = בלי
+Next = הבא
+Edit = עריכה
+#: foot
+#. the first of the five sliders of the equalizer: Deep bass, Warmth, Voices, Clarity, Sparkle
+Deep bass = בס עמוק
+Warmth = חמימות
+Voices = קולות
+Clarity = בהירות
+Sparkle = ברק
+Treble = גבוהים
+#: heard
+Not for the radio = לא לרדיו
+#: key
+Choose a sound first = בחרו קודם צליל
+
+[files.c]
+#: count_text
+_ file = _ קובץ
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ קבצים
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = נשארו _ דק'
+_ s left = נשארו _ שנ'
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = ינו'|ינואר|בינואר
+February = פבר'|פברואר|בפברואר
+March = מרץ|מרץ|במרץ
+April = אפר'|אפריל|באפריל
+May = מאי|מאי|במאי
+June = יוני|יוני|ביוני
+July = יולי|יולי|ביולי
+August = אוג'|אוגוסט|באוגוסט
+September = ספט'|ספטמבר|בספטמבר
+October = אוק'|אוקטובר|באוקטובר
+November = נוב'|נובמבר|בנובמבר
+December = דצמ'|דצמבר|בדצמבר
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: about
+Put one in = הכניסו כרטיס
+#. there is no file system on the card, or a damaged one
+Can't be read = לא ניתן לקריאה
+Can't be changed = אי אפשר לשנות
+#. first line of two, with "can copy to it": the storage inside the player
+Only a computer = רק מחשב
+#. first line of two, with "can only be read": the card
+It is locked and = הכרטיס נעול,
+It is damaged and = הכרטיס פגום,
+#. second line, after "Only a computer"
+can copy to it = יכול להעתיק אליו
+#. second line, after "It is locked and"
+can't be changed = אי אפשר לשנות
+#. "7.3 GB free"
+_ free = _ פנוי
+#. whether steps are counted: on or off
+Counting = סופר
+Parts can't be read = חלק לא נקרא
+#: read_folder
+Reading = קורא
+#: stays
+Only a computer can change it: Settings, Storage, Copy files = רק מחשב יכול לשנות: הגדרות, אחסון, העתקת קבצים
+#: entry
+New folder = תיקייה חדשה
+#: foot_of_entry
+#. how many files and folders are in this folder: "12 inside". There is little room
+_ inside = _ בפנים
+Empty = ריק
+#: scene_folder
+Keep a copy of your files = שמרו עותק של הקבצים
+Check the card. Copy what you can = בדקו את הכרטיס. העתיקו מה שאפשר
+Copy here = העתקה לכאן
+Move here = העברה לכאן
+#: gauge
+#. below a number in a ring: "38%" / "full". If it is wider than 26 pixels it is left out
+full = מלא
+#: scene_first
+Copy to = העתקה אל
+Move to = העברה אל
+#. where one is told how to do it: the names of the group and of its row
+Settings, Storage = הגדרות, אחסון
+#: scene_store
+Open = פתיחה
+Check card = בדיקת כרטיס
+Format card = אתחול כרטיס
+Insert a card to see its files = הכניסו כרטיס כדי לראות את הקבצים
+#. with the size of the card in it: "14.8 GB"
+Format it to use its _ here = אתחלו אותו כדי להשתמש כאן ב-_
+A computer may help: Settings, Storage, Copy files = אולי מחשב יעזור: הגדרות, אחסון, העתקת קבצים
+#. the card in the slot
+It does not answer. Try it in a computer = אין תשובה. נסו אותו במחשב
+Add files: Settings, Storage, Copy files = הוספת קבצים: הגדרות, אחסון, העתקת קבצים
+#: scene_menu
+Copy to... = העתקה אל...
+Move to... = העברה אל...
+New name = שם חדש
+Delete = מחיקה
+Details = פרטים
+File = קובץ
+Folder = תיקייה
+#: open_list
+#. none of the songs in a playlist is on the player
+Songs not found = השירים לא נמצאו
+#: open_entry
+#. a folder has this name twice, so neither can be opened
+Two with this name = שניים בשם הזה
+#. there are too many folders in folders
+Too many folders = יותר מדי תיקיות
+It is playing = מתנגן עכשיו
+#: taping
+Radio is recording = הרדיו מקליט
+#: choose
+#. why a folder like Music can't be moved or get another name: the player looks for it in this place. A short message
+The player needs it = הנגן צריך את זה כאן
+#: play
+Insert a card = הכניסו כרטיס
+#: look_first
+Can't be opened = לא ניתן לפתיחה
+Song = שיר
+Photo = תמונה
+Video = סרטון
+Book = ספר
+#. of the player's system: the title above the question whether to install it
+New version = גרסה חדשה
+Playlist = רשימת השמעה
+#: look_inside
+Nothing in here = אין כאן כלום
+
+[stepsapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = ינו'|ינואר|בינואר
+February = פבר'|פברואר|בפברואר
+March = מרץ|מרץ|במרץ
+April = אפר'|אפריל|באפריל
+May = מאי|מאי|במאי
+June = יוני|יוני|ביוני
+July = יולי|יולי|ביולי
+August = אוג'|אוגוסט|באוגוסט
+September = ספט'|ספטמבר|בספטמבר
+October = אוק'|אוקטובר|באוקטובר
+November = נוב'|נובמבר|בנובמבר
+December = דצמ'|דצמבר|בדצמבר
+#. days of the week: the short name, and behind | the whole one
+Monday = ב'|יום שני
+Tuesday = ג'|יום שלישי
+Wednesday = ד'|יום רביעי
+Thursday = ה'|יום חמישי
+Friday = ו'|יום שישי
+Saturday = ש'|שבת
+Sunday = א'|יום ראשון
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = ב ג ד ה ו ש א
+#: unit
+miles = מיילים
+km = ק"מ
+#: no_days
+#. the steps of each day are kept on one, and there is none
+Days need a card = צריך כרטיס SD
+#: thought
+Counting is off = הספירה כבויה
+#. the clock is not set, so nobody knows which day the steps belong to
+No day is kept yet = הימים לא נשמרים
+#. the time at which the goal of today is reached at this pace: "18:40"
+Done at _ = סיום בשעה _
+#. says the player, when nobody has walked yet today
+Take me for a walk = קחו אותי להליכה
+#. the steps that are left to the goal, and how long they take: "1 155 to go, 14 min"
+_ to go, _ min = עוד _, _ דק'
+#. how far somebody has walked on this day, and how long
+_ miles, _ min = _ מיילים, _ דק'
+#. how far somebody has walked on this day, and how long
+_ km, _ min = _ ק"מ, _ דק'
+#. the goal was reached on all of them
+_ days in a row = _ ימים ברצף
+The best day so far = היום הטוב ביותר
+#. so many steps are missing to the most that a day ever had
+_ to your best day = _ עד השיא
+_ kcal = _ קלוריות
+#. an offer: the button VOL makes this number of steps the goal
+{VOL} Goal: _? = {VOL} יעד: _?
+#. the button VOL leads to the setting of the height
+{VOL} How tall are you? = {VOL} מה הגובה שלכם?
+#: scene_day
+#. so many steps a day are wished for
+Goal = יעד
+Today = היום
+Yesterday = אתמול
+#. the order of a date beside the battery: W = Monday, short, L = Monday, all of it, D = 1 to 31, S = month, short, M = month in a date, N = month alone, Y = year. Other signs stay as they are
+W, S D = W, D S
+#. below the steps of a day: its goal, "of 8 000". If it is too long, the player writes "/ 8 000"
+of _ = / _
+#. so many steps on average
+You walk _ a day = _ ביום בממוצע
+#. the goal, below "8 000"
+steps every day = צעדים בכל יום
+Cancel = ביטול
+Done = סיום
+_ steps = _ צעדים
+#. the button Play begins to count steps; there is little room
+Turn on = הפעלה
+#. the button Play leads to the setting of the clock; there is little room
+Set clock = שעון
+#. the button Play leads to the calendar with all days; there is little room
+Month = חודש
+#. the title of the page for a walk, and of the button that leads there; there is little room
+Walk = הליכה
+#: scene_month
+#. the title of the calendar: month and year, see above
+N Y = N Y
+#. a day of the week and of the month, above the calendar: "Tue 29"
+W D = W D
+_ miles = _ מיילים
+_ km = _ ק"מ
+Open = פתיחה
+#: per_unit
+#. how long one takes: "15:20" above, "a mile" below
+per mile = למייל
+#. how long one takes: "9:30" above, "a km" below
+per km = לק"מ
+#: record_of
+#. this walk
+Longest so far = הארוכה ביותר
+#. this walk
+Fastest so far = המהירה ביותר
+#: scene_past
+#. how long a walk took: "42:10" above, this below
+time = זמן
+steps = צעדים
+#: scene_walk
+#. says the player during a walk, while somebody stands still
+Waiting for you = מחכה לכם
+Pause = השהיה
+Start = התחלה
+#. the button that ends this walk
+End = סיום
+#. with what was asked about
+Go on = המשך
+#: scene_height
+#. the title of a page after the first walk: how tall the listener is, with the number below it
+Your height = הגובה שלכם
+_ cm = _ ס"מ
+#: scene_goal
+Height = גובה
+Weight = משקל
+#. km or miles
+Units = יחידות
+#. whether steps are counted: on or off
+Counting = ספירה
+_ lb = _ ליברות
+_ kg = _ ק"ג
+Nothing is counted = לא סופרים דבר
+#. when steps are counted
+All day, in a pocket = כל היום, בכיס
+#. how long one is, which follows from the height
+A step: _ inches = צעד: _ אינץ'
+#. how long one is, which follows from the height
+A step: _ cm = צעד: _ ס"מ
+#. why the player asks for the weight: to work out the energy, in kcal
+for the kcal = לחישוב הקלוריות
+Miles, feet, pounds = מיילים, רגליים, ליברות
+km, cm and kg = ק"מ, ס"מ, ק"ג
+#: scene_none
+No sensor = אין חיישן תנועה
+This player can't count steps = הנגן הזה לא סופר צעדים
+
+[pulseapp.c]
+#: none_free
+Delete one first = קודם מחקו אחת
+#: voice_name
+#. a sound of Pulse, like the next eleven; this one is the large, low drum
+Drum = תוף
+Snare = סנר
+#. a sound of Pulse: the small closed one, very short
+Cymbal = מצילה
+#. a sound of Pulse: as if somebody knocks on wood
+Wood = עץ
+#. a sound of Pulse: a drop of water
+Drop = טיפה
+#. a sound of Pulse: a short tone of a synthesizer
+Synth = סינתי
+Guitar = גיטרה
+Piano = פסנתר
+Bell = פעמון
+Glass = זכוכית
+#. a sound of Pulse: several soft tones at once
+Chord = אקורד
+#: row_drawn
+#. in Pulse: which tones a shape plays one after the other; a picture beside it shows them
+Melody = מנגינה
+#. in Pulse: an octave lower, as it is, or an octave higher
+Pitch = גובה
+#. of one shape in Pulse, unlike the volume of the player
+Loudness = חוזק
+Echo = הד
+Tempo = קצב
+#. the tones that all shapes of Pulse play in; the keys of a piano beside it show them
+Scale = סולם
+Volume = עוצמה
+#. makes a recording of what Pulse plays; it lies with the memos
+Record 1 minute = הקלטת דקה
+#. one of the listener's own in Pulse
+Delete pattern = מחיקת התבנית
+#: tick
+#. whoever shakes the player gets another pattern in Pulse
+Shake for a new one = נערו: תבנית חדשה
+
+[liquidapp.c]
+#: job
+#. "it" is the player. The program Liquid says so when it opens
+Tilt or shake it = הטו או נערו
+
+[radioapp.c]
+#: record_in
+The player is full = הנגן מלא
+The card is full = הכרטיס מלא
+Can't save: try again = לא נשמר: נסו שוב
+Getting ready = מתכונן
+#: record
+No station yet = עדיין אין תחנה
+#: buttons
+#. the button Play looks for a station
+Find one = חיפוש תחנה
+List = רשימה
+#: plug
+Plug in headphones = חברו אוזניות
+#: reception
+Weak signal = אות חלש
+Good signal = אות טוב
+#: title
+No station = אין תחנה
+#: line
+#. second line, after "Plug in headphones"
+as the antenna = בתור אנטנה
+#. there is hardly any reception: the cable of the headphones is the antenna
+Let the cable hang = תנו לכבל לתלות
+#: menu
+Auto = אוטומטי
+Europe = אירופה
+America = אמריקה
+Japan = יפן
+Stations = תחנות
+Find stations = חיפוש תחנות
+Record = הקלטה
+Stop = עצירה
+#. the part of the world with its own radio band
+Region = אזור
+#. how well the station comes in: opens a page with a curve
+Signal = אות
+#: list
+No stations yet = עדיין אין תחנות
+Plug in headphones as the antenna = חברו אוזניות בתור אנטנה
+Find them all = חיפוש כולן
+#. the search for the names of the stations: "Names 3/12"
+Names _ = שמות _
+Find all again = חיפוש מחדש
+Start = התחלה
+#. the radio plays each station for a moment: this one is to stay
+Stay = להישאר
+Listen = האזנה
+#: options
+Remove = הסרה
+#. the station that is taken out of the list
+Can be found again = אפשר למצוא שוב
+#. where a favorite station stands
+At the top of the list = בראש הרשימה
+Until you switch off = עד לכיבוי
+#: places
+Automatic = אוטומטי
+Europe, World = אירופה, העולם
+For most countries = לרוב המדינות
+For the USA and Canada = לארה"ב ולקנדה
+76 to 95 MHz = 76 עד 95 MHz
+#: chip
+#. the strength of a station: No signal, Very weak, Weak, Good, Very good
+No signal = אין אות
+Very weak = חלש מאוד
+Weak = חלש
+Good = טוב
+Very good = טוב מאוד
+Paused = מושהה
+Go where the curve is highest = לכו לשיא העקומה
+#. with what was asked about
+Go on = המשך
+#. changes the frequency by a very small step
+Fine-tune = כוונון עדין
+#: heaven
+Finding stations = מחפש תחנות
+_ station = _ תחנה
+_ stations = _ תחנות
+#: find
+Stop recording first = עצרו קודם הקלטה
+#: favour
+#. there is no room for another one
+The list is full = הרשימה מלאה
+#: do_station
+#. the station that is taken out of the list
+It comes back with the next search = תחזור בחיפוש הבא
+
+[fileask.c]
+#: count_text
+_ file = _ קובץ
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ קבצים
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = נשארו _ דק'
+_ s left = נשארו _ שנ'
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = ינו'|ינואר|בינואר
+February = פבר'|פברואר|בפברואר
+March = מרץ|מרץ|במרץ
+April = אפר'|אפריל|באפריל
+May = מאי|מאי|במאי
+June = יוני|יוני|ביוני
+July = יולי|יולי|ביולי
+August = אוג'|אוגוסט|באוגוסט
+September = ספט'|ספטמבר|בספטמבר
+October = אוק'|אוקטובר|באוקטובר
+November = נוב'|נובמבר|בנובמבר
+December = דצמ'|דצמבר|בדצמבר
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: answer
+#. of two files with the same name
+Keep both = לשמור את שניהם
+#. the other answer to "Go on"
+Not now = לא עכשיו
+#. without the files that cannot be copied
+Copy the rest = להעתיק את השאר
+#. with what was asked about
+Go on = המשך
+#. copies only what is not there yet, and leaves the others as they are
+Only new ones = רק חדשים
+#: scene_facts
+#. of the letters in a book: Medium, Large or Small. Where the words are too long: A, A+ and A-
+Size = גודל
+#. how many folders a folder holds: below its name, before a number
+Folders = תיקיות
+#. the button Play leads on from the time to the date
+Date = יום
+#. in which folder it lies: before the name of the folder
+In = בתוך
+Can't be changed = אי אפשר לשנות
+Hidden = מוסתר
+#: scene
+Stop = עצירה
+OK = אישור
+#: ask_sure
+Your radio stations = תחנות הרדיו שלכם
+Your style = הסגנון שלכם
+Your memos = ההקלטות שלכם
+Your favorite songs = השירים המועדפים
+#: consider
+#. with "3 files" in it: they are left out
+_ of over 4 GB: too big for this storage = _ מעל 4 GB: גדול מדי לאחסון הזה
+#. with "3 files" in it: they are left out
+_ with a name this storage can't hold = _ בשם שהאחסון הזה לא מקבל
+Not all files = לא כל הקבצים
+Can't do it = אי אפשר
+It needs _, but only _ are free = צריך _, אבל רק _ פנויים
+No space left = אין מספיק מקום
+The music stops = המוזיקה תיפסק
+#: count
+It is gone = זה כבר לא שם
+One of its folders can't be opened = אחת התיקיות בתוכה לא נפתחת
+#: open
+Copy = העתקה
+Move = העברה
+Delete = מחיקה
+Details = פרטים
+The card is no longer there = הכרטיס כבר לא שם
+It is playing right now. Pause the music first = זה מתנגן עכשיו. השהו קודם את המוזיקה
+A folder can't go into itself = תיקייה לא יכולה להיכנס לעצמה
+It is already here = זה כבר כאן
+#. there are too many folders in folders
+Too many folders = יותר מדי תיקיות
+There is a folder with this name = יש תיקייה בשם הזה
+There is a file with this name = יש קובץ בשם הזה
+
+[filejob.c]
+#: count_text
+_ file = _ קובץ
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ קבצים
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = נשארו _ דק'
+_ s left = נשארו _ שנ'
+#: scene
+One moment = רגע אחד
+Stop = עצירה
+OK = אישור
+#. "3 of 25" files
+_ of _ = _ מתוך _
+#: add
+#. what stands between two sentences
+_. _ = _. _
+#: not_there
+Not everything was done = לא הכול בוצע
+#: fail
+It stopped halfway = זה נעצר באמצע
+You took the card out = הוצאתם את הכרטיס
+Put it back in: the player repairs it = החזירו אותו: הנגן יתקן אותו
+Nothing can be saved there = אי אפשר לשמור שם
+Keep a copy of your files = שמרו עותק של הקבצים
+Not finished = לא הושלם
+#: halt
+Stopping = עוצר
+#: say_what_was_done
+Copied = הועתק
+Moved = הועבר
+Stopped = נעצר
+#. the storage after files were deleted
+Now _ free = עכשיו _ פנויים
+It is full = הוא מלא
+#. with "3 files" in it
+_ deleted = _ נמחקו
+#. with a size in it, as "1.42 GB", or with "3 files"
+_ copied = _ הועתקו
+Nothing deleted = לא נמחק דבר
+Nothing copied = לא הועתק דבר
+#. with a number in it, of files
+_ could not be read = _ לא נקראו
+#. with a number in it, of files
+_ left out = _ הושמטו
+#. with a number in it, of files
+_ were there already = _ כבר היו שם
+All are in their new place = כולם במקום החדש
+Nothing is lost = שום דבר לא אבד
+#: repair
+The card is fine again = הכרטיס שוב תקין
+#: open
+Copying = מעתיק
+Moving = מעביר
+Deleting = מוחק
+The alarm rang = השעון צלצל
+
+[card.c]
+#: count_text
+_ file = _ קובץ
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ קבצים
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = נשארו _ דק'
+_ s left = נשארו _ שנ'
+#: result
+Check card = בדיקת כרטיס
+Not finished = לא הושלם
+Formatted = אותחל
+#: conclude
+It holds only about _ and loses all the rest. Use another card = הוא מכיל רק כ־_ ומאבד את השאר. השתמשו בכרטיס אחר
+#. the card says that it has more room than it really has
+Fake card = כרטיס מזויף
+#: use
+#. the card is formatted: "FAT32, with folders for your files."
+_, with folders for your files = _, עם תיקיות לקבצים שלכם
+#. the card has been formatted
+Ready = מוכן
+#: turn
+Broken card = כרטיס מקולקל
+It saves nothing new. Copy your files to another card = הוא לא שומר דבר חדש. העתיקו את הקבצים לכרטיס אחר
+#: format
+It loses your files. Use another card = הוא מאבד קבצים. השתמשו בכרטיס אחר
+#: verdict
+Fast enough, but it can't be changed = מהיר מספיק, אבל אי אפשר לשנות אותו
+It can be read. Format it to use it here = אפשר לקרוא אותו. אתחלו אותו לשימוש כאן
+It is full, but fast enough = הוא מלא, אבל מהיר מספיק
+Fast enough for everything = מהיר מספיק לכול
+Bad contact = מגע לקוי
+Take the card out and put it in again = הוציאו את הכרטיס והכניסו שוב
+Slow = איטי
+Songs may take a moment to start = שירים עשויים להתחיל באיחור קל
+#. only a little slow, and only when files are copied to it
+Slow to write = כתיבה איטית
+It copies slowly, but it is fine = מעתיק לאט, אבל תקין
+The card is fine = הכרטיס תקין
+#: failed
+You took it out. Put it in and start again = הוצאתם אותו. הכניסו והתחילו שוב
+You took it out = הוצאתם אותו
+#. the card was exchanged in the middle
+Another card = כרטיס אחר
+This is not the same card. Nothing on it was changed = זה לא אותו כרטיס. לא השתנה בו דבר
+Damaged = פגום
+It saves nothing. Use another card = הוא לא שומר דבר. השתמשו בכרטיס אחר
+Copy your files to another card and use that one = העתיקו את הקבצים לכרטיס אחר והשתמשו בו
+#: run
+Formatting = מאתחל
+Checking = בודק
+#: scene_asks
+#. with what was asked about
+Go on = המשך
+#. the other answer to "Go on"
+Not now = לא עכשיו
+The music stops = המוזיקה תיפסק
+#: scene_works
+Leave the card in = אל תוציאו את הכרטיס
+Writing = כותב
+Reading = קורא
+Stop = עצירה
+#: scene_ended
+OK = אישור
+#. beside Reads or Writes: "20 MB/s"
+_/s = _/שנ'
+Writes = כתיבה
+Reads = קריאה
+#: begin
+#. what is on the card that is to be formatted: "3 GB of files"
+_ of files = _ של קבצים
+Can't be read here = לא ניתן לקריאה כאן
+Parts can't be read = חלק לא נקרא
+Almost empty = כמעט ריק
+Delete all = מחיקת הכול
+#: open
+Stopped = נעצר
+The alarm rang = השעון צלצל
+Format card = אתחול כרטיס
+Locked = נעול
+Too small = קטן מדי
+It can't be changed. Old cards do that: copy your files to another card = אי אפשר לשנות אותו. זה קורה לכרטיסים ישנים: העתיקו את הקבצים לכרטיס אחר
+This card is too small to be formatted here = הכרטיס הזה קטן מדי לאתחול כאן
+
+[recapp.c]
+#: set_engine_error
+Can't save = אי אפשר לשמור
+Try another card = נסו כרטיס אחר
+Restart the player = הפעילו את הנגן מחדש
+#. the card
+Put it back in = החזירו אותו
+No microphone = אין מיקרופון
+Too long = ארוך מדי
+#. a new recording: this one cannot become longer
+Begin a new one = התחילו הקלטה חדשה
+#. first line of two, with "recordings"
+Too many = יותר מדי
+Delete old ones = מחקו ישנות
+Storage full = האחסון מלא
+Card full = הכרטיס מלא
+#. by deleting something
+Delete something = מחקו משהו
+#. the same the other way round: the next recording goes onto the SD card
+The card has room = יש מקום בכרטיס
+#. the recording has ended because the SD card is full or broken, which stands above. The next one goes into the player itself
+The player has room = יש מקום בנגן
+#: room_left
+_ min left = נשארו _ דק'
+_ hours left = נשארו _ שעות
+Nearly full = כמעט מלא
+#: headline
+Paused = מושהה
+#: ended
+Recording stopped = ההקלטה נעצרה
+#. second line, after "Too many"
+recordings = הקלטות
+Memo not saved = ההקלטה לא נשמרה
+#. with the name of a recording: "Memo 7 is saved"
+_ is saved = _ נשמרה
+#. of a recording whose card was pulled out: minutes and seconds
+Saved up to _ = נשמר עד _
+#. the seconds of that recording that are missing
+The last _ s are lost = אבדו _ שנ' אחרונות
+The last _ s is lost = אבדה _ שנ' אחרונה
+Back = חזרה
+#: scene
+#. in the Recorder the button Back ends and saves the recording; with "Change voice" Play saves the new one. These may be two different words
+Save = שמור
+#. the button M sets a mark in the recording. Up to 32 pixels; longer ones become a small flag
+Mark = סימון
+#: finish
+Too short, not kept = קצר מדי, לא נשמר
+#. the marks of a recording, for want of room; the recording itself is saved
+Marks not saved = הסימונים לא נשמרו
+Saved = נשמר
+#: recapp_key
+Paused: try again = מושהה: נסו שוב
+Can't set a mark = אי אפשר לסמן
+
+[usbapp.c]
+#: count_text
+_ file = _ קובץ
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ קבצים
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = נשארו _ דק'
+_ s left = נשארו _ שנ'
+#: stay
+#. the computer copies
+Leave the cable in = אל תנתקו את הכבל
+#: not_all
+Not all saved = לא הכול נשמר
+#: words
+#. the player, into the computer
+Plug it in = חברו אותו
+One moment = רגע אחד
+No computer = אין מחשב
+Some cables only charge: try another = יש כבלים שרק טוענים: נסו אחר
+#. a program on the computer sends the files; nothing is left to do here
+The computer is copying = המחשב מעתיק
+Copying = מעתיק
+Reading = קורא
+Reconnect the player and copy the last files again = חברו שוב את הנגן והעתיקו שוב את הקבצים האחרונים
+#. only the drive has to be ejected
+Almost done = כמעט גמרנו
+#. "eject" as the computer calls it: what makes a drive safe to remove
+Eject the player on the computer, then unplug it = הוציאו את הנגן במחשב, ואז נתקו
+Unplug now = נתקו עכשיו
+Everything is saved = הכול נשמר
+The last files are being saved = הקבצים האחרונים נשמרים
+Unplugged = נותק
+Next time, eject the player first = בפעם הבאה, הוציאו קודם את הנגן
+#. the cable was pulled out before the last file was complete
+Too early = מוקדם מדי
+The cable came out. Copy the last file once more = הכבל יצא. העתיקו שוב את הקובץ האחרון
+Copy songs to the folder Music = העתיקו שירים לתיקייה Music
+Copy photos to the folder Photos = העתיקו תמונות לתיקייה Photos
+Copy videos to the folder Videos = העתיקו סרטונים לתיקייה Videos
+Copy books to the folder Books = העתיקו ספרים לתיקייה Books
+#. with a size in it, as "1.42 GB", or with "3 files"
+_ copied = _ הועתקו
+The card is locked = הכרטיס נעול
+#. the computer can only copy to that: the storage in the player cannot be changed
+Use the SD card = השתמשו בכרטיס SD
+#. the computer sees both: a song can be copied to the storage in the player or to the card
+Player or SD card = הנגן או כרטיס SD
+You can only copy from the player = אפשר רק להעתיק מהנגן
+#. the storage in the player cannot be read
+Insert an SD card to copy files to it = הכניסו כרטיס SD כדי להעתיק אליו קבצים
+The computer says when it is done = המחשב יודיע כשיסיים
+#. beside Reads or Writes: "20 MB/s"
+_/s = _/שנ'
+#: scene
+#. with what was asked about
+Go on = המשך
+Stop anyway = לעצור בכל זאת
+#. the computer still uses the storage of the player
+Still in use = עדיין בשימוש
+Eject it first, or files may get lost = הוציאו קודם, או שקבצים יאבדו
+OK = אישור
+#. the other answer to "Go on"
+Not now = לא עכשיו
+#. everything is copied, and the cable can stay
+Keep charging = להמשיך לטעון
+Stop = עצירה
+
+[usbalarm.c]
+#: alarm_scene
+Alarm = שעון מעורר
+Timer = טיימר
+#. the alarm rings; a button puts it off for some minutes
+Any button: later = כל כפתור: אחר כך
+#. the alarm rings: this button is held, and it is switched off
+Hold {Back} Off = החזיקו {Back}: כיבוי
+Press any button = לחצו על כפתור
+
+[updateapp.c]
+#: count_text
+_ file = _ קובץ
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ קבצים
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = נשארו _ דק'
+_ s left = נשארו _ שנ'
+#: with_computer
+To get a newer one, install it with a computer, like this one = גרסה חדשה יותר מתקינים עם מחשב, כמו את זו
+#: tell_about
+#. the file is not newer than what the player has
+Nothing to do = אין צורך
+The player has version _ already = בנגן כבר יש גרסה _
+#. the file of a new version, as the cable came out too early
+Not complete = הקובץ לא שלם
+Copy the file again. Wait until the computer is done before you unplug it = העתיקו שוב את הקובץ. חכו שהמחשב יסיים לפני שאתם מנתקים
+#. the file of a new version is for another model
+Wrong player = לא הנגן הזה
+This file is for a different model. Nothing was changed = הקובץ הזה הוא לדגם אחר. לא השתנה דבר
+#. for the new version, as long as another one is there
+No room = אין מקום
+#. the new version cannot be installed from its file, only with a computer
+Not this way = לא בדרך הזאת
+Go back to the first version in Settings, then update from there = חזרו לגרסה הראשונה בהגדרות, ואז עדכנו ממנה
+#: refused
+#. the new version: the player keeps the one it has
+Not saved = לא נשמרה
+The player restarts to put its storage in order. Then it asks you again = הנגן מופעל מחדש כדי לסדר את האחסון. אחר כך הוא ישאל שוב
+The player can't store it. Nothing was changed = הנגן לא יכול לשמור אותה. לא השתנה דבר
+#: unread
+You took it out. Put it in and start again = הוצאתם אותו. הכניסו והתחילו שוב
+#: scene_work
+#. the new version is being written; below it stands how much is done
+Updating = מתעדכן
+Restarting = מופעל מחדש
+Leave the card in = אל תוציאו את הכרטיס
+One moment = רגע אחד
+#: scene
+#. the other answer to "Go on"
+Not now = לא עכשיו
+#. the answer that installs the new version
+Update now = לעדכן עכשיו
+#. of the player's system: the title above the question whether to install it
+New version = גרסה חדשה
+Version = גרסה
+The player restarts = הנגן מופעל מחדש
+Charge it a little. Then it goes on by itself = הטעינו אותו קצת. אחר כך זה ממשיך לבד
+#. to the version that was installed first
+Go back = לחזור
+Your songs and settings stay = השירים וההגדרות נשארים
+#. to the version with that number, the one that was installed first
+Back to _ = חזרה אל _
+Part of it is damaged. Go back, then copy its file again = חלק ממנה פגום. חזרו, ואז העתיקו שוב את הקובץ שלה
+#. the one that was installed with a computer
+The first version is still there, too = גם הגרסה הראשונה עדיין שם
+To get a newer one, copy its file onto the player = לגרסה חדשה יותר, העתיקו את הקובץ שלה לנגן
+OK = אישור
+#: open
+#. the player, to the version it had before the update
+It went back = חזר לקודמת
+Version _ did not start well. Nothing is lost. Wait for the next one = גרסה _ לא הופעלה כמו שצריך. דבר לא אבד. חכו לבאה
+#: key
+#. the new version, after "Not now"
+It waits in Settings = מחכה בהגדרות
+
+[nameapp.c]
+#: count_text
+_ file = _ קובץ
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ קבצים
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = נשארו _ דק'
+_ s left = נשארו _ שנ'
+#: change
+The name is full = אין עוד מקום
+#: scene
+New name = שם חדש
+New folder = תיקייה חדשה
+#: finish
+Type a name first = הקלידו שם
+Windows forbids it = אסור ב-Windows
+This name is taken = השם כבר תפוס
+#: lay_out
+abcdefghijklm = והדגבאךכיטחזסןנםמל
+nopqrstuvwxyz = קץצףפע,-'תשר
+
+[namejob.c]
+#: count_text
+_ file = _ קובץ
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ קבצים
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = נשארו _ דק'
+_ s left = נשארו _ שנ'
+#: work
+#. the card was exchanged in the middle
+Another card = כרטיס אחר
+This name is taken = השם כבר תפוס
+#: scene
+Moving = מעביר
+New name = שם חדש
+New folder = תיקייה חדשה
+Moved = הועבר
+Stopped = נעצר
+One moment = רגע אחד
+
+[epubapp.c]
+#: scene
+Can't read it = אי אפשר לקרוא
+Copy it once more = העתיקו אותו שוב
+Locked = נעול
+Only the shop's own app can open it = רק האפליקציה של החנות פותחת אותו
+#. for the new version, as long as another one is there
+No room = אין מקום
+Open it once more = פתחו שוב
+Too large = גדול מדי
+Make it ready on the computer first = המירו אותו קודם במחשב
+No room for it = אין לו מקום
+Not while something is recorded = לא בזמן הקלטה
+Only pictures = רק תמונות
+There is no text in this book = אין טקסט בספר הזה
+Getting ready = מתכונן
+Stop = עצירה
+
+[recsetapp.c]
+#: tell
+_ MB an hour = _ MB לשעה
+Voices stand out = קולות ברורים יותר
+All sounds stay = כל הצלילים נשארים
+Can't save there = אי אפשר שם
+Nearly full = כמעט מלא
+#. there is room on the card for a recording of so many minutes
+_ min free = נשארו _ דק'
+_ hours free = נשארו _ שעות
+#: name
+Quality = איכות
+Save to = מקום
+Noise filter = סינון רעשים
+#: value
+Best = הכי טובה
+Small = קטנה
+Good = טובה
+#. the colors of the system, see Style
+Player = נגן
+#: change
+The card is full = הכרטיס מלא
+The player is full = הנגן מלא
+
+[aboutapp.c]
+#: look
+Processor = מעבד
+_% at _ MHz = _% ב-_ MHz
+Running for = פועל כבר
+No fault for = ללא תקלות כבר
+_ h _ min = _ ש' _ דק'
+#: scene
+#. of the player's system: the title above the question whether to install it
+New version = גרסה חדשה
+Version = גרסה
+
+[shelf.c]
+#: large
+#. "3 of 25" files
+_ of _ = _ מתוך _
+#: words
+Next = הבא
+Can't play this = אי אפשר לנגן
+
+[ringapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = ינו'|ינואר|בינואר
+February = פבר'|פברואר|בפברואר
+March = מרץ|מרץ|במרץ
+April = אפר'|אפריל|באפריל
+May = מאי|מאי|במאי
+June = יוני|יוני|ביוני
+July = יולי|יולי|ביולי
+August = אוג'|אוגוסט|באוגוסט
+September = ספט'|ספטמבר|בספטמבר
+October = אוק'|אוקטובר|באוקטובר
+November = נוב'|נובמבר|בנובמבר
+December = דצמ'|דצמבר|בדצמבר
+#. days of the week: the short name, and behind | the whole one
+Monday = ב'|יום שני
+Tuesday = ג'|יום שלישי
+Wednesday = ד'|יום רביעי
+Thursday = ה'|יום חמישי
+Friday = ו'|יום שישי
+Saturday = ש'|שבת
+Sunday = א'|יום ראשון
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: tune_names
+#. the name of a tune for the alarm: the light before the sun
+First light = אור ראשון
+Bells = פעמונים
+#. the name of a tune for the alarm: it climbs
+Rising = עלייה
+Beeps = צפצופים
+#: tells_what
+Time's up = הזמן נגמר
+Press any button = לחצו על כפתור
+#. the alarm rings; a button puts it off for some minutes
+Any button: later = כל כפתור: אחר כך
+#. the alarm rings: this button is held, and it is switched off
+Hold {Back} Off = החזיקו {Back}: כיבוי
+#: tells_next
+Good night = לילה טוב
+Good morning = בוקר טוב
+Good day = יום טוב
+Good evening = ערב טוב
+#. the alarm was put off for some minutes. Above it stands when, in large figures
+Rings again = יצלצל שוב
+Keep sleeping = להמשיך לישון
+#. the alarm is off, and there is another one on the same day; its time stands below
+Next alarm = המעורר הבא
+The alarm is off = המעורר כבוי
+#: scene
+Timer = טיימר
+#. the order of a date beside the battery: W = Monday, short, L = Monday, all of it, D = 1 to 31, S = month, short, M = month in a date, N = month alone, Y = year. Other signs stay as they are
+W, S D = W, D S
+#. the alarm rang, and nobody was there. Its time stands above
+Missed = הוחמץ
+OK = אישור
+#: tune_on
+#. the memory card is too slow for a song: a tune rings instead
+Slow card = כרטיס איטי
+
+[bigapp.c]
+#: unknown
+#. an artist, an album or a genre whose name is not known
+Unknown = לא ידוע
+#: still
+The card is full = הכרטיס מלא
+#. the player is still finding songs
+Still finding songs = עדיין מחפש שירים
+#. all songs are known; their lists are being made, and so much of that is done
+Sorting: _% = מסדר: _%
+#. so many songs have been found; there will be more
+Songs so far: _ = שירים עד כה: _
+#: ours
+Artists = אמנים
+Albums = אלבומים
+Genres = סוגים
+Search = חיפוש
+#. the songs of this artist or genre
+Play all = ניגון הכול
+#: scene
+#. there are too many artists or albums
+Too many to show = רבים מכדי להציג
+Album by album = אלבום אחרי אלבום
+letter by letter = אות אחרי אות
+
+[bookshelf.c]
+#: large
+#. "3 of 25" files
+_ of _ = _ מתוך _
+#: tell_time
+#. of a book
+_% read = _% נקראו
+#. of a book that was never opened
+New = חדש
+_ min left = נשארו _ דק'
+_ h left = נשארו _ ש'
+_ h _ min left = נשארו _ ש' _ דק'
+_ h _ min = _ ש' _ דק'
+
+[clipapp.c]
+#: voice_name
+#. of a recording: its voice is not changed. This one and the next nine answer: how does it sound?
+Original = מקורי
+#. a lower voice
+Deep = עמוק
+#. a higher voice, like that of a child; neither a loud voice nor the height of something
+High = גבוה
+#. a voice like that of a very large person
+Giant = ענק
+Robot = רובוט
+#. somebody whispers
+Whisper = לחישה
+#. a voice like that of somebody from another planet
+Alien = חייזר
+#. a voice as through an old telephone
+Telephone = טלפון
+Echo = הד
+#. a voice as in a church or in a concert hall, not in a corridor
+Hall = אולם גדול
+#: no_song
+Can't read it = אי אפשר לקרוא
+#: full
+The player is full = הנגן מלא
+The card is full = הכרטיס מלא
+#: save_begins
+Too long = ארוך מדי
+#: buttons
+#. in the Recorder the button Back ends and saves the recording; with "Change voice" Play saves the new one. These may be two different words
+Save = שמור
+Stop = עצירה
+#. the button Play plays this recording. It stands beside "Delete", and both have 76 pixels together
+Play = ניגון
+#: play_key
+Choose a voice first = בחרו קודם קול
+#: key
+Stopped = נעצר
+
+[powermenu.c]
+#: scene_menu
+Power off = כיבוי
+Lock buttons = נעילת כפתורים
+#. the player is not switched off
+Stay on = להישאר דלוק
+#. a computer is at the cable: it is not to copy anything
+Just charge = רק לטעון
+Computer = מחשב
+The recording is saved first = ההקלטה נשמרת קודם
+#. of the clock, when the player is switched off now
+The timer stops = הטיימר נעצר
+Hold {Play} to switch it on again = החזיקו {Play} כדי להדליק שוב
+#: scene_goodbye
+Goodbye = להתראות
+#: cable_in
+#. the player, into the computer
+Plug it in = חברו אותו
+Connect the player to the computer = חברו את הנגן למחשב
+#. the other answer to "Go on"
+Not now = לא עכשיו
+#: power_leave
+Restarting = מופעל מחדש
+Start the installer on the computer. Unplug to go back = הפעילו את תוכנת ההתקנה במחשב. נתקו כדי לחזור
+#: taken
+The computer does the rest = המחשב יעשה את השאר
+#: power_repair
+One moment = רגע אחד
+The player checks its storage = הנגן בודק את האחסון
+
+[shell/help.c]
+#: __attribute__
+#. below the row that leads to the original system
+To come back here, switch off and on = כדי לחזור לכאן, כבו והדליקו
+#. below the row USB recovery
+For repairs with a computer = לתיקון בעזרת מחשב
+Even during a song = גם באמצע שיר
+When nothing plays = כששום דבר לא מתנגן
+One moment = רגע אחד
+Hold the button on your headphones until a light blinks = החזיקו את כפתור האוזניות עד שאור מהבהב
+Nothing found. Hold the button until a light blinks = לא נמצא דבר. החזיקו את הכפתור עד שאור מהבהב
+No answer. Hold the button until a light blinks = אין תשובה. החזיקו את הכפתור עד שאור מהבהב
+No answer. Is it switched on? = אין תשובה. זה דלוק?
+Switch it on or bring it nearer = הדליקו אותו או קרבו אותו
+#. the headphones are not in the list: the button on them
+Not in the list? Hold its button until a light blinks = לא ברשימה? החזיקו את הכפתור עד שאור מהבהב
+Your songs and other files stay = השירים והקבצים האחרים נשארים
+To use it later, connect it again = לשימוש בהמשך, חברו שוב
+No music yet = עדיין אין מוזיקה
+No photos yet = עדיין אין תמונות
+No videos yet = עדיין אין סרטונים
+No books yet = עדיין אין ספרים
+No songs here = אין כאן שירים
+It plays MP3, FLAC, M4A, OGG, WMA, APE and WAV = מנגן MP3, FLAC, M4A, OGG, WMA, APE ו-WAV
+No photos here = אין כאן תמונות
+It shows JPEG, PNG, BMP and GIF = מציג JPEG, PNG, BMP ו-GIF
+No videos here = אין כאן סרטונים
+It shows AMV and AVI = מציג AMV ו-AVI
+No books here = אין כאן ספרים
+It opens TXT and EPUB = פותח TXT ו-EPUB
+#: say_closed
+Nothing can be saved until you switch off and on = אי אפשר לשמור דבר עד שתכבו ותדליקו
+Nothing can be saved until the player is charged = אי אפשר לשמור דבר עד שתטענו את הנגן
+Worn out: everything still plays, but nothing more can be saved = הזיכרון נשחק: הכול עדיין מתנגן, אבל אי אפשר לשמור דבר חדש
+Everything still plays, but nothing is saved until a computer repairs it = הכול עדיין מתנגן, אבל אי אפשר לשמור עד שמחשב יתקן את הזיכרון
+#: say_new
+#. the same place, when there is a file with a newer version of the player's system: it can be had behind this row. One line; "there is a new version" is as good
+A new version waits = גרסה חדשה מחכה

@@ -2,7 +2,7 @@
  * for the processor (radio_hw.c). radio_poll() takes the next step, a millisecond at most; only in a search,
  * where nothing is heard, it waits now and then, for less than 20.
  *
- * The functions are in memory only after player_radio() (player.h), until a song or a film needs that place: main.c calls none while the
+ * The functions are in memory only after player_radio() (player.h), until a song or a film needs that place: the shell calls none while the
  * radio is not in use, but for chip_off_start(). The variables, and regions[], are always there. */
 #ifndef A02_RADIO_H
 #define A02_RADIO_H
@@ -43,7 +43,7 @@ int  radio_keep(void);          /* the station into set.radio, for the next time
 void radio_tune(uint32_t khz, int nothing); /* beyond either end: on from the other. nothing: only to see what is there, silently */
 void radio_search(int dir);     /* the next station up (1) or down (-1); a second time: on from there */
 void radio_poll(void);
-const int16_t *radio_piece(int *frames); /* what is heard now, once per piece; 0 = still the same */
+const int16_t *radio_piece(int *frames, int *last); /* what is heard now; 0 = still the piece `last`, the caller's own */
 
 /* The stations that were found or marked, in no order. The radio's program (radioapp.c) shows them and keeps them in a file;
  * here they give a station its name before it says that itself. */
@@ -55,7 +55,7 @@ struct station {
 #define FAVOURITE 0x8000
 #define STATION_KHZ(s) (((s)->at & 0x7ffu) * FM_STEP)
 extern struct station stations[STATIONS];
-extern int nstations, stations_new;             /* new: something was learned that is not in the file yet */
+extern int nstations, stations_new;             /* new: something is not in the file yet: 1 = a name was learned, 2 = somebody has chosen something */
 struct station *station_at(uint32_t khz);       /* 0 = not among them */
 void radio_letters(char *to, const char *s, int n); /* letters as they are kept here (Latin-1) to UTF-8, without spaces around */
 

@@ -2,6 +2,7 @@
 #include <string.h>
 #include "codec.h"
 #include "bits.h"
+#include "halve.h"
 #include "aac.h"
 #include "aac_tables.h"
 #include "player.h"
@@ -510,7 +511,14 @@ uint32_t aac_hz(int rate)
 	return audio_divider(hz) ? hz : 0;
 }
 
-void aac_silence(void) { memset(a->past, 0, sizeof(a->past)); }
+void aac_silence(void)
+{
+	memset(a->past, 0, sizeof(a->past));
+	halve_afresh();
+}
+
+void aac_open(void) { halve_open(); }
+uint32_t aac_halved(int16_t *to, uint32_t n) { return halve(to, n); }
 
 ONCE void aac_begin(int rate)
 {
@@ -679,7 +687,7 @@ ONCE static uint32_t average(void)
 	return count ? sum / count : 0;
 }
 
-ONCE static int aac_open(void)
+ONCE static int adts_open(void)
 {
 	tag_id3();
 	song.start = (uint32_t)f_tell(&song_file);
@@ -691,6 +699,7 @@ ONCE static int aac_open(void)
 	aac_begin(a->rate);
 	song.kbps = n * song.hz / (AAC_BLOCK * 125);
 	player_total_secs = (uint32_t)((uint64_t)(song.end - song.start) * AAC_BLOCK / n / song.hz);
+	halve_open();
 	return 1;
 }
 
@@ -710,7 +719,7 @@ static int aac_frame(int16_t *to)
 	song_used(h);
 	ok = ok && aac_block(to, n - h);
 	song_used(n - h);
-	return ok ? AAC_BLOCK : 0;
+	return ok ? (int)halve(to, AAC_BLOCK) : 0;
 }
 
 static uint32_t aac_find(uint32_t s)
@@ -719,4 +728,11 @@ static uint32_t aac_find(uint32_t s)
 	return song.start + (uint32_t)((uint64_t)(song.end - song.start) * s / player_total_secs);
 }
 
-const struct codec codec_aac = { 1500, aac_open, aac_whole, aac_frame, aac_find, 0, 0 };
+int aac_spare(struct spare *s)
+{
+	s[0] = (struct spare){ (uint8_t *)(a + 1), CODEC_MEM - sizeof(*a) };
+	s[1] = (struct spare)BEHIND(aac_end, 6000);
+	return 2;
+}
+
+const struct codec codec_aac = { 1500, adts_open, aac_whole, aac_frame, aac_find, 0, 0, aac_spare };

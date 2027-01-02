@@ -1,0 +1,2010 @@
+# Nocturne in Turkish: all texts on the screen
+#
+# English = translation
+#
+# _ is a place where a number or a name is put in: it has to be in the translation as well, wherever it belongs there.
+# {Back}, {Play}, {Next}, {M} and {VOL} are the signs of these buttons.
+# There is little room on the screen: short words, and rather another one than a longer one. mklang.py says what is too long.
+# After a change: python3 tools/mklang.py
+
+[shell/ways.c]
+#: go_home
+Continue the radio? = Radyoya devam mı?
+Continue your song? = Şarkıya devam mı?
+
+[shell/home.c]
+#: tiles
+Music = Müzik
+Bluetooth = Bluetooth
+#. the name of a tile that shows the song itself; nobody sees it yet
+Now playing = Çalıyor
+#. the menu with photos, videos, books, recorder, clock and equalizer; in the radio: more about this station
+More = Diğer
+Radio = Radyo
+Settings = Ayarlar
+#. the menu that switches off or locks the buttons, and the settings for battery and switching off by itself
+Power = Güç
+#: music_word
+Bad card = Hata
+No card = SD yok
+#: now_title
+#. for the chapters
+Searching = Aranıyor
+#. nothing is playing yet
+Choose a song = Şarkı seç
+#: home_tile
+#. also below the sign for Bluetooth, instead of a name that is too long
+Connected = Bağlandı
+#: home_play
+#. the song that is to play is on a card that was taken out
+Put the card back in = Kartı geri tak
+
+[shell/rows.c]
+#: on_off
+On = Açık
+Off = Yok
+#: leads_to
+Switch on = Aç
+Connect = Bağlan
+Try again = Yeniden dene
+#: scene_empty
+SD card = SD kart
+#. the player shows its storages to a computer as drives: the name of the setting, and the title of its pages
+Copy files = Dosya kopyala
+#: scene_explained
+Menu = Menü
+#: list_title
+Style = Stil
+#. go on with headphones or speaker: the title above "Reconnect" and "Use speaker"
+Play where? = Nerede?
+#: scene_list
+The radio waits = Radyo bekliyor
+The video waits = Video bekliyor
+The music waits = Müzik bekliyor
+
+[shell/music.c]
+#: enter
+Name too long = Ad çok uzun
+#: music_play
+Can't play file = Çalınamıyor
+
+[shell/choices.c]
+#: store_word
+_ TB = _ TB
+#. the size of a storage or a file
+_ GB = _ GB
+#. with the number of the check that failed
+Error _ = Hata _
+Error = Hata
+#. there is no such storage
+None = Yok
+#: store_free
+#. "7.3 of 14.8 GB free" of a storage; only the second one has a unit
+_ of _ free = _ / _ boş
+#: group_tile
+Sound = Ses
+Screen = Ekran
+Storage = Depolama
+#. the group of settings with version, language and resetting
+System = Sistem
+Other systems = Diğer sistemler
+#: repeat_name
+#. repeat all songs
+All = Tümü
+#. repeat one song
+One = Tek
+#: off_name
+#. also: the screen never goes off, there is no limit, this station is no favorite
+No = Yok
+15 s = 15 sn
+30 s = 30 sn
+60 s = 60 sn
+#: idle_name
+30 min = 30 dk
+60 min = 60 dk
+10 min = 10 dk
+#: rows
+Shuffle = Karışık
+Repeat = Tekrar
+Sleep = Uyku
+Equalizer = Ekolayzır
+#. no louder than this
+Vol. limit = Azami ses
+Brightness = Parlaklık
+Screen off = Kararma
+#. the player switches off when it is not used
+Auto off = Kapanma
+#. the row "Battery" is called so while the cable is in; and the row that says what is on the screen meanwhile: Liquid or Dark
+Charging = Şarjda
+Battery = Pil
+#. when the plug of the headphones is pulled out
+Auto pause = Oto. dur
+#. the ones of the player itself, when it is switched on and off
+Chimes = Sinyaller
+#. the storage in the player itself, unlike the SD card
+Built-in = Dahili
+#. there is little room: "AΩЯ" stands in the same row, for those who cannot read the language that is set
+Language = Dil
+This player = Bu cihaz
+Reset settings = Sıfırla
+Stay here = Burada kal
+#. the one of the maker, which is still there
+Original system = Özgün sistem
+#. a mode of the player in which a computer can install a system
+USB recovery = USB modu
+#. how fast the song plays, from 0.75x to 2x: a row in its menu
+Speed = Hız
+#. a row in the menu of a song: a passage of it is to be repeated, and begins here
+Repeat part = Bölümü tekrarla
+#. in the menu of a song, while a part of it repeats: this part is saved as a recording of its own
+Save this part = Bölümü kaydet
+#. opens the folder of the song that plays
+Show in folder = Klasörde aç
+#. this song is to wake somebody: a new alarm with it
+Use as alarm = Alarm yap
+#. shows them or not while the song plays
+Lyrics = Sözler
+Delete song = Şarkıyı sil
+Favorite = Favori
+#: choice
+#. short for Equalizer, where there is no room for it
+EQ = EQ
+#. what is on the screen while the battery charges: nothing
+Dark = Karanlık
+#. what is on the screen while the battery charges, and a program in More: a luminous liquid that moves when the player is tilted
+Liquid = Sıvı
+#. the battery. In Files: there is no room on the storage
+Full = Dolu
+#. the same row while the passage plays over and over
+Stop repeating = Tekrarı bitir
+#. the same row when the beginning is chosen: the passage ends here
+Repeat to here = Buraya kadar
+#. the recording that plays, in its menu
+Delete memo = Notu sil
+Delete it = Sil
+Yes = Evet
+#: change
+#. the button Next leads from the ready-made sounds to the single sliders
+{Next} Edit = {Next} Ayarla
+Unplug: it pauses = Çıkınca duraklar
+Unplug: it plays on = Çıkınca çalar
+
+[shell/question.c]
+#: scene_ask
+#. what is deleted
+You can't get it back = Geri alınamaz
+Are you sure? = Emin misin?
+#: app_ask
+#. the first of two answers to "Delete it?"
+Keep it = Sakla
+#: ask_first
+All settings = Tüm ayarlar
+#. all settings: they are not reset
+Keep them = Kalsın
+#. all settings
+Reset them = Sıfırla
+Remove it = Kaldır
+#: ask_over
+Settings are reset = Ayarlar sıfırlandı
+Removed = Kaldırıldı
+#: ask_tape
+Recording = Kaydediyor
+It ends, and is saved = Biter ve kaydedilir
+Keep recording = Kayda devam
+Stop it = Durdur
+
+[shell/nowplaying.c]
+#: np_step
+#. what two buttons do while a song is on the screen: its menu; another picture of its sound
+{M} Menu  {VOL} View = {M} Menü  {VOL} Görsel
+
+[shell/playing.c]
+#: set_speed
+#. the player can't decode this kind of song any faster, so the speed stays
+This song: no faster = Daha hızlısı olmuyor
+#: part_step
+#. after "Repeat part": at the end of the passage, open the menu once more with M and press Play
+At its end: {M}, {Play} = Sonunda: {M}, {Play}
+#: delete_it
+Deleted = Silindi
+Can't delete it = Silinemiyor
+#: goes_on
+Can't open: try again = Hata: yeniden dene
+#: silence
+Card removed = Kart çıkarıldı
+
+[shell/phones.c]
+#: away_word
+#. of the Bluetooth headphones
+Signal lost = Kayıp
+#. for the Bluetooth headphones, which are not in reach
+Waiting = Bekler
+Connecting = Bağlanıyor
+#: bt_word
+No answer = Yanıt yok
+#: parted
+#. the connection to Bluetooth headphones broke off
+Connection lost = Bağlantı koptu
+Disconnected = Bağlantı kesildi
+#: bt_events
+Couldn't connect = Bağlanamadı
+#: phones_row
+Find devices = Cihaz bul
+#: phone_row
+Disconnect = Bağlantıyı kes
+#: out_row
+#. go on playing without the lost headphones
+Use speaker = Hoparlöre geç
+#. for the lost headphones
+Keep waiting = Bekle
+#. to the lost headphones
+Reconnect = Yeniden bağlan
+
+[shell/programs.c]
+#: app_begin
+Can't show this file = Bilinmeyen dosya
+#: more_row
+#. a bar below the folders with songs; it leads to the Library, where they are listed by artist, album or name
+Find music = Müzik bul
+Photos = Fotoğraf
+Videos = Video
+Books = Kitap
+Recorder = Kaydedici
+Clock = Saat
+Alarms = Alarmlar
+Files = Dosyalar
+Steps = Adımlar
+#. the name of the synthesizer, which plays rhythms with turning shapes; it stays as it is in languages with Latin letters
+Pulse = Pulse
+
+[shell/storages.c]
+#: card_tick
+Can't read card = Kart hatası
+Card ready = Kart hazır
+
+[shell/rest.c]
+#: sleep_word
+_ min = _ dk
+#: locked
+Hold {Back} to unlock = {Back} basılı: kilidi aç
+Unlocked = Kilit açıldı
+#: wake
+#. the player does not switch itself off now
+Staying on = Açık kalıyor
+#. how the player is switched off from here
+Hold {Back} to switch off = {Back} basılı: kapat
+#: sleep_tick
+#. minutes until the sleep timer, very short, at the top beside the battery: "15m"
+_m = _dk
+#. the player is about to switch itself off
+Any button: stay on = Tuş: açık kal
+#: battery_tick
+Battery low = Pil zayıf
+Charge it now = Şimdi şarj et
+#. the battery is nearly empty, and an alarm is on: the player needs power to ring
+Charge it: alarm set = Şarj et: alarm kurulu
+
+[shell/buttons.c]
+#: step_in_rows
+#. in a long list: this button leads to the names that begin with the next letter
+{Next} Next letter = {Next} Sonraki harf
+
+[library.c]
+#: pretty_name
+#. the name of a recording: "Memo 7"
+Memo _ = Not _
+#: or_closed
+#. why something was not saved: the storage in the player takes nothing now, and Settings, Storage says what helps. Where there is no room, "see Settings" says enough
+Built-in: see Settings = Dahili: Ayarlar'a bak
+#: no_place
+Insert an SD card = SD kart tak
+Card is locked = Kart kilitli
+Can't write to card = Kart korumalı
+#: no_save
+#. the favorites could not be written; perhaps the storage is full
+Can't save: is it full? = Depolama dolu mu?
+#: ent_name
+All songs = Tüm şarkılar
+All photos = Tüm fotolar
+All videos = Tüm videolar
+All books = Tüm kitaplar
+#. songs that lie in no folder
+Others = Diğerleri
+#. the folder with the recordings of the microphone
+Memos = Notlar
+#. the player's own playlist, among the folders of Music
+Favorites = Favoriler
+#: folder_name
+Songs = Şarkılar
+
+[places.c]
+#: place_recall
+#. a long recording goes on where it was left, such as "From 1:23:45"
+From _ = Kaldığı yer: _
+
+[eq.c]
+#: LIST
+#. a sound of the equalizer, and the left end of its curve: the lowest tones (at the right: "Treble")
+Bass = Bas
+Rock = Rock
+#. a sound of the equalizer, for speech
+Voice = Konuşma
+#. a sound of the equalizer
+Clear = Net
+#. a sound of the equalizer
+Soft = Yumuşak
+Pop = Pop
+Jazz = Caz
+Classical = Klasik
+Hip hop = Hip hop
+Dance = Dans
+#. a sound of the equalizer: the one the listener has made
+My own = Benim
+
+[ui.c]
+#: themes
+#. the names of the nine colors the whole system can have: Teal, Blue, Purple, Pink, Red, Orange, Yellow, Green, Grey
+Teal = Turkuaz
+Blue = Mavi
+Purple = Mor
+Pink = Pembe
+Red = Kırmızı
+Orange = Turuncu
+Yellow = Sarı
+Green = Yeşil
+Grey = Gri
+#: custom_name
+#. colors from the user's own files, instead of one of the nine
+Custom = Özel
+
+[tapes.c]
+#: place_said
+#. a recording: it went into the player itself, as the SD card did not take it
+Saved in the player = Oynatıcıya kaydedildi
+#. a recording: it went onto the SD card, as the player itself did not take it
+Saved on the card = Karta kaydedildi
+#: take
+#. the same where the player's own storage is meant
+Parts are missing = Eksik yerler var
+#. while something is recorded: the card is too slow, and parts of the recording are missing
+Slow card: parts lost = Kart yavaş: boşluklar
+#: tape_stop
+#. a recording has ended, and its last parts are written
+Saving... = Kaydediyor...
+#: tape_end
+Recording cut short = Kayıt yarıda kaldı
+#. the recording stopped, and what was recorded is saved
+Storage full: saved = Dolu ama kaydedildi
+Card full: saved = Kart dolu: saklandı
+#. the same when the recording is over
+Saved, parts missing = Kaydedildi, eksik var
+#. the recording of the radio
+Saved in Memos = Notlar'a kaydedildi
+
+[bt.c]
+#: bt_name
+#. one that has not told its name
+Bluetooth device = Bluetooth aygıtı
+#: bt_awaited
+Headphones = Kulaklık
+
+[alarm.c]
+#: clock_half
+am = öö
+pm = ös
+
+[coverfind.c]
+#: tell
+#. what is in a folder that is alone on the screen: "24 songs"; so are the next ones
+_ songs = _ şarkı
+_ song = _ şarkı
+_ photos = _ fotoğraf
+_ photo = _ fotoğraf
+_ videos = _ video
+_ video = _ video
+_ books = _ kitap
+_ book = _ kitap
+_ folders = _ klasör
+_ folder = _ klasör
+
+[steps.c]
+#: judge
+#. the steps wished for this day are made
+Goal reached = Hedefe ulaşıldı
+
+[libapp.c]
+#: unknown
+#. an artist, an album or a genre whose name is not known
+Unknown = Bilinmiyor
+#: still
+#. the player is still finding songs
+Still finding songs = Şarkılar aranıyor
+#: ours
+Artists = Sanatçılar
+Albums = Albümler
+Genres = Türler
+Search = Ara
+#. the songs of this artist or genre
+Play all = Tümünü çal
+#: scene
+#. there are too many artists or albums
+Too many to show = Hepsi sığmıyor
+Album by album = Albüm albüm
+letter by letter = harf harf
+
+[photos.c]
+#: why_scene
+#. first line of two, with "Copy it once more"
+Damaged photo = Fotoğraf bozuk
+Copy it once more = Yeniden kopyala
+#. first line of two, with "Save it anew"
+Unusual JPEG = Nadir JPEG türü
+Save it once more = Yeniden kaydet
+#. first line of two, with "Save it as RGB"
+For printing = Baskı için
+Save it as RGB = RGB olarak kaydet
+#. first line of two, with "Save it as JPEG"
+Rare kind of file = Nadir dosya
+Save it as JPEG = JPEG olarak kaydet
+Can't read it = Okunamıyor
+Open it once more = Yeniden aç
+Too large = Çok büyük
+Save it smaller = Daha küçük kaydet
+No room for it = Yer yok
+The song has to wait while you look at it = Sen bakarken şarkı bekler
+Not while something is recorded = Kayıt sırasında olmaz
+Open = Aç
+#. "3 of 25" files
+_ of _ = _ / _
+#: menu_scene
+Zoom in = Yakınlaştır
+#. the photo, by a quarter
+Turn = Döndür
+Slideshow = Slayt
+#. how long a slideshow shows it: "Each photo 5 s"
+Each photo = Her foto
+#. of the photos in a slideshow: Repeat, Once or Shuffle
+Order = Sıra
+Wallpaper = Arka plan
+Delete = Sil
+Once = Bir kez
+_ s = _ sn
+Can't save = Kaydedilemiyor
+#: title
+#. the date of a photo: _ is the day, # the year. The same for the other months
+Jan _, # = _ Oca #
+Feb _, # = _ Şub #
+Mar _, # = _ Mar #
+Apr _, # = _ Nis #
+May _, # = _ May #
+Jun _, # = _ Haz #
+Jul _, # = _ Tem #
+Aug _, # = _ Ağu #
+Sep _, # = _ Eyl #
+Oct _, # = _ Eki #
+Nov _, # = _ Kas #
+Dec _, # = _ Ara #
+#: around
+#. the button Back shows the whole photo again
+Whole = Tümü
+
+[videos.c]
+#: title
+Reconnecting = Bağlanıyor
+Start over = Baştan başla
+#: choices
+#. the photo, by a quarter
+Turn = Döndür
+#. makes the picture smaller, so that all of it is to be seen
+Whole film = Tüm görüntü
+Delete = Sil
+#. makes the picture larger, so that it fills the display; its edges are lost
+Full screen = Tam ekran
+#: begin_film
+#. the film plays, but its sound is of a kind the player does not know
+Can't play its sound = Sesi çalınamıyor
+#: load_film
+Can't read it = Okunamıyor
+#: scene
+Can't play this = Oynatılamıyor
+Make it ready on the computer first = Önce bilgisayarda dönüştür
+#: erase
+Deleting = Siliniyor
+
+[books.c]
+#: looks
+Paper = Kâğıt
+Night = Gece
+Dusk = Akşam
+White = Beyaz
+Sepia = Sepya
+Mint = Nane
+#: menu
+Go to = Git:
+Chapters = Bölümler
+Bookmarks = Yer imleri
+#. of a book: Serif, as in print, or Sans, the letters of the player
+Font = Yazı tipi
+#. of the letters in a book: Medium, Large or Small. Where the words are too long: A, A+ and A-
+Size = Boyut
+#. the colors of a book's pages: Paper, Night, Dusk, White, Sepia, Mint, or Player for those of the player
+Colors = Renk
+#. the pages turn by themselves: Off, or after "10 s"
+Auto turn = Çevirme
+Delete = Sil
+#: put_part
+#. how far one has read
+_% = _%
+#: menu_value
+Medium = Orta
+Large = Büyük
+Small = Küçük
+_ s = _ sn
+#. the colors of the system, see Style
+Player = Oynatıcı
+#: place_row
+#. the place where one was before; behind it stands how far that is: "Back to 4%"
+Back to = Dön:
+#: row_says
+Mark this page = Yer imi koy
+Delete this mark = Yer imini sil
+#: panel_lines
+Your page is kept = Sayfan kapanana
+until you switch off = kadar saklanır
+Page _ of _ = Sayfa _/_
+Page _ = Sayfa _
+Chapter: _ min left = Bölüm: _ dk kaldı
+#: scene_list
+#. no chapters
+This book has none = Bu kitapta yok
+You find your marked pages here = İşaretli sayfaların burada
+#: scene_panel
+Cancel = Vazgeç
+Read = Oku
+#: scene
+Can't read it = Okunamıyor
+This page is empty = Bu sayfa boş
+Try the next page = Sonrakini dene
+#: turn
+The end = Son
+The beginning = Baş
+#: key_apart
+#. the title of the question whether it is to be deleted
+Bookmark = Yer imi
+#. there is no room for another one
+The list is full = Liste dolu
+
+[memos.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = Oca|Ocak
+February = Şub|Şubat
+March = Mar|Mart
+April = Nis|Nisan
+May = May|Mayıs
+June = Haz|Haziran
+July = Tem|Temmuz
+August = Ağu|Ağustos
+September = Eyl|Eylül
+October = Eki|Ekim
+November = Kas|Kasım
+December = Ara|Aralık
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: when
+Yesterday _ = Dün _
+#. with a time: "Today 14:32"
+Today _ = Bugün _
+#. the order of a date in front of a time: see "W, S D"
+S D = D S
+#: why
+Getting ready = Hazırlanıyor
+The card is full = Kart dolu
+Radio is recording = Radyo kaydediyor
+#: cure
+Try another card = Başka bir kart dene
+Delete some first = Önce yer aç
+#. the radio is recording, so the microphone cannot: it has to be stopped there
+Stop it in Radio = Radyo'da durdur
+#: below_disc
+The player is full = Oynatıcı dolu
+#: disc
+Record = Kaydet
+#: row
+Just now = Az önce
+In the player = Oynatıcıda
+On the SD card = SD kartta
+#: scene_menu
+#. in the menu of a recording: it is heard with another voice, and saved as a new one
+Change voice = Sesi değiştir
+New name = Yeni ad
+Delete = Sil
+#: scene
+One moment = Bir dakika
+#. the button Play leads to the recording that plays already; as "Play"
+Show = Göster
+#. the button Play plays this recording. It stands beside "Delete", and both have 76 pixels together
+Play = Çal
+#: find_space
+#. there is hardly any room for a recording
+Less than 1 min free = 1 dk'dan az yer var
+#. there is room on the card for a recording of so many minutes
+_ min free = _ dk boş
+_ hours free = _ saat boş
+#: step
+#. the list shows only the newest recordings; the others are found in Files
+Older ones: in Files = Eskiler: Dosyalar
+#: leap
+#. a place in the recording that one wants to find again
+Mark _ = İşaret _
+#. the button Prev has led to the beginning of the recording
+Beginning = Başlangıç
+#: stuck
+#. delete it: the storage in the player can only be changed over USB
+Needs a computer = Yalnızca bilgisayar
+
+[clockapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = Oca|Ocak
+February = Şub|Şubat
+March = Mar|Mart
+April = Nis|Nisan
+May = May|Mayıs
+June = Haz|Haziran
+July = Tem|Temmuz
+August = Ağu|Ağustos
+September = Eyl|Eylül
+October = Eki|Ekim
+November = Kas|Kasım
+December = Ara|Aralık
+#. days of the week: the short name, and behind | the whole one
+Monday = Pzt|Pazartesi
+Tuesday = Sal|Salı
+Wednesday = Çar|Çarşamba
+Thursday = Per|Perşembe
+Friday = Cum|Cuma
+Saturday = Cmt|Cumartesi
+Sunday = Paz|Pazar
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = P S Ç P C C P
+#: title_next
+#. the day of the week, all of it: the title of the Clock. It is the L from above, and stays as it is
+L = L
+#: scene_clock
+Set the time = Saati ayarla
+Set the date = Tarihi ayarla
+What time is it? = Saat kaç?
+Set the clock = Saati ayarla
+#. the order of a date, see above
+W, M D = D M W
+#. the same where the day of the week stands at the top: only the day and the month
+M D = D M
+12 hours = 12 saat
+24 hours = 24 saat
+Cancel = Vazgeç
+#. the button Play leads on from the time to the date
+Date = Tarih
+Done = Bitti
+#: scene_alarm
+Alarm = Alarm
+#. the day on which the alarm rings: "On Monday"
+On _ = _
+#. the time until the alarm rings: "In 7 h 30 min"
+In _ h _ min = _ sa _ dk
+In _ min = _ dk sonra
+No alarm = Alarm yok
+#: scene_watch
+Stopwatch = Kronometre
+#. of the stopwatch: "Lap 3"
+Lap _ = Tur _
+#. of the stopwatch: the button M takes the time and goes on
+Lap = Tur
+#. back to 0:00
+Reset = Sıfırla
+Stop = Durdur
+#. with what was asked about
+Go on = Devam
+Start = Başla
+#: scene_timer
+Time's up = Süre doldu
+Timer = Sayaç
+#. the time at which the timer ends: "Until 12:30"
+Until _ = Bitiş: _
++1 min = +1 dk
+#. the button M gives the timer more time, before it runs
+Longer = Uzat
+#: scene_dates
+#. the title of the calendar: month and year, see above
+N Y = N Y
+Calendar = Takvim
+Earlier = Önce
+Today = Bugün
+Later = Sonra
+
+[alarmsapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = Oca|Ocak
+February = Şub|Şubat
+March = Mar|Mart
+April = Nis|Nisan
+May = May|Mayıs
+June = Haz|Haziran
+July = Tem|Temmuz
+August = Ağu|Ağustos
+September = Eyl|Eylül
+October = Eki|Ekim
+November = Kas|Kasım
+December = Ara|Aralık
+#. days of the week: the short name, and behind | the whole one
+Monday = Pzt|Pazartesi
+Tuesday = Sal|Salı
+Wednesday = Çar|Çarşamba
+Thursday = Per|Perşembe
+Friday = Cum|Cuma
+Saturday = Cmt|Cumartesi
+Sunday = Paz|Pazar
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = P S Ç P C C P
+#: tune_names
+#. the name of a tune for the alarm: the light before the sun
+First light = İlk ışık
+Bells = Çanlar
+#. the name of a tune for the alarm: it climbs
+Rising = Yükseliş
+Beeps = Bip sesi
+#: its_name
+#. in the place of its name: its file is not there any more, or can't be played
+Song missing = Şarkı yok
+#: until
+#. the day on which the alarm rings: "On Monday"
+On _ = _
+In _ min = _ dk sonra
+#. the time until the alarm rings: "In 7 h 30 min"
+In _ h _ min = _ sa _ dk
+#: which_day
+Today = Bugün
+Tomorrow = Yarın
+#: row_of_a_new_one
+New alarm = Yeni alarm
+#: about_it
+#. the time at which the timer ends: "Until 12:30"
+Until _ = Bitiş: _
+#: scene_list
+Set the clock = Saati ayarla
+No alarm = Alarm yok
+What time is it? = Saat kaç?
+Edit = Ayarla
+#: seconds
+_ s = _ sn
+#: item_row
+#. a row with On or Off: every day another song of the folder
+New daily = Sırayla
+Volume = Ses
+#. a row with Off, 30 s, 1 min or 3 min: the alarm begins quietly, and so long it gets louder
+Fade in = Artarak
+#. a row with 3 to 20 min: a button was pressed, and so much later the alarm rings again
+Snooze = Ertele
+#. a row with On or Off: the alarm does not ring the next time, but after that again
+Skip next = Birini atla
+Delete = Sil
+#: scene_dial
+Alarm sound = Alarm sesi
+#. this song, as the sound of the alarm
+Use it = Seç
+OK = OK
+#: key_list
+#. there are 24 already
+No more alarms = Daha fazla olmaz
+#: here in other words than elsewhere
+#. the battery. In Files: there is no room on the storage
+Full = En yüksek
+
+[toneapp.c]
+#: buttons
+Move = Kaydır
+#. without the equalizer
+Without = Sade
+Next = İleri
+Edit = Ayarla
+#: foot
+#. the first of the five sliders of the equalizer: Deep bass, Warmth, Voices, Clarity, Sparkle
+Deep bass = Derin bas
+Warmth = Sıcaklık
+Voices = Sesler
+Clarity = Netlik
+Sparkle = Parıltı
+Treble = Tiz
+#: heard
+Not for the radio = Radyo için değil
+#: key
+Choose a sound first = Önce bir ses seç
+
+[files.c]
+#: count_text
+_ file = _ dosya
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ dosya
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = _ dk kaldı
+_ s left = _ sn kaldı
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = Oca|Ocak
+February = Şub|Şubat
+March = Mar|Mart
+April = Nis|Nisan
+May = May|Mayıs
+June = Haz|Haziran
+July = Tem|Temmuz
+August = Ağu|Ağustos
+September = Eyl|Eylül
+October = Eki|Ekim
+November = Kas|Kasım
+December = Ara|Aralık
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: about
+Put one in = Kart tak
+#. there is no file system on the card, or a damaged one
+Can't be read = Okunamıyor
+Can't be changed = Değiştirilemez
+#. first line of two, with "can copy to it": the storage inside the player
+Only a computer = Buraya yalnızca
+#. first line of two, with "can only be read": the card
+It is locked and = Kilitli, yalnızca
+It is damaged and = Bozuk, yalnızca
+#. second line, after "Only a computer"
+can copy to it = bilgisayar yazabilir
+#. second line, after "It is locked and"
+can't be changed = okunabilir
+#. "7.3 GB free"
+_ free = _ boş
+#. whether steps are counted: on or off
+Counting = Sayılıyor
+Parts can't be read = Kısmen okunuyor
+#: read_folder
+Reading = Okunuyor
+#: stays
+Only a computer can change it: Settings, Storage, Copy files = Yalnızca PC'den: Ayarlar, Depolama, Dosya kopyala
+#: entry
+New folder = Yeni klasör
+#: foot_of_entry
+#. how many files and folders are in this folder: "12 inside". There is little room
+_ inside = _ öğe
+Empty = Boş
+#: scene_folder
+Keep a copy of your files = Dosyalarının bir kopyasını sakla
+Check the card. Copy what you can = Kartı denetle. Kopyalayabildiğini kopyala
+Copy here = Buraya kopyala
+Move here = Buraya taşı
+#: gauge
+#. below a number in a ring: "38%" / "full". If it is wider than 26 pixels it is left out
+full = dolu
+#: scene_first
+Copy to = Şuraya kopyala
+Move to = Şuraya taşı
+#. where one is told how to do it: the names of the group and of its row
+Settings, Storage = Ayarlar, Depolama
+#: scene_store
+Open = Aç
+Check card = Kartı denetle
+Format card = Kartı biçimle
+Insert a card to see its files = Dosyalarını görmek için bir kart tak
+#. with the size of the card in it: "14.8 GB"
+Format it to use its _ here = Buradaki _ için kartı biçimlendir
+A computer may help: Settings, Storage, Copy files = PC'den dene: Ayarlar, Depolama, Dosya kopyala
+#. the card in the slot
+It does not answer. Try it in a computer = Yanıt vermiyor. Bir bilgisayarda dene
+Add files: Settings, Storage, Copy files = PC'den: Ayarlar, Depolama
+#: scene_menu
+Copy to... = Kopyala...
+Move to... = Taşı...
+New name = Yeni ad
+Delete = Sil
+Details = Ayrıntılar
+File = Dosya
+Folder = Klasör
+#: open_list
+#. none of the songs in a playlist is on the player
+Songs not found = Şarkılar bulunamadı
+#: open_entry
+#. a folder has this name twice, so neither can be opened
+Two with this name = Aynı ad iki kez
+#. there are too many folders in folders
+Too many folders = Çok fazla klasör
+It is playing = Şu anda çalıyor
+#: taping
+Radio is recording = Radyo kaydediyor
+#: choose
+#. why a folder like Music can't be moved or get another name: the player looks for it in this place. A short message
+The player needs it = Burada gerekli
+#: play
+Insert a card = Kart tak
+#: look_first
+Can't be opened = Açılamıyor
+Song = Şarkı
+Photo = Fotoğraf
+Video = Video
+Book = Kitap
+#. of the player's system: the title above the question whether to install it
+New version = Yeni sürüm
+Playlist = Çalma listesi
+#: look_inside
+Nothing in here = Burada bir şey yok
+
+[stepsapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = Oca|Ocak
+February = Şub|Şubat
+March = Mar|Mart
+April = Nis|Nisan
+May = May|Mayıs
+June = Haz|Haziran
+July = Tem|Temmuz
+August = Ağu|Ağustos
+September = Eyl|Eylül
+October = Eki|Ekim
+November = Kas|Kasım
+December = Ara|Aralık
+#. days of the week: the short name, and behind | the whole one
+Monday = Pzt|Pazartesi
+Tuesday = Sal|Salı
+Wednesday = Çar|Çarşamba
+Thursday = Per|Perşembe
+Friday = Cum|Cuma
+Saturday = Cmt|Cumartesi
+Sunday = Paz|Pazar
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = P S Ç P C C P
+#: unit
+miles = mil
+km = km
+#: no_days
+#. the steps of each day are kept on one, and there is none
+Days need a card = SD kart gerekli
+#: thought
+Counting is off = Saymıyor
+#. the clock is not set, so nobody knows which day the steps belong to
+No day is kept yet = Günler kaydedilmiyor
+#. the time at which the goal of today is reached at this pace: "18:40"
+Done at _ = Bitiş: _
+#. says the player, when nobody has walked yet today
+Take me for a walk = Beni yürüyüşe çıkar
+#. the steps that are left to the goal, and how long they take: "1 155 to go, 14 min"
+_ to go, _ min = _ kaldı, _ dk
+#. how far somebody has walked on this day, and how long
+_ miles, _ min = _ mil, _ dk
+#. how far somebody has walked on this day, and how long
+_ km, _ min = _ km, _ dk
+#. the goal was reached on all of them
+_ days in a row = Art arda _ gün
+The best day so far = En iyi günün
+#. so many steps are missing to the most that a day ever had
+_ to your best day = Rekora _ kaldı
+_ kcal = _ kcal
+#. an offer: the button VOL makes this number of steps the goal
+{VOL} Goal: _? = {VOL} Hedef: _?
+#. the button VOL leads to the setting of the height
+{VOL} How tall are you? = {VOL} Boyun kaç?
+#: scene_day
+#. so many steps a day are wished for
+Goal = Hedef
+Today = Bugün
+Yesterday = Dün
+#. the order of a date beside the battery: W = Monday, short, L = Monday, all of it, D = 1 to 31, S = month, short, M = month in a date, N = month alone, Y = year. Other signs stay as they are
+W, S D = D S W
+#. below the steps of a day: its goal, "of 8 000". If it is too long, the player writes "/ 8 000"
+of _ = / _
+#. so many steps on average
+You walk _ a day = Günde _ adım
+#. the goal, below "8 000"
+steps every day = günlük adım
+Cancel = Vazgeç
+Done = Bitti
+_ steps = _ adım
+#. the button Play begins to count steps; there is little room
+Turn on = Aç
+#. the button Play leads to the setting of the clock; there is little room
+Set clock = Saat
+#. the button Play leads to the calendar with all days; there is little room
+Month = Ay
+#. the title of the page for a walk, and of the button that leads there; there is little room
+Walk = Yürüyüş
+#: scene_month
+#. the title of the calendar: month and year, see above
+N Y = N Y
+#. a day of the week and of the month, above the calendar: "Tue 29"
+W D = D W
+_ miles = _ mil
+_ km = _ km
+Open = Aç
+#: per_unit
+#. how long one takes: "15:20" above, "a mile" below
+per mile = / mil
+#. how long one takes: "9:30" above, "a km" below
+per km = / km
+#: record_of
+#. this walk
+Longest so far = En uzunu
+#. this walk
+Fastest so far = En hızlısı
+#: scene_past
+#. how long a walk took: "42:10" above, this below
+time = süre
+steps = adım
+#: scene_walk
+#. says the player during a walk, while somebody stands still
+Waiting for you = Seni bekliyor
+Pause = Duraklat
+Start = Başla
+#. the button that ends this walk
+End = Bitir
+#. with what was asked about
+Go on = Devam
+#: scene_height
+#. the title of a page after the first walk: how tall the listener is, with the number below it
+Your height = Boyun
+_ cm = _ cm
+#: scene_goal
+Height = Boy
+Weight = Kilo
+#. km or miles
+Units = Birimler
+#. whether steps are counted: on or off
+Counting = Sayma
+_ lb = _ lb
+_ kg = _ kg
+Nothing is counted = Hiçbir şey sayılmaz
+#. when steps are counted
+All day, in a pocket = Bütün gün, cepte
+#. how long one is, which follows from the height
+A step: _ inches = Bir adım: _ inç
+#. how long one is, which follows from the height
+A step: _ cm = Bir adım: _ cm
+#. why the player asks for the weight: to work out the energy, in kcal
+for the kcal = kalori için
+Miles, feet, pounds = Mil, ayak, libre
+km, cm and kg = km, cm ve kg
+#: scene_none
+No sensor = Sensör yok
+This player can't count steps = Bu cihaz adım sayamaz
+
+[pulseapp.c]
+#: none_free
+Delete one first = Önce birini sil
+#: voice_name
+#. a sound of Pulse, like the next eleven; this one is the large, low drum
+Drum = Davul
+Snare = Trampet
+#. a sound of Pulse: the small closed one, very short
+Cymbal = Zil
+#. a sound of Pulse: as if somebody knocks on wood
+Wood = Tahta
+#. a sound of Pulse: a drop of water
+Drop = Damla
+#. a sound of Pulse: a short tone of a synthesizer
+Synth = Synth
+Guitar = Gitar
+Piano = Piyano
+Bell = Çan
+Glass = Cam
+#. a sound of Pulse: several soft tones at once
+Chord = Akor
+#: row_drawn
+#. in Pulse: which tones a shape plays one after the other; a picture beside it shows them
+Melody = Melodi
+#. in Pulse: an octave lower, as it is, or an octave higher
+Pitch = Perde
+#. of one shape in Pulse, unlike the volume of the player
+Loudness = Güç
+Echo = Yankı
+Tempo = Tempo
+#. the tones that all shapes of Pulse play in; the keys of a piano beside it show them
+Scale = Gam
+Volume = Ses
+#. makes a recording of what Pulse plays; it lies with the memos
+Record 1 minute = 1 dakika kaydet
+#. one of the listener's own in Pulse
+Delete pattern = Deseni sil
+#: tick
+#. whoever shakes the player gets another pattern in Pulse
+Shake for a new one = Salla: yenisi
+#: here in other words than elsewhere
+Sound = Tını
+
+[liquidapp.c]
+#: job
+#. "it" is the player. The program Liquid says so when it opens
+Tilt or shake it = Eğ ya da salla
+
+[radioapp.c]
+#: record_in
+The player is full = Oynatıcı dolu
+The card is full = Kart dolu
+Can't save: try again = Hata: yeniden dene
+Getting ready = Hazırlanıyor
+#: record
+No station yet = Henüz istasyon yok
+#: buttons
+#. the button Play looks for a station
+Find one = Birini bul
+List = Liste
+#: plug
+Plug in headphones = Kulaklık tak
+#: reception
+Weak signal = Zayıf sinyal
+Good signal = İyi sinyal
+#: title
+No station = İstasyon yok
+#: line
+#. second line, after "Plug in headphones"
+as the antenna = kablosu antendir
+#. there is hardly any reception: the cable of the headphones is the antenna
+Let the cable hang = Kabloyu sarkıt
+#: menu
+Auto = Oto.
+Europe = Avrupa
+America = Amerika
+Japan = Japonya
+Stations = İstasyonlar
+Find stations = İstasyon ara
+Record = Kaydet
+Stop = Durdur
+#. the part of the world with its own radio band
+Region = Bölge
+#. how well the station comes in: opens a page with a curve
+Signal = Sinyal
+#: list
+No stations yet = İstasyon yok
+Plug in headphones as the antenna = Anten olarak kulaklık tak
+Find them all = Tümünü ara
+#. the search for the names of the stations: "Names 3/12"
+Names _ = Adlar _
+Find all again = Yeniden ara
+Start = Başla
+#. the radio plays each station for a moment: this one is to stay
+Stay = Kal
+Listen = Dinle
+#: options
+Remove = Kaldır
+#. the station that is taken out of the list
+Can be found again = Yeniden bulunabilir
+#. where a favorite station stands
+At the top of the list = Listenin başında
+Until you switch off = Kapatana kadar
+#: places
+Automatic = Otomatik
+Europe, World = Avrupa, dünya
+For most countries = Çoğu ülke için
+For the USA and Canada = ABD ve Kanada için
+76 to 95 MHz = 76 - 95 MHz
+#: chip
+#. the strength of a station: No signal, Very weak, Weak, Good, Very good
+No signal = Sinyal yok
+Very weak = Çok zayıf
+Weak = Zayıf
+Good = İyi
+Very good = Çok iyi
+Paused = Durakladı
+Go where the curve is highest = Eğrinin en yüksek olduğu yere git
+#. with what was asked about
+Go on = Devam
+#. changes the frequency by a very small step
+Fine-tune = İnce ayar
+#: heaven
+Finding stations = Aranıyor
+_ station = _ istasyon
+_ stations = _ istasyon
+#: find
+Stop recording first = Önce kaydı durdur
+#: favour
+#. there is no room for another one
+The list is full = Liste dolu
+#: do_station
+#. the station that is taken out of the list
+It comes back with the next search = Sonraki aramada geri gelir
+
+[fileask.c]
+#: count_text
+_ file = _ dosya
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ dosya
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = _ dk kaldı
+_ s left = _ sn kaldı
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = Oca|Ocak
+February = Şub|Şubat
+March = Mar|Mart
+April = Nis|Nisan
+May = May|Mayıs
+June = Haz|Haziran
+July = Tem|Temmuz
+August = Ağu|Ağustos
+September = Eyl|Eylül
+October = Eki|Ekim
+November = Kas|Kasım
+December = Ara|Aralık
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: answer
+#. of two files with the same name
+Keep both = İkisi de kalsın
+#. the other answer to "Go on"
+Not now = Şimdi değil
+#. without the files that cannot be copied
+Copy the rest = Kalanı kopyala
+#. with what was asked about
+Go on = Devam et
+#. copies only what is not there yet, and leaves the others as they are
+Only new ones = Yalnız yeniler
+#: scene_facts
+#. of the letters in a book: Medium, Large or Small. Where the words are too long: A, A+ and A-
+Size = Boyut
+#. how many folders a folder holds: below its name, before a number
+Folders = Klasörler
+#. the button Play leads on from the time to the date
+Date = Tarih
+#. in which folder it lies: before the name of the folder
+In = Yer
+Can't be changed = Salt okunur
+Hidden = Gizli
+#: scene
+Stop = Durdur
+OK = OK
+#: ask_sure
+Your radio stations = Radyo istasyonların
+Your style = Stilin
+Your memos = Notların
+Your favorite songs = Favori şarkıların
+#: consider
+#. with "3 files" in it: they are left out
+_ of over 4 GB: too big for this storage = 4 GB üstü _: bu depolama için fazla büyük
+#. with "3 files" in it: they are left out
+_ with a name this storage can't hold = Adı yazılamayan _
+Not all files = Hepsi değil
+Can't do it = Yapılamaz
+It needs _, but only _ are free = Gereken _, ama boş olan yalnızca _
+No space left = Yer yok
+The music stops = Müzik durur
+#: count
+It is gone = Artık orada değil
+One of its folders can't be opened = İçindeki klasörlerden biri açılamıyor
+#: open
+Copy = Kopyala
+Move = Taşı
+Delete = Sil
+Details = Ayrıntılar
+The card is no longer there = Kart artık takılı değil
+It is playing right now. Pause the music first = Şu anda çalıyor. Önce müziği duraklat
+A folder can't go into itself = Bir klasör kendi içine sığmaz
+It is already here = Zaten burada
+#. there are too many folders in folders
+Too many folders = Çok fazla klasör
+There is a folder with this name = Bu adda bir klasör var
+There is a file with this name = Bu adda bir dosya var
+
+[filejob.c]
+#: count_text
+_ file = _ dosya
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ dosya
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = _ dk kaldı
+_ s left = _ sn kaldı
+#: scene
+One moment = Bir saniye
+Stop = Durdur
+OK = OK
+#. "3 of 25" files
+_ of _ = _ / _
+#: add
+#. what stands between two sentences
+_. _ = _. _
+#: not_there
+Not everything was done = Her şey yapılmadı
+#: fail
+It stopped halfway = Yarıda durdu
+You took the card out = Kart çıkarıldı
+Put it back in: the player repairs it = Geri tak: oynatıcı onu onarır
+Nothing can be saved there = Oraya hiçbir şey kaydedilemiyor
+Keep a copy of your files = Dosyalarının bir kopyasını sakla
+Not finished = Yarım kaldı
+#: halt
+Stopping = Durduruluyor
+#: say_what_was_done
+Copied = Kopyalandı
+Moved = Taşındı
+Stopped = Durduruldu
+#. the storage after files were deleted
+Now _ free = Şimdi _ boş
+It is full = Dolu
+#. with "3 files" in it
+_ deleted = _ silindi
+#. with a size in it, as "1.42 GB", or with "3 files"
+_ copied = _ kopyalandı
+Nothing deleted = Hiçbir şey silinmedi
+Nothing copied = Bir şey kopyalanmadı
+#. with a number in it, of files
+_ could not be read = Okunamayan: _
+#. with a number in it, of files
+_ left out = Atlanan: _
+#. with a number in it, of files
+_ were there already = Zaten olan: _
+All are in their new place = Hepsi yeni yerinde
+Nothing is lost = Hiçbir şey kaybolmadı
+#: repair
+The card is fine again = Kart yine takılı ve düzgün
+#: open
+Copying = Kopyalanıyor
+Moving = Taşınıyor
+Deleting = Siliniyor
+The alarm rang = Alarm çaldı
+
+[card.c]
+#: count_text
+_ file = _ dosya
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ dosya
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = _ dk kaldı
+_ s left = _ sn kaldı
+#: result
+Check card = Kartı denetle
+Not finished = Yarım kaldı
+Formatted = Biçimlendi
+#: conclude
+It holds only about _ and loses all the rest. Use another card = Yalnızca yaklaşık _ alıyor, gerisini kaybediyor. Başka kart kullan
+#. the card says that it has more room than it really has
+Fake card = Sahte kart
+#: use
+#. the card is formatted: "FAT32, with folders for your files."
+_, with folders for your files = _, dosyaların için klasörlerle
+#. the card has been formatted
+Ready = Hazır
+#: turn
+Broken card = Bozuk kart
+It saves nothing new. Copy your files to another card = Yeni bir şey kaydetmiyor. Dosyalarını başka bir karta kopyala
+#: format
+It loses your files. Use another card = Dosyalarını kaybediyor. Başka kart kullan
+#: verdict
+Fast enough, but it can't be changed = Yalnızca okunuyor, ama yeterince hızlı
+It can be read. Format it to use it here = Okunabiliyor. Burada kullanmak için biçimle
+It is full, but fast enough = Dolu, ama yeterince hızlı
+Fast enough for everything = Her şey için yeterince hızlı
+Bad contact = Temas kötü
+Take the card out and put it in again = Kartı çıkarıp yeniden tak
+Slow = Yavaş
+Songs may take a moment to start = Şarkılar biraz geç başlar
+#. only a little slow, and only when files are copied to it
+Slow to write = Yavaş yazıyor
+It copies slowly, but it is fine = Yalnızca kopyalama uzun sürer
+The card is fine = Kart sağlam
+#: failed
+You took it out. Put it in and start again = Kart çıkarıldı. Tak ve yeniden başla
+You took it out = Kart çıkarıldı
+#. the card was exchanged in the middle
+Another card = Başka kart
+This is not the same card. Nothing on it was changed = Bu aynı kart değil. Üzerinde hiçbir şey değişmedi
+Damaged = Bozuk
+It saves nothing. Use another card = Hiçbir şey kaydetmiyor. Başka kart kullan
+Copy your files to another card and use that one = Dosyalarını başka bir karta kopyala ve onu kullan
+#: run
+Formatting = Biçimleniyor
+Checking = Denetleniyor
+#: scene_asks
+#. with what was asked about
+Go on = Devam et
+#. the other answer to "Go on"
+Not now = Şimdi değil
+The music stops = Müzik durur
+#: scene_works
+Leave the card in = Kartı çıkarma
+Writing = Yazılıyor
+Reading = Okunuyor
+Stop = Durdur
+#: scene_ended
+OK = OK
+#. beside Reads or Writes: "20 MB/s"
+_/s = _/s
+Writes = Yazma
+Reads = Okuma
+#: begin
+#. what is on the card that is to be formatted: "3 GB of files"
+_ of files = _ dosya
+Can't be read here = Burada okunamıyor
+Parts can't be read = Kısmen okunuyor
+Almost empty = Neredeyse boş
+Delete all = Tümünü sil
+#: open
+Stopped = Durduruldu
+The alarm rang = Alarm çaldı
+Format card = Kartı biçimle
+Locked = Kilitli
+Too small = Çok küçük
+It can't be changed. Old cards do that: copy your files to another card = Değiştirilemiyor. Eski kartlar böyle yapar: dosyalarını başka karta kopyala
+This card is too small to be formatted here = Bu kart burada biçimlemek için çok küçük
+
+[recapp.c]
+#: set_engine_error
+Can't save = Kaydedilemiyor
+Try another card = Başka bir kart dene
+Restart the player = Yeniden başlat
+#. the card
+Put it back in = Kartı geri tak
+No microphone = Mikrofon yok
+Too long = Çok uzun
+#. a new recording: this one cannot become longer
+Begin a new one = Yenisine başla
+#. first line of two, with "recordings"
+Too many = Çok fazla
+Delete old ones = Eskileri sil
+Storage full = Depolama dolu
+Card full = Kart dolu
+#. by deleting something
+Delete something = Yer aç
+#. the same the other way round: the next recording goes onto the SD card
+The card has room = Kartta yer var
+#. the recording has ended because the SD card is full or broken, which stands above. The next one goes into the player itself
+The player has room = Oynatıcıda yer var
+#: room_left
+_ min left = _ dk kaldı
+_ hours left = _ saat kaldı
+Nearly full = Az yer kaldı
+#: headline
+Paused = Durakladı
+#: ended
+Recording stopped = Kayıt durdu
+#. second line, after "Too many"
+recordings = kayıt
+Memo not saved = Not kaydedilmedi
+#. with the name of a recording: "Memo 7 is saved"
+_ is saved = _ kaydedildi
+#. of a recording whose card was pulled out: minutes and seconds
+Saved up to _ = Kaydedilen: _
+#. the seconds of that recording that are missing
+The last _ s are lost = Son _ sn kayboldu
+The last _ s is lost = Son _ sn kayboldu
+Back = Geri
+#: scene
+#. in the Recorder the button Back ends and saves the recording; with "Change voice" Play saves the new one. These may be two different words
+Save = Bitir
+#. the button M sets a mark in the recording. Up to 32 pixels; longer ones become a small flag
+Mark = İşaret
+#: finish
+Too short, not kept = Çok kısa, silindi
+#. the marks of a recording, for want of room; the recording itself is saved
+Marks not saved = İşaretler kayıp
+Saved = Kaydedildi
+#: recapp_key
+Paused: try again = Durakladı: yine dene
+Can't set a mark = İşaret konamıyor
+
+[usbapp.c]
+#: count_text
+_ file = _ dosya
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ dosya
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = _ dk kaldı
+_ s left = _ sn kaldı
+#: stay
+#. the computer copies
+Leave the cable in = Kabloyu takılı bırak
+#: not_all
+Not all saved = Eksik var
+#: words
+#. the player, into the computer
+Plug it in = Kabloyu tak
+One moment = Bir dakika
+No computer = Bilgisayar yok
+Some cables only charge: try another = Bazı kablolar yalnızca şarj eder: başkasını dene
+#. a program on the computer sends the files; nothing is left to do here
+The computer is copying = Bilgisayar kopyalıyor
+Copying = Kopyalanıyor
+Reading = Okunuyor
+Reconnect the player and copy the last files again = Oynatıcıyı yeniden bağla ve son dosyaları kopyala
+#. only the drive has to be ejected
+Almost done = Neredeyse bitti
+#. "eject" as the computer calls it: what makes a drive safe to remove
+Eject the player on the computer, then unplug it = Oynatıcıyı bilgisayarda çıkart, sonra kabloyu çek
+Unplug now = Kabloyu çek
+Everything is saved = Her şey kaydedildi
+The last files are being saved = Son dosyalar kaydediliyor
+Unplugged = Kablo çekildi
+Next time, eject the player first = Bir dahaki sefere önce oynatıcıyı çıkart
+#. the cable was pulled out before the last file was complete
+Too early = Çok erken
+The cable came out. Copy the last file once more = Kablo çıktı. Son dosyayı bir kez daha kopyala
+Copy songs to the folder Music = Şarkıları Music klasörüne kopyala
+Copy photos to the folder Photos = Fotoğrafları Photos klasörüne kopyala
+Copy videos to the folder Videos = Videoları Videos klasörüne kopyala
+Copy books to the folder Books = Kitapları Books klasörüne kopyala
+#. with a size in it, as "1.42 GB", or with "3 files"
+_ copied = Biten: _
+The card is locked = Kart kilitli
+#. the computer can only copy to that: the storage in the player cannot be changed
+Use the SD card = SD kartı kullan
+#. the computer sees both: a song can be copied to the storage in the player or to the card
+Player or SD card = Oynatıcı ya da kart
+You can only copy from the player = Dosyalar yalnızca oynatıcıdan kopyalanabilir
+#. the storage in the player cannot be read
+Insert an SD card to copy files to it = Dosya kopyalamak için SD kart tak
+The computer says when it is done = Bilgisayar bitince haber verir
+#. beside Reads or Writes: "20 MB/s"
+_/s = _/s
+#: scene
+#. with what was asked about
+Go on = Devam et
+Stop anyway = Yine de durdur
+#. the computer still uses the storage of the player
+Still in use = Hâlâ kullanımda
+Eject it first, or files may get lost = Önce çıkart, yoksa dosyalar kaybolabilir
+OK = OK
+#. the other answer to "Go on"
+Not now = Şimdi değil
+#. everything is copied, and the cable can stay
+Keep charging = Şarja devam
+Stop = Durdur
+
+[usbalarm.c]
+#: alarm_scene
+Alarm = Alarm
+Timer = Sayaç
+#. the alarm rings; a button puts it off for some minutes
+Any button: later = Tuş: ertele
+#. the alarm rings: this button is held, and it is switched off
+Hold {Back} Off = {Back} 2 sn: kapat
+Press any button = Bir tuşa bas
+
+[updateapp.c]
+#: count_text
+_ file = _ dosya
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ dosya
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = _ dk kaldı
+_ s left = _ sn kaldı
+#: with_computer
+To get a newer one, install it with a computer, like this one = Daha yenisini de bunun gibi bilgisayarla kur
+#: tell_about
+#. the file is not newer than what the player has
+Nothing to do = Gerek yok
+The player has version _ already = Oynatıcıda zaten _ sürümü var
+#. the file of a new version, as the cable came out too early
+Not complete = Dosya eksik
+Copy the file again. Wait until the computer is done before you unplug it = Dosyayı yeniden kopyala. Kabloyu çekmeden önce bilgisayarın bitirmesini bekle
+#. the file of a new version is for another model
+Wrong player = Yanlış oynatıcı
+This file is for a different model. Nothing was changed = Bu dosya başka bir model için. Hiçbir şey değişmedi
+#. for the new version, as long as another one is there
+No room = Yer yok
+#. the new version cannot be installed from its file, only with a computer
+Not this way = Böyle olmaz
+Go back to the first version in Settings, then update from there = Ayarlar'dan ilk sürüme dön, sonra oradan güncelle
+#: refused
+#. the new version: the player keeps the one it has
+Not saved = Kaydedilmedi
+The player restarts to put its storage in order. Then it asks you again = Oynatıcı belleğini düzenlemek için yeniden başlıyor. Sonra yine sorar
+The player can't store it. Nothing was changed = Oynatıcı onu kaydedemiyor. Hiçbir şey değişmedi
+#: unread
+You took it out. Put it in and start again = Kart çıkarıldı. Tak ve yeniden başla
+#: scene_work
+#. the new version is being written; below it stands how much is done
+Updating = Güncelleniyor
+Restarting = Başlatılıyor
+Leave the card in = Kartı çıkarma
+One moment = Bir dakika
+#: scene
+#. the other answer to "Go on"
+Not now = Şimdi değil
+#. the answer that installs the new version
+Update now = Şimdi güncelle
+#. of the player's system: the title above the question whether to install it
+New version = Yeni sürüm
+Version = Sürüm
+The player restarts = Yeniden başlıyor
+Charge it a little. Then it goes on by itself = Biraz şarj et. Sonra kendi devam eder
+#. to the version that was installed first
+Go back = Geri dön
+Your songs and settings stay = Şarkılar ve ayarlar kalır
+#. to the version with that number, the one that was installed first
+Back to _ = Geri: _
+Part of it is damaged. Go back, then copy its file again = Bir kısmı bozuk. Geri dön, sonra dosyasını yeniden kopyala
+#. the one that was installed with a computer
+The first version is still there, too = İlk sürüm de hâlâ duruyor
+To get a newer one, copy its file onto the player = Daha yenisi için dosyasını oynatıcıya kopyala
+OK = OK
+#: open
+#. the player, to the version it had before the update
+It went back = Geri döndü
+Version _ did not start well. Nothing is lost. Wait for the next one = _ sürümü iyi başlamadı. Hiçbir şey kaybolmadı. Sonrakini bekle
+#: key
+#. the new version, after "Not now"
+It waits in Settings = Ayarlar'da bekliyor
+
+[nameapp.c]
+#: count_text
+_ file = _ dosya
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ dosya
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = _ dk kaldı
+_ s left = _ sn kaldı
+#: change
+The name is full = Daha fazla sığmaz
+#: scene
+New name = Yeni ad
+New folder = Yeni klasör
+#: finish
+Type a name first = Önce bir ad yaz
+Windows forbids it = Windows izin vermez
+This name is taken = Bu ad zaten var
+#: lay_out
+abcdefghijklm = abcçdefgğhıijklm
+nopqrstuvwxyz = noöprsştuüvyzqwx
+
+[namejob.c]
+#: count_text
+_ file = _ dosya
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ dosya
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = _ dk kaldı
+_ s left = _ sn kaldı
+#: work
+#. the card was exchanged in the middle
+Another card = Başka kart
+This name is taken = Bu ad zaten var
+#: scene
+Moving = Taşınıyor
+New name = Yeni ad
+New folder = Yeni klasör
+Moved = Taşındı
+Stopped = Durduruldu
+One moment = Bir dakika
+
+[epubapp.c]
+#: scene
+Can't read it = Okunamıyor
+Copy it once more = Yeniden kopyala
+Locked = Kilitli
+Only the shop's own app can open it = Yalnızca mağazanın uygulaması açabilir
+#. for the new version, as long as another one is there
+No room = Yer yok
+Open it once more = Yeniden aç
+Too large = Çok büyük
+Make it ready on the computer first = Önce bilgisayarda dönüştür
+No room for it = Yer yok
+Not while something is recorded = Kayıt sırasında olmaz
+Only pictures = Yalnızca resim
+There is no text in this book = Bu kitapta metin yok
+Getting ready = Hazırlanıyor
+Stop = Durdur
+
+[recsetapp.c]
+#: tell
+_ MB an hour = Saatte _ MB
+Voices stand out = Konuşma netleşir
+All sounds stay = Tüm sesler kalır
+Can't save there = Oraya olmuyor
+Nearly full = Az yer kaldı
+#. there is room on the card for a recording of so many minutes
+_ min free = _ dk boş
+_ hours free = _ saat boş
+#: name
+Quality = Kalite
+Save to = Kayıt yeri
+Noise filter = Ses filtresi
+#: value
+Best = En iyi
+Small = Küçük
+Good = İyi
+#. the colors of the system, see Style
+Player = Oynatıcı
+#: change
+The card is full = Kart dolu
+The player is full = Oynatıcı dolu
+
+[aboutapp.c]
+#: look
+Processor = İşlemci
+_% at _ MHz = _%, _ MHz
+Running for = Çalışma süresi
+No fault for = Hatasız süre
+_ h _ min = _ sa _ dk
+#: scene
+#. of the player's system: the title above the question whether to install it
+New version = Yeni sürüm
+Version = Sürüm
+
+[shelf.c]
+#: large
+#. "3 of 25" files
+_ of _ = _ / _
+#: words
+Next = İleri
+Can't play this = Oynatılamıyor
+
+[ringapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = Oca|Ocak
+February = Şub|Şubat
+March = Mar|Mart
+April = Nis|Nisan
+May = May|Mayıs
+June = Haz|Haziran
+July = Tem|Temmuz
+August = Ağu|Ağustos
+September = Eyl|Eylül
+October = Eki|Ekim
+November = Kas|Kasım
+December = Ara|Aralık
+#. days of the week: the short name, and behind | the whole one
+Monday = Pzt|Pazartesi
+Tuesday = Sal|Salı
+Wednesday = Çar|Çarşamba
+Thursday = Per|Perşembe
+Friday = Cum|Cuma
+Saturday = Cmt|Cumartesi
+Sunday = Paz|Pazar
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: tune_names
+#. the name of a tune for the alarm: the light before the sun
+First light = İlk ışık
+Bells = Çanlar
+#. the name of a tune for the alarm: it climbs
+Rising = Yükseliş
+Beeps = Bip sesi
+#: tells_what
+Time's up = Süre doldu
+Press any button = Bir tuşa bas
+#. the alarm rings; a button puts it off for some minutes
+Any button: later = Tuş: ertele
+#. the alarm rings: this button is held, and it is switched off
+Hold {Back} Off = {Back} 2 sn: kapat
+#: tells_next
+Good night = İyi geceler
+Good morning = Günaydın
+Good day = İyi günler
+Good evening = İyi akşamlar
+#. the alarm was put off for some minutes. Above it stands when, in large figures
+Rings again = Yine çalacak
+Keep sleeping = Biraz daha uyu
+#. the alarm is off, and there is another one on the same day; its time stands below
+Next alarm = Sonraki alarm
+The alarm is off = Alarm kapalı
+#: scene
+Timer = Sayaç
+#. the order of a date beside the battery: W = Monday, short, L = Monday, all of it, D = 1 to 31, S = month, short, M = month in a date, N = month alone, Y = year. Other signs stay as they are
+W, S D = D S W
+#. the alarm rang, and nobody was there. Its time stands above
+Missed = Kaçırıldı
+OK = OK
+#: tune_on
+#. the memory card is too slow for a song: a tune rings instead
+Slow card = Yavaş kart
+
+[bigapp.c]
+#: unknown
+#. an artist, an album or a genre whose name is not known
+Unknown = Bilinmiyor
+#: still
+The card is full = Kart dolu
+#. the player is still finding songs
+Still finding songs = Şarkılar aranıyor
+#. all songs are known; their lists are being made, and so much of that is done
+Sorting: _% = Sıralanıyor: %_
+#. so many songs have been found; there will be more
+Songs so far: _ = Şimdiye kadar _ şarkı
+#: ours
+Artists = Sanatçılar
+Albums = Albümler
+Genres = Türler
+Search = Ara
+#. the songs of this artist or genre
+Play all = Tümünü çal
+#: scene
+#. there are too many artists or albums
+Too many to show = Hepsi sığmıyor
+Album by album = Albüm albüm
+letter by letter = harf harf
+
+[bookshelf.c]
+#: large
+#. "3 of 25" files
+_ of _ = _ / _
+#: tell_time
+#. of a book
+_% read = %_ okundu
+#. of a book that was never opened
+New = Yeni
+_ min left = _ dk kaldı
+_ h left = _ sa kaldı
+_ h _ min left = _ sa _ dk kaldı
+_ h _ min = _ sa _ dk
+
+[clipapp.c]
+#: voice_name
+#. of a recording: its voice is not changed. This one and the next nine answer: how does it sound?
+Original = Orijinal
+#. a lower voice
+Deep = Kalın
+#. a higher voice, like that of a child; neither a loud voice nor the height of something
+High = İnce
+#. a voice like that of a very large person
+Giant = Dev
+Robot = Robot
+#. somebody whispers
+Whisper = Fısıltı
+#. a voice like that of somebody from another planet
+Alien = Uzaylı
+#. a voice as through an old telephone
+Telephone = Telefon
+Echo = Yankı
+#. a voice as in a church or in a concert hall, not in a corridor
+Hall = Koca salon
+#: no_song
+Can't read it = Okunamıyor
+#: full
+The player is full = Oynatıcı dolu
+The card is full = Kart dolu
+#: save_begins
+Too long = Çok uzun
+#: buttons
+#. in the Recorder the button Back ends and saves the recording; with "Change voice" Play saves the new one. These may be two different words
+Save = Kaydet
+Stop = Durdur
+#. the button Play plays this recording. It stands beside "Delete", and both have 76 pixels together
+Play = Çal
+#: play_key
+Choose a voice first = Önce bir ses seç
+#: key
+Stopped = Durduruldu
+
+[powermenu.c]
+#: scene_menu
+Power off = Kapat
+Lock buttons = Tuşları kilitle
+#. the player is not switched off
+Stay on = Açık kalsın
+#. a computer is at the cable: it is not to copy anything
+Just charge = Yalnızca şarj
+Computer = Bilgisayar
+The recording is saved first = Önce kayıt saklanır
+#. of the clock, when the player is switched off now
+The timer stops = Sayaç durur
+Hold {Play} to switch it on again = Yeniden açmak için {Play} basılı tut
+#: scene_goodbye
+Goodbye = Hoşça kal
+#: cable_in
+#. the player, into the computer
+Plug it in = Kabloyu tak
+Connect the player to the computer = Oynatıcıyı bilgisayara bağla
+#. the other answer to "Go on"
+Not now = Şimdi değil
+#: power_leave
+Restarting = Başlatılıyor
+Start the installer on the computer. Unplug to go back = Bilgisayarda kurulumu başlat. Kablosuz: geri dön
+#: taken
+The computer does the rest = Gerisini bilgisayar yapar
+#: power_repair
+One moment = Bir dakika
+The player checks its storage = Oynatıcı belleğini denetliyor
+
+[shell/help.c]
+#: __attribute__
+#. below the row that leads to the original system
+To come back here, switch off and on = Buraya dönmek için kapatıp aç
+#. below the row USB recovery
+For repairs with a computer = Bilgisayarla onarım için
+Even during a song = Şarkı ortasında bile
+When nothing plays = Hiçbir şey çalmıyorsa
+One moment = Bir dakika
+Hold the button on your headphones until a light blinks = Kulaklıktaki düğmeyi ışık yanıp sönene dek tut
+Nothing found. Hold the button until a light blinks = Bulunamadı. Düğmeyi ışık yanıp sönene dek tut
+No answer. Hold the button until a light blinks = Yanıt yok. Düğmeyi ışık yanıp sönene dek tut
+No answer. Is it switched on? = Yanıt yok. Açık mı?
+Switch it on or bring it nearer = Onu aç ya da yaklaştır
+#. the headphones are not in the list: the button on them
+Not in the list? Hold its button until a light blinks = Burada yok mu? Düğmeyi ışık yanıp sönene dek tut
+Your songs and other files stay = Şarkılar ve dosyalar kalır
+To use it later, connect it again = Sonra kullanmak için yeniden bağla
+No music yet = Müzik yok
+No photos yet = Fotoğraf yok
+No videos yet = Video yok
+No books yet = Kitap yok
+No songs here = Müzik yok
+It plays MP3, FLAC, M4A, OGG, WMA, APE and WAV = MP3, FLAC, M4A, OGG, WMA, APE ve WAV çalar
+No photos here = Fotoğraf yok
+It shows JPEG, PNG, BMP and GIF = JPEG, PNG, BMP ve GIF gösterir
+No videos here = Video yok
+It shows AMV and AVI = AMV ve AVI gösterir
+No books here = Kitap yok
+It opens TXT and EPUB = TXT ve EPUB açar
+#: say_closed
+Nothing can be saved until you switch off and on = Kapatıp açana kadar hiçbir şey kaydedilemez
+Nothing can be saved until the player is charged = Oynatıcı şarj olana kadar hiçbir şey kaydedilemez
+Worn out: everything still plays, but nothing more can be saved = Yıpranmış: her şey çalar, ama yeni bir şey kaydedilemez
+Everything still plays, but nothing is saved until a computer repairs it = Her şey çalar, ama bilgisayar onarana kadar hiçbir şey kaydedilemez
+#: say_new
+#. the same place, when there is a file with a newer version of the player's system: it can be had behind this row. One line; "there is a new version" is as good
+A new version waits = Yeni sürüm bekliyor

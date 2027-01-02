@@ -7,7 +7,7 @@ import re
 import struct
 import subprocess
 import unicodedata
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 from cards import BYTE, D, DELETE, ENV, SEED, SIM, Broken, card, coded, every, hard, heard, own, put, read, run, settings, sh, song, spoiled, titles
 from files_test import TO_FILES, Pilot
@@ -26,26 +26,23 @@ def join(folder, path):
     return re.sub("/+", "/", folder + "/" + path)
 
 
-def meant(entry, where, there):
-    """The song an entry of the list `where` stands for. there: every song, its path in small letters -> as it is written. Paths on the
-    built-in storage begin with 1:/, others are on the card"""
-    e = entry.replace("\\", "/").encode()
-    letters = re.sub(b"%([2-9a-fA-F][0-9a-fA-F])", lambda m: bytes([int(m[1], 16)]), e)
-    return meant_by(letters.decode(errors="surrogateescape"), where, there) or meant_by(e.decode(), where, there)
-
-
-def meant_by(e, where, there):
+def meant(entry, where, there, last=""):
+    """The song an entry of the list `where` stands for, and what was left out in front to find it. there: every song, its path in small letters -> as
+    it is written. Paths on the built-in storage begin with 1:/, others are on the card. last: what was left out for the last song that was found"""
+    e = entry.replace("\\", "/")
     drive = "1:" * where.startswith("1:")
     places = [drive + "/", drive + "/Music"] + (["/", "/Music"] if drive else ["1:/", "1:/Music"])
-    for cut in [0] + [m.end() for m in re.finditer("/", e)]:
-        tail, folder = e[cut:], where.rsplit("/", 1)[0]
-        whole = tail if tail[:1] == "/" or tail[1:2] == ":" else None
-        while tail.startswith("../"):
-            tail, folder = tail[3:], up(folder)
-        for p in [whole or join(folder, tail)] + [join(x, tail) for x in places]:
-            if re.sub("/+", "/", p).lower() in there:
-                return there[re.sub("/+", "/", p).lower()]
-    return None
+    # if it begins as that one did, the same end is the first guess. Else the longest counts, first as it is, then with the letters for "%20" and the like
+    for cut in [len(last)] * e.lower().startswith(last.lower()) + [0] + [m.end() for m in re.finditer("/", e)]:
+        letters = re.sub(b"%([2-9a-fA-F][0-9a-fA-F])", lambda m: bytes([int(m[1], 16)]), e[cut:].encode())
+        for tail in e[cut:], letters.decode(errors="surrogateescape"):
+            folder, whole = where.rsplit("/", 1)[0], tail if tail[:1] == "/" or tail[1:2] == ":" else None
+            while tail.startswith("../"):
+                tail, folder = tail[3:], up(folder)
+            for p in [whole or join(folder, tail)] + [join(x, tail) for x in places]:
+                if re.sub("/+", "/", p).lower() in there:
+                    return there[re.sub("/+", "/", p).lower()], e[:cut]
+    return None, last
 
 
 LETTERS = "aaabcdeeefghiiklmnoooprsttuuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789     ''-_&!%(),;=+@~[]{}$^`"
@@ -62,12 +59,18 @@ def library(r):
     files = {}
     for drive in ("", "1:"):
         folders = [drive + "/Music", drive or "/", drive + "/Music"]
+        like_pls = lambda often: r.choice(["File1=", "File12=", "File=", "Files = ", "File "]) if r.random() < often else ""  # what each path begins with in the other kind of list
         for _ in range(r.randint(3, 9)):
-            folders.append(join(r.choice(folders), word(r, LETTERS + r.choice(["", ODD * 2, FAR * 2]))))
+            folders.append(join(r.choice(folders), like_pls(.2) + word(r, LETTERS + r.choice(["", ODD * 2, FAR * 2]))))
         for _ in range(r.randint(15, 40)):
-            name = word(r, LETTERS + r.choice(["", "", ODD * 2, FAR * 2]), r.choice([14, 14, 40, 100]))
+            name = like_pls(.1) + word(r, LETTERS + r.choice(["", "", ODD * 2, FAR * 2]), r.choice([14, 14, 40, 100]))
             if r.random() < .1:  # as it was in the web
                 name = name.replace(" ", "%20")
+            if r.random() < .1:  # and with what only looks so; sometimes with the one that it would be then
+                name = r.choice(["%41", "100%25 ", "%2f", "%c3%a4", "50% "]) + name
+                meant = unquote(name, errors="replace")
+                if r.random() < .5 and not re.search(r'[\0-\x1f"*/:<>?\\|\x7f]', meant):  # a name like any other, as "%2a" may be in it by chance
+                    files[join(r.choice(folders), meant + ".mp3")] = b"x"
             files[join(r.choice(folders), name + r.choice([".mp3", ".MP3", ".flac", ".wav", ".m4a"]))] = b"x"
         some = [f for f in files if f.startswith("1:") == bool(drive)]
         for f in r.sample(some, 4):  # the same name elsewhere
@@ -150,7 +153,11 @@ def reading(seed, n=400):
         name = f"{i:04}.{r.choice(['m3u', 'm3u8', 'M3U', 'pls'])}"
         lines = [entry(r, r.choice(songs), f"{at}/{name}") for _ in range(r.choice([1, 3, 10, 30]))]
         lists[f"{at}/{name}"] = as_file(r, lines, name.endswith("pls"))
-        want[name] = [meant(x, f"{at}/{name}", there) for x in lines if not x.startswith("#")]
+        want[name], last = [], ""
+        for x in lines:
+            if not x.startswith("#"):
+                song_, last = meant(x, f"{at}/{name}", there, last)
+                want[name].append(song_)
     both = {**files, **lists}
     c = card(D / f"r{seed}.img", {f: b for f, b in both.items() if f[1] != ":"})
     b = own(D / f"r{seed}.own", {f[2:]: b for f, b in both.items() if f[1] == ":"})
@@ -174,14 +181,14 @@ def damaged(seed, n=1250):
     """whatever is in them: they come to an end, and only songs that are there are found"""
     r = random.Random(seed)
     files = library(r)
-    songs, there, lists = list(files), {plain(f) for f in files}, {}
+    songs, there, lists, at = list(files), {plain(f) for f in files}, {}, "/Damaged lists"  # no folder with songs has that name
     for i in range(n):
-        lists[f"/L/{i:04}.m3u"] = spoiled(r, as_file(r, [entry(r, r.choice(songs), "/L/x.m3u") for _ in range(r.randint(1, 12))]))
-    lists["/L/a0.m3u"], lists["/L/a1.m3u"] = b"", r.randbytes(3 << 20)
-    lists["/L/a2.m3u"], lists["/L/a3.m3u"] = b"/" * (5 << 20), b"x" * 507 + "é".encode() * 2000 + b".mp3\n" + songs[0].encode()
+        lists[f"{at}/{i:04}.m3u"] = spoiled(r, as_file(r, [entry(r, r.choice(songs), f"{at}/x.m3u") for _ in range(r.randint(1, 12))]))
+    lists[f"{at}/a0.m3u"], lists[f"{at}/a1.m3u"] = b"", r.randbytes(3 << 20)
+    lists[f"{at}/a2.m3u"], lists[f"{at}/a3.m3u"] = b"/" * (5 << 20), b"x" * 507 + "é".encode() * 2000 + b".mp3\n" + songs[0].encode()
     c = card(D / f"d{seed}.img", {**{f: b for f, b in files.items() if f[1] != ":"}, **lists}, mb=60)
     b = own(D / f"d{seed}.own", {f[2:]: b for f, b in files.items() if f[1] == ":"})
-    got = bulk(c, b, "/L")
+    got = bulk(c, b, at)
     found = [plain(x) for g in got.values() for x in g if not x.startswith("- ")]
     assert len(got) == len(lists) and len(found) > n and not set(found) - there, (len(got), len(found), list(set(found) - there)[:3])
     c.unlink(), b.unlink()
@@ -369,6 +376,31 @@ def favourites(where):
         assert read(c, "/" + FAV) is None
 
 
+def lost_letters(fs):
+    """names with the sign for a letter that was lost, as programs leave them behind that took a name for another code: they are found like any other, in lists and
+    among the favourites. What only has some of the bytes of that sign, in a list that is not UTF-8, is still read as it is meant"""
+    lost = ["M\ufffdtley Cr\ufffde.mp3", "\ufffd.mp3", "\ufffd\ufffd\ufffd 01.mp3", "Caf\ufffd/one \ufffd.mp3"]
+    near = ["na\u00efve.mp3", "\u00ef\u00bd one.mp3", "\u00ef\u00bf two.mp3", "\u00efx\u00bd three.mp3"]
+    lists, want, both = {}, {}, lost + near
+    for end in "\n", "\r\n", "\r":
+        text = end.join(both)
+        for names, data in (both, text.encode()), (both, text.encode("utf-8-sig")), (both, text.encode("utf-16")), (both, ("\ufeff" + text).encode("utf-16-be")), \
+                (both, end.join(map(quote, both)).encode()), (near, end.join(near).encode("cp1252")):
+            name = f"{len(lists):02}.m3u"
+            lists["/Music/" + name], want[name] = data, ["/Music/" + x for x in names]
+    c = card(D / f"lost{fs}.img", {"/Music/" + x: song(i + 1, 30) for i, x in enumerate(both)} | lists, fs)
+    b = own(D / f"lost{fs}.own", {"/x.txt": b"x"})
+    found = bulk(c, b, "/Music")
+    got = {k: [x.replace("//", "/") for x in found[k]] for k in want}
+    assert got == want, [(k, lists["/Music/" + k][:40], got[k]) for k in want if got[k] != want[k]][:3]
+    put(c, {"/A02OS.CFG": settings(0, "/Music/" + lost[0], "/Music/00.m3u", 0)})
+    out = run(c, f"wait:3500,play,wait:900,{HEART}expect:text=Yes$,back,wait:300,next,wait:900,prev,wait:900,{AT_HEART}expect:text=Yes$,play,wait:900,expect:text=No$,play,wait:900,"
+              "expect:text=Yes$,back,wait:300,gaps:0")
+    assert titles(out) == [1, 2, 1], titles(out)
+    assert [x for x in read(c, "/" + FAV).decode().splitlines() if x and x[0] != "#"] == ["/Music/" + lost[0]], read(c, "/" + FAV)
+    return f"({len(lists)} lists)"
+
+
 def web(how):
     """a list that has its paths like web addresses (VLC does that), or not; one song really has "%20" in its name"""
     songs = {f"/Music/A b/{name}.mp3": n for name, n in (("#3 Hit, 100%", 3), ("02%20Track", 2), ("Группа крови на рукаве, мой порядковый №", 1), ("50%25 more", 4))}
@@ -439,7 +471,7 @@ LATER = {"next": ("back,wait:300,next,wait:2500,", [11]), "ends": ("back,wait:20
          "alone": ("back,wait:300,play,wait:66000,", [11]), "dark": ("back,wait:300,play,wait:16500,expect:dark,wait:5500,", [11]),
          "off": ("back,wait:300,power,wait:900,play,wait:4000,", [11]), "another": ("back,wait:300,back,wait:300,m,wait:300,play,wait:900,play,wait:900,expect:screen=1,down,wait:300,play,wait:3500,expect:screen=100,", [11]),
          "again": ("play,wait:300,expect:text=No$,back,wait:300,next,wait:2500,", None), "thrice": ("play,wait:300,play,wait:300,back,wait:300,next,wait:2500,", [11]),
-         "looked": ("back,wait:300,m,wait:300,m,wait:300,expect:text=Yes$,back,wait:300,next,wait:2500,", [11]), "deleted": (None, [11])}
+         "looked": ("back,wait:300,m,wait:300,expect:text=Yes$,back,wait:300,next,wait:2500,", [11]), "deleted": (None, [11])}
 
 
 def later(when, much=0):
@@ -569,9 +601,11 @@ def huge(kind, slow):
     assert len(text) == len(files["/" + FAV]) and text.count(b"#") == many[:300].count(there[1]) == 50 and text.replace(b"#", b"/") == files["/" + FAV], text[:300]
 
 
-def slow_heart(before, mb):
-    """on a card that takes 60 ms for each write the song goes on without a gap, whether the list is a new one or grows into a new sector"""
-    c = card(D / f"slow{before}{mb}.img", {"/Music/A/1.m4a": hard("m4a")} | ({"/" + FAV: b"#" * before} if before else {}), mb=mb)
+def slow_heart(before, mb, fs="fat32", behind=False):
+    """on a card that takes 60 ms for each write the song goes on without a gap, whether the list is a new one or grows into a new sector.
+    behind: or into a new cluster that lies behind the song, so that two sectors of the table change, each with its copy"""
+    plays, there = {"/Music/A/1.m4a": hard("m4a")}, {"/" + FAV: b"#" * before} if before else {}
+    c = card(D / f"slow{before}{mb}{fs}.img", there | plays if behind else plays | there, fs, mb)
     start = "wait:3500,play,wait:900,play,wait:900,play,wait:2000,expect:screen=100,"
     for _ in range(2):  # their file has two copies of the settings, and would grow at the same time
         run(c, start + "power,wait:300,play,wait:9000")
@@ -617,7 +651,7 @@ def long_names():
             deep = "/Music/" + "/".join(["\u00e9" * 60] * 2)  # 250 bytes, just what a folder may have
             c = card(D / f"long{len(said)}.img", {f"/Music/{name}.mp3": song(7, 9), f"{deep}/x.mp3": song(8, 9), "/Music/L.m3u8": f"{name}.mp3\n{deep}/x.mp3\n{deep}/{name}.mp3\n/None/{name * 3}.mp3".encode()}, fs)
             fits = len(name.encode()) + 4 < 256
-            out = run(c, "wait:3500,play,wait:900,next,wait:300,play,wait:900,texts,play,wait:1500,texts,next,wait:900,texts,m,wait:300,m,wait:300,play,wait:900,back,wait:500,play,wait:300,play,wait:500,back,wait:300,back,wait:300,back,gaps:0")
+            out = run(c, "wait:3500,play,wait:900,next,wait:300,play,wait:900,texts,play,wait:1500,texts,next,wait:900,texts," + HEART + "back,wait:500,play,wait:300,play,wait:500,back,wait:300,back,wait:300,back,gaps:0")
             got = heard(out)
             assert got[1:] == ([(7, 1, 3), (8, 2, 3)] if fits else [(8, 1, 1), (8, 1, 1)]), (len(name), len(name.encode()), fs, got)
             said.append(len(name.encode()))
@@ -713,18 +747,27 @@ def out_of_sight(what):
            "cardin,wait:2500,expect:nent=ALL,back,wait:400,play,wait:900,expect:screen=1,expect:nent=ALL".replace("NOW", "6").replace("ALL", "12"), **env)
 
 
+def in_step():
+    """the card goes and comes back while a song's menu lies over a list of it, scrolled by an odd number of rows: there are folders then, whose tiles begin with a whole row"""
+    c, env = storages("step", {"/Music/My list.m3u": [11, 12, 13, 14, 15, 16, 17, 18, 19] * 3}, 20, 1, settings(0, PATHS[15], "/Music/My list.m3u", 4))
+    run(c, "wait:3500,play,wait:900,expect:screen=100,back,wait:400,m,wait:150,play,wait:900,expect:screen=1,expect:sel=10,play,wait:900,expect:nent=27,expect:sel=4," + "down,wait:150," * 8 +
+           "playflag:900,wait:1200,expect:screen=100,m,wait:300,expect:screen=8,cardout,wait:2500,cardin,wait:2500,expect:screen=8,back,wait:500,"
+           "expect:screen=100,back,wait:500,expect:screen=1,expect:sel=10,wait:900", **env)
+
+
 def question():
     """the question belongs to the song that plays: with the next one it is gone. Back and Keep it leave everything as it was"""
     c, env = storages("question", {}, 8, 0, settings(BYTE[0, "all"], PATHS[11]))
     ask = "m,wait:300,m,wait:200,play,wait:300,expect:screen=9,expect:text=You can't get it back$,"
+    before = IN_SONG["alarm"]  # these songs have no lyrics: behind it comes the last row
     out = run(c, f"wait:3500,play,wait:300,{ask}back,wait:300,expect:screen=8,back,wait:300,{ask}play,wait:300,expect:screen=8,back,wait:600,expect:screen=100,"
-              f"next,wait:900,{ask}wait:8000,expect:screen=8,expect:sel=6,down,wait:200,expect:sel=0,back,wait:300,expect:screen=100,gaps:0", **env)
+              f"next,wait:900,{ask}wait:8000,expect:screen=8,expect:sel={before + 1},down,wait:200,expect:sel=0,back,wait:300,expect:screen=100,gaps:0", **env)
     assert there(c, env["BUILTIN"]) == sorted(OWN.values()), out
     # the next one is in the player itself, where nothing can be deleted: its menu has no such row, and the one before it is highlighted
     c, env = storages("question2", {"/Music/My list.m3u": [3, 11]}, 9)
     put(c, {"/A02OS.CFG": settings(0, PATHS[3], "/Music/My list.m3u", 0)})
     del env["BUILTIN_WRITE"]
-    out += run(c, f"wait:3500,play,wait:300,{ask}wait:9000,expect:screen=8,expect:sel=5,expect:text=Show in folder$,down,wait:200,expect:sel=0,gaps:0", REDRAW=1, **env)
+    out += run(c, f"wait:3500,play,wait:300,{ask}wait:9000,expect:screen=8,expect:sel={before},expect:text=Use as alarm$,down,wait:200,expect:sel=0,gaps:0", REDRAW=1, **env)
     return f"{titles(out)}"
 
 
@@ -732,8 +775,11 @@ def rows(sel):
     """The menu stays open while songs follow each other that have more rows or fewer: with lyrics, and where they can be deleted. What is
     highlighted stays so, or if it is not there the row before it."""
     where = "/Music/My list.m3u"  # 6, 14 and 5 have lyrics, 3, 6 and 5 can be deleted
-    songs, up, want = {"Favorite": ([3, 11, 6, 14, 5], 3, [4, 4, 4, 4, 4]), "Show in folder": ([3, 11, 6, 14, 5], 2, [5, 5, 5, 5, 5]),
-                       "Lyrics": ([6, 14, 5, 3, 6], 2, [6, 6, 6, 5, 5]), "Delete song": ([3, 5, 14, 6, 11], 1, [6, 7, 6, 6, 5])}[sel]
+    last = IN_SONG["alarm"]  # of the rows that every song has
+    songs, want = {"Favorite": ([3, 11, 6, 14, 5], [IN_SONG["favourite"]] * 5), "Show in folder": ([3, 11, 6, 14, 5], [IN_SONG["folder"]] * 5),
+                   "Use as alarm": ([3, 11, 6, 14, 5], [last] * 5), "Lyrics": ([6, 14, 5, 3, 6], [last + 1, last + 1, last + 1, last, last]),
+                   "Delete song": ([3, 5, 14, 6, 11], [last + 1, last + 2, last + 1, last + 1, last])}[sel]
+    up = last + 2 + (songs[0] == 6) - want[0]  # from the first row, over the end of the list
     c, env = storages(f"rows{sel}", {where: songs}, 6, 1, settings(0, PATHS[songs[0]], where, 0))
     put(c, {"/A02OS.CFG": settings(0, PATHS[songs[0]], where, 0), **{PATHS[n].replace("mp3", "lrc"): b"[00:01]La\n[00:02]" for n in (6, 5)}})
     put(env["BUILTIN"], {PATHS[14].replace("mp3", "lrc"): b"[00:01]La\n[00:02]"}, True)
@@ -754,7 +800,7 @@ def in_sight():
 
 def one_name():
     """The list is known by its name, in several programs, and that is seen: it is spelled in one way only"""
-    other = [f"{f.name}: {text}" for f in sorted(SRC.glob("*.[ch]")) for text in re.findall(r'"[^"\n]*avourite[^"\n]*"', f.read_text())]
+    other = [f"{f.name}: {text}" for f in sorted(SRC.rglob("*.[ch]")) for text in re.findall(r'"[^"\n]*avourite[^"\n]*"', f.read_text())]
     assert not other, other
 
 
@@ -823,11 +869,11 @@ tests = [(reading, s) for s in range(SEED * 100, SEED * 100 + 5)] + [(damaged, s
 tests += [(f, *k, *m) for f in (order, ends) for k in KINDS for m in MODES]
 tests += [(opened, *k) for k in KINDS] + [(resumed, *k, s) for k in KINDS for s in (0, 1)] + [(forgotten,), (too_long, 244), (too_long, 245), (too_long, 255)]
 tests += [(changed, how, s) for how in ("out", "gone", "empty", "nowhere", "one", "shorter", "without", "moved", "turned", "larger") for s in (0, 1)]
-tests += [(favourites, w) for w in ("alone", "both", "card", "exfat", "fat16")] + [(on_the_card,), (web, "vlc"), (web, "whole"), (web, "no"), (while_it_plays,), (refused_later,)] + [(later, w) for w in LATER] + [(later, w, 1) for w in ("next", "ends", "paused", "off", "again", "deleted")] + [(out_of_it, h, d, s) for h in ("next", "ends", "prev") for d in (0, 1) for s in (0, 1)] + [(refused, w) for w in ("full", "readonly", "nowhere")]
+tests += [(favourites, w) for w in ("alone", "both", "card", "exfat", "fat16")] + [(on_the_card,), (web, "vlc"), (web, "whole"), (web, "no"), (lost_letters, "fat32"), (lost_letters, "exfat"), (while_it_plays,), (refused_later,)] + [(later, w) for w in LATER] + [(later, w, 1) for w in ("next", "ends", "paused", "off", "again", "deleted")] + [(out_of_it, h, d, s) for h in ("next", "ends", "prev") for d in (0, 1) for s in (0, 1)] + [(refused, w) for w in ("full", "readonly", "nowhere")]
 tests += [(power_lost, k, w) for k in ("own", "fat32", "fat16", "exfat") for w in ("first", "add", "remove")] + [(power_lost, "exfat", w, n) for n in {2, *random.Random(SEED).sample(range(1, 16), 4)} for w in ("add", "remove")]
-tests += [(slow_heart, n, mb) for n, mb in ((0, 40), (0, 300), (505, 300))] + [(hostile, s) for s in (1000, 4000)] + [(huge, k, s) for k in ("mp3", "flac") for s in ("", "card", "drawing")]
-tests += [(long_names,), (queue, 1), (queue, 0), (queue, 0, 0), (question,), (after_radio, "list"), (after_radio, "queue")] + [(in_the_library, n) for n in (6, 12, 19)] + [(in_files, w, n) for w in ("/Music/My list.m3u", "1:/Music/Own list.pls") for n in (0, 3, 16)] + [(rows, r) for r in ("Favorite", "Show in folder", "Lyrics", "Delete song")] + [(in_sight,), (one_name,)]
-tests += [(deleted, w) for w in ("card", "own", "list", "favourite", "paused", "last", "only", "readonly")] + [(deleted_in, s, n) for s in (0, 1) for n in (11, 14, 17)] + [(pulled, 0), (pulled, 1)] + [(out_of_sight, w) for w in ("top", "list", "folder")] + [(anything, s) for s in range(SEED * 100, SEED * 100 + 8)]
+tests += [(slow_heart, n, mb) for n, mb in ((0, 40), (0, 300), (505, 300))] + [(slow_heart, n, mb, fs, True) for n, mb, fs in ((507, 40, "fat32"), (4091, 300, "fat32"), (2043, 100, "fat16"), (4091, 300, "exfat"))] + [(hostile, s) for s in (1000, 4000)] + [(huge, k, s) for k in ("mp3", "flac") for s in ("", "card", "drawing")]
+tests += [(long_names,), (queue, 1), (queue, 0), (queue, 0, 0), (question,), (after_radio, "list"), (after_radio, "queue")] + [(in_the_library, n) for n in (6, 12, 19)] + [(in_files, w, n) for w in ("/Music/My list.m3u", "1:/Music/Own list.pls") for n in (0, 3, 16)] + [(rows, r) for r in ("Favorite", "Show in folder", "Use as alarm", "Lyrics", "Delete song")] + [(in_sight,), (one_name,)]
+tests += [(deleted, w) for w in ("card", "own", "list", "favourite", "paused", "last", "only", "readonly")] + [(deleted_in, s, n) for s in (0, 1) for n in (11, 14, 17)] + [(pulled, 0), (pulled, 1)] + [(in_step,)] + [(out_of_sight, w) for w in ("top", "list", "folder")] + [(anything, s) for s in range(SEED * 100, SEED * 100 + 8)]
 
 if __name__ == "__main__":
     every(tests)

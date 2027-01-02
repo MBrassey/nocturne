@@ -18,4 +18,4 @@ git archive "$commit" | docker run --rm -i --name "nocturne-ci-two-$$" --network
 		tar -C dist -c .' 2>"$tmp/log" | tar -x -C "$tmp/two" || { cat "$tmp/log" >&2; exit 1; }
 grep "the second one" "$tmp/log"
 diff -r "$tmp/one" "$tmp/two" || { echo "FAIL  two builds of ${commit:0:9} differ"; exit 1; }
-echo "ok    two builds of ${commit:0:9} are the same: $(cd "$tmp/one" && find nocturne-*/ -type f | wc -l) files, and the package $(cut -c1-16 "$tmp/one/SHA256SUMS")..."
+echo "ok    two builds of ${commit:0:9} are the same: $(cd "$tmp/one" && find nocturne-*/ -type f | wc -l) files, the package $(head -c16 "$tmp/one/SHA256SUMS")..., and the file for the player"

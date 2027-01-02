@@ -36,13 +36,13 @@ void bt_connect(int i);      /* also switches over from another device */
 void bt_disconnect(void);
 void bt_reconnect(void);     /* a new round of tries for the headphones that went away */
 void bt_stop(void);          /* stop waiting for them */
-const char *bt_awaited(void); /* their name */
+const char *bt_name(int i);  /* of a device: it need not have told it yet */
+const char *bt_awaited(void); /* theirs */
 void bt_forget(int i);
 void bt_set_volume(int v);   /* 0..127, only does something when bt_abs */
 uint32_t bt_idle_ms(void);   /* time since bt_state last changed; 0 until the module has said whom it knows */
 int bt_event(void);          /* BTE_*, each reported once, oldest first */
 int bt_key(void);            /* KEY_* pressed on the headphones, or 0 */
-void bt_raw(uint32_t w0, uint32_t w1); /* diagnostics: len|op|payload bytes */
 
 /* serial port, or its stand-in in the simulator */
 void bt_hw_on(void);

@@ -7,9 +7,12 @@
  * switches it on, only the tests do. A trial can be asked for by the list of buttons a computer leaves (trial.h). */
 enum { NAND_READS, NAND_WRITES, NAND_TRIES, NAND_NOTED };
 extern uint8_t nand_writes;
+void nand_strays(uint32_t *page, uint32_t until, uint32_t *found); /* do all pages say that they are the one they are read as? page: memory; until: clock_ms(); found, 8 of them: so many were looked at, and so
+                                                                    * many are others; 0; and which is the first of these, and what it says; 0; so many cannot be read, and the first of those */
+uint32_t nand_chip(uint32_t zone); /* the first sector of the disk in this chip, or 0 */
 void nand_try(int how); /* sets it, but nothing is ever written on a player without the safety net. Before nand_init(), when nothing has taken the place of the boot
-                         * program yet; and for a trial also at the end. As all that is only for trials (nand_look()) it lies with the start's
-                         * code: not to be called without player_start_code() */
+                         * program yet; and for a trial also at the end. As all that is only for trials (nand_look()) it is a part of its
+                         * own, which trial.c loads (os/link.ld): not to be called without that */
 void nand_tried(void); /* the last thing of all in a trial that writes. If a page of the lists was not kept, that ended the trial; but the boot program might wait
                         * for this list forever, and then nothing starts any more. So the block is put aside all the same, as far as it takes that */
 
@@ -37,8 +40,10 @@ extern struct nand_notes nand_notes;
 struct nand_look {
 	uint32_t magic;
 	uint16_t steps, runs, pages; /* so many of each, even if there was not room for all */
-	uint16_t turn, first;         /* of the steps: which turn it is, and where it began */
-	uint16_t patched;             /* so many logs are in no table of the flash (stray_logs()) */
+	uint16_t turn, first;         /* of the steps: which turn it is, and where it began. If the look took too long: where it was given up, chip << 12 | 0x800 for a block | the
+	                               * number of that, or of the piece of the disk */
+	uint8_t patched;              /* so many logs are in no table of the flash (stray_logs()) */
+	int8_t doubt;                 /* why a system that writes would not change anything: what nand_closed() would say, or 0 */
 	uint32_t zones[20];           /* where the lists were before the present turn */
 	struct nand_step step[NAND_STEPS];
 	uint8_t tables[0x210];        /* the driver's variables */
@@ -49,7 +54,8 @@ struct nand_look {
 };
 extern uint32_t codec_mem[];
 #define NAND_LOOK ((struct nand_look *)codec_mem)
-void nand_look(void); /* the last thing that is done with the storage */
+void nand_look(uint32_t most); /* the last thing that is done with the storage. Given up between two blocks if it takes longer than so many ms: each block of a chip that says
+                                * nothing takes half a second, and nobody can get at the player meanwhile */
 
 /* NAND_NOTED reads every step back before the next one. The first that is not as it should be is the last one, as if the power had gone
  * away then: a chip that does something else than the model of it costs that step, and not the tables. At the end of the same memory: */
@@ -72,13 +78,27 @@ int nand_init(void);          /* 0 = ready; else the check that refused, see nan
 #define NAND_STARTS 4   /* so many for the sake of the storage, one after the other: more would not help either */
 #define NAND_LOST 45    /* ..as well as this: one of the tables was lost, and has to be made anew by the boot program */
 extern int nand_state;
+extern void (*nand_progress)(uint32_t done, uint32_t all); /* while nand_init() puts in order what a cut has left, which can take seconds: called after each page. 0 = nobody looks */
+#define NAND_PAGE 32 /* so many sectors of 512 bytes lie in a page of the flash, which is read and written as a whole */
 int nand_read(uint32_t lba, uint32_t count, void *buf);
 int nand_writable(void);
-/* Until the next start: 1 = something could not be written, so nothing is written any more, but all that was there before can be read; 3 = one of the
- * driver's tables is damaged, and what it needs that for cannot be read either: that start should not wait. */
+/* 1 = something could not be written, so nothing is written any more until the next start; what was there before can be read, or if one of the driver's tables is damaged, what
+ * does not need that one. What cannot be read is never a reason, only an error of nand_read(). Below 0: another start does not help. All can be read
+ * as before, but this system changes nothing on any chip. A computer can put that in order (docs/dev/store.md). */
+enum {
+	NAND_IN_VAIN = -6,     /* the same place has failed again for the same reason, after a new start */
+	NAND_WORN = -1,        /* too many blocks are worn, or something could not be put in order */
+	NAND_NO_TABLE = -2,    /* a table cannot be read, or names a block that does not exist */
+	NAND_TWICE = -3,       /* a block is in two tables */
+	NAND_LOST_LOG = -4,    /* a block that no table names holds a piece of the disk: the boot program has lost it */
+	NAND_OTHER_PIECE = -5, /* a block holds another piece of the disk than the table says */
+};
 int nand_closed(void);
-/* If it is closed, before that start or any other way out: a block that has refused something is put aside, and everything else in order, which can take a merge
- * or two. If it was one for the tables, the boot program would wait for them forever. It lies with the start's code: not to be called without player_start_code() */
+/* Before the player is switched off or another system starts: the last log of each chip gets its table, so that the boot program has nothing to write at the next start. */
+void nand_leave(void);
+/* 1 = nand_aside() has something to do. That puts everything in order, before a new start or any other way out: what has refused something is put aside, which can take a merge or two, and a page of the disk
+ * that could hardly be read is saved once more. It lies with the start's code: not to be called without player_start_code() */
+int nand_ails(void);
 void nand_aside(void);
 int nand_write(uint32_t lba, uint32_t count, const void *buf); /* 0 = it is kept, even if the power goes away now */
 /* For a recording, in pieces that follow each other: `page` is 16 KB of memory in reach of the DMA, where they wait until a page of
@@ -97,5 +117,13 @@ int nand_due(void);  /* 1 = otherwise one of the next saves may take as long: no
 /* The system's own part of the same storage: the firmware image, from its first sector (tools/image.py). Not when the
  * system was started over USB. 0 = read. buf: in the main memory. A song reads on meanwhile: not in the middle of a file. */
 int nand_system(uint32_t sector, uint32_t count, void *buf);
+/* Whatever lies behind the image: an update (update.h), then the disk. sector: as the driver counts them. part: it is one of the system, so a song reads
+ * on meanwhile, as above. */
+int nand_mapped(uint32_t sector, uint32_t count, void *buf, int part);
+/* For updateapp.c alone (nandplace.h): the places of updates that are ours (UPDATE_OURS in update.h), the last ones in front of the disk. nand_places(): the first sector of
+ * them, as the driver counts. 0 = nothing can be written there. nand_place(): sector is counted from there on, and all else is as with nand_write(), but that it refuses
+ * with a weak battery. */
+uint32_t nand_places(void);
+int nand_place(uint32_t sector, uint32_t count, const void *buf);
 
 #endif

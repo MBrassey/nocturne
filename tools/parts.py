@@ -13,6 +13,7 @@ import ssl
 import struct
 import subprocess
 import tempfile
+import time
 import urllib.request
 from pathlib import Path
 
@@ -110,13 +111,25 @@ def load(folder):
     return got if all(sha(got[n]) == h for n, h in PARTS.items()) else None
 
 
-def download(url, limit):
-    """The contents of `url`; every failure is an OSError."""
+def received(r, limit, told):
+    """All that comes, or a little more than the limit. What is still missing at the end is an error"""
+    data, size = bytearray(), getattr(r, "length", None)
+    while len(data) <= limit:
+        piece = r.read(1 << 16)
+        if not piece:
+            if size and len(data) < size:
+                raise OSError("the download was cut off")
+            break
+        data += piece
+        told(len(data), size)
+    return bytes(data)
+
+
+def download(url, limit, told=lambda done, size: None):
+    """The contents of `url`; every failure is an OSError. told: hears how much has come, and of how much if that is known"""
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "nocturne-updater"}), timeout=60) as r:
-            data = r.read(limit + 1)
-            if r.length and len(data) <= limit:
-                raise OSError("the download was cut off")
+            data = received(r, limit, told)
     except http.client.HTTPException as e:
         raise OSError("the download was cut off") from e
     except OSError as e:  # Python on a Mac may come without certificates; curl has its own
@@ -130,11 +143,23 @@ def download(url, limit):
     return data
 
 
-def fetch(urls, want, limit):
+def every(seconds, say):
+    """A function that passes on what it is told, but not more often: so nobody thinks that something stands still, and nobody reads a thousand lines"""
+    last = time.monotonic()
+
+    def told(*what):
+        nonlocal last
+        if time.monotonic() - last > seconds:
+            last = time.monotonic()
+            say(*what)
+    return told
+
+
+def fetch(urls, want, limit, told=lambda done, size: None):
     why = ""
     for url in urls:
         try:
-            data = download(url, limit)
+            data = download(url, limit, told)
         except (OSError, ValueError) as e:
             why = f"{e}"
             continue
@@ -263,7 +288,7 @@ def prepare(folder, say=print, package=None):
         save(archive, data)
     elif not archive.exists() or sha(archive.read_bytes()) != PACKAGE_SHA:
         say("Getting the maker's official update (64 MB, only the first time). This can take several minutes...")
-        save(archive, fetch(SOURCES, PACKAGE_SHA, 100_000_000))
+        save(archive, fetch(SOURCES, PACKAGE_SHA, 100_000_000, every(10, lambda done, size: say(f"  {done // 1_000_000} of 64 MB"))))
     say("Preparing it...")
     with tempfile.TemporaryDirectory(dir=archive.parent) as t:  # /tmp may be small, or not allow programs
         tmp = Path(t)

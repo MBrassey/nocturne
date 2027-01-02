@@ -25,6 +25,8 @@ static struct {
 	uint32_t places, chunks, wide;    /* of chunks; bytes of each entry */
 	uint32_t runs, nruns;             /* of runs of chunks that have the same number of blocks */
 	uint32_t sizes, nsizes, all_same; /* of blocks; not 0 = all have this size and there is no table */
+	/* An encoder adds silence, as it works in whole blocks. The song is what lies between these two samples: where_it_is() */
+	uint64_t begin, end;
 	/* what comes next in them */
 	uint32_t chunk, run, first, from, until, each; /* from chunk `from`, which begins with block `first`, until `until`: `each` blocks in each */
 } m;
@@ -107,6 +109,9 @@ static int read_on(void)
 	return 1;
 }
 
+/* How many samples of the block that begins with sample `at` come before this one */
+static uint32_t within(uint64_t sample, uint64_t at) { return sample <= at ? 0 : sample - at < AAC_BLOCK ? (uint32_t)(sample - at) : AAC_BLOCK; }
+
 static int m4a_whole(void) { return m.left && !m.look && !song.jump && (song.fill >= AAC_MOST || song.pos >= song.end); }
 
 static int m4a_frame(int16_t *to)
@@ -117,16 +122,19 @@ static int m4a_frame(int16_t *to)
 		return 0;
 	uint32_t n = aac_block(to, song.fill < AAC_MOST ? song.fill : AAC_MOST);
 	if (!n) {
-		m.look = 1;
+		m.look = song.jump = 1; /* where to, m4a_more() finds out */
 		m.damaged++;
 		return -1;
 	}
+	uint64_t at = (uint64_t)m.block * AAC_BLOCK;
+	uint32_t skip = within(m.begin, at), last = within(m.end, at), made = last > skip ? last - skip : 0;
+	memmove(to, to + skip * song.channels, made * song.channels * sizeof(*to));
 	m.left--;
 	m.block++;
 	m.damaged = 0;
 	song_used(n);
 	onward();
-	return AAC_BLOCK;
+	return (int)aac_halved(to, made);
 }
 
 /* Where the next block is: behind those before it in its chunk. song.end = not known */
@@ -152,7 +160,6 @@ static int go_to(uint32_t want)
 {
 	uint32_t have = 0, used = 0, n;
 	m.taken = m.ready = m.left = song.jump = 0;
-	aac_silence();
 	if (want < m.first)
 		m.run = m.first = m.from = m.until = 0;
 	while (m.until <= m.from || (m.run < m.nruns && want - m.first >= (uint64_t)(m.until - m.from) * m.each)) { /* the run it is in, */
@@ -184,14 +191,16 @@ static int go_to(uint32_t want)
 	m.left = m.blocks[0] - n;
 	m.block = block + n;
 	uint64_t before = (uint64_t)m.block * AAC_BLOCK; /* the time is always exact */
-	song.base = (uint32_t)(before / song.hz);
-	song.played = (uint32_t)(before % song.hz);
+	before -= before < m.begin ? before : m.begin;
+	song.base = (uint32_t)(before / FILE_HZ);
+	song.played = (uint32_t)(before % FILE_HZ) >> song.halved;
 	return 1;
 }
 
 static uint32_t m4a_find(uint32_t t)
 {
-	m.block = (uint32_t)((uint64_t)t * song.hz / AAC_BLOCK);
+	aac_silence();
+	m.block = t ? (uint32_t)(((uint64_t)t * FILE_HZ + m.begin) / AAC_BLOCK) : 0; /* the first one in the song needs the one before, too */
 	m.look = 1;
 	m.damaged = 0;
 	return song.start; /* m4a_more() knows better */
@@ -202,7 +211,7 @@ static int m4a_more(void)
 	int ok = 1;
 	m.lost = 0;
 	if (m.damaged > 100) { /* there is no sound to be found */
-		m.look = m.left = 0;
+		m.look = m.left = song.jump = 0;
 		m.taken = m.ready;
 		m.chunks = m.chunk;
 	} else if (m.look) {
@@ -211,7 +220,7 @@ static int m4a_more(void)
 		/* The same one again, for the one before may have ended elsewhere. If it is damaged itself, further and further on. */
 		for (uint32_t n = m.damaged; n > 1 && m.left; n--) {
 			m.block++;
-			song.played += AAC_BLOCK;
+			song.played += AAC_BLOCK >> song.halved;
 			if (!--m.left) {
 				song.jump = 0;
 				read_on();
@@ -236,6 +245,73 @@ static const uint8_t *inside(const uint8_t *p, int number)
 	while (*p++ & 0x80)
 		;
 	return p;
+}
+
+/* What the boxes say about the silence before and behind a song, in samples */
+static struct {
+	uint32_t clock, length, common; /* of the track: how many make a second, and how many it has; and a second for all tracks */
+	uint32_t edit, lasts;           /* an edit list: where its first piece begins (~0 = there is none), and how long it is, as all tracks count */
+	uint32_t delay, music;          /* iTunSMPB: as it was before it was encoded. 0 = it is not there */
+} says;
+
+/* The pieces that an edit list has: how long, where it begins, 4 bytes more. The first ones may be empty. Of numbers with 8 bytes the last 4 count */
+static void edit_list(const uint8_t *b, uint32_t n)
+{
+	uint32_t wide = *b ? 8 : 4, left = be32(b + 4);
+	for (const uint8_t *p = b + 4 + wide; left-- && p + 2 * wide <= b + n && says.edit == ~0u; p += 2 * wide + 4) {
+		says.lasts = be32(p);
+		says.edit = be32(p + wide);
+	}
+}
+
+static uint32_t hex(const uint8_t *p)
+{
+	uint32_t v = 0;
+	for (int i = 0; i < 8; i++, p++)
+		v = v << 4 | ((*p & 15u) + (*p > '9' ? 9 : 0));
+	return v;
+}
+
+/* What one of the boxes says about it. iTunSMPB is a text: " 00000000 00000840 000001CA 00000000003F31F6 ..", a number, what comes before the song, what
+ * comes behind it, and the song */
+static void silence(uint32_t kind, const uint8_t *b, uint32_t n)
+{
+	if (kind == 'elst') {
+		edit_list(b, n);
+	} else if (kind == 'mvhd') {
+		says.common = be32(b + (*b ? 20 : 12));
+	} else if (kind == 'mdhd') {
+		says.clock = be32(b + (*b ? 20 : 12));
+		says.length = be32(b + (*b ? 28 : 16));
+	} else {
+		says.delay = hex(b + 18);
+		says.music = hex(b + 44);
+	}
+}
+
+/* Between these two samples is the song, if that can be true: an encoder adds a few blocks at most */
+static void between(uint64_t begin, uint64_t end)
+{
+	uint64_t all = (uint64_t)m.nsizes * AAC_BLOCK;
+	if (begin < end && begin < 16 * AAC_BLOCK && end <= all && all - end < 4 * AAC_BLOCK) {
+		m.begin = begin;
+		m.end = end;
+	}
+}
+
+static void where_it_is(void)
+{
+	m.begin = 0;
+	m.end = (uint64_t)m.nsizes * AAC_BLOCK;
+	if (says.clock != song.hz) /* HE-AAC counts the samples with the high tones, and only the others come out here */
+		return;
+	if (says.edit != ~0u) {
+		between(says.edit, says.length);
+		if (says.common == says.clock) /* or it would not be exact */
+			between(says.edit, (uint64_t)says.edit + says.lasts);
+	}
+	if (says.music)
+		between(says.delay, (uint64_t)says.delay + says.music);
 }
 
 /* From the description of a track, 256 bytes with zeros behind its end: the number of its rate, -1 = not AAC-LC. Sets
@@ -266,102 +342,138 @@ static int described(const uint8_t *p)
 	return rate;
 }
 
-static int m4a_open(void)
+struct box { uint32_t kind, head, len; }; /* len: all of it, with its head of 8 or 16 bytes */
+#define MOST 240 /* so many bytes of its contents are read */
+enum { TITLE = 0xa96e616d /* (c)nam */, ARTIST = 0xa9415254 /* (c)ART */, SMPB = 'SMPB' };
+
+/* The one at that place, and its first 16 bytes. 0 = there is none, or it makes no sense */
+static int box_at(uint32_t at, uint32_t size, struct box *is, uint8_t *b)
 {
-	uint8_t b[256];
-	uint32_t size = (uint32_t)f_size(&song_file), len, head, text = 0;
+	memset(b, 0, 16);
+	if (size < 8 || at >= size - 8 || !look(&song_file, at, b, size - at < 16 ? 8 : 16))
+		return 0;
+	*is = (struct box){ be32(b + 4), be32(b) == 1 ? 16 : 8, be32(b) };
+	if (!is->len && is->kind != 'mdat') { /* the end of a list, as QuickTime writes it */
+		*is = (struct box){ 0, 4, 4 };
+		return 1;
+	}
+	if (is->len < 2)
+		is->len = is->len && !be32(b + 8) ? be32(b + 12) : size - at;
+	return is->len >= is->head && is->len <= size - at;
+}
+
+/* What is in it, with zeros behind it. Returns how much */
+static uint32_t contents(uint32_t at, const struct box *is, uint8_t *b)
+{
+	uint32_t n = is->len - is->head < MOST ? is->len - is->head : MOST;
+	memset(b, 0, MOST + 16);
+	look(&song_file, at + is->head, b, n);
+	return n;
+}
+
+/* One of the tables of a track, which begins at that place */
+static void table(uint32_t kind, uint32_t at, const uint8_t *b)
+{
+	uint32_t first = be32(b + 4);
+	if (kind == 'stsc') {
+		m.nruns = first < 1 << 18 ? first : 1 << 18; /* a day of film has fewer: it is not to take long */
+		m.runs = at + 8;
+		m.runs_file = song_file;
+	} else if (kind == 'stsz') {
+		m.all_same = first;
+		m.nsizes = be32(b + 8);
+		m.sizes = at + 12;
+		m.sizes_file = song_file;
+	} else {
+		m.chunks = first;
+		m.wide = kind == 'co64' ? 8 : 4;
+		m.places = at + 8;
+		m.places_file = song_file;
+	}
+}
+
+/* Steps into the boxes that only hold others, and looks at the rest or skips it. Returns the number of the sound's rate, -1 = there is no sound for us */
+static int read_boxes(uint32_t size)
+{
+	uint8_t b[MOST + 16];
+	struct box is;
+	uint32_t text = 0, n; /* text: the box around this one, or the one before it, says whose text it has: a title, an artist, iTunSMPB */
 	int rate = -1, found = 0; /* found: all of a track with sound */
-	memset(&m, 0, sizeof(m));
-	/* Those that only hold others are stepped into, the rest are looked at and skipped. */
-	for (uint32_t at = 0, count = 0; at < size - 8 && count < 1000; at += len, count++) {
-		uint32_t of = text, kind, n;
-		memset(b, 0, 16);
-		if (!look(&song_file, at, b, size - at < 16 ? 8 : 16))
-			return 0;
-		len = be32(b);
-		kind = be32(b + 4);
-		head = len == 1 ? 16 : 8;
-		if (!len && kind != 'mdat') { /* the end of a list, as QuickTime writes it */
-			len = 4;
-			continue;
-		}
-		if (len < 2)
-			len = len && !be32(b + 8) ? be32(b + 12) : size - at;
-		if (len < head || len > size - at)
-			break;
-		n = len - head < sizeof(b) - 16 ? len - head : sizeof(b) - 16;
+	for (uint32_t at = 0, count = 0; count < 1000 && box_at(at, size, &is, b); at += is.len, count++) {
+		uint32_t of = text;
 		text = 0;
-		switch (kind) {
-		case 0xa96e616d: /* (c)nam: the title */
-		case 0xa9415254: /* (c)ART: the artist */
-			text = kind;
-			/* fall through */
-		case 'moov': case 'mdia': case 'minf': case 'stbl': case 'udta': case 'ilst':
-			len = head;
-			continue;
-		case 'meta': /* QuickTime's has no version */
-			len = be32(b + 8) ? head : head + 4;
-			continue;
+		switch (is.kind) {
+		case TITLE: case ARTIST:
+			text = is.kind;
+			is.len = is.head;
+			break;
 		case 'trak':
 			found = rate >= 0 && m.places;
 			if (!found) {
 				m.places = 0;
 				rate = -1;
+				says.edit = ~0u;
 			}
-			len = head;
-			continue;
+			/* fall through */
+		case 'moov': case 'edts': case 'mdia': case 'minf': case 'stbl': case 'udta': case 'ilst': case '----':
+			is.len = is.head;
+			break;
+		case 'meta': /* QuickTime's has no version */
+			is.len = be32(b + 8) ? is.head : is.head + 4;
+			break;
 		case 'moof': /* in pieces, each with tables of its own: not known here */
-			return 0;
-		case 'stsd': case 'stsc': case 'stsz': case 'stco': case 'co64':
-			if (found)
-				continue;
+			return -1;
+		case 'stsd':
+			if (!found) {
+				contents(at, &is, b);
+				rate = described(b);
+			}
+			break;
+		case 'stsc': case 'stsz': case 'stco': case 'co64':
+			if (!found) {
+				contents(at, &is, b);
+				table(is.kind, at + is.head, b);
+			}
+			break;
+		case 'mvhd': case 'mdhd': case 'elst':
+			if (!found)
+				silence(is.kind, b, contents(at, &is, b));
+			break;
+		case 'name': /* of what belongs to iTunes alone */
+			contents(at, &is, b);
+			text = !memcmp(b + 4, "iTunSMPB", 8) ? SMPB : 0;
 			break;
 		case 'data':
-			if (of)
-				break;
-			/* fall through */
-		default:
-			continue;
-		}
-		memset(b, 0, sizeof(b));
-		if (!look(&song_file, at + head, b, n))
-			return 0;
-		at += head;
-		len -= head;
-		if (kind == 'data' && n > 8) {
-			if (of == 0xa96e616d)
+			n = of ? contents(at, &is, b) : 0;
+			if (of == SMPB)
+				silence(SMPB, b, n);
+			else if (n > 8 && of == TITLE)
 				tag_text(player_title, sizeof(player_title), b + 8, n - 8);
-			else
+			else if (n > 8)
 				tag_text(player_artist, sizeof(player_artist), b + 8, n - 8);
-		} else if (kind == 'stsd') {
-			rate = described(b);
-		} else if (kind == 'stsc') {
-			m.nruns = be32(b + 4);
-			if (m.nruns > 1 << 18) /* a day of film has fewer: it is not to take long */
-				m.nruns = 1 << 18;
-			m.runs = at + 8;
-			m.runs_file = song_file;
-		} else if (kind == 'stsz') {
-			m.all_same = be32(b + 4);
-			m.nsizes = be32(b + 8);
-			m.sizes = at + 12;
-			m.sizes_file = song_file;
-		} else if (kind == 'stco' || kind == 'co64') {
-			m.chunks = be32(b + 4);
-			m.wide = kind == 'co64' ? 8 : 4;
-			m.places = at + 8;
-			m.places_file = song_file;
+			break;
 		}
 	}
-	if (rate < 0 || !m.places || !m.chunks || !m.nruns)
+	return rate;
+}
+
+static int m4a_open(void)
+{
+	memset(&m, 0, sizeof(m));
+	memset(&says, 0, sizeof(says));
+	says.edit = ~0u;
+	song.end = (uint32_t)f_size(&song_file);
+	int rate = read_boxes(song.end);
+	if (rate < 0 || m.lost || !m.places || !m.chunks || !m.nruns)
 		return 0;
 	aac_begin(rate);
 	song.hz = aac_hz(rate);
-	song.end = size;
 	song.exact = 1;
-	player_total_secs = (uint32_t)((uint64_t)m.nsizes * AAC_BLOCK / song.hz);
-	m4a_find(0);
+	where_it_is();
+	player_total_secs = (uint32_t)((m.end - m.begin) / song.hz);
+	m.look = 1;
+	aac_open();
 	return 1;
 }
 
-const struct codec codec_m4a = { 1500, m4a_open, m4a_whole, m4a_frame, m4a_find, 1, m4a_more };
+const struct codec codec_m4a = { 1500, m4a_open, m4a_whole, m4a_frame, m4a_find, 1, m4a_more, aac_spare };

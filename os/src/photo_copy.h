@@ -87,13 +87,14 @@ __attribute__((used, section(".order"))) static void in_order_(void) { in_order(
 #endif
 
 static int across(const struct copy *c) { return (c->w + 7) >> 3; }
-static int is_full(const struct copy *c) { return c->n == across(c) * ((c->h + 7) >> 3); }
+SHARED static int is_full(const struct copy *c) { return c->n == across(c) * ((c->h + 7) >> 3); }
 
-/* The rows being made lie in the strip of gfx.h, which is free between two drawings. Whoever draws destroys them. */
+/* The rows being made lie in the strip of gfx.h, which is free between two drawings. Whoever draws destroys them, and whoever reads a text (lists.h):
+ * then step() makes them once more. */
 #define UNIT_ROWS 8
 #define ACC ((uint32_t *)(void *)strip)
 #define AHEAD 0
-#define OWN_PIXELS
+#define OWN_PIXELS SHARED
 #include "jpeg_rows.h"
 enum { LOST = 1, WAITS }; /* lost: they have to be made once more; or they are complete, and wait for room in the copy */
 
@@ -281,7 +282,7 @@ __attribute__((noinline)) static int unpack(int16_t *co, int level)
 	return any;
 }
 
-static void trim(void)
+static ALWAYS void trim(void)
 {
 	if (!cut.n)
 		cut.to = cut.from = now.at;
@@ -315,11 +316,15 @@ static void forget_row(void)
 }
 
 /* The photo on show (i = 0), the one after it in the direction in which one goes on, and the one before */
-static int beside(int i) { return photos < 2 ? nth : (nth - 1 + (!i ? 0 : i == 1 ? way : -way) + photos) % photos + 1; }
+SHARED static int beside(int i)
+{
+	int n = nth + (i > 1 ? -way : i * way);
+	return photos < 2 ? nth : n < 1 ? photos : n > photos ? 1 : n;
+}
 
-static int keeps(void) { return many ? KEPT : BESIDE; }
+SHARED static int keeps(void) { return many ? KEPT : BESIDE; }
 
-static struct small *find(int n)
+SHARED static struct small *find(int n)
 {
 	struct small *s = kept;
 	for (int i = keeps(); i--; s++)
@@ -328,15 +333,19 @@ static struct small *find(int n)
 	return 0;
 }
 
-static ALWAYS struct copy copy_of(const struct small *s)
+static ALWAYS void copy_of(struct copy *c, const struct small *s)
 {
-	struct copy c = { .tw = s->tw, .th = s->th, .w = s->tw, .h = s->th, .level = s->level, .at = s->at, .end = s->end };
-	c.n = (uint16_t)(across(&c) * ((c.h + 7) >> 3));
-	return c;
+	memset(c, 0, sizeof(*c));
+	c->tw = c->w = s->tw;
+	c->th = c->h = s->th;
+	c->level = s->level;
+	c->at = s->at;
+	c->end = s->end;
+	c->n = (uint16_t)(across(c) * ((c->h + 7) >> 3));
 }
 
 /* It is not needed any more. */
-__attribute__((noinline)) static void drop(struct small *s)
+SHARED static void drop(struct small *s)
 {
 	uint16_t at = s->at, n = (uint16_t)(s->end - at);
 	s->nth = 0;
@@ -365,7 +374,7 @@ static ALWAYS void clear_heap(void)
 }
 
 /* The one that is being made is not wanted any more, or it is complete: the photo on show is `now` again. */
-static void come_back(void)
+SHARED static void come_back(void)
 {
 	if (!aside)
 		return;
@@ -499,14 +508,68 @@ static ALWAYS uint16_t color(int red, int green, int blue, int n)
 	return dotted((uint32_t)(red * 249 >> 3) | (uint32_t)(blue * 249 >> 3) << 16, (uint32_t)(green * 506 >> 4), (uint32_t)n);
 }
 
+/* A block as it goes to the display, two words for each pixel (see mixed()), behind the last column and row of those before it */
+struct pixels { uint32_t rb[9][9]; uint16_t g[9][9]; };
+struct last_row { uint32_t rb[ACROSS]; uint16_t g[ACROSS]; }; /* of the blocks above */
+
+/* The next block, at (u, v) of the copy, m pixels from its left edge. What lies before its first column or row is like that. */
+static ALWAYS void unpack_block(struct pixels *px, struct last_row *above, int m, int u, int v, int level)
+{
+	int16_t co[3][64];
+	for (int k = 0; k < 3; k++)
+		transform(co[k], unpack(co[k], level), 14);
+	for (int r = 0; r < 9; r++) {
+		px->rb[r][0] = px->rb[r][8];
+		px->g[r][0] = px->g[r][8];
+	}
+	memcpy(px->rb[0] + 1, above->rb + m, 32);
+	memcpy(px->g[0] + 1, above->g + m, 16);
+	for (int n = 0; n < 64; n++) {
+		int l = co[0][n] + 1024, blue = co[1][n], red = co[2][n];
+		px->rb[n / 8 + 1][n % 8 + 1] = (uint32_t)(clamp((l * 249 + 349 * red) >> 8, 1984) | clamp((l * 249 + 442 * blue) >> 8, 1984) << 16);
+		px->g[n / 8 + 1][n % 8 + 1] = (uint16_t)clamp((l * 253 - 87 * blue - 181 * red) >> 8, 2016);
+	}
+	memcpy(above->rb + m, px->rb[8] + 1, 32);
+	memcpy(above->g + m, px->g[8] + 1, 16);
+	if (!v) {
+		memcpy(px->rb[0], px->rb[1], 36);
+		memcpy(px->g[0], px->g[1], 18);
+	}
+	for (int r = 0; r < 9 && !u; r++) {
+		px->rb[r][0] = px->rb[r][1];
+		px->g[r][0] = px->g[r][1];
+	}
+}
+
+/* Columns p0 to p1 and rows q0 to q1 of the view lie in this block. */
+static ALWAYS void draw_block(const struct pixels *px, int u, int v, int p0, int p1, int q0, int q1)
+{
+	uint16_t *to = g_line(g_y0) - g_y0 * LCD_W;
+	int16_t down[LCD_W];
+	for (int q = q0; q < q1; q++)
+		down[q - q0] = (int16_t)beyond(1, q, v);
+	for (int p = p0; p < p1; p++) {
+		uint32_t mix[9][2]; /* a column of the view, */
+		int x = beyond(0, p, u), a = (x - 1) >> 5, n = place(p, q0);
+		for (int r = 0; r < 9; r++) {
+			mix[r][0] = mixed(px->rb[r][a], px->rb[r][a + 1], -(uint32_t)x & 31) >> 5 & 0x7ff07ff;
+			mix[r][1] = mixed(px->g[r][a], px->g[r][a + 1], -(uint32_t)x & 31) >> 5;
+		}
+		for (const int16_t *d = down, *end = down + (q1 - q0); d < end; n += spot[2]) { /* and its pixels */
+			int y = *d++;
+			const uint32_t *m = mix[(y - 1) >> 5];
+			to[n] = dotted(mixed(m[0], m[2], -(uint32_t)y & 31), mixed(m[1], m[3], -(uint32_t)y & 31), (uint32_t)n);
+		}
+	}
+}
+
 /* Draws what a copy has of the view into the strip, but for a row that is not complete. The view may have any size. Between the middles of two
  * pixels one colour flows into the other, so a small copy becomes soft, not coarse. */
 __attribute__((optimize("O2", "tree-loop-im"))) static void show(const struct copy *c)
 {
 	int wide = across(c), next = c->at, q0 = 0, q1 = 0, q2 = 0;
-	uint16_t *to = g_line(g_y0) - g_y0 * LCD_W;
-	uint32_t rb[9][9], row_rb[ACROSS]; /* the pixels of a block, behind the last column and row of those before it; the last row of those above */
-	uint16_t g[9][9], row_g[ACROSS];
+	struct pixels px;
+	struct last_row above;
 	if (!c->n || !view.w)
 		return;
 	measure(c);
@@ -527,44 +590,7 @@ __attribute__((optimize("O2", "tree-loop-im"))) static void show(const struct co
 		SPENT(25000 + 150 * (p1 - p0) * (q1 - q0));
 		wdt_feed(); /* 50 of these can be in a strip */
 		in_at = (uint32_t)at * 8 + 8;
-		int16_t co[3][64], down[LCD_W];
-		for (int k = 0; k < 3; k++)
-			transform(co[k], unpack(co[k], level), 14);
-		for (int r = 0; r < 9; r++) {
-			rb[r][0] = rb[r][8];
-			g[r][0] = g[r][8];
-		}
-		memcpy(rb[0] + 1, row_rb + m, 32);
-		memcpy(g[0] + 1, row_g + m, 16);
-		for (int n = 0; n < 64; n++) {
-			int l = co[0][n] + 1024, blue = co[1][n], red = co[2][n];
-			rb[n / 8 + 1][n % 8 + 1] = (uint32_t)(clamp((l * 249 + 349 * red) >> 8, 1984) | clamp((l * 249 + 442 * blue) >> 8, 1984) << 16);
-			g[n / 8 + 1][n % 8 + 1] = (uint16_t)clamp((l * 253 - 87 * blue - 181 * red) >> 8, 2016);
-		}
-		memcpy(row_rb + m, rb[8] + 1, 32);
-		memcpy(row_g + m, g[8] + 1, 16);
-		if (!v) {
-			memcpy(rb[0], rb[1], 36);
-			memcpy(g[0], g[1], 18);
-		}
-		for (int r = 0; r < 9 && !u; r++) {
-			rb[r][0] = rb[r][1];
-			g[r][0] = g[r][1];
-		}
-		for (int q = q0; q < q1; q++)
-			down[q - q0] = (int16_t)beyond(1, q, v);
-		for (int p = p0; p < p1; p++) {
-			uint32_t mix[9][2]; /* a column of the view, */
-			int x = beyond(0, p, u), a = (x - 1) >> 5, n = place(p, q0);
-			for (int r = 0; r < 9; r++) {
-				mix[r][0] = mixed(rb[r][a], rb[r][a + 1], -(uint32_t)x & 31) >> 5 & 0x7ff07ff;
-				mix[r][1] = mixed(g[r][a], g[r][a + 1], -(uint32_t)x & 31) >> 5;
-			}
-			for (const int16_t *d = down, *end = down + q1 - q0; d < end; n += spot[2]) { /* and its pixels */
-				int y = *d++;
-				const uint32_t *m = mix[(y - 1) >> 5];
-				to[n] = dotted(mixed(m[0], m[2], -(uint32_t)y & 31), mixed(m[1], m[3], -(uint32_t)y & 31), (uint32_t)n);
-			}
-		}
+		unpack_block(&px, &above, m, u, v, level);
+		draw_block(&px, u, v, p0, p1, q0, q1);
 	}
 }

@@ -37,13 +37,25 @@ Beside the questions that every device has to answer, it knows four requests (`u
   switched off goes without a question.
 - **The sound never waits for the computer.** There are no interrupts: `wdt_feed()` calls `usb_poll()` every few milliseconds, and each
   time one packet moves at most.
+- **It never stays silent.** A computer gives the player a number within a second or two. If none has done so four seconds after USB was
+  switched on, or after the last one was heard, USB goes off for 0.3 s and on again, then after 8, 16, 32 and 64 s, and every 64 s from
+  then on (`nobody()` in `usbdev.c`). At a charger nobody notices that. But a computer that was not ready yet, a controller that has got
+  stuck, or a plug that had no contact for a moment need nobody's hand. Before the controller goes off, the player lets go of the line and
+  stops its transfers; it stays away long enough for the computer to notice (`usb_off()`). A computer that has given the player a number
+  and sleeps is left in peace.
 - **The processor's clock stays as it is.** If it changes while the controller is on, the player hangs until the cable is out. The
   controller is on as long as one of its two reset bits is set (`USB_IS_ON`): then `on_crystal()` and `cpu_speed()` do nothing, and
   whoever leaves the system calls `usb_off()` first. With the cable in there is no need to save power, so the processor goes to 144 MHz
   before USB is switched on. For the few songs that need 192 USB goes off, and
   [comes back ten seconds after them](../DEVELOPING.md#the-speed-of-the-processor).
+- **It never goes away for nothing.** A player that leaves while a computer is just greeting it costs that computer 22 s: Linux waits five
+  seconds for each answer, asks four times, and hears the player only after it has given up and begun afresh. So whoever wants a speed
+  that the processor has already changes nothing (`go()` in `speed.c`).
+- **It answers before it goes.** Linux asks how many drives there are a second after it has found them. If they go just then, it waits ten
+  seconds for the answer and does not see meanwhile that the player is there again: 12 s were measured instead of 1. So `usb_end()` answers
+  what is asked until nothing has come for a millisecond, and only then lets go of the line.
 
-It takes 1 KB of code and 21 bytes of variables.
+It takes 1.5 KB of code and 48 bytes of variables.
 
 ## On the computer
 
@@ -81,7 +93,17 @@ how long the player is away for the computer when USB has to be switched off and
   emptied (`stop()` in `usbdisk.c`; 116 of 116 on a real player).
 - **A computer may give up on a request while a packet of the answer is on its way into the control pipe's FIFO.** The packet waits for ever
   then, and all channels with it, until the DMA is switched off and on. What has come for another channel meanwhile and lies in its FIFO is
-  lost by that: the channel counts it and says that it is over, but in memory is still what was there before.
+  lost by that: the channel counts it and says that it is over, but in memory is still what was there before. The sign that the computer has
+  given up (`0x20` in `0x144`) comes first, its next request up to 12 µs later.
+- **What comes from the computer just when it gives up on a request may be something old,** and so may what comes while the DMA is switched
+  off and on: the FIFO counts the packet, but has the contents of the one before. On a real player that was one packet in fourteen that came
+  at such a moment, and nothing tells which one it is.
+- **A request can be read without the DMA:** bit 4 of `0x1c0` opens the port at `0x1d0`, and each look at it takes four bytes. That is the
+  only safe way. If the computer gives up while the DMA fetches a request, its channel can stand still for good, until the whole block is
+  reset; and if nobody waits for it any longer, it can still bring the eight bytes two milliseconds later, into memory that is something else
+  by then (`fetch()` in `usbdev.c`; 124,000 commands and 2,100 requests that were given up on a real player).
+- **A packet that the computer is just fetching stays in its FIFO,** however often that is emptied. On a real player it was still there after
+  twelve tries in 12 µs. So `stop()` in `usbdisk.c` tries for up to a millisecond before it takes that for a fault.
 - **Two FIFOs that are joined are two halves,** each with its own bit that empties it. After a transfer to the computer is stopped both
   have to be emptied. What is left in the second one goes out in front of a later packet, and the computer refuses a packet of 1024 bytes.
 - **At a bus reset** the controller forgets its address and empties its FIFOs by itself. A transfer that waited goes on, and fills them
@@ -95,6 +117,10 @@ how long the player is away for the computer when USB has to be switched off and
   player back after a second. But if a computer with Linux waits for an answer it does so for five seconds, although nobody is there any
   more. Whoever is back earlier is not heard then for up to 44 seconds; whoever stays away for six is found after nine (`away()` in
   `usbdisk.c`).
+- **Nobody may touch its registers while it is off.** A trial version that did so left USB once, in the middle of a long read, and only came
+  back when the cable was plugged in again; all else went on as ever. That may have been the reason; a test program has read two of them
+  then without harm. In `usbdisk.c`, which waits
+  for storages while `usbdev.c` may switch USB off, `rd()` and `wr()` see to it, and in `usbdev.c` each function that others call.
 
 The model does the same, and complains about everything that would freeze a real player.
 

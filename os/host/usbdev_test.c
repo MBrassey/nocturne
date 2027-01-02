@@ -19,7 +19,7 @@ static void pass(double n);
 #define reaches(p, n) 0 /* only the control pipe is used, from and to the stack */
 #include "usbchip.h"
 static int busy, recovered;
-int far_key;
+int far_key, trial_on, nand_writes;
 
 static void pass(double n)
 {
@@ -204,6 +204,15 @@ static void wishes(void)
 	live(1500);
 	CHECK(recovered == 1, "but not for ever");
 	recovered = 0;
+	trial_on = 1;
+	for (nand_writes = 2; nand_writes >= 0; nand_writes -= 2) {
+		CHECK(go(0x4f4e, 0x5453, 0) == 0 && usb_wish == USB_INSISTS, "insists while the storage is tried");
+		live(300000);
+		CHECK(recovered == !nand_writes, "nothing is cut off in the middle of what it writes. If it only reads, it goes");
+		usb_wish = USB_CONTENT;
+		recovered = 0;
+	}
+	trial_on = nand_writes = 0;
 }
 
 static void keys(void)
@@ -227,7 +236,8 @@ static void away(double ms)
 	address = 0; /* it has to be found anew */
 }
 
-/* It gives up on a long answer, and has asked for something else before any of the player's steps: that is what it gets, at once */
+/* It gives up on a long answer, or on a request that the player is just about to read, and has asked for something else before any of the
+ * player's steps: that is what it gets, at once */
 static void cut_short(int times)
 {
 	static const uint8_t what[8] = { 0x80, 6, 0, 1, 0, 0, 18, 0 };
@@ -237,14 +247,53 @@ static void cut_short(int times)
 	memcpy(next, what, 8);
 	uh_meanwhile = meanwhile;
 	while (times--) {
-		CHECK(ask(0xc0, 0x52, 0, 0x12, 512, b, rand() % 8) >= 0, "the first part of its memory");
-		soon = 1 + rand() % 40;
+		int none = rand() & 1;
+		CHECK(ask(0xc0, 0x52, 0, 0x12, 512, b, none ? 0 : rand() % 8) >= 0, "the first part of its memory");
+		soon = 1 + rand() % (none ? 14 : 40);
 		while (soon)
 			life();
 		CHECK(has_come && ask(0x80, 6, 0x100, 0, 18, b, -1) == 18 && !memcmp(b, device, 18), "an answer to something else");
 	}
 	uh_meanwhile = 0;
 	CHECK(on_since == since, "USB went off and on");
+	CHECK(uh_between[0] > 9 && uh_between[1] > 9 && uh_between[2] > 9, "just while the one before is read, too");
+}
+
+/* Nobody gives the player a number: it goes and comes back, each time after a longer while, and is there for good as soon as somebody does. */
+static void unheard(void)
+{
+	double since;
+	for (int why = 0; why < 3; why++) { /* a charger; a line part that is dead until it has been switched on again so many times; a computer that begins afresh and then says nothing */
+		step = why;
+		away(200);
+		if (why == 1)
+			uh_dead = 3;
+		live(100);
+		if (why == 2) {
+			find(LINUX, 1);
+			reset(1);
+		}
+		for (int i = 0; i < (why == 1 ? 2 : 7); i++) {
+			since = on_since;
+			live(((4000 << (i < 4 ? i : 4)) - 100) - (us - since) / 1000);
+			CHECK(on_since == since && rmu & 0x8000, "it waits for a computer, each time longer");
+			live(700);
+			CHECK(on_since > since && us - on_since < 600e3 && on_since - off_since > 300e3 && on_since - off_since < 400e3, "then it goes, for long enough");
+		}
+		CHECK(!uh_dead, "its line part works again");
+		find(why % SYSTEMS, 1);
+		since = on_since;
+		live(200000);
+		CHECK(on_since == since, "found, and it stays");
+		uh_sleep(1);
+		live(200000);
+		uh_sleep(0);
+		CHECK(on_since == since && ask(0x80, 6, 0x100, 0, 18, 0, -1) == 18, "a computer that sleeps is not woken");
+		reset(1); /* and from now on it waits for as long as at first */
+		live(4500);
+		CHECK(on_since > since, "it begins afresh soon");
+		address = 0;
+	}
 }
 
 /* In the middle of a long answer the cable comes out, or the DMA hangs. The rest of it is forgotten: nobody waits for it any more, and
@@ -256,11 +305,18 @@ static void half_an_answer(void)
 		find(step % SYSTEMS, 1);
 		ask(0xc0, 0x52, 0, 0x12, 512, b, rand() % 7);
 		uh_hung = step & 1;
-		if (step & 1)
-			live(5);
-		else
+		if (step & 1) { /* a request that does not come through is refused. If that goes on, USB has to begin afresh */
+			double before = on_since;
+			for (int i = 0; i < 4 && uh_plugged(); i++) {
+				CHECK(on_since == before, "it does not leave at once");
+				CHECK(ask(0x80, 6, 0x100, 0, 18, b, -1) < 0, "nothing gets through");
+				live(2);
+			}
+			CHECK(!uh_plugged(), "but at last it leaves");
+		} else {
 			away(150);
-		CHECK(plugged(100), "it comes back");
+		}
+		CHECK(plugged(400), "it comes back");
 		double since = on_since;
 		live(500);
 		CHECK(on_since == since && uh_plugged(), "and stays");
@@ -297,7 +353,9 @@ static void nonsense(int times)
 			find(rand() % SYSTEMS, rand() % 2);
 		} else if (ask(0x80, 6, 0x100, 0, 18, b, -1) != 18 || memcmp(b, device, 18)) {
 			live(5);
-			if (!uh_plugged() || uh_hung)
+			for (int i = 0; i < 4 && uh_hung && uh_plugged(); i++, live(2)) /* some requests that do not come through, and it begins afresh */
+				ask(0x80, 6, 0x100, 0, 18, b, -1);
+			if (!uh_plugged())
 				find(rand() % SYSTEMS, rand() % 2);
 			else
 				CHECK(ask(0x80, 6, 0x100, 0, 18, b, -1) == 18 && !memcmp(b, device, 18), "it still answers");
@@ -347,6 +405,8 @@ static void songs(void)
 	usb_drive = not_mine;
 	live(500);
 	CHECK(uh_plugged(), "a drive is there at once");
+	address = 0;
+	find(LINUX, 1);
 	since = on_since;
 	live(60000);
 	CHECK(on_since == since, "and stays");
@@ -420,7 +480,7 @@ int main(int argc, char **argv)
 	CHECK(!(rmu & 0x18000) && (cmu & 3) == 3, "nothing without a cable");
 	cable = 1;
 	CHECK(plugged(100), "within a tenth of a second");
-	live(60000);
+	live(3900);
 	CHECK(uh_plugged() && !usb_wish, "a charger");
 	away(150);
 	for (int i = 0; i < 60; i++) {
@@ -437,13 +497,15 @@ int main(int argc, char **argv)
 	songs();
 	cut_short(500);
 	half_an_answer();
+	unheard();
 	nonsense(times);
 	usb_off();
 	uint32_t was = on_crystal();
 	CHECK((cmu & 3) == 1, "the clock is free again");
 	clock_back(was);
-	CHECK(plugged(100), "and it comes back by itself");
+	CHECK(plugged(400), "and it comes back by itself");
 	CHECK(!uh_complaints, uh_complaint);
-	printf("%.0f s, %u packets away from memory\n%s: USB\n", us / 1e6, uh_astray, fails ? "FAILED" : "all passed");
+	printf("%.0f s, %u packets away from memory; %u, %u and %u requests came when nothing, half and all of the one before was read\n%s: USB\n", us / 1e6,
+		uh_astray, uh_between[0], uh_between[1], uh_between[2], fails ? "FAILED" : "all passed");
 	return fails != 0;
 }

@@ -17,9 +17,13 @@ NO = 0xFFFF  # an empty place in a table
 DISK_LOGS, LOGS, SPARES, FEWEST = 14, 16, 40, 26  # places in the list: logs of the disk, and with two for the system; empty blocks; both together
 BOOT, ELSE = 5, 3  # blocks at the beginning of the first chip that belong to the boot programs; those of them that are written in another way
 PART = 256  # blocks that one part of the map has room for
-WORN_OUT = 0x7FFD  # how often a block has been emptied, at least, if nothing is to take it any more: put_aside()
+WORN_OUT, NEVER = 0x7FFD, 0x7FFF  # how often a block has been emptied, at least, if nothing is to take it any more: put_aside(). And at most
+NOBODY = 0xFFFE  # a block that does not exist: it stands for one in that list
 REPLACED = 0x8000  # added to that: it still has to be emptied. Another one has its place already
+CANNOT_BE = "its last page names blocks that cannot be"  # of a table that is whole, but the boot program does not take it
 NOT_EMPTY = "is said to be empty, and is not"  # what nonsense() says of a block that something was only begun in, a copy or a log
+BY_CHANCE = "can only be read by chance"  # and of a table that the power went away with
+OLDER = "as the list is older than the map"  # of a block that a start gave to a piece of the disk, and it was cut off before it wrote the list
 FREE, USED, TABLE, BAD, REFUSES = range(5)  # what the boot program notes about a block. The last one it does not know
 
 Shape = namedtuple("Shape", "chips blocks pages image")  # image: how many blocks the system takes, with its second copy
@@ -42,9 +46,10 @@ class Stuck(Exception):
 class Chip:
     """One chip, page by page. ask(block, page, data): gives the Page; data: how many kilobytes from its beginning are needed"""
 
-    def __init__(self, number, shape, ask):
+    def __init__(self, number, shape, ask, origins=None):
         self.number, self.shape, self.blocks, self.pages, self.ask = number, shape, shape.blocks, shape.pages, ask
         self.now = {}  # blocks that hold something else than when they were read: what another one held then, or nothing (None)
+        self.origins = {} if origins is None else origins  # {(block, page) of a copy: where that page was before, or None if it says nothing}
 
     def page(self, block, page, data=0):
         if self.number == 0 and block < ELSE:
@@ -59,7 +64,7 @@ class Chip:
         self.now[to] = self.now.get(block, block)
 
     def twin(self):
-        return Chip(self.number, self.shape, self.ask)
+        return Chip(self.number, self.shape, self.ask, self.origins)
 
     def kind(self, block):
         """The byte that says what a block is, as the first look at it finds it. None: the block is marked as bad"""
@@ -97,20 +102,20 @@ class Table:
     """What the last page of a block with a table says, and whether the boot program takes it"""
 
     def __init__(self, chip, block, kind):
-        self.block, self.kind, self.page = block, kind, chip.last(block)
+        self.block, self.kind, self.page, self.state = block, kind, chip.last(block), EMPTY
         self.beside, self.entries, self.why = None, (), ""
         if self.page is None:
             self.why = "the block is empty"
             return
         found = chip.page(block, self.page, 1)
         self.beside, self.entries = found.beside, numbers(found.data, 0, PART)
-        self.data = found.data
+        self.data, self.state = found.data, found.state
         if self.page & 1 and kind != LOG:
             self.why = "its last page only says that it is being changed"
         elif total(found.data) != found.beside[1]:
             self.why = "its last page cannot be read" if found.state == BROKEN else "the sum of its last page is wrong"
         elif kind not in (LIST, LOG) and not self.possible(chip.blocks):
-            self.why = "its last page names blocks that cannot be"
+            self.why = CANNOT_BE
 
     def possible(self, blocks):
         n = next((i for i, e in enumerate(self.entries) if e == NO), PART)
@@ -119,6 +124,11 @@ class Table:
     @property
     def right(self):
         return not self.why
+
+    @property
+    def sure(self):
+        """The boot program does not mind a page that cannot be corrected, as long as the sum is right. That may be otherwise the next time"""
+        return self.right and self.state == GOOD
 
     @property
     def part(self):
@@ -153,9 +163,10 @@ class Start:
     been changed since then and is still in blocks of its own, by their places in the list; spares: the empty blocks that it knows of. All of
     that as it is afterwards."""
 
-    def __init__(self, chip, anew=False, only_read=False, refusing=None):
+    def __init__(self, chip, anew=False, only_read=False, refusing=None, size=None):
         """anew: as if no table counted; only_read: no further than what the tables say, or would say if they were made anew. refusing: blocks that
-        take nothing. Then the tables are to be written by somebody else, who finds places for those that have none (NO in `places`)"""
+        take nothing, or not yet. Then the tables are to be written by somebody else, who finds places for those that have none (NO in `places`), and who has
+        a better rule for blocks that say the same: worth(). size: so many blocks for the disk then, however few are good ones"""
         self.chip, self.does, self.anew, self.stuck = chip.twin(), [], [], None
         self.first = chip.number == 0  # the first chip has the boot programs and the system as well
         self.lists = 1 if self.first else 0  # parts of the directory that belong to the system
@@ -166,9 +177,12 @@ class Start:
         self.image, self.map, self.logs, self.free, self.often = [], [], [None] * LOGS, [NO] * SPARES, [NO] * SPARES
         self.upto = {}  # which page a table was written to
         self.astray = {}  # blocks of the disk that are in no table any more: {number: block}
+        self.ended = []  # logs that were full, and are none any more
+        self.doubtful = []  # blocks for a new table that only look empty: with their first page the power went away early
+        self.found = {}  # blocks of the disk that the map does not know: it names an empty one in their place. {number: block}
         self.merged = {}  # blocks that two others were copied into: {block: what holds() says of both of them}
         self.tight = None  # a log that the start after this one would end, with a loss
-        self.refusing = refusing
+        self.refusing, self.wanted = refusing, size
         try:
             self.look(anew)
             for block in refusing or ():
@@ -184,17 +198,19 @@ class Start:
         except Stuck as e:
             self.stuck = str(e)
         finally:
-            self.lasting = self.stuck is None and not self.tight and self.kept()
+            self.lasting = self.stuck is None and not self.tight and not (self.anew and (self.few or not self.kept()))
             self.image, self.map = self.image[:self.system], self.map[:self.size]
 
     def kept(self):
-        """Will the next start find these tables, and take them?"""
-        if not self.anew:
-            return True
+        """Will the next start find these tables, and take them for right ones?"""
         end = -(-self.size // PART) * PART  # so far the parts go: behind the end of the disk nothing may be in them
         return all(b < self.within for b in self.places[:2]) and all(b == NO for b in self.map[self.size:end]) and all(
-            0 < b <= self.chip.blocks for b in self.places[2:] + self.map[:self.size]) and (  # the first block of a chip is none of these
-            sum(log is not None for log in self.logs) + len(self.spares) >= FEWEST)
+            0 < b <= self.chip.blocks for b in self.places[2:] + self.map[:self.size])  # the first block of a chip is none of these
+
+    @property
+    def few(self):
+        """So few blocks are empty that every start makes the tables anew, although all is right"""
+        return sum(log is not None for log in self.logs) + len(self.spares) < FEWEST
 
     @property
     def spares(self):
@@ -236,7 +252,7 @@ class Start:
         page = self.chip.page(block, 0)
         often = 1 if page.state == EMPTY else page.beside[3] + 1 & 0xFFFF
         if block < self.chip.blocks:
-            self.used[block] = FREE if often else BAD
+            self.used[block] = REFUSES if block in (self.refusing or ()) else FREE if often else BAD
             self.chip.emptied(block)
             self.merged.pop(block, None)
         return often
@@ -384,6 +400,7 @@ class Start:
             size = size - self.system & 0xFFF0
             if (size + 255 >> 8) + self.lists > 128:
                 size &= 0xFF00
+        size = self.wanted or size
         self.size, parts = size, (size + 255 >> 8) + self.lists
         for i in range(parts, 128):
             if self.places[i] != NO:
@@ -415,14 +432,16 @@ class Start:
             if self.refusing is None:
                 raise Stuck(f"block {block} says that it is number {number} of the disk")
             return None
-        there = blocks[number]
-        if there == NO:
+        there, fair = blocks[number], self.refusing is not None
+        if there == NO or fair and not self.has(there, number):
+            if there != NO:
+                self.used[there], self.found[number] = FREE if chip.page(there, 0).state == EMPTY else USED, block
             blocks[number] = block
             return None
-        written = {b: -1 if chip.last(b) is None else chip.last(b) for b in (there, block)}
         ages = {b: chip.age(b) for b in (there, block)}
         if ages[there] == ages[block]:
-            if written[block] <= written[there]:
+            written = [self.worth(b) if fair else -1 if chip.last(b) is None else chip.last(b) for b in (there, block)]
+            if written[1] <= written[0]:
                 return block
             blocks[number] = block
             return there
@@ -442,10 +461,27 @@ class Start:
         if chip.age(other) != ages[block]:
             return block
         (n, more), (m, others) = chip.in_order(block), chip.in_order(other)
-        if n > m if more == others else more:
+        if self.worth(block) > self.worth(other) if fair else n > m if more == others else more:
             self.logs[at] = Log(number, block)
             return other
         return block
+
+    def has(self, block, number):
+        """Whether anything can be read there that belongs to this piece. A part of the map can name a block that is empty by now, or that has only
+        rubbish in it since the power went away while it was emptied"""
+        if self.chip.page(block, 0).state == EMPTY:
+            return False
+        pages = (self.chip.page(block, i) for i in range(self.chip.pages))
+        return any(p.state == GOOD and p.beside[0] >> 12 == DATA and p.beside[1] == number for p in pages)
+
+    def worth(self, block):
+        """For blocks that say the same, and none is newer: one of them is a copy of the other, with all pages in order. If it has all of them, it is
+        the better one. If not, it was only begun, and the other one still has everything: a log that is not in order, or the one with more pages.
+        The boot program takes the beginning of a copy for the better one if the power went away in the middle of a page, and empties the log"""
+        pages = [self.chip.page(block, i) for i in range(self.chip.pages)]
+        good = [i for i, p in enumerate(pages) if p.state == GOOD and p.beside[0] >> 12 == DATA]
+        in_order = all(pages[i].beside[2] & 0xFFF == i for i in good)
+        return in_order and len(good) == len(pages), not in_order, len(good)
 
     def fill(self, parts, room):
         """Empty blocks for whatever has none"""
@@ -483,6 +519,8 @@ class Start:
         if not pool:
             raise Stuck("no empty block is left for the tables")
         block = pool.pop(0)
+        if self.chip.page(block, 0).state != EMPTY:
+            self.doubtful.append(block)
         if block <= 128 or not self.low:
             return block
         for b in range(128):
@@ -545,6 +583,7 @@ class Start:
         if self.anew and log.number >= self.size or not self.anew and part not in self.parts:
             raise Stuck(f"block {log.block} is a full log of number {log.number}, and the disk ends before that")
         old = self.map[log.number]
+        self.ended.append(log)
         if in_order:
             self.logs[i], now = None, log.block
             self.give_back(old)
@@ -586,16 +625,18 @@ def put_aside(start):
     return {b for b, often in zip(start.free, start.often) if b != NO and often >= WORN_OUT}
 
 
-def unfinished(start):
-    """What the player's system had still to do when the power went away: sentences. When a new block takes the place of an old one, its last two
-    pages come after the tables. Until then only the old one has them, and the list calls that one empty already, with a mark at its count."""
-    chip, out = start.chip, []
+def open_ends(start):
+    """What the player's system had still to do when the power went away: {number: (the old block, the new one)}. When a new block takes the place of an
+    old one, its last pages come after the tables. Until then only the old one has them, and the list calls that one empty already, with a mark at
+    its count."""
+    chip, out = start.chip, {}
     for block in sorted(b for b, often in zip(start.free, start.often) if b < chip.blocks and often & REPLACED):
         kind, number, _, _ = chip.page(block, 0).beside
         if kind == DATA << 12 | 0x8FF | chip.number << 8 and number < start.size and start.map[number] < chip.blocks:
-            old, new = ([chip.page(b, page) for page in (chip.pages - 2, chip.pages - 1)] for b in (block, start.map[number]))
-            if any(a.state == GOOD and a.beside[1] == number and b.state != GOOD for a, b in zip(old, new)):
-                out.append(f"block {block}, which alone has the last pages of block {number} of the disk, {NOT_EMPTY}")
+            last = chip.last(start.map[number]) or 0  # the power may have gone away with this one
+            both = ([chip.page(b, page) for page in range(last, chip.pages)] for b in (block, start.map[number]))
+            if any(old.state == GOOD and old.beside[1] == number and new.state != GOOD for old, new in zip(*both)):
+                out[number] = block, start.map[number]
     return out
 
 
@@ -626,18 +667,62 @@ def purposes(start):
     return said
 
 
+def left_over(start):
+    """Blocks that are in no table and hold a piece of the disk. The boot program leaves such ones behind: a log that it has lost, or a block that looks
+    like a bad one, as the power went away with its second page. If another system has written the last list, Nocturne's own driver then writes nothing:
+    holds_a_piece() in os/src/nand.c, which goes by the same pages. In a log that was lost the last but one tells, if the first ones do not"""
+    chip, named, own = start.chip, purposes(start), DATA << 12 | 0x8FF | start.chip.number << 8
+    logs = {log.number for log in start.logs[:DISK_LOGS] if log}
+
+    def is_piece(p):
+        return p.state == GOOD and p.beside[0] == own and p.beside[1] < -(-start.size // PART) * PART
+
+    def is_newer(block):
+        """The first page of a log can be damaged when the power goes away with one of the next. It may say anything then, also what a bad block says, and the
+        boot program goes by nothing else. The others say whose it is, and that it is newer than what the map names"""
+        p = next((p for p in (chip.page(block, page) for page in range(1, chip.pages)) if is_piece(p)), None)
+        if not p or p.beside[1] in logs:
+            return False
+        base = start.map[p.beside[1]] if p.beside[1] < start.size else NO
+        return base >= chip.blocks or 0 < (p.beside[2] >> 12) - chip.age(base) & 15 < 8
+
+    def holds_one(block):
+        first, second, late = (chip.page(block, page) for page in (0, 1, chip.pages - 2))
+        if first.state == BROKEN and first.beside[0] & 0xFF != 0xFF and any(first.beside):
+            return is_newer(block)
+        if first.beside[0] & 0xFF != 0xFF or first.beside[0] == own and 0x800 <= first.beside[1] < 0x7800:  # a bad one, or put aside
+            return False
+        return (is_piece(first if first.state == GOOD else second) or is_piece(late) or late.state == BROKEN or
+                late.state == GOOD and late.beside[0] >> 12 == LOG)
+    return [block for block in range(chip.blocks) if block not in named and holds_one(block)]
+
+
+def is_older(start, block, what):
+    """Whether these words for a block only come from a start that made all tables anew, and was cut off. The map comes first, and gives empty blocks to all
+    pieces that have nothing. The list still calls them empty then"""
+    number = next((n for n, b in enumerate(start.map) if b == block), None)
+    first, second = (start.chip.page(block, page) for page in (0, 1))
+    return what == [f"block {number} of the disk", "empty"] and (first.state == second.state == EMPTY or
+                                                                first.state == GOOD and first.beside[0] >> 12 == DATA and first.beside[1] == number)
+
+
 def nonsense(start):
     """What cannot be in tables, although the boot program does not notice it: sentences. start: only_read"""
     chip, said, aside, out = start.chip, purposes(start), put_aside(start), []
+    if not start.anew:
+        out += [f"the last page of the table in block {t.block} {BY_CHANCE}"
+                for t in (start.directory, start.list, *start.parts.values()) if t.right and not t.sure]
+    if start.size % 16:
+        out.append(f"the disk is said to have {start.size} blocks, and it can only be a multiple of 16")
     for block, what in sorted(said.items()):
         if not 0 <= block < chip.blocks:
             out += [] if block in aside else [f"{what[0]} is said to be in block {block}, which does not exist"]
         elif len(what) > 1:
-            out.append(f"block {block} is said to be {' and '.join(what)}")
+            out.append(f"block {block} is said to be {' and '.join(what)}" + f", {OLDER}" * is_older(start, block, what))
         if "empty" in what and block < chip.blocks and block not in aside and chip.page(block, 0).state != EMPTY:
             out.append(f"block {block} {NOT_EMPTY}")
     for i, log in enumerate(start.logs):
         if log and log.number >= (start.size if i < DISK_LOGS else start.system):
             out.append(f"changes in block {log.number} of the {'disk' if i < DISK_LOGS else 'system'}, which does not exist")
     out += [f"{what} are twice in the list" for what, n in Counter(w for ws in said.values() for w in ws if w.startswith("changes")).items() if n > 1]
-    return out + unfinished(start)
+    return out + [f"block {old}, which alone has the last pages of block {number} of the disk, {NOT_EMPTY}" for number, (old, _) in open_ends(start).items()]

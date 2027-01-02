@@ -4,6 +4,8 @@
 #include "bits.h"
 #include "player.h"
 
+#pragma GCC diagnostic ignored "-Wmultichar"
+
 int put_utf8(char *d, int n, int cap, uint32_t c)
 {
 	int more = c < 0x80 ? 0 : c < 0x800 ? 1 : c < 0x10000 ? 2 : 3; /* bytes after the first */
@@ -149,9 +151,10 @@ uint32_t id3_tag(struct excerpt *f, uint32_t o, void (*text)(const uint8_t *id, 
 
 static void song_text(const uint8_t *id, uint32_t letters, const uint8_t *p, uint32_t n)
 {
-	if (!memcmp(id, letters == 3 ? "TT2" : "TIT2", letters))
+	uint32_t is = be32(id) >> (letters == 3 ? 8 : 0);
+	if (is == 'TT2' || is == 'TIT2')
 		text_of(player_title, sizeof(player_title), *p, p + 1, n - 1);
-	else if (!memcmp(id, letters == 3 ? "TP1" : "TPE1", letters))
+	else if (is == 'TP1' || is == 'TPE1')
 		text_of(player_artist, sizeof(player_artist), *p, p + 1, n - 1);
 }
 

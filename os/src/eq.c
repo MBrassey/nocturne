@@ -49,8 +49,6 @@ static struct {
 		float less, usual;          /* how much the limiter takes away, and did on the whole lately */
 		int hold;                   /* blocks until it forgets that */
 	} m;
-	float past[2][7];      /* halve(): what went into its filters last, and what came out */
-	int second;            /* the next sample completes a pair */
 } e EXTRA;
 int tone_off;
 
@@ -354,33 +352,3 @@ void tone(int16_t *s, int n, uint32_t channels, uint32_t hz)
 
 void tone_reset(void) { memset(&e, 0, sizeof(e)); }
 uint32_t tone_rate(void) { return e.hz; }
-
-/* n all-pass filters, one after the other: z holds what was last before, between and behind them. */
-static float pass(float x, float *z, const float *k, int n)
-{
-	for (; n--; z++) {
-		float y = (x - z[1]) * *k++ + z[0];
-		z[0] = x;
-		x = y;
-	}
-	return z[0] = x;
-}
-
-/* Of each pair of samples the first goes through one chain of all-pass filters, the second through another. In their sum
- * everything up to 21 kHz of 96 is as it was, and what would come out as something else, from 28 kHz on, is 80 dB lower. */
-int halve(int16_t *to, const int16_t *s, int n, uint32_t channels)
-{
-	static const float first[2] = { .22111324f, .6510295f }, second[3] = { .06110633f, .43053378f, .8766859f };
-	int m = 0;
-	for (; n--; s += channels, e.second = !e.second) {
-		for (uint32_t c = 0; c < channels; c++) {
-			float *z = e.past[c];
-			if (e.second)
-				*to++ = rounded((pass(s[c], z, second, 3) + z[6]) / 2);
-			else
-				pass(s[c], z + 4, first, 2);
-		}
-		m += e.second;
-	}
-	return m;
-}

@@ -1,15 +1,18 @@
 /* Files, before anything is copied, moved or deleted: how much is it, does it fit, and is it what was meant? Also shows the
  * details of a file or folder, which is the same work. See files.h. */
+#include "epub.h"
 #include "files.h"
 #include "fileui.h"
+#include "names.h"
 #include "filewalk.h"
 #include "filecount.h"
+#include "style.h"
 
 enum { COUNT, ASK, ASKED, SAY, DETAILS }; /* ASKED: app_ask() */
 static uint8_t page;
 static uint32_t seen;                     /* store_rev, as it was at the beginning */
 static const char *title;
-static char text[160];
+static char text[4 * TR_ROOM];
 static uint32_t folders, big, odd, dates; /* .. too big, with a name that can't be written; date and attributes of the one chosen */
 static uint32_t entries;                  /* bytes that the new folders take */
 static uint64_t bytes;
@@ -56,7 +59,7 @@ static void say(const char *t, const char *s)
 {
 	title = t;
 	if (s != text)
-		strcpy(text, s);
+		strcpy(text, tr(s));
 	show(SAY);
 }
 
@@ -83,17 +86,17 @@ static void scene_facts(void)
 	}
 	if (dates >> 21 & 15)
 		date_text(new_fact("Date"), dates >> 16);
-	strncpy(new_fact("In"), *folder ? folder : store_of(file_dir) ? "Built-in" : "SD card", sizeof(*value) - 1);
+	strncpy(new_fact("In"), *folder ? folder : tr(store_of(file_dir) ? "Built-in" : "SD card"), sizeof(*value) - 1);
 	if (dates & AM_RDO)
-		strcpy(new_fact("Can't be changed"), "Yes");
+		*new_fact("Can't be changed") = 0;
 	if (dates & (AM_HID | AM_SYS))
-		strcpy(new_fact("Hidden"), "Yes");
+		*new_fact("Hidden") = 0;
 	int y = 21, h = height_of(file_name, 2, "");
 	if (143 - y - 34 - h >= facts * 16) {
 		big_sign(y, sign_of(job.folder, file_name));
 		y += 34;
 	}
-	y = lines(&f_bold, 6, LCD_W - 6, y, 2, file_name, T->text);
+	y = lines(&f_bold, y, 2, file_name, T->text);
 	h = (143 - y) / facts;
 	for (int i = 0; i < facts; i++)
 		fact(y + (h - 16) / 2 + i * h, label[i], value[i], T->text);
@@ -105,6 +108,7 @@ static int counts(void) { return page == COUNT && what != JOB_DETAILS; }
 static void scene(void)
 {
 	g_grad(T->bg, T->bg2);
+	style_waves();
 	ui_status(title, T->dim);
 	if (page == ASK) {
 		scene_answers(answer[rows > 2 ? 3 : question]); /* the light first: its shine falls behind the words */
@@ -128,13 +132,17 @@ static void go(void)
 	job.bytes = bytes;
 	app_page = JOB_GO;
 	app_next = NEXT_APPS(APP_FILEJOB, APP_FILES);
+	if (what == JOB_MOVE && !(asked & 1 << TAKEN)) { /* its alarms follow. With a number behind its name they would take the other one for it */
+		job.clusters = to_sum(&job);
+		app_next = NEXT_APPS(APP_FILEJOB, APP_NAMEJOB);
+	}
 	app_busy = APP_OVER;
 }
 
 /* What is deleted cannot be brought back. */
 static void ask_sure(void)
 {
-	/* what the player reads; what it keeps for itself is not shown (is_own()) */
+	/* what the player reads; what it keeps for itself is not shown (OWN_FILES) */
 	static const char *const known[][2] = { { "/Radio.txt", "Your radio stations" }, { "/Style", "Your style" }, { "/REC", "Your memos" },
 		{ "/Music/Favorites.m3u8", "Your favorite songs" } };
 	const struct icon *sign = sign_of(job.folder, file_name);
@@ -156,13 +164,14 @@ static void ask_sure(void)
 /* It is known how much it is: what is still to be asked? */
 static void consider(void)
 {
+	char b[TR_ROOM];
 	if (what == JOB_DETAILS) {
 		show(DETAILS);
 		return;
 	}
 	if ((big || odd) && !(asked & 1 << SKIP)) {
-		count_text(text, big ? big : odd);
-		append(text, big ? " of over 4 GB: too big for this storage" : " with a name this storage can't hold");
+		count_text(b, big ? big : odd);
+		tr_put(text, big ? "_ of over 4 GB: too big for this storage" : "_ with a name this storage can't hold", b);
 		if (job.files)
 			ask(SKIP, "Not all files");
 		else
@@ -177,16 +186,16 @@ static void consider(void)
 		return;
 	}
 	if (needs > free && free <= all) {
-		strcpy(text, "It needs ");
-		amount(text + strlen(text), (uint64_t)job.clusters * one);
-		append(text, ", but only ");
-		amount(text + strlen(text), (uint64_t)free * one);
-		say("No space left", append(text, " are free."));
+		amount(b, (uint64_t)job.clusters * one);
+		tr_put(text, "It needs _, but only _ are free", b);
+		amount(b, (uint64_t)free * one);
+		tr_put(text, text, b);
+		say("No space left", text);
 		return;
 	}
 	int why = stops(what);
 	if (why && !(asked & 1 << QUIET) && !(why > 1 && what == JOB_DELETE)) {
-		strcpy(text, "The music stops.");
+		strcpy(text, tr("The music stops"));
 		ask(QUIET, title);
 	} else if (what == JOB_DELETE) {
 		ask_sure();
@@ -195,29 +204,81 @@ static void consider(void)
 	}
 }
 
-/* A recording takes its marks along. Nobody is asked or told about that file: only the work and the room for it count. */
-static void find_marks(void)
+/* dot: the end of the file's name. An .MP3 is a recording if it is called like one, or lies where they do: what is called like any other song
+ * belongs to somebody else. */
+static int recorded(const char *dot)
 {
-	uint32_t size = fs->csize * fs->ssize;
+	return same_name(dot, ".WAV") || (same_name(dot, ".MP3") && (is_rec(file_dir) || !memcmp(file_name, "MEMO", 4)));
+}
+
+/* A recording takes its marks along, an EPUB the text that was made of it, a text its cover, and a song its lyrics. Nobody is asked or told about
+ * that file: only the work and the room for it count. Lyrics are somebody's own file, though. So they stay where they are if another song there needs
+ * them as well, if some of that name are there already, which belong to another song, or if the song gets a number; and when it is deleted. */
+static void find_beside(void)
+{
+	static const char words[] = ".lrc";
+	uint32_t size = fs->csize * fs->ssize, lyrics = NONE, place, its = 0;
 	char *dot = strrchr(strcpy(path, file_name), '.');
-	if (what == JOB_DETAILS || job.folder || !dot || !same_name(dot, ".WAV") || f_opendir(&level[0], file_dir) != FR_OK)
+	if (what == JOB_DETAILS || job.folder || !dot || f_opendir(&level[0], file_dir) != FR_OK)
 		return;
-	strcpy(dot, ".MRK");
-	while (f_readdir(&level[0], &fno) == FR_OK && fno.fname[0]) {
-		if (same_name(fno.fname, path) && !(fno.fattrib & AM_DIR)) {
-			job.place[1] = f_place(&level[0]);
-			job.clusters += ((uint32_t)fno.fsize + size - 1) / size;
-			job.pieces += 25;
-			return;
-		}
+	const char *end = recorded(dot) ? ".MRK" : same_name(dot, ".EPUB") ? MADE_END : same_name(dot, ".TXT") ? COVER_END : words;
+	int song = what != JOB_DELETE && !(asked & 1 << TAKEN) && player_supported(file_name);
+	*dot = 0;
+	while ((song || end != words) && job.place[1] == NONE && f_readdir(&level[0], &fno) == FR_OK && fno.fname[0]) {
+		const char *rest = beyond(fno.fname, path);
+		place = f_place(&level[0]);
 		music();
+		if (!rest || (fno.fattrib & AM_DIR))
+			continue;
+		if (same_name(rest, words)) {
+			lyrics = place;
+			its = (uint32_t)fno.fsize;
+		} else if (same_name(rest, end)) {
+			job.place[1] = place;
+			its = (uint32_t)fno.fsize;
+		} else if (what == JOB_MOVE && place != job.place[0] && rest == strrchr(fno.fname, '.') && player_supported(fno.fname)) {
+			song = 0;
+		}
+	}
+	if (song && lyrics != NONE && job.place[1] == NONE) {
+		path_join(path, job.to, file_name);
+		strcpy(strrchr(path, '.'), words);
+		if (!there_is())
+			job.place[1] = lyrics;
+	}
+	if (job.place[1] != NONE) {
+		job.clusters += (its + size - 1) / size;
+		job.pieces += 25;
+	}
+}
+
+/* One more file or folder: how much it is, and how much work */
+static void add_up(int w)
+{
+	uint32_t size = fs->csize * fs->ssize, goes = what == JOB_DELETE || job.moving, entry = 96 + (uint32_t)strlen(fno.fname) / 13 * 32;
+	if (w == FOLDER) {
+		folders++;
+		job.clusters++;
+		job.pieces += goes;
+		entries += entry;
+	} else if (w >= NAMELESS) {
+		odd += w == NAMELESS;
+		big += w == TOO_BIG;
+	} else if (w == A_FILE && !(job.adding && there_is() % EMPTY)) {
+		uint32_t n = (uint32_t)((fno.fsize + size - 1) / size);
+		job.files++;
+		entries += entry;
+		bytes += fno.fsize;
+		job.clusters += n;
+		job.pieces += what == JOB_DELETE ? 0 : (uint32_t)((fno.fsize + 4095) / 4096) * 4 + 20; /* writing takes three times as long as reading */
+		job.pieces += goes + goes * (n / fs->ssize >> (fs->fs_type == FS_EXFAT ? 5 : fs->fs_type < FS_FAT32)); /* big files go bit by bit: f_remove() */
 	}
 }
 
 /* some more of them */
 static void count(void)
 {
-	uint32_t t = clock_ms(), size = fs->csize * fs->ssize, goes = what == JOB_DELETE || job.moving;
+	uint32_t t = clock_ms();
 	do {
 		if (table == UNDER_WAY) { /* that comes after all of them */
 			if (tally.at == tally.end || !count_on(fs, &tally)) {
@@ -229,36 +290,19 @@ static void count(void)
 			continue;
 		}
 		int w = walk();
-		uint32_t entry = 96 + (uint32_t)strlen(fno.fname) / 13 * 32;
 		if ((!deep && w == A_FILE) || (deep == 1 && w == FOLDER)) /* the one chosen */
 			dates = (uint32_t)fno.fdate << 16 | fno.fattrib;
 		if (w == OVER) {
-			job.clusters += entries / size;
-			find_marks();
+			job.clusters += entries / (fs->csize * fs->ssize);
+			find_beside();
 			consider();
 			return;
 		}
 		if (w == WRONG) {
-			say("Can't do it", !deep ? "It is gone." : "One of its folders can't be opened.");
+			say("Can't do it", !deep ? "It is gone" : "One of its folders can't be opened");
 			return;
 		}
-		if (w == FOLDER) {
-			folders++;
-			job.clusters++;
-			job.pieces += goes;
-			entries += entry;
-		} else if (w >= NAMELESS) {
-			odd += w == NAMELESS;
-			big += w == TOO_BIG;
-		} else if (w == A_FILE && !(job.adding && there_is() % EMPTY)) {
-			job.files++;
-			entries += entry;
-			bytes += fno.fsize;
-			uint32_t n = (uint32_t)((fno.fsize + size - 1) / size);
-			job.clusters += n;
-			job.pieces += what == JOB_DELETE ? 0 : (uint32_t)((fno.fsize + 4095) / 4096) * 4 + 20; /* writing takes three times as long as reading */
-			job.pieces += goes + goes * (n / fs->ssize >> (fs->fs_type == FS_EXFAT ? 5 : fs->fs_type < FS_FAT32)); /* big files go bit by bit: f_remove() */
-		}
+		add_up(w);
 		music();
 	} while (clock_ms() - t < 12);
 }
@@ -277,20 +321,20 @@ static int open(void)
 	seen = store_rev;
 	path_join(path, file_dir, file_name);
 	app_page = job.folder ? PAGE_FOLDER : PAGE_FILE;
-	size_t n = strlen(path);
 	if (what >= JOB_DELETE)
 		job.to[0] = 0;
 	else
 		job.moving = what == JOB_MOVE && store_of(job.to) != store_of(file_dir);
 	int s = store_of(job.to[0] ? job.to : file_dir);
+	const char *inside = beyond(job.to, path);
 	if (f_opendir(&d, s ? "1:/" : "/") != FR_OK)
-		no = "The card is no longer there.";
+		no = "The card is no longer there";
 	else if ((what == JOB_DELETE || what == JOB_MOVE) && !np_paused && stops(what) > 1)
-		no = "It is playing right now. Pause the music first.";
-	else if (what < JOB_DELETE && !memcmp(job.to, path, n) && (!job.to[n] || job.to[n] == '/'))
-		no = "A folder can't go into itself.";
+		no = "It is playing right now. Pause the music first";
+	else if (inside && (!*inside || *inside == '/'))
+		no = "A folder can't go into itself";
 	else if (what == JOB_MOVE && !strcmp(job.to, file_dir))
-		no = "It is already here.";
+		no = "It is already here";
 	fs = d.obj.fs;
 	if (no) {
 		say(title, no);
@@ -298,8 +342,13 @@ static int open(void)
 	}
 	path_join(path, job.to, file_name);
 	int is = what < JOB_DELETE ? there_is() : 0;
+	/* Nobody could open a folder with a longer path. If one is there already it gets a number, and its name may lose letters for that, but not all */
+	if (what < JOB_DELETE && job.folder && (strlen(path) >= sizeof(file_dir) || (is && strlen(job.to) > sizeof(file_dir) - 12))) {
+		say(title, "Too many folders");
+		return 1;
+	}
 	if (is) {
-		strcpy(text, is == FOLDER ? "There is a folder with this name." : "There is a file with this name.");
+		strcpy(text, tr(is == FOLDER ? "There is a folder with this name" : "There is a file with this name"));
 		ask(TAKEN, title);
 		rows += what == JOB_COPY && job.folder && is == FOLDER;
 	}

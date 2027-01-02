@@ -3,6 +3,7 @@
  * the command that takes it over; the calendar runs only with both of its sources on, and is set only while it stands. */
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 enum { RTC_CTL, RTC_TAKE, RTC_ALARM, RTC_TIME, RTC_DATE, RTC_BITS, RTC_DAY, RTC_WD, RTC_FREE = 12, RTC_WORDS = 16 };
 #define RTC_RUNS 0x20014u
@@ -40,7 +41,7 @@ static uint32_t rtc_date(int64_t secs)
 
 static uint32_t rtc_time(int64_t secs)
 {
-	int s = (int)(secs % 86400);
+	int s = (int)((secs % 86400 + 86400) % 86400); /* a clock that was never set stands before the year 2000 */
 	return (uint32_t)(s / 3600 << 16 | s / 60 % 60 << 8 | s % 60);
 }
 
@@ -115,15 +116,21 @@ static volatile uint32_t *rtc_look(int i, uint64_t us)
 	return &rtc.shown[i];
 }
 
-/* "2026-12-31 23:59:50", and if it goes on, the alarm's time and CLOCK_BITS: " 07:00 5". As if it had always been so. */
+/* "2026-12-31 23:59:50", and if it goes on, the alarm's time and CLOCK_BITS: " 06:59:02 5", or " 07:00 5". As if it had always been so. */
 static void rtc_set(const char *s, uint64_t us)
 {
-	unsigned y, mo, d, h, mi, sec, ah, am, bits = 0;
-	int n = sscanf(s, "%u-%u-%u %u:%u:%u %u:%u %u", &y, &mo, &d, &h, &mi, &sec, &ah, &am, &bits);
+	unsigned y, mo, d, h, mi, sec, ah, am, as = 0, bits = 0;
+	int n = sscanf(s, "%u-%u-%u %u:%u:%u %u:%u:%u %u", &y, &mo, &d, &h, &mi, &sec, &ah, &am, &as, &bits);
+	if (n < 6 || n == 7) { /* nobody would notice that an alarm is missing */
+		fprintf(stderr, "not a time: %s\n", s);
+		exit(2);
+	}
+	if (n == 8)
+		sscanf(s, "%*s %*s %*s %u", &bits);
 	rtc.shown[RTC_CTL] = (rtc.shown[RTC_CTL] & ~0x81u) | RTC_RUNS;
 	if (n >= 8) {
 		rtc.shown[RTC_CTL] |= 2;
-		rtc.shown[RTC_ALARM] = ah << 16 | am << 8;
+		rtc.shown[RTC_ALARM] = ah << 16 | am << 8 | as;
 		rtc.shown[RTC_BITS] = bits;
 	}
 	for (int k = 0; k < RTC_WORDS; k++) rtc.held[k] = rtc.shown[k];

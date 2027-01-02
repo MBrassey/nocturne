@@ -5,9 +5,11 @@ set -eu
 
 fail() { printf '%s\n' "$@" >&2; exit 1; }
 
+# A computer may have no curl. Python is needed in any case, and can do it, too
 get() {
-	curl -fsSL "$1" -o "$2" || fail "The download did not work. Check the internet connection and the free disk space," \
-		"then run the same command again."
+	if command -v curl >/dev/null 2>&1; then curl -fsSL "$1" -o "$2"; else
+		python3 -c 'import sys, urllib.request as u; open(sys.argv[2], "wb").write(u.urlopen(sys.argv[1], timeout=60).read())' "$1" "$2" 2>/dev/null
+	fi || fail "The download did not work. Check the internet connection and the free disk space," "then run the same command again."
 }
 
 # Everything is in here, so that a script that was cut off while downloading does nothing.
@@ -17,9 +19,13 @@ main() {
 	bin=$HOME/.local/bin
 	base=${NOCTURNE_BASE:-https://github.com/$repo/releases/latest/download}
 
-	[ -z "${SUDO_USER:-}" ] || fail "Please run this without sudo. It asks for your password when it needs it."
+	case $(uname -s 2>/dev/null) in MINGW* | MSYS* | CYGWIN*)
+		fail "Nocturne is installed with a computer that has Linux. That is needed once. Nothing was done here." \
+			"After that any computer will do: it copies music onto the player as onto a USB stick, and new versions of Nocturne, too." ;;
+	esac
+	[ -z "${SUDO_USER:-}${PKEXEC_UID:-}" ] || fail "Please run this without sudo. It asks for your password when it needs it."
 	missing=
-	for p in python3 curl tar gzip; do
+	for p in python3 tar gzip; do
 		command -v "$p" >/dev/null 2>&1 || missing="$missing $p"
 	done
 	[ -z "$missing" ] || fail "Missing on this computer:$missing" \
@@ -49,15 +55,7 @@ main() {
 	chmod +x "$bin/nocturne.new"
 	mv -f "$bin/nocturne.new" "$bin/nocturne"
 
-	echo
-	run=nocturne
-	case ":$PATH:" in *":$bin:"*) ;; *) run="'$bin/nocturne'" ;; esac
-	if "$bin/nocturne" setup; then
-		echo "Done. Plug in the player and run:  $run install"
-	else
-		echo "Nocturne $version is on this computer, but it needs what is said above."
-		echo "After that, plug in the player and run:  $run install"
-	fi
+	"$bin/nocturne" setup # its last line says what comes next
 }
 
 main

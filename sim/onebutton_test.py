@@ -22,14 +22,15 @@ import fat
 from cards import D, card, own, song
 from memos_test import marks, wav
 from rows import ENTRY, IN_SONG, ROW
+from wakes import chip
 
 SIM = Path(__file__).resolve().parent / "sim"
 ENV = {**os.environ, "ASAN_OPTIONS": "detect_leaks=0", "MTOOLS_SKIP_CHECK": "1", "WATCH": "1"}
-OURS = {"A02OS.CFG", "A02OS.CLK", "A02OS.PIC", "A02OS.VID", "A02OS.STP", "A02BOOKS.CFG", "LIBRARY.IDX", ".queue.m3u8", "Favorites.m3u8", "Radio.txt"}  # what the player writes by itself
+OURS = {"A02OS.CFG", "A02OS.CLK", "A02OS.ALM", "A02OS.PIC", "A02OS.PLC", "A02OS.VID", "A02OS.STP", "A02OS.PUL", "A02BOOKS.CFG", "LIBRARY.IDX", ".queue.m3u8", "Favorites.m3u8", "Radio.txt"}  # what the player writes by itself
 
 # ---------- what is on the storages ----------
-BOOK = "\n\n".join(["The Sea Road"] + [f"Chapter {i}\n\n" + "The road kept close to the water, and the water kept close to the moon. " * 40 for i in range(1, 6)]).encode()
-STATIONS = "* 95.1 ++ KLASSIK\r\n* 101.9 ++++ NIGHT FM\r\n88.3 +++ MOON 88\r\n91.5 ++ \r\n107.1 ++++ \r\n".encode()
+BOOK = "\n\n".join(["The Sea Road"] + [f"Chapter {i}\n\n" + "The road kept close to the water, and the water kept close to the dark. " * 40 for i in range(1, 6)]).encode()
+STATIONS = "* 95.1 ++ KLASSIK\r\n* 101.9 ++++ NIGHT FM\r\n88.3 +++ WAVE 88\r\n91.5 ++ \r\n107.1 ++++ \r\n".encode()
 
 
 def ffmpeg(*a):
@@ -92,16 +93,20 @@ def rows(name, way, key, n, **more):
 
 
 PAIRED = {"BTPAIRED": 1}
-CLOCK = {"CLOCK": "2026-12-30 22:08:24 07:00 2"}
+CLOCK = {"CLOCK": "2026-12-30 22:08:24" + chip("2026-12-31 07:00")}
 WALK = {"WALK": 1, **CLOCK}
 BT = HOME + "next,play,wait:4000,"
 MEMOS = program("recorder", "wait:1300,")
 RECORDS = MEMOS + "play,wait:3500,"
+VOICE = MEMOS + D_ + "next,wait:300,play,wait:900,"
+PART = PLAYS + "m,wait:600," + D_ * IN_SONG["part"] + "play,wait:2500,m,wait:300,play,wait:900,m,wait:300," + D_ + "play,wait:900,"  # from here to there, and "Save this part"
 FILES = program("files")
 PHOTO = program("photos") + D_ + "play,wait:2500,"  # the only one there
 GRID = program("photos") + P + "wait:2000,"
 BOOK_OPEN = program("books") + D_ + P + "play,wait:1500,"
 ON_CARD, IN_FILES = FILES + "next,wait:300,", FILES + P
+ALARM = program("alarms") + "next,wait:400,"  # the one that CLOCK has
+TUNES = ALARM + D_ * 2 + P
 SONG_IN_FILES = IN_FILES + D_ + P + P + D_ * 2 + "next,wait:300,"
 CABLE = {"USB": 1, "PC": 1}
 COPY = SETTINGS + D_ * ROW["copy"]
@@ -126,59 +131,75 @@ START = {
     **rows("the regions", RADIO_MENU + D_ * 4 + P, D_, 2), "looking for stations": dict(way=STATION_LIST + D_ * 3 + "play,wait:900,"),
     "the radio is recorded": dict(way=RADIO_MENU + D_ + "play,wait:2500,"), "reception": dict(way=RADIO_MENU + U + "play,wait:900,"),
     **{f"More, tile {i + 1}": dict(way=MORE + N * i, onward=i > 0) for i in range(len(ENTRY))},
-    "photos": dict(way=program("photos")), "a photo": dict(way=PHOTO), **rows("a photo's menu", PHOTO + "m,wait:400,", D_, 6), "delete the photo?": dict(way=PHOTO + "m,wait:400,m,wait:200,play,wait:500,"),
+    "photos": dict(way=program("photos")), "a photo": dict(way=PHOTO), **rows("a photo's menu", PHOTO + "m,wait:400,", D_, 7), "delete the photo?": dict(way=PHOTO + "m,wait:400,m,wait:200,play,wait:500,"),
     "photos beside each other": dict(way=GRID), "photos one after the other": dict(way=GRID + "play,wait:2500," + P),
     "videos": dict(way=program("videos")), "a film": dict(way=program("videos") + "play," + FILM), "a film, without volume buttons": dict(way=program("videos") + "play," + FILM, NOVOL=1),
     "a paused film": dict(way=program("videos") + "play," + FILM + P), **rows("a film's menu", program("videos") + "play," + FILM + "m,wait:400,", D_, 5),
     "delete the film?": dict(way=program("videos") + "play," + FILM + "m,wait:400,m,wait:200,play,wait:500,"), "a torn film": dict(way=program("videos") + D_ + "play," + FILM),
     "books": dict(way=program("books")), "a book": dict(way=BOOK_OPEN), **rows("a book's menu", BOOK_OPEN + P, D_, 8),
     "how far in the book?": dict(way=BOOK_OPEN + P + P), "its chapters": dict(way=BOOK_OPEN + P + D_ + P), "its bookmarks": dict(way=BOOK_OPEN + P + D_ * 2 + P), "delete the book?": dict(way=BOOK_OPEN + P + U + "play,wait:400,"),
-    "recordings": dict(way=MEMOS, **CLOCK), **rows("recordings below", MEMOS + D_, D_, 3, **CLOCK), "delete the recording?": dict(way=MEMOS + D_ + "next,wait:400,", **CLOCK),
+    "recordings": dict(way=MEMOS, **CLOCK), **rows("recordings below", MEMOS + D_, D_, 3, **CLOCK), **rows("a recording's menu", MEMOS + D_ + "next,wait:300,", D_, 3, **CLOCK),
+    "delete the recording?": dict(way=MEMOS + D_ + "next,wait:300," + D_ * 2 + "play,wait:400,", **CLOCK), "a new name for a recording": dict(way=MEMOS + D_ + "next,wait:300," + D_ + "play,wait:500,", **CLOCK),
+    "another voice": dict(way=VOICE, **CLOCK), "another voice, without volume buttons": dict(way=VOICE, NOVOL=1, **CLOCK), "another voice is saved": dict(way=VOICE + "play,wait:150,", **CLOCK),
+    "another voice, and no room": dict(way=VOICE + "play,wait:900,", card="full", own=None), "a part of a song": dict(way=PART, **CLOCK), "a part of a song is saved": dict(way=PART + "play,wait:150,", **CLOCK),
     "it records": dict(way=RECORDS, **CLOCK), "it records in the player itself": dict(way=RECORDS, card=None, **CLOCK), "it records, paused": dict(way=RECORDS + "play,wait:700,", **CLOCK),
-    "a recording plays": dict(way=MEMOS + D_ + "play,wait:1500,", **CLOCK),
+    "a recording plays": dict(way=MEMOS + D_ + "play,wait:1500,", **CLOCK), "how it is recorded": dict(way=MEMOS + N, **CLOCK), "where to": dict(way=MEMOS + N + D_, **CLOCK), "the noise filter": dict(way=MEMOS + N + D_ * 2, **CLOCK),
     "a clock that is not set": dict(way=program("clock")),
-    **{f"the clock, page {i + 1}": dict(way=program("clock") + "next,wait:300," * i, **CLOCK) for i in range(5)}, **rows("the alarm", program("clock") + "next,wait:300,", D_, 5, **CLOCK),
-    "setting the clock": dict(way=program("clock") + P, **CLOCK), "setting the alarm": dict(way=program("clock") + "next,wait:300," + D_ * 4 + P, **CLOCK),
+    **{f"the clock, page {i + 1}": dict(way=program("clock") + "next,wait:300," * i, **CLOCK) for i in range(5)},
+    "setting the clock": dict(way=program("clock") + P, **CLOCK),
+    "the alarms": dict(way=program("alarms"), **CLOCK), "a new alarm": dict(way=program("alarms") + U, **CLOCK), "no alarm yet": dict(way=program("alarms"), CLOCK=CLOCK["CLOCK"][:19]), "alarms, and no time": dict(way=program("alarms")),
+    **rows("an alarm", ALARM, D_, 8, **CLOCK), "delete the alarm?": dict(way=ALARM + U + P, **CLOCK), "how loud an alarm is": dict(way=ALARM + D_ * 3 + P, **CLOCK), **rows("the tunes", TUNES, D_, 7, **CLOCK),
+    "a song for an alarm": dict(way=TUNES + D_ * 5 + "play,wait:900,", **CLOCK), "a song is tried for an alarm": dict(way=TUNES + D_ * 5 + "play,wait:900," + P + "play,wait:2000,", **CLOCK),
     "the stopwatch runs": dict(way=program("clock") + "next,wait:300," * 2 + "play,wait:2500,", **CLOCK), "the stopwatch was stopped": dict(way=program("clock") + "next,wait:300," * 2 + "play,wait:2500,play,wait:300,", **CLOCK),
     "the timer runs": dict(way=program("clock") + "next,wait:300," * 3 + "play,wait:2500,", **CLOCK), "the timer was stopped": dict(way=program("clock") + "next,wait:300," * 3 + "play,wait:2500,play,wait:300,", **CLOCK),
     "the equalizer": dict(way=program("tone", "wait:1500,")), "the equalizer, a band": dict(way=program("tone", "wait:1500,") + N * 2),
     "the library": dict(way=program("library", "until:done,wait:900,")), "the library, a list": dict(way=program("library", "until:done,wait:900,") + P),
     "the library, looking for something": dict(way=program("library", "until:done,wait:900,") + U + P),
-    "files": dict(way=FILES), **rows("the card in Files", ON_CARD, D_, 3), "the built-in storage in Files": dict(way=FILES + D_ + P), **rows("files on the card", IN_FILES, D_, 6),
-    **rows("a file's menu", SONG_IN_FILES, D_, 5), "delete the file?": dict(way=SONG_IN_FILES + D_ * 3 + "play,wait:900,"),
+    "files": dict(way=FILES), **rows("the card in Files", ON_CARD, D_, 3), "the built-in storage in Files": dict(way=FILES + D_ + P), **rows("files on the card", IN_FILES, D_, 7),
+    **rows("a file's menu", SONG_IN_FILES, D_, 6), "delete the file?": dict(way=SONG_IN_FILES + D_ * 4 + "play,wait:900,"), "a new name": dict(way=SONG_IN_FILES + D_ * 3 + "play,wait:500,"),
+    "a new name, among its letters": dict(way=SONG_IN_FILES + D_ * 3 + "play,wait:500,play,wait:300," + D_ * 3), "a new name, done?": dict(way=SONG_IN_FILES + D_ * 3 + "play,wait:500,play,wait:300,down,wait:200," + "prev,wait:200," + D_ * 3),
+    "a new folder": dict(way=IN_FILES + U + "play,wait:500,"), "a name that stays": dict(way=IN_FILES + D_ + "next,wait:300," + D_ * 3 + "play,wait:500,"),
     "where to?": dict(way=SONG_IN_FILES + D_ + "play,wait:900,"), "copy it here?": dict(way=SONG_IN_FILES + D_ + "play,wait:900,play,wait:900,"), "move it here?": dict(way=SONG_IN_FILES + D_ * 2 + "play,wait:900,play,wait:900,"), "the card is checked": dict(way=ON_CARD + D_ + "play,wait:900,", WORK=9000), "format it?": dict(way=ON_CARD + D_ * 2 + "play,wait:900,"),
-    **{f"steps, page {i + 1}": dict(way=program("steps") + "next,wait:300," * i, **WALK) for i in range(5)}, **rows("the choices of Steps", program("steps") + "next,wait:300," * 4, D_, 5, **WALK),
+    "Pulse": dict(way=program("pulse")), "Pulse, a shape": dict(way=program("pulse") + U * 2), **rows("the second page of Pulse", program("pulse") + D_, D_, 8), "Pulse, without volume buttons": dict(way=program("pulse"), NOVOL=1),
+    "Liquid": dict(way=program("liquid")), "Liquid, without volume buttons": dict(way=program("liquid"), NOVOL=1),
+    "Pulse is recorded": dict(way=program("pulse") + D_ * 8 + "next,wait:900,"), "delete the pattern?": dict(way=program("pulse") + U + "next,wait:300," + D_ * 10 + "next,wait:400,"),
+    **{f"steps, page {i + 1}": dict(way=program("steps") + "next,wait:300," * i, **WALK) for i in range(3)}, **rows("the choices of Steps", program("steps") + "next,wait:300," * 2, D_, 5, **WALK),
+    "a day of steps": dict(way=program("steps") + U * 3, **WALK), "a month of steps": dict(way=program("steps") + U * 3 + "play,wait:300,", **WALK), "the goal in the ring": dict(way=program("steps") + "next,wait:300," * 2 + "play,wait:300,", **WALK),
+    **{f"a walk {name}": dict(way=program("steps") + "next,wait:300,walk:110,play,wait:20000," + then, **WALK) for name, then in (("goes on", ""), ("is held", "play,wait:300,"), ("is over", "play,wait:300,m,wait:900,"), ("was the first one: how tall", "play,wait:300,m,wait:900,back,wait:300,"))},
     **{f"Settings, tile {i + 1}": dict(way=SETTINGS + N * i, onward=i > 0) for i in range(max(row.tile for row in ROW.values()) + 1)},
-    **{f"the setting {name}": dict(way=SETTINGS + D_ * row, onward=row > 0) for name, row in ROW.items()},
-    "styles": dict(way=SETTINGS + D_ * ROW["style"] + P), "reset all?": dict(way=SETTINGS + D_ * ROW["reset"] + P), "to the original system?": dict(way=SETTINGS + D_ * ROW["original"] + P),
-    "USB recovery?": dict(way=SETTINGS + D_ * ROW["usb"] + P), "USB recovery, with the cable in?": dict(way=SETTINGS + D_ * ROW["usb"] + P, **CABLE),
+    **{f"the setting {name}": dict(way=SETTINGS + D_ * row, onward=row > 0) for name, row in ROW.items() if name not in ("original", "usb")},  # Play there is a yes: see "the other systems"
+    "styles": dict(way=SETTINGS + D_ * ROW["style"] + P), "reset all?": dict(way=SETTINGS + D_ * ROW["reset"] + P),
+    "the other systems": dict(way=SETTINGS + D_ * ROW["stay"]),  # a question: its first row is the no, and Play on another one is a yes (system_test.py)
+    "USB recovery waits for the cable": dict(way=SETTINGS + D_ * ROW["usb"] + P), "the other systems, with the cable in": dict(way=SETTINGS + D_ * ROW["stay"], **CABLE), "this player": dict(way=SETTINGS + D_ * ROW["about"] + P),
     **rows("the power menu", HOME + "power,wait:500,", D_, 3), "the power menu while it records": dict(way=RECORDS + "power,wait:500,", **CLOCK),
     "locked": dict(way=HOME + "power,wait:500,down,wait:200,play,wait:500,", home=False),
     "the cable goes in": dict(way=HOME + "pc:in,until:text=Just charge$,"), "the cable goes in, charging": dict(way=HOME + "pc:in,until:text=Just charge$,wait:200,down,wait:200,"),
+    "the liquid while it charges": dict(way=HOME + "usb:1,wait:11000,expect:screen=12,"),
     "copying songs: no cable": dict(way=COPY + "play,wait:900,"), "copying songs: connected": dict(way=COPY + "play,until:text=Connected$,wait:900,", **CABLE),
-    "copying songs: nothing can be written": dict(way=COPY + "play,wait:900,", card=None, locked=True), "copying songs: the steps": dict(way=COPY + "play,wait:900,play,wait:600,", card=None, locked=True),
+    "copying songs: nothing can be written": dict(way=COPY + "play,until:text=Connected$,wait:900,", card=None, locked=True, **CABLE),
     "copying songs: still in use": dict(way=COPY + "play,until:text=Connected$,wait:900,back,until:text=Still in use$,", **CABLE),
 }
 
 SLOW = {"WRITE": 6000, "SECTOR": 2000}
-VIDEOS_IN_FILES = IN_FILES + U + "next,wait:300,"  # the menu of that folder
+VIDEOS_IN_FILES = IN_FILES + U * 2 + "expect:text=Videos$,next,wait:300,"  # the menu of that folder, and of a film in it: the folder itself stays where it is
+FILM_IN_FILES = IN_FILES + U * 2 + P + "expect:text=Ferry.avi$,next,wait:300,"
 START.update({  # work that somebody has begun before
-    "files are copied": dict(way=VIDEOS_IN_FILES + D_ + P + "play,wait:900,play,wait:1500,", **SLOW), "files are moved": dict(way=VIDEOS_IN_FILES + D_ * 2 + P + D_ + "play,wait:900,play,wait:1500,", moved=True, **SLOW),
+    "files are copied": dict(way=VIDEOS_IN_FILES + D_ + P + "play,wait:900,play,wait:1500,expect:text=Copying$,", **SLOW), "files are moved": dict(way=FILM_IN_FILES + D_ * 2 + P + D_ + "play,wait:900,play,wait:1500,expect:text=Moving$,", moved=True, **SLOW),
     "a folder of this name is there": dict(way=IN_FILES + D_ + "next,wait:300," + D_ + P + "play,wait:900,play,wait:900,"),
-    "files are deleted": dict(way=IN_FILES + D_ + "next,wait:300," + D_ * 3 + "play,wait:900," + D_ + "play,wait:300,", gone="/Music/", **SLOW),
+    "files are deleted": dict(way=IN_FILES + D_ + "expect:text=Music$,next,wait:300," + D_ * 4 + "play,wait:900," + D_ + "play,wait:300,expect:text=Deleting$,", gone="/Music/", **SLOW),
     "a card is formatted": dict(way=ON_CARD + D_ * 2 + "play,wait:900," + D_ + "play,wait:300,", gone="/", home=False, **SLOW),  # there is no way out before it is done
     "songs are copied by a computer": dict(way=COPY + "play,until:text=Connected$,pc:card=CARD,until:text=Copying$,", **CABLE, **SLOW),
 })
 PLACES = {"Home": (HOME, {}), "songs": (MUSIC + P, {}), "a song": (PLAYS, {}), "a paused song": (PLAYS + P, {}), "a song's menu": (PLAYS + "m,wait:600,m,wait:300,", {}), "delete the song?": (PLAYS + "m,wait:600,m,wait:300,play,wait:500,", {}),
           "the radio": (RADIO, {}), "the radio is recorded": (RADIO_MENU + D_ + "play,wait:2500,", {}), "it records": (RECORDS, {}), "recordings": (MEMOS + D_, {}), "a photo": (PHOTO, {}), "a film": (program("videos") + "play," + FILM, {}),
           "a film's menu": (program("videos") + "play," + FILM + "m,wait:400,m,wait:200,", {}), "a book": (BOOK_OPEN, {}), "delete the book?": (BOOK_OPEN + P + D_ * 7 + "play,wait:400,", {}), "the library": (program("library", "until:done,wait:900,"), {}),
-          "a file's menu": (SONG_IN_FILES + D_ * 3, {}), "delete the file?": (SONG_IN_FILES + D_ * 3 + "play,wait:900,", {}), "format it?": (ON_CARD + D_ * 2 + "play,wait:900,", {}), "files are copied": START["files are copied"]["way"],
-          "settings": (SETTINGS + D_ * ROW["reset"], {}), "to the original system?": (SETTINGS + D_ * ROW["original"] + P, {}), "the power menu": (HOME + "power,wait:500,", {}), "in the dark": (HOME + "wait:33000,expect:dark,", {})}
+          "a file's menu": (SONG_IN_FILES + D_ * 4, {}), "delete the file?": (SONG_IN_FILES + D_ * 4 + "play,wait:900,", {}), "a new name": (SONG_IN_FILES + D_ * 3 + "play,wait:500,play,wait:200,", {}), "format it?": (ON_CARD + D_ * 2 + "play,wait:900,", {}), "files are copied": START["files are copied"]["way"],
+          "settings": (SETTINGS + D_ * ROW["reset"], {}), "the other systems": (SETTINGS + D_ * ROW["stay"], {}), "this player": (SETTINGS + D_ * ROW["about"] + P, {}), "the power menu": (HOME + "power,wait:500,", {}), "in the dark": (HOME + "wait:33000,expect:dark,", {})}
 SOME = "Home", "a song", "delete the song?", "it records", "the radio is recorded", "files are copied"
-SOON = {"CLOCK": "2026-12-30 06:59:15 07:00 2"}
+SOON = {"CLOCK": "2026-12-30 06:59:15" + chip("2026-12-30 07:00")}
 EVENTS = {  # what comes by itself
     "the card is pulled out": ("cardout,wait:200,", {}), "another card is put in": ("cardout,wait:1500,card:OTHER,wait:200,", {}), "the battery is low": ("battery:745,wait:9900,", {}),
-    "the alarm rings": ("until:rings=1,", SOON), "the cable goes in": ("pc:in,wait:300,", {}), "a computer wants the storages": ("pc:in,wait:900,pc:show,wait:300,", {}),
+    "the alarm rings": ("until:rings=1,until:clock=07:00,", SOON), "the cable goes in": ("pc:in,wait:300,", {}), "a computer wants the storages": ("pc:in,wait:900,pc:show,wait:300,", {}),
     "a computer takes over": ("pc:in,wait:900,pc:go,wait:300,", {})}
 for place, way in PLACES.items():
     way, more = way if isinstance(way, tuple) else (way, SLOW)
@@ -186,6 +207,7 @@ for place, way in PLACES.items():
         START[f"{place}: {event}"] = dict(way=way + steps, full=place not in SOME, **more, **need)
         if event == "a computer takes over":  # it does so by itself, unless somebody says no in time
             START[f"{place}: {event}"]["ends"] = "USB RECOVERY"
+START["in the dark: the alarm rings"]["CLOCK"] = "2026-12-30 06:58:15" + chip("2026-12-30 07:00")  # or it would be the light of the minute before
 START.update({
     "a song on headphones: they are lost": dict(way=BT + "wait:3000," + B * 2 + N * 6 + "play,wait:900,play,wait:400,play,wait:2500,expect:headphones,btaway:1,wait:200,", **PAIRED),
     "a song on headphones: they do not come back": dict(way=BT + "wait:3000," + B * 2 + N * 6 + "play,wait:900,play,wait:400,play,wait:2500,expect:headphones,btaway:1,until:screen=7,", **PAIRED),
@@ -263,7 +285,8 @@ def run(d, start, steps, before=None):
             if name in what["way"]:
                 shutil.copy(f"{d}/{there}.img", f"{t}/{name}")
                 what["way"] = what["way"].replace(name, f"{t}/{name}")
-        script = what["way"] + "here," + (walk(steps, rest) + "here," + "back,wait:250," * 12 if steps else "wait:10")
+        backs = 64 if FILES in what["way"] or MEMOS in what["way"] else 12  # one for each letter, where names are typed
+        script = what["way"] + "here," + (walk(steps, rest) + "here," + "back,wait:250," * backs if steps else "wait:10")
         try:
             p = subprocess.run([SIM, img.get("card", "none"), script.strip(",")], capture_output=True, timeout=900, env=env)
             out, code = (p.stdout + b"\n" + p.stderr).decode(errors="replace"), p.returncode
@@ -289,18 +312,19 @@ def show(d, start):
 # ---------- what must not happen ----------
 SHOWN = {  # a setting: what lies in the light, or stands on the page, when a button changes it
     "backlight": "Brightness", "screen_off": "Screen off", "idle_off": "Auto off", "shuffle": "Shuffle", "repeat": "Repeat", "chime_off": "Chimes",
-    "tone": "Equalizer|EQ", "bands": "Equalizer", "limit": "Vol. limit", "theme": "Style", "guard": "Auto pause", "region": "Region", "photos": "Each photo|Order",
-    "alarm": "Alarm", "on": "Alarm", "bits": "Alarm|Days|Sound|Volume", "goal": "Goal", "height": "Height", "weight": "Weight", "units": "Units|Counting", "lock": "Lock buttons",
+    "tone": "Equalizer|EQ", "bands": "Equalizer", "limit": "Vol. limit", "speed": "Speed", "theme": "Style", "guard": "Auto pause", "region": "Region", "photos": "Each photo|Order", "record": "Quality|Save to|Noise filter",
+    # what the clock's chip has of the alarms. It is told a second after the last button, so this is the title of every page of Alarms
+    **{k: r"Alarms|New alarm|In [\d hmin]+|On \w+|Off|Tomorrow|Today|Sound|Alarm sound|Volume|Are you sure\?" for k in ("alarm", "on", "bits")},
+    "goal": "Goal", "height": "Height|Your height", "weight": "Weight", "units": "Units|Counting", "lock": "Lock buttons",
     "clock": "Set the time|12 hours|24 hours"}
-YES = {"Delete it", "Delete all", "Go there", "Yes, go there", "Reset them", "Stop anyway", "Remove it"}  # only VOL leads to it: whoever presses VOL and then Play or Next wants that
+YES = {"Delete it", "Delete all", "Original system", "USB recovery", "Reset them", "Stop anyway", "Remove it"}  # only VOL leads to it: whoever presses VOL and then Play or Next wants that
 OTHERWISE = [  # what a button does there without a row for it: the setting, the button, what lies in the light and what is on show
     ("backlight", "down|ladder:400|play|next", "", r"^$|Ferry|^Battery low$|Keep sleeping|\d:\d\d"),  # VOL in a film, and "Brightness" in its menu: what lies over the pictures is not told
     ("tone|bands", ".*", ".*", r"Bass\|Voices\|Treble|\|Move\|Next$"),  # its page without its title: there is a message in its place
-    ("clock", "m|down|ladder:290|ladder:400", "", r"\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d+ "),  # figures or hands, also with a button that is held
-    ("clock", "play|next|prev|m|down|back", "", "Cancel"),  # it is being set
-    ("alarm|on", "play|next|m|down", "", r"Alarm\|O(n|ff)"),  # the time of the alarm, in figures that are no text
-    ("alarm|on|bits", ".*", "", "Any button: later"),  # nine minutes more, or that was all for today
-    ("units", "play", "", "Go for a walk"),  # that needs the steps to be counted
+    ("clock", "m|down|ladder:290|ladder:400", "", r"^(\w+day| *(\w+ )?\d+:\d\d( [ap]m)?)\|(.*\|)?(\w+, )?(\w+ )?\d+$"),  # figures or hands, also with a button that is held: the day, or a bell and what rings next; the date
+    ("clock|alarm|on|bits", "play|next|prev|m|down|back", "", "Cancel"),  # it is being set, and the next alarm worked out anew
+    ("alarm|on|bits", ".*", "", "Any button: later"),  # some minutes more, or that was all for today
+    ("units", "play", "", r"Counting is off|\|Start(\||$)"),  # there Play says "Turn on"; and a walk needs the steps to be counted
     ("lock", "ladder:560", "", "Hold .*unlock"),
     ("lock", "play", "Just charge|Copy files", "Computer"),  # "Lock buttons" was chosen when the cable went in: it counts as soon as this page has gone
 ]
@@ -326,7 +350,8 @@ def judge(start, steps, r, before):
             bad.append(f"{r.end} after {over - 1} buttons: " + ", ".join(f"{l.key} {lit(l)}" for l in presses))
     elif here.get("home", True) and not any(l.screen == 0 or "Still in use" in l.texts or l.set["lock"] == "1" for l in r.lines[over:]):  # a computer has the storages, and Back asks first; or Back has to be held first
         bad.append(f"Back does not lead home, but to screen {r.lines[-1].screen} {lit(r.lines[-1])} {'|'.join(r.lines[-1].texts)[:80]}")
-    moved = here.get("moved") or any(l.key in ("play", "next") and l.light == ["Move here"] for l in r.lines)  # then it has to be somewhere else
+    named = any(l.key == "play" and l.texts[:1] == ["New name"] for l in r.lines)
+    moved = here.get("moved") or named or any(l.key in ("play", "next") and l.light == ["Move here"] for l in r.lines)  # then it has to be somewhere else, and the lists follow it
     for name, was in before.items():
         now = r.files.get(name)
         for path, data in was.items():
@@ -334,11 +359,13 @@ def judge(start, steps, r, before):
                 continue
             if moved and any(data in files.values() for files in r.files.values()):
                 continue
+            if moved and path.endswith(".m3u8") and now and now.get(path, b"").count(b"\n") == data.count(b"\n"):
+                continue
             bad.append(f"{path} on the {name} storage is {'not there any more' if now is None or path not in now else 'another one'}")
     stations = [set(re.findall(rb"^(?:\* )?(\d+\.\d) ", files.get("own", {}).get("/Radio.txt", b""), re.M)) for files in (before, r.files)]
     if stations[0] - stations[1]:
         bad.append(f"the station {min(stations[0] - stations[1]).decode()} is gone: " + ", ".join(f"{l.key} {lit(l)}" for l in r.lines if l.light == ["Remove"])[:200])
-    new = sum(path.startswith("/REC/") and path.endswith(".WAV") and path not in before[name] for name, now in r.files.items() for path in now)
+    new = sum(path.startswith("/REC/") and path.endswith((".WAV", ".MP3")) and path not in before[name] for name, now in r.files.items() for path in now)
     ms, ended = 2500 * (r.lines[0].set["records"] == "1"), []  # the way there has recorded for that long already
     for a, b in zip(r.lines, r.lines[1:]):
         if a.set["records"] == "0":
@@ -356,6 +383,8 @@ def judge(start, steps, r, before):
             if what == "units":  # a walk that goes on or pauses is no setting
                 old, new = int(old) & 3, int(new) & 3
             if old == new or what in ("vol", "radio", "records", "bt_auto"):  # what sounds now, how loud, and where
+                continue
+            if what == "speed" and new == "0":  # it belongs to a folder: a song from another one begins as usual
                 continue
             if what == "paired":
                 if new < old:

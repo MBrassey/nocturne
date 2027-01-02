@@ -7,6 +7,8 @@
 #include "dma.h"
 #include "../../sim/limit.h"
 
+static int bufs; /* that take turns: the player can use the last one for something else */
+
 static void run(int pieces, uint32_t decode_max, int late_every, int halts, uint32_t st)
 {
 	step = st;
@@ -19,6 +21,10 @@ static void run(int pieces, uint32_t decode_max, int late_every, int halts, uint
 		uint32_t len = AUDIO_BYTES;
 		if (i == pieces - 1)
 			len = 400;
+		if (bufs < AUDIO_BUFS) /* then there has to be room before the next one is filled */
+			CHECK(!audio_queue(0, 0), "waiting refused");
+		/* What has just finished is left alone for one more turn, which is used up when the list is one step ahead. */
+		CHECK(i < bufs || transfers - latest[b] >= (st > 100 ? 1 : 2), "filled again too early");
 		serial[b] = id++;
 		t += (uint32_t)rand() % decode_max;
 		for (int k = rand() % 8; k; k--) /* wait loops elsewhere */
@@ -37,7 +43,7 @@ static void run(int pieces, uint32_t decode_max, int late_every, int halts, uint
 		}
 		int e = audio_queue(buf[b], len);
 		CHECK(!e, "queue refused");
-		b = (b + 1) % AUDIO_BUFS;
+		b = (b + 1) % bufs;
 	}
 	audio_stop();
 	hw();
@@ -46,6 +52,25 @@ static void run(int pieces, uint32_t decode_max, int late_every, int halts, uint
 		CHECK(repeats - r0 <= (st > 100 ? 40 : 0), "a piece came twice");
 	if (!late_every)
 		CHECK(audio_underruns == u0 && late_silence - s0 <= 2, "gap although the decoder kept up");
+}
+
+/* Nobody looks after the queue until the piece that plays is over, and the one behind it as well, to the cycle: one comes twice, but none is lost. */
+static void whole_piece_late(int rounds)
+{
+	step = 900;
+	for (int round = 0; round < rounds && fails < 5; round++) {
+		uint32_t id = want;
+		audio_start(48000, 0);
+		for (int i = 0, b = 0; i < 40; i++, b = (b + 1) % AUDIO_BUFS) {
+			if (i > 4)
+				t = ends + AUDIO_BYTES / 4 * sample - (uint32_t)rand() % 8000;
+			serial[b] = id++;
+			CHECK(!audio_queue(buf[b], AUDIO_BYTES), "queue refused");
+		}
+		audio_stop();
+		hw();
+		CHECK(want == id, "pieces were lost at the end");
+	}
 }
 
 /* Drawing, one strip after the other, with nothing but wdt_feed() in between: that alone has to keep the queue full, though a
@@ -174,6 +199,34 @@ static void cuts(uint32_t hz, int rounds)
 	sample = 2000;
 }
 
+/* One song after the other, as if they were parts of this note: each joins the one before, and not a sample is different. When the last one
+ * has run out this is no gap. */
+static void songs(uint32_t hz, int rounds)
+{
+	sample = 96000000 / hz;
+	for (int round = 0; round < rounds && fails < 5; round++) {
+		uint32_t from = noted = (uint32_t)rand() % 100000, u0 = audio_underruns;
+		nout = 0;
+		audio_start(hz, 0);
+		for (int song = 0; song < 6; song++) {
+			for (int i = 1 + rand() % 5; i; i--) {
+				add(i == 1 ? 900 + (uint32_t)rand() % 252 : 1152);
+				audio_ending = 0;
+			}
+			audio_ending = 1;
+			play((uint32_t)rand() % 800);
+		}
+		play(20000);
+		hw();
+		CHECK(audio_underruns == u0, "a song that is over counts as a gap");
+		for (uint32_t i = 0; i < nout && fails < 5; i++)
+			CHECK(out[i] == (i < noted - from ? note(from + i) : 0), "a song does not join the one before as it is");
+		CHECK(nout >= noted - from, "something of the songs is missing");
+		audio_stop();
+	}
+	sample = 2000;
+}
+
 /* Should the channel ever not say how far it is: a click then, but it stops, soon, and goes on. */
 static void no_count(void)
 {
@@ -242,6 +295,7 @@ int main(void)
 	for (int seed = other; seed < other + 4; seed++) {
 		srand((unsigned)seed);
 		repeats = 0;
+		bufs = AUDIO_BUFS - seed % 2;
 		run(600, 1500000, 0, 0, 40);  /* decoding takes 0-16 ms of the 24 ms */
 		run(600, 1500000, 20, 0, 40); /* and is late now and then */
 		run(600, 1500000, 0, 1, 40);  /* pauses */
@@ -255,6 +309,7 @@ int main(void)
 		repeats = 0;
 		run(6000, 1500000, 20, 0, 900);
 	}
+	whole_piece_late(100);
 	step = 40;
 	drawing(3000, 500000, 800000);   /* strips of 5 ms, up to 8 ms for a piece of 24 */
 	drawing(3000, 1900000, 800000);  /* 20 ms */
@@ -277,6 +332,8 @@ int main(void)
 	out = malloc(1 << 20);
 	cuts(48000, 400);
 	cuts(8000, 60);
+	songs(48000, 120);
+	songs(8000, 30);
 	no_count();
 	ring_cut();
 	free(out);

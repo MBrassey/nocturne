@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parent.parent
 RECOVERY, ROM_WORDS, STAY = 0x114C, (0xFFEEF7FF, 0xFCF4F003), 0xADF0ADF0
 SAVED = [A.UC_ARM_REG_R0, A.UC_ARM_REG_R1, A.UC_ARM_REG_R2, A.UC_ARM_REG_R3, A.UC_ARM_REG_R12, A.UC_ARM_REG_LR, A.UC_ARM_REG_PC, A.UC_ARM_REG_XPSR]
 NONE, NAK, REFUSED, AGAIN, TOO_LONG = -1, -2, -3, -4, -5
-NO_SHORT_END, DEAF, NO_DMA_IRQ, NO_EMPTY, ONE_FIFO, NOISE, ONE_PACKET, STUBBORN, HOLDS = 1, 2, 4, 8, 16, 32, 64, 128, 256
+NO_SHORT_END, DEAF, NO_DMA_IRQ, NO_EMPTY, ONE_FIFO, NOISE, ONE_PACKET, STUBBORN, HOLDS, DARES = 1, 2, 4, 8, 16, 32, 64, 128, 256, 512
 
 
 def symbols():
@@ -48,7 +48,7 @@ class Board:
         self.fed, self.wd = ctypes.c_uint32.in_dll(l, "board_fed"), ctypes.c_uint32.in_dll(l, "board_wd")
         self.io = (ctypes.c_uint32 * 0x80000).in_dll(l, "board_io")
         self.sys = (ctypes.c_uint32 * 0x400).in_dll(l, "board_sys")
-        ctypes.c_int.in_dll(l, "uh_quirks").value, ctypes.c_int.in_dll(l, "uh_steps").value = quirks, steps
+        ctypes.c_int.in_dll(l, "uh_quirks").value, ctypes.c_int.in_dll(l, "uh_steps").value = quirks | DARES, steps
         self.only_mhz = only_mhz
         l.board_start()
         self.u = u = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
@@ -72,7 +72,7 @@ class Board:
         u.mem_write(0, struct.pack("<64I", *(0x2001 + 16 * i for i in range(64))))
         u.mem_write(RECOVERY, struct.pack("<2I", *ROM_WORDS))
         u.mem_write(usbtest.CODE, usbtest.PROGRAM.read_bytes())
-        l.uh_power(0)
+        l.uh_restart()
         ctypes.c_int.in_dll(l, "uh_hung").value = self.wd.value = self.tick.value = 0
         ctypes.memset(ctypes.addressof(self.sys), 0, 0x1000)
         self.io[0], self.io[0x1008 // 4], self.io[0x1000 // 4] = 0x18000, 0x8001, 0x3000002

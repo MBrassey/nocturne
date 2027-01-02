@@ -55,21 +55,34 @@ static int noted(struct spot *s, uint32_t mark)
 	return 0;
 }
 
-/* Writes what has been collected. If a new file has no room there will be none: others need the last bytes more. */
-static void flush(void)
+/* Goes to this place in the file. When something on a card cannot be read, a song that plays perhaps, that is started anew, and no file is open any more */
+OUTSIDE(index_at) static void index_at(uint32_t at)
 {
+	FIL *f = &my.index;
+	if (f_lseek(f, at) == FR_INVALID_OBJECT && f->flag) {
+		f_open(f, own_file(LIBRARY), f->flag & (FA_READ | FA_WRITE));
+		f_lseek(f, at);
+	}
+}
+
+/* Writes what has been collected. If a new file has no room there will be none: others need the last bytes more. */
+OUTSIDE(flush) static void flush(void)
+{
+	FIL *f = my.notes.file; /* shorter than &my.index */
+	uint32_t at = my.notes.size;
 	UINT n = 0, all = (my.collected + BLOCK - 1) & ~(BLOCK - 1u);
 	if (!all)
 		return;
 	memset(COLLECTED + my.collected, 0, all - my.collected);
 	my.collected = 0;
-	f_lseek(&my.index, my.notes.size);
-	f_write(&my.index, COLLECTED, all, &n);
-	if ((my.notes.size ^ (my.notes.size + n)) >> 16) /* now and then, as the power may go */
-		f_sync(&my.index);
-	my.notes.size += n;
-	if (n < all) {
-		f_close(&my.index);
+	index_at(at);
+	f_write(f, COLLECTED, all, &n);
+	my.notes.size = at + n;
+	if ((at ^ my.notes.size) >> 16) /* now and then, as the power may go */
+		f_sync(f);
+	if (n < all && f->flag & FA_WRITE) { /* else it is only read, and goes on to be */
+		f_close(f);
+		f->flag = 0;
 		if (my.fresh)
 			f_unlink(own_file(LIBRARY));
 	}
@@ -95,8 +108,8 @@ ALSO(RARE) static int restore(void)
 	const char *path = own_file(LIBRARY);
 	walk.note = NOTES;
 	walk.credit = ENOUGH;
-	int may = may_write(), how = FA_READ | FA_WRITE | (may ? FA_OPEN_ALWAYS : 0);
-	while (path && f_open(&my.index, path, (BYTE)how) == FR_OK && may && (uint32_t)f_size(&my.index) > MOST_NOTES)
+	int can = path && can_write(store_of(path)), may = can && may_write(), how = FA_READ | (can ? FA_WRITE : 0) | (may ? FA_OPEN_ALWAYS : 0);
+	while (f_open(&my.index, path, (BYTE)how) == FR_OK && may && (uint32_t)f_size(&my.index) > MOST_NOTES)
 		how = FA_READ | FA_WRITE | FA_CREATE_ALWAYS;
 	my.notes.file = &my.index;
 	my.notes.in = (uint8_t *)strip;
@@ -125,7 +138,7 @@ PART(RARE) static void save(void)
 	HERE(RARE);
 	ix.sum = my.now.sum; /* not before: to put all in order, names were read again, and some may have been missing */
 	ix.check = check(&ix.sum, sizeof(ix) - 4);
-	f_lseek(&my.index, 0);
+	index_at(0);
 	f_write(&my.index, &ix, sizeof(ix), &n);
 	f_sync(&my.index);
 	my.unsaved = 0;

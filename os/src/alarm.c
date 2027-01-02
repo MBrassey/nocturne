@@ -1,4 +1,5 @@
 /* See alarm.h. */
+#include <string.h>
 #include "alarm.h"
 #include "ff.h"
 #include "library.h"
@@ -16,6 +17,7 @@
 
 struct ticking ticking EXTRA;
 int alarm_seen EXTRA;
+uint8_t alarm_near EXTRA;
 
 MORE int minute_of(uint32_t t) { return (int)((t >> 16 & 31) * 60 + (t >> 8 & 63)); }
 
@@ -54,16 +56,32 @@ MORE void clock_str(char *b, int minute)
 	time_str(b, (uint32_t)(set.clock & CLOCK_12H ? (minute + 660) % 720 + 60 : minute));
 }
 
-/* Until the second in which it comes is over: it would come again. A clock that stands still is not waited for. */
+MORE const char *clock_half(int minute) { return !(set.clock & CLOCK_12H) ? "" : minute < 720 ? "am" : "pm"; }
+
+MORE void clock_full(char *b, int minute)
+{
+	const char *half = clock_half(minute);
+	clock_str(b, minute);
+	if (*half) {
+		b += strlen(b);
+		*b = ' ';
+		strcpy(b + 1, tr(half));
+	}
+}
+
 MORE void alarm_arm(void)
 {
-	int n = 0;
 	ticking.state &= (uint8_t)~ALARM_CAME;
-	do
-		lasting(CLOCK_CTL, (REG(CLOCK_CTL) | 1) & (REG(CLOCK_BITS) | ~(uint32_t)ALARM_KNOWN));
-	while (REG(CLOCK_TIME) == REG(CLOCK_ALARM) && clock_now() >= 0 && ++n < 1100);
+	lasting(CLOCK_CTL, (REG(CLOCK_CTL) | 1) & (REG(CLOCK_BITS) | ~(uint32_t)ALARM_KNOWN));
 	rtc_keep();
 	lasting(PMU_WOKEN, WOKEN_ALARM); /* or a new start would take it for one by the alarm */
+}
+
+MORE int alarm_bell(void)
+{
+	int was = alarm_near;
+	alarm_near = (unsigned)alarm_wait() < 1442 ? 14 : 0;
+	return alarm_near != was;
 }
 
 /* The clock has a sign of its own for an alarm that has come. That its time has passed is enough, too. */
@@ -79,14 +97,16 @@ MORE int alarm_look(void)
 	if ((REG(CLOCK_CTL) & 1) || gone > ago)
 		ticking.state |= ALARM_CAME;
 	if (ticking.state & ALARM_CAME) {
-		uint32_t days = ALARM(ALARM_DAYS), day = clock_days(REG(CLOCK_DATE)); /* the one it was meant for: */
-		day -= now < ago + SNOOZED(REG(CLOCK_ALARM));
-		uint32_t weekend = (day % 7 + 3) >> 3;
-		if ((REG(CLOCK_CTL) & 2) && (days < WEEKDAYS || days == WEEKDAYS + weekend))
-			return r | RING_ALARM;
-		if (REG(CLOCK_TIME) != REG(CLOCK_ALARM)) /* or it takes a second */
-			alarm_arm();
-		r |= NOT_TODAY;
+		uint32_t bits = REG(CLOCK_BITS), away = clock_days(REG(CLOCK_DATE)) - (now < ago) - (bits >> ALARM_DAY); /* from the day it was meant for */
+		if ((REG(CLOCK_CTL) & 2) && !(away & 15)) { /* one of an earlier version has been taken over at the start: alarmsapp.c */
+			if (ago)
+				return r | RING_ALARM;
+			r |= RING_SOON;
+		} else {
+			if (REG(CLOCK_TIME) != REG(CLOCK_ALARM)) /* or it comes again in this second */
+				alarm_arm();
+			r |= NOT_TODAY;
+		}
 	}
 	if ((ticking.state & TIMER_RUNS) && (int32_t)(clock_ms() - ticking.timer) >= 0)
 		r |= RING_TIMER;
@@ -98,11 +118,20 @@ AT_START int alarm_start(void)
 	int by_alarm = LAST->how == RUNG || (REC->woken & WOKEN_ALARM) ? 2 : 0; /* power.c */
 	if (!(REG(CLOCK_BITS) & ALARM_KNOWN)) /* one of the original system's */
 		alarm_arm();
+	alarm_bell();
 	alarm_seen = clock_now() - by_alarm; /* starting took a moment: no longer than two minutes */
-	int r = alarm_look();
-	if (by_alarm && (r & NOT_TODAY) && !(REC->woken & WOKEN_PLAY))
-		power_off();
-	if (by_alarm && (r & RINGS))
-		ticking.state = ALARM_CAME | BY_ALARM;
-	return r & RINGS;
+	uint32_t away = clock_days(REG(CLOCK_DATE)) - (REG(CLOCK_BITS) >> ALARM_DAY);
+	int r = alarm_look(), rings = r & (by_alarm ? RINGS | RING_SOON : RINGS);
+	if (by_alarm && (r & NOT_TODAY) && !(REC->woken & WOKEN_PLAY)) {
+		if ((away & 15) - 1 > 6) /* its day is still to come: the chip compares only the time */
+			power_off();
+		rings = r; /* its day has been, and something went wrong then: the next one has to be worked out, and nobody has to see that */
+	}
+	if (rings && !by_alarm && (clock_now() - minute_of(REG(CLOCK_ALARM)) + 1440) % 1440 > 11) { /* the player was off; and whoever has switched it on now is awake */
+		ticking.state &= (uint8_t)~ALARM_CAME;
+		rings = r & RING_TIMER;
+	}
+	if (by_alarm && rings)
+		ticking.state = (ticking.state & ALARM_CAME) | BY_ALARM;
+	return rings & NOT_TODAY ? ALARM_LATE : rings != 0;
 }

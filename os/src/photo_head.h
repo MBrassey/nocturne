@@ -21,13 +21,13 @@ ALSO(HEADS) static int date(const char *p)
 	}
 	return n[0] < 1980 || n[0] > 2099 || (unsigned)(n[1] - 1) > 11 || (unsigned)(n[2] - 1) > 30 ? 0 : (n[0] - 1980) << 9 | n[1] << 5 | n[2];
 }
-#include "jpeg_head.h"
 
 /* Corrections of numbers need to know which are not 0: there is room in the heap for a row of this colour. */
 #define KNOWN 1280 /* 80 blocks */
 #define STAY 0
 #define LONG 0
 static ALWAYS int remembers(const struct comp *c) { return c->n > 2 && c->wide <= KNOWN / 16; }
+#include "jpeg_head.h"
 
 /* Are there scans that matter behind the ones we know? */
 ALSO(HEADS) static int jpeg_more(void)
@@ -66,24 +66,8 @@ ALSO(HEADS) static void jpeg_begin(void)
 		fx = fy = fx > fy ? fx : fy;
 	org_x += ((int)(fx * j.w) - now.tw) / 2;
 	org_y += ((int)(fy * j.h) - now.th) / 2;
-	j.single = j.scan[0].n == j.ncomp && !j.progressive;
-	j.rgb = j.ncomp == 3 && !j.jfif && (j.adobe ? j.adobe == 1 : j.comp[0].id == 'R');
-	j.rows = (uint16_t)((j.h + 8 * j.vmax - 1) / (8 * j.vmax));
-	j.high = (uint32_t)(fy * 524288 * j.vmax) + 1;
-	for (struct comp *c = j.comp; c < j.comp + j.ncomp; c++) {
-		c->wide = (uint16_t)((j.w * c->h + 8 * j.hmax - 1) / (8 * j.hmax));
-		c->high = (uint16_t)((j.h * c->v + 8 * j.vmax - 1) / (8 * j.vmax));
-		c->sx = (uint32_t)(fx * 524288 * j.hmax / c->h) + 1;
-		c->sy = (uint32_t)(fy * 524288 * j.vmax / c->v) + 1;
-		uint32_t one = c == j.comp ? 66000 : 80000; /* colour may be a little less sharp */
-		c->n = c->sx <= one ? 1 : c->sx <= one * 2 ? 2 : c->sx <= one * 4 ? 4 : 8;
-	}
-	for (struct scan *s = j.scan; s < j.scan + j.nscan; s++) {
-		int c = s->which[0] & 3, n = j.comp[c].n;
-		s->group = (uint8_t)(s->n > 1 ? 0 : s->ss > highest(n) || (s->ss && s->ah && !remembers(&j.comp[c])) ? 255 : c + 1);
-		memset(s->at, 0, sizeof(s->at));
-		s->at[0].at = s->data << 3;
-	}
+	new_size(fx, fy, 66000, 80000); /* colour may be a little less sharp */
+	scans_begin();
 	for (int i = 1; j.nscan == 1 && i < 21 && j.seen[i].at && j.seen[i].row * j.high <= (uint32_t)org_y << 16; i++)
 		j.only.at[0] = j.seen[i];
 }
@@ -207,51 +191,38 @@ ALSO(HEADS) static void begin(void)
 		return;
 	unit = -1;
 	fresh = lost = 1;
-	stage = WORK;
+	stage = kind == PNG ? PLAN : WORK;
 }
 
 /* ---------- step by step ---------- */
 
-/* One step towards the next pass over the file */
-PART(HEADS) static void heads(void)
+/* The small picture inside is done with: the photo itself is read from its beginning. */
+ALSO(HEADS) static void photo_itself(void)
 {
-	HERE(HEADS);
-	switch (stage) {
-	case TAKE:
-		if (!now.w)
-			small_size(it.w, it.h, it.held);
-		borrow();
-		if (is_full(&now))
-			stage = KEEP;
-		return;
-	case READY:
-		begin();
-		return;
-	case NEXT: /* a pass is complete */
-		stage = DONE;
-		if (small) {
-			small = 0;
-			memset(&j, 0, sizeof(j));
-			stage = HEAD;
-		} else if (!find_scans() && now.tw != view.tw) {
-			stage = READY; /* that was the whole picture: now the part of it */
-		}
-		return;
-	case SKIP:
-		if (skip())
-			stage = LIST;
-		return;
+	small = 0;
+	memset(&j, 0, sizeof(j));
+	stage = HEAD;
+}
+
+/* The first bytes of the file say whether it is a JPEG, and many a name says when it was taken, too. */
+ALSO(HEADS) static int is_jpeg(void)
+{
+	uint8_t b[2];
+	int digit = 0;
+	clear_heap();
+	for (const char *p = away ? fno.fname : file_name; *p && !day; p++) {
+		day = (uint16_t)(digit ? 0 : date(p));
+		digit = (unsigned)(*p - '0') < 10;
 	}
+	return get(0, b, 2) == 2 && b[0] == 0xff && b[1] == 0xd8;
+}
+
+/* One piece of its head further. Behind the last one it is known what there is. The small picture inside comes first if nothing is to be seen yet,
+ * or if nothing larger is wanted. */
+ALSO(HEADS) static void look_further(void)
+{
 	if (!j.pos) {
-		uint8_t b[2];
-		int digit = 0;
-		clear_heap();
-		for (const char *p = away ? fno.fname : file_name; *p && !day; p++) { /* many a name says when, too */
-			day = (uint16_t)(digit ? 0 : date(p));
-			digit = (unsigned)(*p - '0') < 10;
-		}
-		get(0, b, 2);
-		if (b[0] != 0xff || b[1] != 0xd8) {
+		if (!is_jpeg()) {
 			stage = failed ? HEAD : OTHER;
 			return;
 		}
@@ -265,29 +236,53 @@ PART(HEADS) static void heads(void)
 			skip_scan();
 		else
 			begin();
-		return;
-	}
-	if (small) {
-		if (j.nscan && (j.w > j.h) == (full_w > full_h)) {
+	} else if (small) {
+		if (j.nscan && (j.w > j.h) == (full_w > full_h))
 			begin();
-		} else {
-			small = 0;
-			memset(&j, 0, sizeof(j));
-		}
-		return;
-	}
-	if (!j.nscan) {
+		else
+			photo_itself();
+	} else if (!j.nscan) {
 		fail(j.odd ? j.odd : DAMAGED);
-		return;
-	}
-	full_w = j.w;
-	full_h = j.h;
-	if (thumb > 1 && (aside || (!now.n && is_poor(&was) && (uint32_t)full_w * full_h > 1200000))) {
+	} else {
+		full_w = j.w;
+		full_h = j.h;
+		small = thumb > 1 && (aside || (!now.n && is_poor(&was) && (uint32_t)full_w * full_h > 1200000));
+		if (!small) {
+			begin();
+			return;
+		}
 		memset(&j, 0, sizeof(j));
 		j.pos = thumb;
 		thumb = 1;
-		small = 1;
-		return;
 	}
-	begin();
+}
+
+/* One step towards the next pass over the file */
+PART(HEADS) static void heads(void)
+{
+	HERE(HEADS);
+	switch (stage) {
+	case TAKE:
+		if (!now.w)
+			small_size(it.w, it.h, it.held);
+		borrow();
+		if (is_full(&now))
+			stage = KEEP;
+		break;
+	case READY:
+		begin();
+		break;
+	case NEXT: /* a pass is complete */
+		if (small)
+			photo_itself();
+		else if (!find_scans())
+			stage = now.tw != view.tw ? READY : DONE; /* if that was the whole picture: now the part of it */
+		break;
+	case SKIP:
+		if (skip())
+			stage = LIST;
+		break;
+	default:
+		look_further();
+	}
 }

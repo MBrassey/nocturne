@@ -3,6 +3,7 @@
 import os
 import random
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -11,9 +12,11 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 sys.path.insert(1, str(Path(__file__).resolve().parent.parent / "tools"))
 import kept as keep
-from rows import ROW
+from rows import ENTRY, ROW
+from storage import LEVELS
 
 SIM = Path(__file__).resolve().parent / "sim"
+subprocess.run(["make", "-s", "-C", SIM.parent, "sim"], check=True)
 T = tempfile.TemporaryDirectory()
 D = Path(T.name)
 ENV = {**os.environ, "ASAN_OPTIONS": "detect_leaks=0", "MTOOLS_SKIP_CHECK": "1", "REDRAW": "1"}
@@ -85,6 +88,13 @@ def without_card():
          + BACK + "expect:screen=0," + "next,wait:120," * 3 + "play,wait:300,expect:screen=6," + DOWN * ROW["shuffle"] + "expect:text=On$,expect:text=One,expect:text=Pop$")
 
 
+def deep_song():
+    """..and a song that lies as deep as a computer puts it: folders in each other"""
+    p = Player("deep", (LONG, "Music/" + "".join(f"{n}/" for n in range(LEVELS)) + "Long.wav"))
+    off(p.on("play,wait:400," * (LEVELS + 2) + "expect:screen=100,expect:text=Long,wait:20000," + WAKE + BACK * (LEVELS + 2) + "expect:screen=0," + OFF))
+    p.on("expect:screen=0,expect:text=Long,expect:playing=0,play,wait:1500,expect:screen=100,expect:text=0:2")
+
+
 EMPTY = bytes(16)  # the registers after an empty battery
 
 
@@ -125,8 +135,8 @@ def closes(card, nth):
     off(p.on("volup," * 3 + "wait:300," + OFF))
     p.writes = {"BUILTIN_WRITE": str(nth)}
     save = "play,wait:300,expect:screen=6,play,wait:300," + BACK + "wait:3000,"  # that is one write
-    out = p.on("volup," * (4 - nth) + "wait:300," + HOME + "next,wait:120," * 5 + save + ("volup,wait:300," + HOME + save) * (nth - 1))
-    assert "RESTART" in out.upper(), out[-300:]
+    out = p.on("volup," * (4 - nth) + "wait:300," + HOME + "next,wait:120," * 5 + save + ("volup,wait:300," + HOME + save) * (nth - 1) + "wait:40000,")
+    assert "for the storage, in the dark" in out, out[-300:]
     p.writes = {"BUILTIN_WRITE": "0"}
     p.on("volup,wait:300,expect:text=19$")
 
@@ -245,6 +255,22 @@ def card_song_later():
     p.on(f"expect:text=Choose a song,card:{card},wait:3500,expect:text=Stripes,next,wait:200,next,wait:200,expect:sel=2," + AGAIN)
 
 
+def card_song_gone():
+    """..or a computer has deleted or moved it: Home offers no song, but the rest is still known. The same if that happens while the player is on,
+    and with the card on which it still is Home has it again"""
+    p = zebra("cardgone")
+    off(p.on(STRIPES + "volup,wait:300," + HOME + OFF))
+    there, gone, moved = p.card, D / "cardgone.2", D / "cardgone.3"
+    for card in gone, moved:
+        shutil.copy(there, card)
+    sh("mdel", "-i", gone, "::Music/Zebra/Stripes.wav")
+    sh("mmove", "-i", moved, "::Music/Zebra", "::Music/Horse")
+    for p.card in gone, moved:
+        p.on("expect:text=Choose a song,expect:notext=Stripes,volup,wait:300,expect:text=14$")
+    p.card = there
+    p.on(f"expect:text=Stripes,card:{gone},wait:3500,expect:text=Choose a song,card:{there},wait:3500,expect:text=Stripes,expect:sel=2," + AGAIN)
+
+
 def file_is_newer():
     """what is saved to a card that was put in later counts as newer than what was there, also when the power is cut"""
     p = Player("turn", *OWN)
@@ -279,7 +305,7 @@ def last_song_gone():
     sh(SIM, p.card, "put", *[x for i in range(40) for x in (SHORT, f"/Music/Big/{i:02}{'x' * 230}.wav")])
     off(p.on("play,wait:300,play,wait:900,m,wait:900,expect:text=zz,play,wait:1500,expect:screen=100," + HOME + OFF))
     sh("mdel", "-i", p.card, "::Music/Big/zz.wav")
-    p.on("prev,wait:200,prev,wait:200,expect:sel=0,play,wait:1500,expect:screen=1,play,wait:1500,expect:notext=No songs,expect:text=00xx,down,wait:300,expect:sel=1")
+    p.on("expect:text=Choose a song,expect:sel=0,play,wait:1500,expect:screen=1,play,wait:1500,expect:notext=No songs,expect:text=00xx,down,wait:300,expect:sel=1")
 
 
 FLIP = "11 22 33 44 55 66", "aa aa 01 02 03 04"  # the two devices the simulator knows
@@ -328,6 +354,23 @@ def older(version, device, more):
     p.on("volup,wait:200,expect:text=23$," + FOUND, 700, BTPAIRED="2")
 
 
+def tells_the_time(language, was, shows, chosen=""):
+    """A new player tells the time with am and pm. One from before began with 24 hours: am and pm come once, where people are used to them, and whoever
+    chooses 24 hours after that keeps them. was: what the file says of it, 0 = before that, 1 = since then; None: a new player. Number 3 is German, but there
+    are no words of it here"""
+    p = Player(f"hours{language}{was}{len(chosen)}", *OWN)
+    p.card = image(D / f"{p.name}.card", (SHORT, "Music/Card/y.wav"))
+    if was is not None:
+        b = struct.pack("<I8B3H2B", 0x41303243, 6, 0, 21, 7, 0, 0, 2, 0, 0, was, 0, 1, 0) + bytes(8 + 512) + bytes([0] * 7 + [language])
+        (D / f"{p.name}.cfg").write_bytes((b + struct.pack("<I", fnv(b))).ljust(1024, b"\0"))
+        sh(SIM, p.card, "put", D / f"{p.name}.cfg", "/A02OS.CFG")
+    look = "next,wait:120," * 3 + "play,wait:500,expect:screen=11," + "next,wait:120," * ENTRY["clock"] + "play,wait:900,play,wait:300," + "next,wait:200," * 2
+    off(p.on(look + f"expect:text={shows}$," + (f"down,wait:200,expect:text={chosen}$," if chosen else "") + BACK * 3 + "expect:screen=0," + OFF))
+    for registers in p.kept.read_bytes(), EMPTY:  # as they were left; and nothing in them, so that the file says it
+        p.kept.write_bytes(registers)
+        off(p.on(look + f"expect:text={chosen or shows}$," + BACK * 3 + OFF))
+
+
 # the themes there were up to order 7 of the registers and form 5 of the file, and what they are now
 OLD_THEMES = {"Nocturne": "Teal", "Midnight": "Blue", "Sunset": "Orange", "Forest": "Green", "Mono": "Grey", "Paper": "Orange", "Neon": "Pink", "Custom": "Custom"}
 
@@ -366,22 +409,40 @@ def nonsense():
         p.on(look.format(name, shows))
 
 
+def places_of_their_own():
+    """in the file no two settings share a bit, and none has more of them than there are in its place"""
+    code = (Path(__file__).parent.parent / "os/src/keep.c").read_text()
+    form = re.sub(r"/\*.*?\*/", "", re.search(r"^struct cfg \{(.*?)^\};", code, re.S | re.M)[1], flags=re.S)
+    wide = {name: int(bits) for bits, names in re.findall(r"uint(8|16)_t ([^;]*);", form) for name in re.findall(r"[a-z]\w*", names)}
+    rows, taken = re.findall(r"^\t\{ IN_FILE\((\w+)(\[\d\])?, (\d+)\), (\d+), ", code, re.M), {}
+    assert len(rows) == code.count("{ IN_FILE(") > 20, rows
+    for name, i, first, n in rows:
+        for bit in range(int(first), int(first) + int(n)):
+            assert bit < wide[name], f"{name}{i} has no bit {bit}"
+            assert (name, i, bit) not in taken, f"bit {bit} of {name}{i} is in two of them"
+            taken[name, i, bit] = 1
+
+
 def carried_over(version):
     """an earlier version is installed over: the installer (tools/kept.py) puts its settings where this one looks for them"""
-    code = "".join((Path(__file__).parent.parent / "os/src" / name).read_text() for name in ("kept.h", "library.h", "settings.c"))
+    code = "".join((Path(__file__).parent.parent / "os/src" / name).read_text() for name in ("kept.h", "library.h", "keep.c"))
     order = re.findall(r"(?:now\.|\*|uint32_t )(\w+) = .*?field\(put, (\w+), ", code)
     table = re.findall(r"^\t\{ IN_FILE\((\w+)(?:\[(\d)\])?, \d\), (\d+), .*?\},(?: /\* (\w+) \*/)?$", code, re.M)
     order[1:1] = [(called or name, bits) for name, i, bits, called in table if i in ("", "0")]  # the five bands count once
     number = {name: int(value) for name, value in re.findall(r"#define (\w+) +(\d+)\b", code)}
     assert [number[name] for name in ("KEPT_VER", "CHECK_BITS", "LEVELS", "NTHEMES")] == [keep.NEWEST, keep.check_bits(keep.NEWEST), keep.LEVELS, keep.NTHEMES]
-    assert [(name, (number.get(bits) or int(bits)) * (5 if name == "bands" else 1)) for name, bits in order] == keep.fields(keep.NEWEST), order
+    whole = {}
+    for name, bits in order:  # the mark of the headphones comes in two halves
+        whole[name] = whole.get(name, 0) + (number.get(bits) or int(bits)) * (5 if name == "bands" else 1)
+    assert [*whole.items()] == keep.fields(keep.NEWEST), order
     p = Player(f"over{version}", *OWN)
     off(p.on(SONG + "volup," * 5 + "wait:100000," + HOME + OFF))
     now = struct.unpack("<4I", p.kept.read_bytes())
     found, song = keep.unpack(now)
-    assert found == keep.NEWEST and keep.renewed(now) is None and keep.pack(song) == list(now), (found, song)
-    old = {"theme": 4, "vol": 21, "backlight": 9, "jack_guard": 1, "order": 2, "tone": 2, "scr_off": 1, "idle": 3, "bt_auto": 1, "chime_off": 1,
-           "device": int.from_bytes(bytes.fromhex(FLIP[1]), "little"), "bt_mark": LONG_MARK, "secs": song["secs"], "alone": 1, "song": song["song"] << 2 | 1, "radio": 93}
+    assert found == keep.BEGUN and keep.renewed(now) is None and keep.pack(song, found) == list(now), (found, song)  # without a file they still say so
+    more = dict(keep.fields(version))["song"] - dict(keep.fields(keep.NEWEST))["song"]  # so many bits of its sum were kept then, too
+    old = {"theme": 4, "vol": 21, "backlight": 9, "look": 8 * keep.LEVELS + 9, "jack_guard": 1, "order": 2, "tone": 2, "scr_off": 1, "idle": 3, "bt_auto": 1, "chime_off": 1,
+           "device": int.from_bytes(bytes.fromhex(FLIP[1]), "little"), "bt_mark": LONG_MARK, "secs": song["secs"], "alone": 1, "song": (song["song"] << 8 | 1) >> 8 - more, "radio": 93}
     was = keep.pack(old, version)
     assert keep.unpack(was)[0] == version
     p.kept.write_bytes(struct.pack("<4I", *keep.renewed(was)))
@@ -392,7 +453,7 @@ def carried_over(version):
     for name in ("vol", "jack_guard", "order", "tone", "scr_off", "bt_auto", "chime_off", "radio"):
         assert new[name] == old[name], (name, new, old)
     assert new["idle"] == (3 if version > 5 else 0) and new["bt_mark"] == keep.device_mark(old["device"]) == LONG_MARK & 0xfff and new["song"] == song["song"] and not new["language"], new
-    assert new["look"] == 8 * keep.LEVELS + 9, new
+    assert new["look"] == 8 * keep.LEVELS + 9 and new["clock"] == 1, new  # with am and pm from now on
 
 
 def at(name, keys):
@@ -464,6 +525,65 @@ def fails_for_a_moment():
         p.on(SETTINGS + DOWN * ROW["off"] + "expect:text=15 s$")
 
 
+def new_file_fails():
+    """a write fails while a card gets its file: what is saved next counts, not what the file may have got by then"""
+    p = Player("newfile")
+    good, p.card, row = image(D / "newfile.good", (SHORT, "Music/Card/y.wav")), D / "newfile.card", "down,wait:60," * int(ROW["off"])
+    for n in range(1, 10):
+        sh("cp", "--sparse=always", good, p.card)
+        p.kept.write_bytes(EMPTY)
+        p.on("wait:1500," + SETTINGS + DOWN * ROW["off"] + f"play,wait:200,badwrite:{n},back,wait:3000,badwrite:0,play,wait:240," + row + "play,wait:100,back,wait:3000")
+        p.kept.write_bytes(EMPTY)  # only the card knows
+        try:
+            p.on(SETTINGS + DOWN * ROW["off"] + "expect:text=No$")  # 60 s was what could not be saved
+        except AssertionError as e:
+            raise AssertionError(f"write {n} fails: {str(e)[-300:]}")
+
+
+def old_ones_below():
+    """a card that was formatted after use: older settings, of a higher number, lie all over its free room. When a write fails while the file
+    grows, they must not come to light"""
+    p = Player("below")
+    p.card = image(D / "below.first")
+    off(p.on("volup," * 9 + "wait:300," + OFF))
+    old = bytearray(subprocess.run(["mtype", "-i", p.card, "::/A02OS.CFG"], capture_output=True, check=True, env=ENV).stdout[:1024])
+    old[18] += 90
+    old[548:552] = struct.pack("<I", fnv(old[:548]))
+    good, p.card = D / "below.good", D / "below.card"
+    good.write_bytes(bytes(old) * 8192)
+    sh("truncate", "-s", "200M", good)
+    sh("mkfs.fat", "-F", "32", "-s", "2", good)  # clusters as large as one of them: so the file finds them whole
+    again = "play,wait:240," + "down,wait:60," * int(ROW["off"]) + "play,wait:100,"
+    for save, n in [(1, n) for n in range(1, 8)] + [(2, n) for n in range(1, 7)]:
+        sh("cp", "--sparse=always", good, p.card)
+        p.kept.write_bytes(EMPTY)
+        p.on("wait:1500," + SETTINGS + DOWN * ROW["off"] + "play,wait:200," + ("back,wait:1500," + again) * (save - 1) + f"badwrite:{n},back,wait:1500")
+        p.kept.write_bytes(EMPTY)  # only the card knows
+        try:
+            p.on("wait:1500,volup,wait:300,expect:text=13$")  # the old ones have 21
+        except AssertionError as e:
+            raise AssertionError(f"write {n} of save {save} fails: {str(e)[-300:]}")
+
+
+def cannot_be_read(where):
+    """What reads and writes the settings is a part of the system. If it cannot be read, the player is as new, until it starts again: nothing is lost"""
+    p = Player("unread" + where, *OWN, writes=None if where == "card" else 0)
+    if where != "own":
+        p.card = image(D / f"unread{where}.card", (LONG, "Music/Card/Long.wav"))
+    song = SONG if where == "own" else "play,wait:400,next,wait:300,play,wait:400,play,wait:400,expect:screen=100,expect:text=Long,"
+    off(p.on(song + "volup," * 5 + "wait:20000," + HOME + SETTINGS + DOWN * ROW["off"] + "play,wait:200," + BACK * 2 + OFF))
+    before = p.kept.read_bytes()
+    change = "volup,wait:300,expect:text=13$,wait:2000," + SETTINGS + DOWN * ROW["off"] + "expect:text=30 s$,play,wait:200,play,wait:200," + BACK * 2 + "wait:3000,"
+    off(p.on("expect:notext=Long," + change + OFF, NOPART="KEEPS"))
+    assert p.kept.read_bytes() == before
+    for registers in before, EMPTY:  # and nothing in the file
+        p.kept.write_bytes(registers)
+        off(p.on("expect:text=Long,volup,wait:300,expect:text=18$,voldn,wait:300," + SETTINGS.replace("next,wait:120,", "", 2) + DOWN * ROW["off"] + "expect:text=60 s$," + BACK * 2 + OFF))
+    if where == "card":  # it comes later, and cannot be read then: what the player knows stays, and is saved as soon as that works again
+        off(p.on("cardout,wait:3500,set:NOPART=KEEPS,cardin,wait:3500,volup,wait:300,expect:text=18$,set:NOPART=," + OFF))
+        p.on("volup,wait:300,expect:text=19$")
+
+
 def nothing_at_all():
     """neither card nor built-in storage: settings are kept all the same"""
     p = Player("nothing")
@@ -471,9 +591,9 @@ def nothing_at_all():
     p.on("volup,wait:300,expect:text=16$")
 
 
-tests = [(without_card,), (in_itself,), (any_card,), (step, 100), (step, 2500), (early_play,), (left_alone,), (empty_battery,), (damaged,), (song_gone,), (card_came_later,), (another_card,), (card_song,), (card_song_pulled,), (card_song_later,),
-         (file_is_newer,), (own_style,), (last_song_gone,), (nothing_at_all,), (fails_for_a_moment,), (headphones,), (older_file,), (longer_mark,), *((carried_over, v) for v in keep.ORDERS if v < keep.NEWEST), (as_new, 0), (as_new, 1),
-         *((nearest_theme, where) for where in (4, 5, 6, 7)), (nonsense,),
+tests = [(without_card,), (deep_song,), (in_itself,), (any_card,), (step, 100), (step, 2500), (early_play,), (left_alone,), (empty_battery,), (damaged,), (song_gone,), (card_came_later,), (another_card,), (card_song,), (card_song_pulled,), (card_song_later,), (card_song_gone,),
+         (file_is_newer,), (own_style,), (last_song_gone,), (nothing_at_all,), *((cannot_be_read, where) for where in ("own", "card", "both")), (fails_for_a_moment,), (new_file_fails,), (old_ones_below,), (headphones,), (older_file,), (longer_mark,), *((tells_the_time, *how) for how in ((0, None, "12 hours"), (0, 0, "12 hours"), (0, 0, "12 hours", "24 hours"), (0, 1, "24 hours"), (3, 0, "24 hours"))), *((carried_over, v) for v in keep.ORDERS if v < keep.NEWEST), (as_new, 0), (as_new, 1),
+         *((nearest_theme, where) for where in (4, 5, 6, 7)), (nonsense,), (places_of_their_own,),
          *((closes, card, nth) for card in (0, 1) for nth in (1, 2)), *((unheard, what) for what in MEANWHILE)]
 bad = 0
 
@@ -486,7 +606,7 @@ def one(t):
     return t, ""
 
 
-with ThreadPoolExecutor(8) as ex:
+with ThreadPoolExecutor(int(os.environ.get("JOBS", 8))) as ex:
     for t, e in ex.map(one, [t for t in tests if len(sys.argv) < 2 or t[0].__name__ in sys.argv[1:]]):
         bad += bool(e)
         print("FAIL " if e else "ok   ", t[0].__name__, *t[1:], e, flush=True)

@@ -44,7 +44,13 @@ A vector is computed from its entry, not stored. `each` is how many values there
 A stream begins at `link[]`, its first sample is number `since[]` of the whole. `measure()` finds where it ends: from the end of the file
 backwards, or, if other streams follow, by halving the part between. What lies behind the last page of all, a tag or damage, is no longer
 looked at then. `follow()` remembers up to 32, `go_to()` finds the one with a time. Each stream that it meets for the first time takes 40
-to 70 ms, and buttons wait until it is there: about 7 s if a recording of a hundred songs goes on near its end.
+to 70 ms, so about 7 s if a recording of a hundred songs goes on near its end. Nobody has to wait for that with a button: `find()` opens
+one of them, and as long as the time lies further on, `more()` goes on with one each time (`sought`). Meanwhile `frame()` says that it is
+not done yet, and the player looks at the buttons in between.
+
+For the length that is shown, `vorbis_open()` looks at up to four streams. Not while the end of another song is still heard, which is all the
+time there is for opening this one (`song.follows`): then only the first is opened, and the length follows from the rate that its encoder
+aimed at. A file with a single stream always has its exact length.
 
 `page_before()` guesses where a time is, looks at the clock of the page there and guesses again. An hour takes 3 reads of 8 KB on
 average and 21 at most. From that page on all is unpacked only as far as needed, until the sample that was asked for.
@@ -56,10 +62,10 @@ last page tells where the last block is cut off.
 
 | | |
 |---|---|
-| Code and constants | 14,772 bytes |
-| Variables | 1,036 bytes, and 4,650 more for books (`SPARE`): nearly all that is left of the place for the decoder. When the code grows and `link.ld` says "too big", `SPARE` has to give way |
-| Stack | 14,304 bytes in `frame()`, at most 456 in `open()`, `find()` and `more()` |
-| Left by the system for books and blocks | 35,634 bytes: `codec_mem`, `codec_more`, `song_wide` and `SPARE` |
+| Code and constants | 14,924 bytes |
+| Variables | 1,036 bytes, and 4,480 more for books (`SPARE`): nearly all that is left of the place for the decoder. When the code grows and `link.ld` says "too big", `SPARE` has to give way |
+| Stack | 14,304 bytes in `frame()`, at most 472 in `open()`, `find()` and `more()` |
+| Left by the system for books and blocks | 35,528 bytes: `codec_mem`, `codec_more`, `song_wide` and `SPARE` |
 
 Of the memory that is always taken it needs nothing. The linker would put texts in quotes there (so they are arrays), and functions of the
 compiler's library: 1.4 KB to divide times, which have 64 bits, and to make floats of them. `seconds()` and `share()` do that instead.
@@ -67,9 +73,9 @@ The first lines of `a02os.map` tell who asks for such functions: there should be
 
 | Stereo, 44.1 kHz | blocks | their memory | codes | tables | left |
 |---|---|---|---|---|---|
-| quality 5 | 256 and 2048 | 8,192 | 7,899 | 9,408 | 7,658 |
-| quality 10 | 256 and 2048 | 8,192 | 9,778 | 11,584 | 3,518 |
-| quality -1 | 512 and 4096 | 20,480 | 7,137 | 4,628 | 1,350 |
+| quality 5 | 256 and 2048 | 8,192 | 7,899 | 9,408 | 7,552 |
+| quality 10 | 256 and 2048 | 8,192 | 9,778 | 11,584 | 3,412 |
+| quality -1 | 512 and 4096 | 20,480 | 7,137 | 4,628 | 1,244 |
 
 The rest is what describes books, floors and residues. If a file has more codes, the tables shrink further. 4,630 files of games and
 other programs, made by a dozen versions of libvorbis from 2001 to 2020, by aoTuV and by ffmpeg's own encoder, all fit. The tightest are
@@ -90,7 +96,8 @@ Of the processor, with the equalizer, by the speed test in QEMU:
 The equalizer's part of that is 10 % at 44.1 kHz, 11 % at 48 and 14 % at 64 kHz.
 
 Reading from the card comes on top of that when a file is opened: 12 to 110 KB in 2 to 22 reads, and with a recording of several songs up
-to 660 KB, as four of them are looked at. `wdt_feed()` is called at least every 11 ms meanwhile.
+to 660 KB, as four of them are looked at. `wdt_feed()` is called at least every 11 ms meanwhile. In the simulator, `BOOKS=` is how long an
+opening takes, in microseconds at 96 MHz, without the reading.
 
 ## Known differences
 
@@ -108,6 +115,7 @@ to 660 KB, as four of them are looked at. `wdt_feed()` is called at least every 
 | `sim/ogg_test.py` | how packets lie on pages, beginnings and ends, short files, joined ones, other streams beside, names, exact places, what is cut off, damaged or no Vorbis; and streams with all that the format allows, made by chance |
 | `sim/oggs.py` | makes and takes apart such files. `strange(seed)` is a stream by chance: books of every shape, both kinds of floor, all kinds of residue |
 | `sim/codec_test.py .ogg` | usual files compared with ffmpeg, sample by sample, also after winding |
+| `sim/seam_test.py` | songs that join each other, each in a file of its own or several in one (`chained()`), in the time that a player takes for them |
 | `sim/fuzz_test.py` | damages all of them |
 | `sim/gap_test.sh`, `sim/monkey_test.sh` | have Ogg songs among the others |
 

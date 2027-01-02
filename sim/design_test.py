@@ -13,11 +13,13 @@ from itertools import count
 from pathlib import Path
 
 from rows import ENTRY, MAIN, ROW, SEL, SRC
+from wakes import chip
 
 SIM = Path(__file__).resolve().parent / "sim"
+subprocess.run(["make", "-s", "-C", SIM.parent, "sim"], check=True)
 T = tempfile.TemporaryDirectory()
 D = Path(T.name)
-ENV = {**os.environ, "ASAN_OPTIONS": "detect_leaks=0", "MTOOLS_SKIP_CHECK": "1", "REDRAW": "1", "BUILTIN": str(D / "own.img")}
+ENV = {**os.environ, "ASAN_OPTIONS": "detect_leaks=0", "MTOOLS_SKIP_CHECK": "1", "REDRAW": "1", "HOURS": "24", "BUILTIN": str(D / "own.img")}
 SEED = int(os.environ.get("SEED", 1))
 WALL = (SRC.parent / "art/wallpaper.art").read_bytes()
 FAST = {"DRAW": "1500"}  # what a strip of the display takes on the player; the usual 9000 is there to find gaps in the sound
@@ -86,7 +88,7 @@ def film(before, key):
 
 
 NEXT, DOWN, UP, BACK, OPEN = "next,wait:120,", "down,wait:300,", "m,wait:300,", "back,wait:300,", "play,wait:300,"
-TILES = re.findall(r'"([\w ]+)" }', re.search(r"group_tile\[GROUPS\] = .*?;", MAIN, re.S)[0])  # of Settings
+TILES = re.findall(r'&i_\w+, "([\w ]+)" }', re.search(r"struct tile group_tile\[\w+\] = .*?;", MAIN, re.S)[0])  # of Settings; what has no sign there is no tile
 SETTINGS, MORE = NEXT * 5 + OPEN + "expect:screen=6,", NEXT * 3 + OPEN + "expect:screen=11,"
 FOLDERS = "play,wait:3500,expect:screen=1,expect:nent=7,"  # with time for the pictures
 SONGS = FOLDERS + NEXT * 5 + "play,wait:900,expect:nent=30,"
@@ -104,9 +106,21 @@ OTHER_SCREEN = {
 READING = {"open Music": ("", "play"), "leave a folder": (SONGS, "back"), "play a song": (SONGS, "play")}
 
 
-def tones(home):
-    """the colours of the light, which is brighter above than below: on the right edge of Home's first tile, 58 pixels high from row 19 on"""
-    return {home[(y * 128 + x) * 3:][:3] for y in range(19, 77) for x in range(33, 33 + int((841 - (y - 47.5) ** 2) ** .5) - 1) if x > 56 or not 29 < y < 67}
+def colours(n):
+    """those of a theme, by their names in ui.h"""
+    field = re.sub(r"/\*.*?\*/|uint16_t|const char \*name;|[,;\n]", " ", re.search(r"struct theme \{(.*?)\};", (SRC / "ui.h").read_text(), re.S)[1]).split()
+    themes = re.findall(r'\{ "(\w+)", (RGB.*?) \}', (SRC / "ui.c").read_text())
+    assert len(themes) == 9 and field[0] == "bg", (themes, field)
+    return dict(zip(field, [[int(v, 16) for v in m] for m in re.findall(r"RGB\((\w+), (\w+), (\w+)\)", themes[n][1])]))
+
+
+def tones(n):
+    """the colours of the light in a theme: a bar is brighter above than below, and the ring on Home and on tiles is as bright as it gets (g_lit())"""
+    def mix(a, b, k):
+        return [x * (16 - k) + y * k >> 4 for x, y in zip(a, b)]
+    c = [v >> s for v, s in zip(colours(n)["sel"], (3, 2, 3))]
+    bar = [mix(mix(c, (31, 63, 31), 5), mix(c, (0, 0, 0), 1), k) for k in range(17)]
+    return {bytes((r * 255 // 31, g * 255 // 63, b * 255 // 31)) for r, g, b in [c, *bar]}
 
 
 def lit(p):
@@ -280,20 +294,20 @@ def light(c):
 
 def readable():
     """how clearly texts and signs stand out from what they are drawn on, in each theme (contrast as in WCAG)"""
-    field = re.sub(r"/\*.*?\*/|uint16_t|const char \*name;|[,;\n]", " ", re.search(r"struct theme \{(.*?)\};", (SRC / "ui.h").read_text(), re.S)[1]).split()
-    themes = re.findall(r'\{ "(\w+)", (RGB.*?) \}', (SRC / "ui.c").read_text())
-    assert len(themes) == 9 and field[0] == "bg", (themes, field)
     pages = int(re.search(r"i == page \? T->accent : g_mix\(T->bg2, T->dim, (\d+)\)", (SRC / "clockapp.c").read_text())[1])
-    for n, (name, colours) in enumerate(themes):
-        c = dict(zip(field, [[int(v, 16) for v in m] for m in re.findall(r"RGB\((\w+), (\w+), (\w+)\)", colours)]))
+    for name in range(9):
+        n, c = name, colours(name)
         c["low"] = [v * 15 / 16 for v in c["sel"]]  # the lower end of the light (g_lit())
+        c["glass"], c["above"] = ([a + (b - a) * k for a, b in zip(c["bg2"], c["sel"])] for k in (.42, .5))  # on Home and on tiles: where words are, and signs
         c["red"], c["white"] = c["accent"] if c["rec"][1] & 128 else c["rec"], [255] * 3  # ui_rec()
         c["page"] = [(a * (16 - pages) + b * pages) / 16 for a, b in zip(c["bg2"], c["dim"])]  # the sign of another page in the clock
-        c = {k: light(v) for k, v in c.items()}
+        raw, c = c, {k: light(v) for k, v in c.items()}
         c["calm"] = max(light([v * 255 / m for v, m in zip(p, (31, 63, 31))]) for p in {calm(n, x, y) for y in range(160) for x in range(128)})
+        most = int(re.search(r"\(k > (\d+) \? \1 : k\) >> 5\)", (SRC / "style.c").read_text())[1]) / 32  # the brightest dot of the waves under the lists of programs
+        c["waves"] = max(light([a + (b - a) * most for a, b in zip(ground, raw["accent"])]) for ground in (raw["bg"], raw["bg2"]))
         for fore, back, least in (("text", "bg", 10), ("text", "bg2", 10), ("text", "surface", 7), ("dim", "bg", 4.5), ("dim", "bg2", 4.5), ("dim", "surface", 4.5),
-                                  ("text", "calm", 10), ("dim", "calm", 4.5), ("sel_text", "sel", 4.5), ("sel_text", "low", 4.5),
-                                  ("sel_text", "accent", 4.5), ("accent", "bg", 3), ("accent", "bg2", 3), ("accent", "surface", 3),
+                                  ("text", "calm", 10), ("dim", "calm", 4.5), ("text", "waves", 10), ("dim", "waves", 4.5), ("rec", "waves", 3), ("sel_text", "sel", 4.5), ("sel_text", "low", 4.5),
+                                  ("sel_text", "accent", 4.5), ("text", "glass", 4.5), ("text", "above", 4), ("accent", "bg", 3), ("accent", "bg2", 3), ("accent", "surface", 3),
                                   ("rec", "bg", 4.5), ("rec", "bg2", 4.5), ("rec", "calm", 3),
                                   ("red", "bg", 4.5), ("red", "bg2", 4.5), ("white", "red", 3), ("page", "bg2", 3)):
             a, b = sorted((c[fore], c[back]))
@@ -314,11 +328,11 @@ def theme(n):
     for i in range(len(TILES)):  # from the tile of Style on
         steps += f"{OPEN}shot:list{i}," + "down,wait:120," * 5 + BACK + "next,wait:200,"
         lists.append(f"list{i}")
-    steps += BACK + NEXT * 2 + "shot:home,play,wait:3000,next,down,wait:900,play,wait:600,shot:songs,play,wait:1500,expect:screen=100,m,wait:400,expect:screen=8,shot:song," + BACK * 4
+    steps += BACK + NEXT * 2 + "play,wait:3000,next,down,wait:900,play,wait:600,shot:songs,play,wait:1500,expect:screen=100,m,wait:400,expect:screen=8,shot:song," + BACK * 4
     steps += "expect:screen=0,next,play,wait:400,expect:screen=2,m,wait:300," + BACK + NEXT * 7 + "power,wait:400,down,wait:300,back,wait:400"
     _, pics = run(steps, **FAST)
     for name in lists:
-        rows = in_the_dark(pics[name], tones(pics["home"]))
+        rows = in_the_dark(pics[name], tones(n))
         assert len(rows) > 90, (name, rows)
         for x, y in ((x, y) for y in rows for x in (1, 125)):
             r, g, b = pics[name][(y * 128 + x) * 3:][:3]
@@ -326,14 +340,48 @@ def theme(n):
 
 
 def alarm():
-    """its time is a row, too: chosen, it lies in the light, and the figures are dark, also am and pm; otherwise there is no light around it"""
+    """its time is a row, too: chosen, it lies in the light, and the figures are as bright as words, also am and pm; otherwise there is no light around it"""
     half = "play,wait:400,next,wait:120,next,wait:120,down,wait:300,play,wait:300,play,wait:600,"  # am and pm instead of 24 hours
-    _, pics = run(MORE + NEXT * ENTRY["clock"] + "play,wait:900," + half + "next,wait:600,expect:text=7:00$,expect:text=am$,shot:row,m,wait:300,shot:time", CLOCK="2026-12-29 22:08:24 07:00 5")
+    _, pics = run(MORE + NEXT * ENTRY["clock"] + "play,wait:900," + half + BACK + NEXT + "play,wait:900,expect:text=7:00$,expect:text=am$,next,wait:600,expect:text=Fade in$,shot:time,down,wait:300,shot:row", CLOCK="2026-12-29 22:08:24" + chip("2026-12-30 07:00"))
     row, time = ([p[(y * 128 + x) * 3:][:3] for y in range(20, 61) for x in range(3, 125)] for p in (pics["row"], pics["time"]))
     am = [c for i, c in enumerate(time) if 87 <= i % 122 < 107 and 15 <= i // 122 < 33]
     assert not any(c in TONES for c in row), "light around the time, though a row below is chosen"
-    assert sum(c in TONES for c in time) > 3000, "no light"
-    assert sum(light(c) < .01 for c in time) > 400 and sum(light(c) < .01 for c in am) > 20, "weak figures"
+    assert sum(c in TONES for c in time) > 250, "no light"
+    assert sum(light(c) > .75 for c in time) > 400 and sum(light(c) > .75 for c in am) > 20, "weak figures"
+
+
+def small_signs():
+    """a box with square corners has its whole color: the bars of the stations, each two pixels wide, and the note in front of a song in Files"""
+    sh("truncate", "-s", "100M", D / "signs.img")
+    sh("mkfs.fat", "-F", "32", "-s", "1", D / "signs.img")
+    sh("mmd", "-i", D / "signs.img", "::Music")
+    (D / "Radio.txt").write_bytes(b"Radio stations (America). * = favorite\r\n88.3 +++ WAVE 88\r\n90.2 ++ HARBOR\r\n93.7 ++++ LANTERN\r\n96.8 + TIDE\r\n")
+    for there in "Radio.txt", "Music/One.wav", "Music/Two.wav":
+        sh("mcopy", "-i", D / "signs.img", D / (there if there == "Radio.txt" else "short.wav"), f"::{there}")
+    stations = NEXT * 4 + "ladder:700,play,wait:4500,expect:screen=10,down,wait:400,expect:text=LANTERN$,down,wait:400,shot:stations"
+    files = MORE + NEXT * ENTRY["files"] + "play,wait:900," + OPEN * 2 + "expect:text=Two.wav$,wait:400,shot:files"
+    accent = light(colours(0)["accent"])
+    for name, steps, top, whole in ("stations", stations, 66, 64), ("files", files, 43, 40):  # below the row that is chosen
+        pic = run(steps, "signs", BUILTIN=None, **FAST)[1][name]
+        dots = [light(pic[(y * 128 + x) * 3:][:3]) / accent for y in range(top, 110 if name == "stations" else 62) for x in range(8, 24)]
+        bright, half = sum(k > .6 for k in dots), sum(.12 < k < .4 for k in dots)
+        assert bright >= whole and half <= bright // 4, f"{name}: {bright} pixels as bright as their color, and {half} half as bright"
+
+
+def shelf():
+    """from one book to the next: its solid dawns, and does not flash up with the name before that"""
+    sh("truncate", "-s", "100M", D / "books.img")
+    sh("mkfs.fat", "-F", "32", "-s", "1", D / "books.img")
+    sh("mmd", "-i", D / "books.img", "::Books")
+    for n in "AB":
+        (D / f"{n}.txt").write_text(f"The book {n}\n\n" + "A few words of it. " * 90)
+        sh("mcopy", "-i", D / "books.img", D / f"{n}.txt", "::Books")
+    _, pics = run(MORE + NEXT * ENTRY["books"] + "play,wait:4500,film:f:2:150,down,wait:900,shot:end", "books", REDRAW=None, **FAST)
+    bright = {k: max(max(p[y * 384:y * 384 + 360]) for y in range(30, 100)) for k, p in pics.items()}  # without the bar at the edge
+    film = [k for k in sorted(pics) if k != "end"]
+    named = next(k for k in film if pics[k][112 * 384:] != pics[film[0]][112 * 384:])
+    assert bright[film[0]] > 200 and bright["end"] > 200, f"no solids: {bright[film[0]]}, {bright['end']}"
+    assert bright[named] < 60, f"{bright[named]} of 255 with the name, {2 * film.index(named)} ms after the key"
 
 
 def keys_at_random(seed):
@@ -345,7 +393,7 @@ def keys_at_random(seed):
 tests = [(key, k) for k in {**SAME_SCREEN, **OTHER_SCREEN, **READING}] + [(there_and_back, k) for k in WAYS] + [(tiles, k) for k in ("Settings", "More", "folders")]
 tests += [(lists_of_settings,), (out_of_programs,), (quick_keys, 1500), (quick_keys, 9000)] + [(sound, k) for k in SOUND] + [(in_the_middle, k) for k in IN_THE_MIDDLE] + [(broken_songs,)]
 tests += [(hard_to_play, k) for k in HARD_TO_PLAY] + [(saved, end, card) for end in ENDS for card in ("card", "")] + [(at_rest, k) for k in ("Home", "Settings", "More", "folders", "songs")]
-tests += [(readable,), (alarm,)] + [(theme, n) for n in range(9)] + [(keys_at_random, SEED * 100 + n) for n in range(12)]
+tests += [(readable,), (alarm,), (small_signs,), (shelf,)] + [(theme, n) for n in range(9)] + [(keys_at_random, SEED * 100 + n) for n in range(12)]
 bad = 0
 
 
@@ -358,8 +406,7 @@ def one(t):
 
 
 storages()
-first = run("wait:300,shot:a", REDRAW=None, SIGNS="1")[1]["a"]
-TONES = tones(first)
+TONES = tones(0)
 with ThreadPoolExecutor(int(os.environ.get("JOBS", 4))) as ex:
     for t, e in ex.map(one, [t for t in tests if len(sys.argv) < 2 or t[0].__name__ in sys.argv[1:]]):
         bad += bool(e)

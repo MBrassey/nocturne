@@ -5,6 +5,7 @@
 #include <string.h>
 #include "codec.h"
 #include "bits.h"
+#include "halve.h"
 #include "player.h"
 #include "audio.h"
 
@@ -669,6 +670,7 @@ static struct more {
 } *const m = (struct more *)codec_more;
 _Static_assert(sizeof(struct more) <= CODEC_MORE, "size");
 _Static_assert((2 * 2 * 256 / 4 + 2) * sizeof(struct past) <= CODEC_MEM, "size");
+static struct past *idle; /* no filter of this song's level needs codec_mem from there on */
 
 /* ---------- numbers ---------- */
 
@@ -1350,7 +1352,7 @@ static int samples(int16_t *to, uint32_t n)
 static void tell(void) /* the player what time it is: always exact, whatever was missing or skipped */
 {
 	song.base = 0;
-	song.played = a.frame * a.per + a.done + a.skip - a.made;
+	song.played = ((a.frame * a.per + a.done + a.skip) >> song.halved) - a.made;
 }
 
 /* 0 = not all there yet, -1 = the file ends here */
@@ -1403,8 +1405,10 @@ static void frame_end(int good)
 	a.goal = ++a.frame;
 	a.size = a.done = a.want = a.skip = a.cut = 0;
 	a.look = !good && a.frame < a.frames;
-	if (a.look) /* this counts as passed over: by that the player asks for keys now and then, and gives up some time */
+	if (a.look) { /* this counts as passed over: by that the player asks for keys now and then, and gives up some time */
 		song_used(song.fill);
+		song.jump = 1; /* where to, ape_more() finds out */
+	}
 }
 
 /* Is the frame's checksum right? */
@@ -1449,7 +1453,7 @@ static int block(int16_t *to)
 	if (cut && cut < n)
 		memmove(to, to + cut * song.channels, (n - cut) * song.channels * sizeof(*to));
 	a.skip -= cut;
-	a.made += n - cut;
+	a.made += halve(to, n - cut);
 	a.done += n;
 	a.want = 0;
 	return 1;
@@ -1473,7 +1477,7 @@ static int ape_frame(int16_t *to)
 	if (over) {
 		a.frame = a.frames;
 		song_used(song.fill);
-		song.end = song.pos;
+		song.jump = song.end = song.pos; /* what is being read just now is left out, too */
 	} else if (n <= PIECE - BLOCK && !a.look) {
 		return ok ? -1 : 0;
 	}
@@ -1520,13 +1524,14 @@ static int ape_more(void)
  * not the wrong way; and if there is none, it stays where it is. */
 static uint32_t ape_find(uint32_t t)
 {
-	uint32_t want = t * song.hz, now = a.frame * a.per + a.done + a.skip, goal = want / a.per, cut = want % a.per;
+	uint32_t want = t * FILE_HZ, now = a.frame * a.per + a.done + a.skip, goal = want / a.per, cut = want % a.per;
 	song.end = a.end;
 	tell();
+	halve_afresh();
 	if (cut > a.most) {
 		uint32_t from = want - cut, to = from + a.per;
 		int nearer = goal + 1 < a.frames && to - want < cut;
-		if (want < now ? nearer && to + 2 * song.hz < now : song.samples && (nearer || from <= now))
+		if (want < now ? nearer && to + 2 * FILE_HZ < now : song.samples && (nearer || from <= now))
 			goal++;
 		cut = 0;
 	}
@@ -1636,106 +1641,163 @@ static void filters(uint32_t level)
 			*at += n / 2;
 			a.filters = i + 1;
 		}
+	idle = ring + 1;
 }
 
-#define HEAD 52 /* bytes of the header's first part */
+/* What a header says beside what is in `a` and in `song` */
+struct header {
+	uint32_t level;     /* 1000 to 4000 */
+	uint32_t rest;      /* so many bytes of the original file lie behind the sound */
+	uint64_t zero, end; /* where the frames begin, and where they end */
+};
+#define HEAD 52 /* bytes of its first part */
 
-static int ape_open(void)
+static uint32_t two(const uint8_t *p) { return p[0] | (uint32_t)p[1] << 8; }
+
+/* Behind a tag, and behind the zeros that some programs leave there. It is in song_in then; 0 = there is none */
+static const uint8_t *find_header(void)
 {
-	static const uint16_t cost[4] = { 170, 292, 360, 770 }; /* cycles for a channel's sample at each level */
-	uint8_t *h = song_in, b[24];
-	uint32_t level, flags, at, k, rest = 0;
-	uint64_t zero, end = ~0ull;
+	uint32_t at, k;
 	UINT br;
-	memset(&a, 0, sizeof(a));
-	song.end = (uint32_t)f_size(&song_file);
 	tag_id3();
 	at = (uint32_t)f_tell(&song_file);
-	for (int i = 0;; i++, at += k) { /* some programs leave zeros behind the tag */
-		if (i == 8 || f_lseek(&song_file, at) != FR_OK || f_read(&song_file, song_in, INBUF, &br) != FR_OK || br < HEAD)
+	for (int i = 0; i < 8; i++, at += k) {
+		if (f_lseek(&song_file, at) != FR_OK || f_read(&song_file, song_in, INBUF, &br) != FR_OK || br < HEAD)
 			return 0;
-		for (k = 0; k + HEAD <= br && memcmp(h + k, "MAC ", 4); k++)
+		for (k = 0; k + HEAD <= br && memcmp(song_in + k, "MAC ", 4); k++)
 			;
-		if (k + HEAD <= br)
-			break;
-	}
-	a.junk = at + k;
-	h += k;
-	a.version = h[4] | (uint32_t)h[5] << 8;
-	if (a.version >= 3980) {
-		zero = (uint64_t)a.junk + le32(h + 8);
-		if (f_lseek(&song_file, zero) != FR_OK || f_read(&song_file, b, 24, &br) != FR_OK || br < 24)
-			return 0;
-		zero += le32(h + 12);
-		a.table = (uint32_t)zero;
-		a.places = le32(h + 16) / 4;
-		zero += (uint64_t)le32(h + 16) + le32(h + 20);
-		if (!le32(h + 28))
-			end = zero + le32(h + 24);
-		level = b[0] | (uint32_t)b[1] << 8;
-		a.per = le32(b + 4);
-		a.final = le32(b + 8);
-		a.frames = le32(b + 12);
-		a.bits = b[16] | (uint32_t)b[17] << 8;
-		song.channels = b[18] | (uint32_t)b[19] << 8;
-		song.hz = le32(b + 20);
-	} else {
-		level = h[6] | (uint32_t)h[7] << 8;
-		flags = h[8];
-		song.channels = h[10] | (uint32_t)h[11] << 8;
-		song.hz = le32(h + 12);
-		rest = le32(h + 20);
-		a.places = a.frames = le32(h + 24);
-		a.final = le32(h + 28);
-		a.per = a.version >= 3950 ? 294912 : 73728;
-		a.bits = flags & 1 ? 8 : flags & 8 ? 24 : 16;
-		k = flags & 4 ? 36 : 32;
-		if (flags & 16) {
-			a.places = le32(h + k);
-			k += 4;
+		if (k + HEAD <= br) {
+			a.junk = at + k;
+			return song_in + k;
 		}
-		zero = (uint64_t)a.junk + k + (flags & 32 ? 0 : le32(h + 16));
-		a.table = (uint32_t)zero;
-		zero += 4ull * a.places;
 	}
-	if (a.version < 3930 || a.version > 3990 || zero >= song.end || level % 1000 || level < 1000 || level > 4000 ||
-			song.channels < 1 || song.channels > 2 || (a.bits != 8 && a.bits != 16 && a.bits != 24) || !audio_divider(song.hz) ||
-			!a.per || a.per > 1 << 21 || !a.final || a.final > a.per || !a.frames || (a.frames > 1 && a.per < PIECE) ||
-			a.frames > 0xffffffff / a.per)
+	return 0;
+}
+
+/* From version 3.98 on it has a second part */
+static int new_header(const uint8_t *h, struct header *is)
+{
+	uint8_t b[24];
+	UINT br;
+	is->zero = (uint64_t)a.junk + le32(h + 8);
+	if (f_lseek(&song_file, is->zero) != FR_OK || f_read(&song_file, b, 24, &br) != FR_OK || br < 24)
 		return 0;
-	if (a.places > a.frames)
-		a.places = a.frames;
-	level = level / 1000 - 1;
-	k = cost[level] + (a.bits > 16 ? 58u : 0) + (a.version < 3990 ? 20 : 0) + (a.bits < 16 || song.channels == 1 || a.version < 3950 ? 70 : 0);
+	is->zero += le32(h + 12);
+	a.table = (uint32_t)is->zero;
+	a.places = le32(h + 16) / 4;
+	is->zero += (uint64_t)le32(h + 16) + le32(h + 20);
+	if (!le32(h + 28))
+		is->end = is->zero + le32(h + 24);
+	is->level = two(b);
+	a.per = le32(b + 4);
+	a.final = le32(b + 8);
+	a.frames = le32(b + 12);
+	a.bits = two(b + 16);
+	song.channels = two(b + 18);
+	song.hz = le32(b + 20);
+	return 1;
+}
+
+static int old_header(const uint8_t *h, struct header *is)
+{
+	uint32_t flags = h[8], k = flags & 4 ? 36 : 32;
+	is->level = two(h + 6);
+	song.channels = two(h + 10);
+	song.hz = le32(h + 12);
+	is->rest = le32(h + 20);
+	a.places = a.frames = le32(h + 24);
+	a.final = le32(h + 28);
+	a.per = a.version >= 3950 ? 294912 : 73728;
+	a.bits = flags & 1 ? 8 : flags & 8 ? 24 : 16;
+	if (flags & 16) {
+		a.places = le32(h + k);
+		k += 4;
+	}
+	is->zero = (uint64_t)a.junk + k + (flags & 32 ? 0 : le32(h + 16));
+	a.table = (uint32_t)is->zero;
+	is->zero += 4ull * a.places;
+	return 1;
+}
+
+/* Does all of that go together? */
+static int makes_sense(const struct header *is)
+{
+	return a.version >= 3930 && a.version <= 3990 && is->zero < song.end && is->level % 1000 == 0 && is->level >= 1000 && is->level <= 4000 &&
+		song.channels >= 1 && song.channels <= 2 && (a.bits == 8 || a.bits == 16 || a.bits == 24) && audio_divider(song.hz) &&
+		a.per && a.per <= 1 << 21 && a.final && a.final <= a.per && a.frames && (a.frames == 1 || a.per >= PIECE) &&
+		a.frames <= 0xffffffff / a.per;
+}
+
+/* Is the processor fast enough for it? level: 0 to 3 */
+static int fast_enough(uint32_t level)
+{
+	static const uint16_t cost[4] = { 170, 292, 360, 770 }; /* cycles for a channel's sample at each level */
+	uint32_t k = cost[level] + (a.bits > 16 ? 58u : 0) + (a.version < 3990 ? 20 : 0) + (a.bits < 16 || song.channels == 1 || a.version < 3950 ? 70 : 0);
 	/* 90 % of the processor at the highest speed it may take, with the equalizer, and with halving a high rate */
 	if ((k + (song.hz > 64000 ? 98 : 75)) * song.channels > effort.most * 43200000u / song.hz)
 		return 0;
 	k *= song.channels;
 	a.most = 62000000 / k; /* 0.65 s */
 	a.blocks = 4000 / k;   /* 8 ms */
+	return 1;
+}
 
-	song.start = a.zero = (uint32_t)zero;
-	k = tags(song.end);
-	if (end <= song.end) /* the header says where the sound ends */
-		song.end = (uint32_t)end;
-	else if (rest < k - a.zero)
-		song.end = k - rest;
+/* The sound ends where the header says so, else before the tags. 0 = there is none */
+static int find_end(const struct header *is)
+{
+	uint32_t tagged = tags(song.end);
+	if (is->end <= song.end)
+		song.end = (uint32_t)is->end;
+	else if (is->rest < tagged - a.zero)
+		song.end = tagged - is->rest;
 	if (song.end - a.zero < 4)
 		return 0;
 	a.end = song.end -= (song.end - a.zero) & 3; /* the bytes of a word come last one first: half of one is of no use */
-	filters(level);
+	return 1;
+}
+
+static void crc_table(void)
+{
 	for (uint32_t i = 0; i < 256; i++) {
 		uint32_t c = i;
 		for (int j = 0; j < 8; j++)
 			c = c >> 1 ^ (c & 1 ? 0xedb88320 : 0);
 		m->crc[i] = c;
 	}
+}
+
+static int ape_open(void)
+{
+	struct header is = { .end = ~0ull };
+	const uint8_t *h;
+	memset(&a, 0, sizeof(a));
+	song.end = (uint32_t)f_size(&song_file);
+	if (!(h = find_header()))
+		return 0;
+	a.version = two(h + 4);
+	if (!(a.version >= 3980 ? new_header(h, &is) : old_header(h, &is)) || !makes_sense(&is) || !fast_enough(is.level / 1000 - 1))
+		return 0;
+	if (a.places > a.frames)
+		a.places = a.frames;
+	song.start = a.zero = (uint32_t)is.zero;
+	if (!find_end(&is))
+		return 0;
+	filters(is.level / 1000 - 1);
+	crc_table();
 	a.ways = a.bits > 16 && a.version >= 3990 ? SAME : KNOWN;
 	uint32_t total = (a.frames - 1) * a.per + a.final;
 	song.exact = 1;
 	player_total_secs = total / song.hz;
 	song.kbps = (uint32_t)((uint64_t)(a.end - a.zero) * song.hz / total / 125);
+	halve_open();
 	return 1;
 }
 
-const struct codec codec_ape = { 5300, ape_open, ape_whole, ape_frame, ape_find, 1, ape_more };
+static int ape_spare(struct spare *s)
+{
+	s[0] = (struct spare){ (uint8_t *)idle, CODEC_MEM - (uint32_t)((uint8_t *)idle - (uint8_t *)codec_mem) };
+	s[1] = (struct spare)BEHIND(ape_end, 2800);
+	return 2;
+}
+
+const struct codec codec_ape = { 5300, ape_open, ape_whole, ape_frame, ape_find, 1, ape_more, ape_spare };

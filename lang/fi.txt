@@ -1,0 +1,2013 @@
+# Nocturne in Finnish: all texts on the screen
+#
+# English = translation
+#
+# _ is a place where a number or a name is put in: it has to be in the translation as well, wherever it belongs there.
+# {Back}, {Play}, {Next}, {M} and {VOL} are the signs of these buttons.
+# There is little room on the screen: short words, and rather another one than a longer one. mklang.py says what is too long.
+# After a change: python3 tools/mklang.py
+
+[shell/ways.c]
+#: go_home
+Continue the radio? = Jatketaanko radiota?
+Continue your song? = Jatketaanko tästä?
+
+[shell/home.c]
+#: tiles
+Music = Musiikki
+Bluetooth = Bluetooth
+#. the name of a tile that shows the song itself; nobody sees it yet
+Now playing = Nyt soi
+#. the menu with photos, videos, books, recorder, clock and equalizer; in the radio: more about this station
+More = Lisää
+Radio = Radio
+Settings = Asetukset
+#. the menu that switches off or locks the buttons, and the settings for battery and switching off by itself
+Power = Virta
+#: music_word
+Bad card = Virhe
+No card = Ei SD
+#: now_title
+#. for the chapters
+Searching = Haetaan
+#. nothing is playing yet
+Choose a song = Valitse jotain
+#: home_tile
+#. also below the sign for Bluetooth, instead of a name that is too long
+Connected = Yhdistetty
+#: home_play
+#. the song that is to play is on a card that was taken out
+Put the card back in = Laita kortti takaisin
+
+[shell/rows.c]
+#: on_off
+On = On
+Off = Pois
+#: leads_to
+Switch on = Kytke päälle
+Connect = Yhdistä
+Try again = Yritä uudelleen
+#: scene_empty
+SD card = Kortti
+#. the player shows its storages to a computer as drives: the name of the setting, and the title of its pages
+Copy files = Kopioi tiedostot
+#: scene_explained
+Menu = Lisää
+#: list_title
+Style = Tyyli
+#. go on with headphones or speaker: the title above "Reconnect" and "Use speaker"
+Play where? = Missä soi?
+#: scene_list
+The radio waits = Radio odottaa
+The video waits = Video odottaa
+The music waits = Musiikki odottaa
+
+[shell/music.c]
+#: enter
+Name too long = Nimi on liian pitkä
+#: music_play
+Can't play file = Ei voi toistaa
+
+[shell/choices.c]
+#: store_word
+_ TB = _ Tt
+#. the size of a storage or a file
+_ GB = _ Gt
+#. with the number of the check that failed
+Error _ = Vika _
+Error = Virhe
+#. there is no such storage
+None = Ei ole
+#: store_free
+#. "7.3 of 14.8 GB free" of a storage; only the second one has a unit
+_ of _ free = Tilaa _ / _
+#: group_tile
+Sound = Ääni
+Screen = Näyttö
+Storage = Muisti
+#. the group of settings with version, language and resetting
+System = Laite
+Other systems = Muut tilat
+#: repeat_name
+#. repeat all songs
+All = Kaikki
+#. repeat one song
+One = Yksi
+#: off_name
+#. also: the screen never goes off, there is no limit, this station is no favorite
+No = Ei
+15 s = 15 s
+30 s = 30 s
+60 s = 60 s
+#: idle_name
+30 min = 30 min
+60 min = 60 min
+10 min = 10 min
+#: rows
+Shuffle = Sekoitus
+Repeat = Toisto
+Sleep = Uni
+Equalizer = Taajuus
+#. no louder than this
+Vol. limit = Ääniraja
+Brightness = Kirkkaus
+Screen off = Sammuu
+#. the player switches off when it is not used
+Auto off = Jouten
+#. the row "Battery" is called so while the cable is in; and the row that says what is on the screen meanwhile: Liquid or Dark
+Charging = Lataus
+Battery = Akku
+#. when the plug of the headphones is pulled out
+Auto pause = Autotauko
+#. the ones of the player itself, when it is switched on and off
+Chimes = Äänimerkit
+#. the storage in the player itself, unlike the SD card
+Built-in = Sisäinen
+#. there is little room: "AΩЯ" stands in the same row, for those who cannot read the language that is set
+Language = Kieli
+This player = Tämä soitin
+Reset settings = Palauta
+Stay here = Pysy tässä
+#. the one of the maker, which is still there
+Original system = Alkuperäinen
+#. a mode of the player in which a computer can install a system
+USB recovery = USB-palautus
+#. how fast the song plays, from 0.75x to 2x: a row in its menu
+Speed = Nopeus
+#. a row in the menu of a song: a passage of it is to be repeated, and begins here
+Repeat part = Toista osa
+#. in the menu of a song, while a part of it repeats: this part is saved as a recording of its own
+Save this part = Tallenna osa
+#. opens the folder of the song that plays
+Show in folder = Näytä kansio
+#. this song is to wake somebody: a new alarm with it
+Use as alarm = Herätykseksi
+#. shows them or not while the song plays
+Lyrics = Sanat
+Delete song = Poista kappale
+Favorite = Suosikki
+#: choice
+#. short for Equalizer, where there is no room for it
+EQ = EQ
+#. what is on the screen while the battery charges: nothing
+Dark = Pimeä
+#. what is on the screen while the battery charges, and a program in More: a luminous liquid that moves when the player is tilted
+Liquid = Neste
+#. the battery. In Files: there is no room on the storage
+Full = Täysi
+#. the same row while the passage plays over and over
+Stop repeating = Lopeta toisto
+#. the same row when the beginning is chosen: the passage ends here
+Repeat to here = Toista tähän
+#. the recording that plays, in its menu
+Delete memo = Poista muistio
+Delete it = Poista
+Yes = Kyllä
+#: change
+#. the button Next leads from the ready-made sounds to the single sliders
+{Next} Edit = {Next} Säädä
+Unplug: it pauses = Irrotus: tauko
+Unplug: it plays on = Irrotus: soi edelleen
+
+[shell/question.c]
+#: scene_ask
+#. what is deleted
+You can't get it back = Tätä ei voi perua
+Are you sure? = Varmasti?
+#: app_ask
+#. the first of two answers to "Delete it?"
+Keep it = Säilytä
+#: ask_first
+All settings = Asetukset
+#. all settings: they are not reset
+Keep them = Säilytä
+#. all settings
+Reset them = Palauta
+Remove it = Poista
+#: ask_over
+Settings are reset = Asetukset nollattu
+Removed = Poistettu
+#: ask_tape
+Recording = Tallennus
+It ends, and is saved = Päättyy ja tallentuu
+Keep recording = Jatka
+Stop it = Lopeta
+
+[shell/nowplaying.c]
+#: np_step
+#. what two buttons do while a song is on the screen: its menu; another picture of its sound
+{M} Menu  {VOL} View = {M} Lisää {VOL} Näkymä
+
+[shell/playing.c]
+#: set_speed
+#. the player can't decode this kind of song any faster, so the speed stays
+This song: no faster = Ei tätä nopeammin
+#: part_step
+#. after "Repeat part": at the end of the passage, open the menu once more with M and press Play
+At its end: {M}, {Play} = Lopussa: {M}, {Play}
+#: delete_it
+Deleted = Poistettu
+Can't delete it = Ei voi poistaa
+#: goes_on
+Can't open: try again = Virhe: yritä taas
+#: silence
+Card removed = Kortti poistettu
+
+[shell/phones.c]
+#: away_word
+#. of the Bluetooth headphones
+Signal lost = Ei yhteyttä
+#. for the Bluetooth headphones, which are not in reach
+Waiting = Odotus
+Connecting = Yhdistää
+#: bt_word
+No answer = Ei vastausta
+#: parted
+#. the connection to Bluetooth headphones broke off
+Connection lost = Yhteys katkesi
+Disconnected = Yhteys katkaistu
+#: bt_events
+Couldn't connect = Ei saatu yhteyttä
+#: phones_row
+Find devices = Etsi laitteita
+#: phone_row
+Disconnect = Katkaise yhteys
+#: out_row
+#. go on playing without the lost headphones
+Use speaker = Käytä kaiutinta
+#. for the lost headphones
+Keep waiting = Odota vielä
+#. to the lost headphones
+Reconnect = Yhdistä taas
+
+[shell/programs.c]
+#: app_begin
+Can't show this file = Ei tuettu tiedosto
+#: more_row
+#. a bar below the folders with songs; it leads to the Library, where they are listed by artist, album or name
+Find music = Musiikkihaku
+Photos = Kuvat
+Videos = Videot
+Books = Kirjat
+Recorder = Tallennin
+Clock = Kello
+Alarms = Herätys
+Files = Tiedostot
+Steps = Askeleet
+#. the name of the synthesizer, which plays rhythms with turning shapes; it stays as it is in languages with Latin letters
+Pulse = Pulse
+
+[shell/storages.c]
+#: card_tick
+Can't read card = Korttivirhe
+Card ready = Kortti on valmis
+
+[shell/rest.c]
+#: sleep_word
+_ min = _ min
+#: locked
+Hold {Back} to unlock = Pidä {Back}: avaa lukitus
+Unlocked = Lukitus avattu
+#: wake
+#. the player does not switch itself off now
+Staying on = Pysyy päällä
+#. how the player is switched off from here
+Hold {Back} to switch off = Pidä {Back}: sammuta
+#: sleep_tick
+#. minutes until the sleep timer, very short, at the top beside the battery: "15m"
+_m = _m
+#. the player is about to switch itself off
+Any button: stay on = Pidä päällä: paina
+#: battery_tick
+Battery low = Akku vähissä
+Charge it now = Lataa se nyt
+#. the battery is nearly empty, and an alarm is on: the player needs power to ring
+Charge it: alarm set = Lataa: herätys päällä
+
+[shell/buttons.c]
+#: step_in_rows
+#. in a long list: this button leads to the names that begin with the next letter
+{Next} Next letter = {Next} Seuraava kirjain
+
+[library.c]
+#: pretty_name
+#. the name of a recording: "Memo 7"
+Memo _ = Sanelu _
+#: or_closed
+#. why something was not saved: the storage in the player takes nothing now, and Settings, Storage says what helps. Where there is no room, "see Settings" says enough
+Built-in: see Settings = Katso Asetukset
+#: no_place
+Insert an SD card = Aseta SD-kortti
+Card is locked = Kortti on lukittu
+Can't write to card = Kortti on suojattu
+#: no_save
+#. the favorites could not be written; perhaps the storage is full
+Can't save: is it full? = Muisti täynnä?
+#: ent_name
+All songs = Kaikki musiikki
+All photos = Kaikki kuvat
+All videos = Kaikki videot
+All books = Kaikki kirjat
+#. songs that lie in no folder
+Others = Muut
+#. the folder with the recordings of the microphone
+Memos = Muistiot
+#. the player's own playlist, among the folders of Music
+Favorites = Suosikit
+#: folder_name
+Songs = Raidat
+
+[places.c]
+#: place_recall
+#. a long recording goes on where it was left, such as "From 1:23:45"
+From _ = Kohdasta _
+
+[eq.c]
+#: LIST
+#. a sound of the equalizer, and the left end of its curve: the lowest tones (at the right: "Treble")
+Bass = Basso
+Rock = Rock
+#. a sound of the equalizer, for speech
+Voice = Puhe
+#. a sound of the equalizer
+Clear = Kirkas
+#. a sound of the equalizer
+Soft = Pehmeä
+Pop = Pop
+Jazz = Jazz
+Classical = Klassinen
+Hip hop = Hiphop
+Dance = Dance
+#. a sound of the equalizer: the one the listener has made
+My own = Oma
+
+[ui.c]
+#: themes
+#. the names of the nine colors the whole system can have: Teal, Blue, Purple, Pink, Red, Orange, Yellow, Green, Grey
+Teal = Turkoosi
+Blue = Sininen
+Purple = Violetti
+Pink = Pinkki
+Red = Punainen
+Orange = Oranssi
+Yellow = Keltainen
+Green = Vihreä
+Grey = Harmaa
+#: custom_name
+#. colors from the user's own files, instead of one of the nine
+Custom = Oma
+
+[tapes.c]
+#: place_said
+#. a recording: it went into the player itself, as the SD card did not take it
+Saved in the player = On soittimessa
+#. a recording: it went onto the SD card, as the player itself did not take it
+Saved on the card = On kortilla
+#: take
+#. the same where the player's own storage is meant
+Parts are missing = Osia puuttuu
+#. while something is recorded: the card is too slow, and parts of the recording are missing
+Slow card: parts lost = Kortti on liian hidas
+#: tape_stop
+#. a recording has ended, and its last parts are written
+Saving... = Tallentaa...
+#: tape_end
+Recording cut short = Tallennus katkesi
+#. the recording stopped, and what was recorded is saved
+Storage full: saved = Täynnä, tallennettu
+Card full: saved = Kortti täynnä
+#. the same when the recording is over
+Saved, parts missing = Tallessa osittain
+#. the recording of the radio
+Saved in Memos = On Muistioissa
+
+[bt.c]
+#: bt_name
+#. one that has not told its name
+Bluetooth device = Bluetooth-laite
+#: bt_awaited
+Headphones = Kuulokkeet
+
+[alarm.c]
+#: clock_half
+am = am
+pm = pm
+
+[coverfind.c]
+#: tell
+#. what is in a folder that is alone on the screen: "24 songs"; so are the next ones
+_ songs = _ raitaa
+_ song = _ raita
+_ photos = _ kuvaa
+_ photo = _ kuva
+_ videos = _ videota
+_ video = _ video
+_ books = _ kirjaa
+_ book = _ kirja
+_ folders = _ kansiota
+_ folder = _ kansio
+
+[steps.c]
+#: judge
+#. the steps wished for this day are made
+Goal reached = Tavoite täynnä
+
+[libapp.c]
+#: unknown
+#. an artist, an album or a genre whose name is not known
+Unknown = Tuntematon
+#: still
+#. the player is still finding songs
+Still finding songs = Haku on kesken
+#: ours
+Artists = Artistit
+Albums = Albumit
+Genres = Genret
+Search = Haku
+#. the songs of this artist or genre
+Play all = Soita kaikki
+#: scene
+#. there are too many artists or albums
+Too many to show = Kaikki ei mahdu
+Album by album = Albumi kerrallaan
+letter by letter = kirjaimittain
+
+[photos.c]
+#: why_scene
+#. first line of two, with "Copy it once more"
+Damaged photo = Vioittunut kuva
+Copy it once more = Kopioi se uudelleen
+#. first line of two, with "Save it anew"
+Unusual JPEG = Erikoinen JPEG
+Save it once more = Tallenna uudelleen
+#. first line of two, with "Save it as RGB"
+For printing = Painettavaksi
+Save it as RGB = Tallenna RGB:nä
+#. first line of two, with "Save it as JPEG"
+Rare kind of file = Outo tiedosto
+Save it as JPEG = Tallenna JPEG:nä
+Can't read it = Ei voi lukea
+Open it once more = Avaa se uudelleen
+Too large = Liian suuri
+Save it smaller = Pienennä kuvaa
+No room for it = Ei mahdu
+The song has to wait while you look at it = Kappale odottaa, kun katsot sitä
+Not while something is recorded = Ei tallennuksen aikana
+Open = Avaa
+#. "3 of 25" files
+_ of _ = _ / _
+#: menu_scene
+Zoom in = Suurenna
+#. the photo, by a quarter
+Turn = Käännä
+Slideshow = Esitys
+#. how long a slideshow shows it: "Each photo 5 s"
+Each photo = Per kuva
+#. of the photos in a slideshow: Repeat, Once or Shuffle
+Order = Tapa
+Wallpaper = Taustakuva
+Delete = Poista
+Once = Kerran
+_ s = _ s
+Can't save = Ei tallennu
+#: title
+#. the date of a photo: _ is the day, # the year. The same for the other months
+Jan _, # = _.1.#
+Feb _, # = _.2.#
+Mar _, # = _.3.#
+Apr _, # = _.4.#
+May _, # = _.5.#
+Jun _, # = _.6.#
+Jul _, # = _.7.#
+Aug _, # = _.8.#
+Sep _, # = _.9.#
+Oct _, # = _.10.#
+Nov _, # = _.11.#
+Dec _, # = _.12.#
+#: around
+#. the button Back shows the whole photo again
+Whole = Koko
+
+[videos.c]
+#: title
+Reconnecting = Yhdistää taas
+Start over = Aloita alusta
+#: choices
+#. the photo, by a quarter
+Turn = Käännä
+#. makes the picture smaller, so that all of it is to be seen
+Whole film = Koko kuva
+Delete = Poista
+#. makes the picture larger, so that it fills the display; its edges are lost
+Full screen = Koko näyttö
+#: begin_film
+#. the film plays, but its sound is of a kind the player does not know
+Can't play its sound = Ääntä ei voi toistaa
+#: load_film
+Can't read it = Ei voi lukea
+#: scene
+Can't play this = Ei voi toistaa
+Make it ready on the computer first = Muunna se ensin tietokoneella
+#: erase
+Deleting = Poistetaan
+
+[books.c]
+#: looks
+Paper = Paperi
+Night = Yö
+Dusk = Ilta
+White = Valkoinen
+Sepia = Seepia
+Mint = Minttu
+#: menu
+Go to = Siirry
+Chapters = Luvut
+Bookmarks = Kirjanmerkit
+#. of a book: Serif, as in print, or Sans, the letters of the player
+Font = Kirjasin
+#. of the letters in a book: Medium, Large or Small. Where the words are too long: A, A+ and A-
+Size = Koko
+#. the colors of a book's pages: Paper, Night, Dusk, White, Sepia, Mint, or Player for those of the player
+Colors = Värit
+#. the pages turn by themselves: Off, or after "10 s"
+Auto turn = Selaus
+Delete = Poista
+#: put_part
+#. how far one has read
+_% = _%
+#: menu_value
+Medium = Normaali
+Large = Iso
+Small = Pieni
+_ s = _ s
+#. the colors of the system, see Style
+Player = Soitin
+#: place_row
+#. the place where one was before; behind it stands how far that is: "Back to 4%"
+Back to = Takaisin
+#: row_says
+Mark this page = Lisää merkki
+Delete this mark = Poista merkki
+#: panel_lines
+Your page is kept = Sivusi säilyy,
+until you switch off = kunnes sammutat
+Page _ of _ = Sivu _/_
+Page _ = Sivu _
+Chapter: _ min left = Luku: vielä _ min
+#: scene_list
+#. no chapters
+This book has none = Tässä ei ole yhtään
+You find your marked pages here = Täältä löydät merkityt sivut
+#: scene_panel
+Cancel = Peruuta
+Read = Lue
+#: scene
+Can't read it = Ei voi lukea
+This page is empty = Sivu on tyhjä
+Try the next page = Kokeile seuraavaa
+#: turn
+The end = Loppu
+The beginning = Alku
+#: key_apart
+#. the title of the question whether it is to be deleted
+Bookmark = Kirjanmerkki
+#. there is no room for another one
+The list is full = Luettelo on täynnä
+
+[memos.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = 1.|Tammikuu|tammikuuta
+February = 2.|Helmikuu|helmikuuta
+March = 3.|Maaliskuu|maaliskuuta
+April = 4.|Huhtikuu|huhtikuuta
+May = 5.|Toukokuu|toukokuuta
+June = 6.|Kesäkuu|kesäkuuta
+July = 7.|Heinäkuu|heinäkuuta
+August = 8.|Elokuu|elokuuta
+September = 9.|Syyskuu|syyskuuta
+October = 10.|Lokakuu|lokakuuta
+November = 11.|Marraskuu|marraskuuta
+December = 12.|Joulukuu|joulukuuta
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D.SY
+#: when
+Yesterday _ = Eilen _
+#. with a time: "Today 14:32"
+Today _ = Tänään _
+#. the order of a date in front of a time: see "W, S D"
+S D = D.S
+#: why
+Getting ready = Valmistellaan
+The card is full = Kortti on täynnä
+Radio is recording = Radio tallentaa
+#: cure
+Try another card = Kokeile toista korttia
+Delete some first = Vapauta ensin tilaa
+#. the radio is recording, so the microphone cannot: it has to be stopped there
+Stop it in Radio = Lopeta Radiossa
+#: below_disc
+The player is full = Soitin on täynnä
+#: disc
+Record = Tallenna
+#: row
+Just now = Juuri nyt
+In the player = Soittimessa
+On the SD card = SD-kortilla
+#: scene_menu
+#. in the menu of a recording: it is heard with another voice, and saved as a new one
+Change voice = Muuta ääntä
+New name = Uusi nimi
+Delete = Poista
+#: scene
+One moment = Hetkinen
+#. the button Play leads to the recording that plays already; as "Play"
+Show = Näytä
+#. the button Play plays this recording. It stands beside "Delete", and both have 76 pixels together
+Play = Toista
+#: find_space
+#. there is hardly any room for a recording
+Less than 1 min free = Alle 1 min vapaana
+#. there is room on the card for a recording of so many minutes
+_ min free = _ min vapaana
+_ hours free = _ h vapaana
+#: step
+#. the list shows only the newest recordings; the others are found in Files
+Older ones: in Files = Vanhat: Tiedostot
+#: leap
+#. a place in the recording that one wants to find again
+Mark _ = Merkki _
+#. the button Prev has led to the beginning of the recording
+Beginning = Alku
+#: stuck
+#. delete it: the storage in the player can only be changed over USB
+Needs a computer = Vain tietokoneella
+
+[clockapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = 1.|Tammikuu|tammikuuta
+February = 2.|Helmikuu|helmikuuta
+March = 3.|Maaliskuu|maaliskuuta
+April = 4.|Huhtikuu|huhtikuuta
+May = 5.|Toukokuu|toukokuuta
+June = 6.|Kesäkuu|kesäkuuta
+July = 7.|Heinäkuu|heinäkuuta
+August = 8.|Elokuu|elokuuta
+September = 9.|Syyskuu|syyskuuta
+October = 10.|Lokakuu|lokakuuta
+November = 11.|Marraskuu|marraskuuta
+December = 12.|Joulukuu|joulukuuta
+#. days of the week: the short name, and behind | the whole one
+Monday = ma|Maanantai
+Tuesday = ti|Tiistai
+Wednesday = ke|Keskiviikko
+Thursday = to|Torstai
+Friday = pe|Perjantai
+Saturday = la|Lauantai
+Sunday = su|Sunnuntai
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D.SY
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = M T K T P L S
+#: title_next
+#. the day of the week, all of it: the title of the Clock. It is the L from above, and stays as it is
+L = L
+#: scene_clock
+Set the time = Aseta aika
+Set the date = Aseta päivä
+What time is it? = Mitä kello on?
+Set the clock = Aseta kello
+#. the order of a date, see above
+W, M D = W D. M
+#. the same where the day of the week stands at the top: only the day and the month
+M D = D. M
+12 hours = 12 tuntia
+24 hours = 24 tuntia
+Cancel = Peruuta
+#. the button Play leads on from the time to the date
+Date = Päivä
+Done = OK
+#: scene_alarm
+Alarm = Herätys
+#. the day on which the alarm rings: "On Monday"
+On _ = _
+#. the time until the alarm rings: "In 7 h 30 min"
+In _ h _ min = _ h _ min
+In _ min = _ min päästä
+No alarm = Ei herätystä
+#: scene_watch
+Stopwatch = Sekuntikello
+#. of the stopwatch: "Lap 3"
+Lap _ = Kierros _
+#. of the stopwatch: the button M takes the time and goes on
+Lap = Kierros
+#. back to 0:00
+Reset = Nollaa
+Stop = Seis
+#. with what was asked about
+Go on = Jatka
+Start = Aloita
+#: scene_timer
+Time's up = Aika on täynnä
+Timer = Ajastin
+#. the time at which the timer ends: "Until 12:30"
+Until _ = Klo _ asti
++1 min = +1 min
+#. the button M gives the timer more time, before it runs
+Longer = Lisää
+#: scene_dates
+#. the title of the calendar: month and year, see above
+N Y = N Y
+Calendar = Kalenteri
+Earlier = Ennen
+Today = Tänään
+Later = Sitten
+
+[alarmsapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = 1.|Tammikuu|tammikuuta
+February = 2.|Helmikuu|helmikuuta
+March = 3.|Maaliskuu|maaliskuuta
+April = 4.|Huhtikuu|huhtikuuta
+May = 5.|Toukokuu|toukokuuta
+June = 6.|Kesäkuu|kesäkuuta
+July = 7.|Heinäkuu|heinäkuuta
+August = 8.|Elokuu|elokuuta
+September = 9.|Syyskuu|syyskuuta
+October = 10.|Lokakuu|lokakuuta
+November = 11.|Marraskuu|marraskuuta
+December = 12.|Joulukuu|joulukuuta
+#. days of the week: the short name, and behind | the whole one
+Monday = ma|Maanantai
+Tuesday = ti|Tiistai
+Wednesday = ke|Keskiviikko
+Thursday = to|Torstai
+Friday = pe|Perjantai
+Saturday = la|Lauantai
+Sunday = su|Sunnuntai
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D.SY
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = M T K T P L S
+#: tune_names
+#. the name of a tune for the alarm: the light before the sun
+First light = Ensi valo
+Bells = Kellot
+#. the name of a tune for the alarm: it climbs
+Rising = Nousu
+Beeps = Piip-piip
+#: its_name
+#. in the place of its name: its file is not there any more, or can't be played
+Song missing = Kappale puuttuu
+#: until
+#. the day on which the alarm rings: "On Monday"
+On _ = _
+In _ min = _ min päästä
+#. the time until the alarm rings: "In 7 h 30 min"
+In _ h _ min = _ h _ min
+#: which_day
+Today = Tänään
+Tomorrow = Huomenna
+#: row_of_a_new_one
+New alarm = Uusi herätys
+#: about_it
+#. the time at which the timer ends: "Until 12:30"
+Until _ = Klo _ asti
+#: scene_list
+Set the clock = Aseta kello
+No alarm = Ei herätystä
+What time is it? = Mitä kello on?
+Edit = Säädä
+#: seconds
+_ s = _ s
+#: item_row
+#. a row with On or Off: every day another song of the folder
+New daily = Aina uusi
+Volume = Ääni
+#. a row with Off, 30 s, 1 min or 3 min: the alarm begins quietly, and so long it gets louder
+Fade in = Nouseva
+#. a row with 3 to 20 min: a button was pressed, and so much later the alarm rings again
+Snooze = Torkku
+#. a row with On or Off: the alarm does not ring the next time, but after that again
+Skip next = Ohita yksi
+Delete = Poista
+#: scene_dial
+Alarm sound = Herätysääni
+#. this song, as the sound of the alarm
+Use it = Käytä
+OK = OK
+#: key_list
+#. there are 24 already
+No more alarms = Enempää ei mahdu
+#: here in other words than elsewhere
+#. the battery. In Files: there is no room on the storage
+Full = Täysillä
+
+[toneapp.c]
+#: buttons
+Move = Siirrä
+#. without the equalizer
+Without = Ilman
+Next = Seuraava
+Edit = Säädä
+#: foot
+#. the first of the five sliders of the equalizer: Deep bass, Warmth, Voices, Clarity, Sparkle
+Deep bass = Syvä basso
+Warmth = Lämpö
+Voices = Puhe
+Clarity = Selkeys
+Sparkle = Hehku
+Treble = Korkea
+#: heard
+Not for the radio = Ei koske radiota
+#: key
+Choose a sound first = Valitse ensin ääni
+
+[files.c]
+#: count_text
+_ file = _ tiedosto
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ tiedostoa
+#: amount
+_ B = _ t
+_ KB = _ kt
+_ MB = _ Mt
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = jäljellä _ min
+_ s left = jäljellä _ s
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = 1.|Tammikuu|tammikuuta
+February = 2.|Helmikuu|helmikuuta
+March = 3.|Maaliskuu|maaliskuuta
+April = 4.|Huhtikuu|huhtikuuta
+May = 5.|Toukokuu|toukokuuta
+June = 6.|Kesäkuu|kesäkuuta
+July = 7.|Heinäkuu|heinäkuuta
+August = 8.|Elokuu|elokuuta
+September = 9.|Syyskuu|syyskuuta
+October = 10.|Lokakuu|lokakuuta
+November = 11.|Marraskuu|marraskuuta
+December = 12.|Joulukuu|joulukuuta
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D.SY
+#: about
+Put one in = Aseta kortti
+#. there is no file system on the card, or a damaged one
+Can't be read = Ei voi lukea
+Can't be changed = Ei voi muuttaa
+#. first line of two, with "can copy to it": the storage inside the player
+Only a computer = Vain tietokone voi
+#. first line of two, with "can only be read": the card
+It is locked and = Se on lukittu,
+It is damaged and = Se on viallinen,
+#. second line, after "Only a computer"
+can copy to it = kopioida tänne
+#. second line, after "It is locked and"
+can't be changed = sitä voi vain lukea
+#. "7.3 GB free"
+_ free = tilaa _
+#. whether steps are counted: on or off
+Counting = Lasketaan
+Parts can't be read = Osaa ei voi lukea
+#: read_folder
+Reading = Luetaan
+#: stays
+Only a computer can change it: Settings, Storage, Copy files = Vain koneelta: Asetukset, Muisti, Kopioi tiedostot
+#: entry
+New folder = Uusi kansio
+#: foot_of_entry
+#. how many files and folders are in this folder: "12 inside". There is little room
+_ inside = sisällä _
+Empty = Tyhjä
+#: scene_folder
+Keep a copy of your files = Pidä kopio tiedostoistasi
+Check the card. Copy what you can = Tarkista kortti. Kopioi, mitä voit
+Copy here = Kopioi tänne
+Move here = Siirrä tänne
+#: gauge
+#. below a number in a ring: "38%" / "full". If it is wider than 26 pixels it is left out
+full = täynnä
+#: scene_first
+Copy to = Kopioi minne?
+Move to = Siirrä minne?
+#. where one is told how to do it: the names of the group and of its row
+Settings, Storage = Asetukset, Muisti
+#: scene_store
+Open = Avaa
+Check card = Testaa kortti
+Format card = Alusta kortti
+Insert a card to see its files = Aseta kortti, niin näet tiedostot
+#. with the size of the card in it: "14.8 GB"
+Format it to use its _ here = Alusta se, niin sen _ on käytössäsi
+A computer may help: Settings, Storage, Copy files = Kokeile koneelta: Asetukset, Muisti, Kopioi tiedostot
+#. the card in the slot
+It does not answer. Try it in a computer = Se ei vastaa. Kokeile sitä tietokoneessa
+Add files: Settings, Storage, Copy files = Koneelta: Asetukset, Muisti
+#: scene_menu
+Copy to... = Kopioi...
+Move to... = Siirrä...
+New name = Uusi nimi
+Delete = Poista
+Details = Tiedot
+File = Tiedosto
+Folder = Kansio
+#: open_list
+#. none of the songs in a playlist is on the player
+Songs not found = Kappaleet puuttuvat
+#: open_entry
+#. a folder has this name twice, so neither can be opened
+Two with this name = Sama nimi kahdesti
+#. there are too many folders in folders
+Too many folders = Liikaa kansioita
+It is playing = Soi juuri nyt
+#: taping
+Radio is recording = Radio tallentaa
+#: choose
+#. why a folder like Music can't be moved or get another name: the player looks for it in this place. A short message
+The player needs it = Soitin tarvitsee sen
+#: play
+Insert a card = Aseta kortti
+#: look_first
+Can't be opened = Ei voi avata
+Song = Kappale
+Photo = Kuva
+Video = Video
+Book = Kirja
+#. of the player's system: the title above the question whether to install it
+New version = Uusi versio
+Playlist = Soittolista
+#: look_inside
+Nothing in here = Täällä ei ole mitään
+
+[stepsapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = 1.|Tammikuu|tammikuuta
+February = 2.|Helmikuu|helmikuuta
+March = 3.|Maaliskuu|maaliskuuta
+April = 4.|Huhtikuu|huhtikuuta
+May = 5.|Toukokuu|toukokuuta
+June = 6.|Kesäkuu|kesäkuuta
+July = 7.|Heinäkuu|heinäkuuta
+August = 8.|Elokuu|elokuuta
+September = 9.|Syyskuu|syyskuuta
+October = 10.|Lokakuu|lokakuuta
+November = 11.|Marraskuu|marraskuuta
+December = 12.|Joulukuu|joulukuuta
+#. days of the week: the short name, and behind | the whole one
+Monday = ma|Maanantai
+Tuesday = ti|Tiistai
+Wednesday = ke|Keskiviikko
+Thursday = to|Torstai
+Friday = pe|Perjantai
+Saturday = la|Lauantai
+Sunday = su|Sunnuntai
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D.SY
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = M T K T P L S
+#: unit
+miles = mi
+km = km
+#: no_days
+#. the steps of each day are kept on one, and there is none
+Days need a card = Päivät vaativat kortin
+#: thought
+Counting is off = Ei laske
+#. the clock is not set, so nobody knows which day the steps belong to
+No day is kept yet = Päiviä ei tallenneta
+#. the time at which the goal of today is reached at this pace: "18:40"
+Done at _ = Valmis klo _
+#. says the player, when nobody has walked yet today
+Take me for a walk = Vie minut kävelylle
+#. the steps that are left to the goal, and how long they take: "1 155 to go, 14 min"
+_ to go, _ min = Vielä _, _ min
+#. how far somebody has walked on this day, and how long
+_ miles, _ min = _ mi, _ min
+#. how far somebody has walked on this day, and how long
+_ km, _ min = _ km, _ min
+#. the goal was reached on all of them
+_ days in a row = _ päivää putkeen
+The best day so far = Tähän asti paras
+#. so many steps are missing to the most that a day ever had
+_ to your best day = _ ennätykseen
+_ kcal = _ kcal
+#. an offer: the button VOL makes this number of steps the goal
+{VOL} Goal: _? = {VOL} Tavoite: _?
+#. the button VOL leads to the setting of the height
+{VOL} How tall are you? = {VOL} Miten pitkä olet?
+#: scene_day
+#. so many steps a day are wished for
+Goal = Tavoite
+Today = Tänään
+Yesterday = Eilen
+#. the order of a date beside the battery: W = Monday, short, L = Monday, all of it, D = 1 to 31, S = month, short, M = month in a date, N = month alone, Y = year. Other signs stay as they are
+W, S D = W D.S
+#. below the steps of a day: its goal, "of 8 000". If it is too long, the player writes "/ 8 000"
+of _ = / _
+#. so many steps on average
+You walk _ a day = Keskimäärin _
+#. the goal, below "8 000"
+steps every day = askelta päivässä
+Cancel = Peruuta
+Done = OK
+_ steps = _ askelta
+#. the button Play begins to count steps; there is little room
+Turn on = Päälle
+#. the button Play leads to the setting of the clock; there is little room
+Set clock = Kello
+#. the button Play leads to the calendar with all days; there is little room
+Month = Päivät
+#. the title of the page for a walk, and of the button that leads there; there is little room
+Walk = Kävely
+#: scene_month
+#. the title of the calendar: month and year, see above
+N Y = N Y
+#. a day of the week and of the month, above the calendar: "Tue 29"
+W D = W D.
+_ miles = _ mi
+_ km = _ km
+Open = Avaa
+#: per_unit
+#. how long one takes: "15:20" above, "a mile" below
+per mile = / mi
+#. how long one takes: "9:30" above, "a km" below
+per km = / km
+#: record_of
+#. this walk
+Longest so far = Pisin tähän asti
+#. this walk
+Fastest so far = Nopein tähän asti
+#: scene_past
+#. how long a walk took: "42:10" above, this below
+time = aika
+steps = askelta
+#: scene_walk
+#. says the player during a walk, while somebody stands still
+Waiting for you = Odotan sinua
+Pause = Tauko
+Start = Aloita
+#. the button that ends this walk
+End = Loppu
+#. with what was asked about
+Go on = Jatka
+#: scene_height
+#. the title of a page after the first walk: how tall the listener is, with the number below it
+Your height = Pituutesi
+_ cm = _ cm
+#: scene_goal
+Height = Pituus
+Weight = Paino
+#. km or miles
+Units = Yksiköt
+#. whether steps are counted: on or off
+Counting = Laskenta
+_ lb = _ lb
+_ kg = _ kg
+Nothing is counted = Mitään ei lasketa
+#. when steps are counted
+All day, in a pocket = Aina taskussa
+#. how long one is, which follows from the height
+A step: _ inches = Askel: _ tuumaa
+#. how long one is, which follows from the height
+A step: _ cm = Askel: _ cm
+#. why the player asks for the weight: to work out the energy, in kcal
+for the kcal = kaloreita varten
+Miles, feet, pounds = Mailit, jalat, paunat
+km, cm and kg = km, cm ja kg
+#: scene_none
+No sensor = Ei anturia
+This player can't count steps = Tämä soitin ei laske askelia
+
+[pulseapp.c]
+#: none_free
+Delete one first = Poista yksi ensin
+#: voice_name
+#. a sound of Pulse, like the next eleven; this one is the large, low drum
+Drum = Rumpu
+Snare = Virveli
+#. a sound of Pulse: the small closed one, very short
+Cymbal = Symbaali
+#. a sound of Pulse: as if somebody knocks on wood
+Wood = Puu
+#. a sound of Pulse: a drop of water
+Drop = Pisara
+#. a sound of Pulse: a short tone of a synthesizer
+Synth = Syntikka
+Guitar = Kitara
+Piano = Piano
+Bell = Kello
+Glass = Lasi
+#. a sound of Pulse: several soft tones at once
+Chord = Sointu
+#: row_drawn
+#. in Pulse: which tones a shape plays one after the other; a picture beside it shows them
+Melody = Melodia
+#. in Pulse: an octave lower, as it is, or an octave higher
+Pitch = Korkeus
+#. of one shape in Pulse, unlike the volume of the player
+Loudness = Voimakkuus
+Echo = Kaiku
+Tempo = Tempo
+#. the tones that all shapes of Pulse play in; the keys of a piano beside it show them
+Scale = Asteikko
+Volume = Ääni
+#. makes a recording of what Pulse plays; it lies with the memos
+Record 1 minute = Tallenna 1 minuutti
+#. one of the listener's own in Pulse
+Delete pattern = Poista kuvio
+#: tick
+#. whoever shakes the player gets another pattern in Pulse
+Shake for a new one = Ravista: uusi
+#: here in other words than elsewhere
+Sound = Sointi
+
+[liquidapp.c]
+#: job
+#. "it" is the player. The program Liquid says so when it opens
+Tilt or shake it = Kallista tai ravista
+
+[radioapp.c]
+#: record_in
+The player is full = Soitin on täynnä
+The card is full = Kortti on täynnä
+Can't save: try again = Virhe: yritä taas
+Getting ready = Valmistellaan
+#: record
+No station yet = Ei vielä kanavaa
+#: buttons
+#. the button Play looks for a station
+Find one = Etsi kanava
+List = Lista
+#: plug
+Plug in headphones = Kytke kuulokkeet
+#: reception
+Weak signal = Heikko signaali
+Good signal = Hyvä signaali
+#: title
+No station = Ei kanavaa
+#: line
+#. second line, after "Plug in headphones"
+as the antenna = antenniksi
+#. there is hardly any reception: the cable of the headphones is the antenna
+Let the cable hang = Johto riippumaan
+#: menu
+Auto = Auto
+Europe = Eurooppa
+America = Amerikka
+Japan = Japani
+Stations = Kanavat
+Find stations = Etsi kanavat
+Record = Tallenna
+Stop = Seis
+#. the part of the world with its own radio band
+Region = Alue
+#. how well the station comes in: opens a page with a curve
+Signal = Kuuluvuus
+#: list
+No stations yet = Ei kanavia
+Plug in headphones as the antenna = Kytke kuulokkeet antenniksi
+Find them all = Etsi kaikki
+#. the search for the names of the stations: "Names 3/12"
+Names _ = Nimet _
+Find all again = Etsi uudelleen
+Start = Aloita
+#. the radio plays each station for a moment: this one is to stay
+Stay = Jää
+Listen = Soita
+#: options
+Remove = Poista
+#. the station that is taken out of the list
+Can be found again = Löytyy uudelleen
+#. where a favorite station stands
+At the top of the list = Listan alkuun
+Until you switch off = Kunnes sammutat
+#: places
+Automatic = Automaattinen
+Europe, World = Eurooppa, muut
+For most countries = Useimpiin maihin
+For the USA and Canada = Yhdysvaltoihin ja Kanadaan
+76 to 95 MHz = 76 - 95 MHz
+#: chip
+#. the strength of a station: No signal, Very weak, Weak, Good, Very good
+No signal = Ei signaalia
+Very weak = Hyvin heikko
+Weak = Heikko
+Good = Hyvä
+Very good = Oikein hyvä
+Paused = Tauolla
+Go where the curve is highest = Mene sinne, missä käyrä on korkein
+#. with what was asked about
+Go on = Jatka
+#. changes the frequency by a very small step
+Fine-tune = Hienosäädä
+#: heaven
+Finding stations = Etsitään
+_ station = _ kanava
+_ stations = _ kanavaa
+#: find
+Stop recording first = Lopeta tallennus
+#: favour
+#. there is no room for another one
+The list is full = Lista on täynnä
+#: do_station
+#. the station that is taken out of the list
+It comes back with the next search = Se palaa seuraavassa haussa
+
+[fileask.c]
+#: count_text
+_ file = _ tiedosto
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ tiedostoa
+#: amount
+_ B = _ t
+_ KB = _ kt
+_ MB = _ Mt
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = jäljellä _ min
+_ s left = jäljellä _ s
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = 1.|Tammikuu|tammikuuta
+February = 2.|Helmikuu|helmikuuta
+March = 3.|Maaliskuu|maaliskuuta
+April = 4.|Huhtikuu|huhtikuuta
+May = 5.|Toukokuu|toukokuuta
+June = 6.|Kesäkuu|kesäkuuta
+July = 7.|Heinäkuu|heinäkuuta
+August = 8.|Elokuu|elokuuta
+September = 9.|Syyskuu|syyskuuta
+October = 10.|Lokakuu|lokakuuta
+November = 11.|Marraskuu|marraskuuta
+December = 12.|Joulukuu|joulukuuta
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D.SY
+#: answer
+#. of two files with the same name
+Keep both = Pidä molemmat
+#. the other answer to "Go on"
+Not now = Ei nyt
+#. without the files that cannot be copied
+Copy the rest = Kopioi loput
+#. with what was asked about
+Go on = Jatka
+#. copies only what is not there yet, and leaves the others as they are
+Only new ones = Vain uudet
+#: scene_facts
+#. of the letters in a book: Medium, Large or Small. Where the words are too long: A, A+ and A-
+Size = Koko
+#. how many folders a folder holds: below its name, before a number
+Folders = Kansiot
+#. the button Play leads on from the time to the date
+Date = Päivä
+#. in which folder it lies: before the name of the folder
+In = Paikka
+Can't be changed = Vain luku
+Hidden = Piilotettu
+#: scene
+Stop = Seis
+OK = OK
+#: ask_sure
+Your radio stations = Radiokanavasi
+Your style = Tyylisi
+Your memos = Muistiosi
+Your favorite songs = Suosikkikappaleesi
+#: consider
+#. with "3 files" in it: they are left out
+_ of over 4 GB: too big for this storage = _ yli 4 Gt: liikaa tälle muistille
+#. with "3 files" in it: they are left out
+_ with a name this storage can't hold = _, jonka nimeä ei voi kirjoittaa
+Not all files = Ei kaikkia
+Can't do it = Ei onnistu
+It needs _, but only _ are free = Tarvitaan _, mutta vapaana on vain _
+No space left = Ei tilaa
+The music stops = Musiikki pysähtyy
+#: count
+It is gone = Sitä ei enää ole
+One of its folders can't be opened = Yksi sen kansioista ei aukea
+#: open
+Copy = Kopioi
+Move = Siirrä
+Delete = Poista
+Details = Tiedot
+The card is no longer there = Korttia ei enää ole
+It is playing right now. Pause the music first = Se soi juuri nyt. Pysäytä musiikki ensin
+A folder can't go into itself = Kansio ei mahdu itsensä sisään
+It is already here = Se on jo täällä
+#. there are too many folders in folders
+Too many folders = Liikaa kansioita
+There is a folder with this name = Samanniminen kansio on jo täällä
+There is a file with this name = Samanniminen tiedosto on jo täällä
+
+[filejob.c]
+#: count_text
+_ file = _ tiedosto
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ tiedostoa
+#: amount
+_ B = _ t
+_ KB = _ kt
+_ MB = _ Mt
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = jäljellä _ min
+_ s left = jäljellä _ s
+#: scene
+One moment = Hetkinen
+Stop = Seis
+OK = OK
+#. "3 of 25" files
+_ of _ = _ / _
+#: add
+#. what stands between two sentences
+_. _ = _. _
+#: not_there
+Not everything was done = Kaikkea ei ehditty
+#: fail
+It stopped halfway = Se pysähtyi kesken
+You took the card out = Kortti otettiin pois
+Put it back in: the player repairs it = Laita se takaisin: soitin korjaa sen
+Nothing can be saved there = Sinne ei voi tallentaa mitään
+Keep a copy of your files = Pidä kopio tiedostoistasi
+Not finished = Jäi kesken
+#: halt
+Stopping = Lopetetaan
+#: say_what_was_done
+Copied = Kopioitu
+Moved = Siirretty
+Stopped = Lopetettu
+#. the storage after files were deleted
+Now _ free = Nyt tilaa _
+It is full = Tila on täynnä
+#. with "3 files" in it
+_ deleted = Poistettu: _
+#. with a size in it, as "1.42 GB", or with "3 files"
+_ copied = Kopioitu: _
+Nothing deleted = Mitään ei poistettu
+Nothing copied = Mitään ei kopioitu
+#. with a number in it, of files
+_ could not be read = Lukematta: _
+#. with a number in it, of files
+_ left out = Ohitettu: _
+#. with a number in it, of files
+_ were there already = Jo olemassa: _
+All are in their new place = Kaikki ovat uudessa paikassa
+Nothing is lost = Mitään ei hävinnyt
+#: repair
+The card is fine again = Kortti on taas paikallaan ja kunnossa
+#: open
+Copying = Kopioidaan
+Moving = Siirretään
+Deleting = Poistetaan
+The alarm rang = Herätys soi
+
+[card.c]
+#: count_text
+_ file = _ tiedosto
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ tiedostoa
+#: amount
+_ B = _ t
+_ KB = _ kt
+_ MB = _ Mt
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = jäljellä _ min
+_ s left = jäljellä _ s
+#: result
+Check card = Testaa kortti
+Not finished = Jäi kesken
+Formatted = Alustettu
+#: conclude
+It holds only about _ and loses all the rest. Use another card = Tilaa on vain noin _, ja loput katoavat. Käytä toista
+#. the card says that it has more room than it really has
+Fake card = Väärennös
+#: use
+#. the card is formatted: "FAT32, with folders for your files."
+_, with folders for your files = _, ja kansiot tiedostoillesi
+#. the card has been formatted
+Ready = Valmis
+#: turn
+Broken card = Viallinen kortti
+It saves nothing new. Copy your files to another card = Se ei tallenna mitään uutta. Kopioi tiedostosi toiselle kortille
+#: format
+It loses your files. Use another card = Se hukkaa tiedostojasi. Käytä toista korttia
+#: verdict
+Fast enough, but it can't be changed = Voi vain lukea, mutta riittävän nopeasti
+It can be read. Format it to use it here = Sen voi lukea. Alusta se, jos käytät sitä täällä
+It is full, but fast enough = Se on täysi, mutta riittävän nopea
+Fast enough for everything = Riittävän nopea kaikkeen
+Bad contact = Huono liitos
+Take the card out and put it in again = Ota kortti pois ja aseta se uudelleen
+Slow = Hidas
+Songs may take a moment to start = Kappaleet alkavat vähän myöhässä
+#. only a little slow, and only when files are copied to it
+Slow to write = Hieman hidas
+It copies slowly, but it is fine = Vain kopiointi kestää
+The card is fine = Kortti on hyvä
+#: failed
+You took it out. Put it in and start again = Kortti otettiin pois. Aseta se ja aloita alusta
+You took it out = Kortti otettiin pois
+#. the card was exchanged in the middle
+Another card = Toinen kortti
+This is not the same card. Nothing on it was changed = Tämä ei ole sama kortti. Sillä ei muutettu mitään
+Damaged = Vioittunut
+It saves nothing. Use another card = Se ei tallenna mitään. Käytä toista korttia
+Copy your files to another card and use that one = Kopioi tiedostosi toiselle kortille ja käytä sitä
+#: run
+Formatting = Alustetaan
+Checking = Testataan
+#: scene_asks
+#. with what was asked about
+Go on = Jatka
+#. the other answer to "Go on"
+Not now = Ei nyt
+The music stops = Musiikki pysähtyy
+#: scene_works
+Leave the card in = Älä poista korttia
+Writing = Kirjoitetaan
+Reading = Luetaan
+Stop = Seis
+#: scene_ended
+OK = OK
+#. beside Reads or Writes: "20 MB/s"
+_/s = _/s
+Writes = Kirjoittaa
+Reads = Lukee
+#: begin
+#. what is on the card that is to be formatted: "3 GB of files"
+_ of files = Tiedostoja _
+Can't be read here = Ei voi lukea täällä
+Parts can't be read = Osaa ei voi lukea
+Almost empty = Lähes tyhjä
+Delete all = Poista kaikki
+#: open
+Stopped = Lopetettu
+The alarm rang = Herätys soi
+Format card = Alusta kortti
+Locked = Lukittu
+Too small = Liian pieni
+It can't be changed. Old cards do that: copy your files to another card = Sitä ei voi muuttaa. Vanhoille korteille käy niin: kopioi tiedostosi toiselle
+This card is too small to be formatted here = Kortti on liian pieni alustettavaksi täällä
+
+[recapp.c]
+#: set_engine_error
+Can't save = Ei tallennu
+Try another card = Kokeile toista korttia
+Restart the player = Käynnistä uudelleen
+#. the card
+Put it back in = Laita se takaisin
+No microphone = Ei mikrofonia
+Too long = Liian pitkä
+#. a new recording: this one cannot become longer
+Begin a new one = Aloita uusi
+#. first line of two, with "recordings"
+Too many = Liian monta
+Delete old ones = Poista vanhoja
+Storage full = Muisti täynnä
+Card full = Kortti täynnä
+#. by deleting something
+Delete something = Vapauta tilaa
+#. the same the other way round: the next recording goes onto the SD card
+The card has room = Kortilla on tilaa
+#. the recording has ended because the SD card is full or broken, which stands above. The next one goes into the player itself
+The player has room = Soittimessa on tilaa
+#: room_left
+_ min left = jäljellä _ min
+_ hours left = jäljellä _ h
+Nearly full = Lähes täynnä
+#: headline
+Paused = Tauolla
+#: ended
+Recording stopped = Tallennus päättyi
+#. second line, after "Too many"
+recordings = tallennetta
+Memo not saved = Ei tallennettu
+#. with the name of a recording: "Memo 7 is saved"
+_ is saved = _ on tallessa
+#. of a recording whose card was pulled out: minutes and seconds
+Saved up to _ = Tallessa _ asti
+#. the seconds of that recording that are missing
+The last _ s are lost = Loppu puuttuu: _ s
+The last _ s is lost = Loppu puuttuu: _ s
+Back = Takaisin
+#: scene
+#. in the Recorder the button Back ends and saves the recording; with "Change voice" Play saves the new one. These may be two different words
+Save = OK
+#. the button M sets a mark in the recording. Up to 32 pixels; longer ones become a small flag
+Mark = Merkki
+#: finish
+Too short, not kept = Liian lyhyt, poistettu
+#. the marks of a recording, for want of room; the recording itself is saved
+Marks not saved = Merkit jäivät pois
+Saved = Tallennettu
+#: recapp_key
+Paused: try again = Tauolla: yritä taas
+Can't set a mark = Merkintä ei onnistu
+
+[usbapp.c]
+#: count_text
+_ file = _ tiedosto
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ tiedostoa
+#: amount
+_ B = _ t
+_ KB = _ kt
+_ MB = _ Mt
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = jäljellä _ min
+_ s left = jäljellä _ s
+#: stay
+#. the computer copies
+Leave the cable in = Jätä johto kiinni
+#: not_all
+Not all saved = Jotain puuttuu
+#: words
+#. the player, into the computer
+Plug it in = Kytke johto
+One moment = Hetkinen
+No computer = Ei tietokonetta
+Some cables only charge: try another = Jotkin johdot vain lataavat: kokeile toista
+#. a program on the computer sends the files; nothing is left to do here
+The computer is copying = Tietokone kopioi
+Copying = Kopioidaan
+Reading = Luetaan
+Reconnect the player and copy the last files again = Yhdistä soitin uudelleen ja kopioi viimeiset tiedostot
+#. only the drive has to be ejected
+Almost done = Melkein valmis
+#. "eject" as the computer calls it: what makes a drive safe to remove
+Eject the player on the computer, then unplug it = Poista asema tietokoneella, irrota sitten johto
+Unplug now = Irrota johto nyt
+Everything is saved = Kaikki on tallessa
+The last files are being saved = Viimeisiä tiedostoja tallennetaan
+Unplugged = Irrotettu
+Next time, eject the player first = Ensi kerralla poista asema ennen johtoa
+#. the cable was pulled out before the last file was complete
+Too early = Liian aikaisin
+The cable came out. Copy the last file once more = Johto irtosi. Kopioi viimeinen tiedosto uudelleen
+Copy songs to the folder Music = Kopioi kappaleet kansioon Music
+Copy photos to the folder Photos = Kopioi kuvat kansioon Photos
+Copy videos to the folder Videos = Kopioi videot kansioon Videos
+Copy books to the folder Books = Kopioi kirjat kansioon Books
+#. with a size in it, as "1.42 GB", or with "3 files"
+_ copied = Kopioitu: _
+The card is locked = Kortti on lukittu
+#. the computer can only copy to that: the storage in the player cannot be changed
+Use the SD card = Käytä SD-korttia
+#. the computer sees both: a song can be copied to the storage in the player or to the card
+Player or SD card = Soitin tai SD-kortti
+You can only copy from the player = Tiedostoja voi vain kopioida soittimesta
+#. the storage in the player cannot be read
+Insert an SD card to copy files to it = Aseta SD-kortti, niin voit kopioida sille tiedostoja
+The computer says when it is done = Tietokone kertoo, kun se on valmis
+#. beside Reads or Writes: "20 MB/s"
+_/s = _/s
+#: scene
+#. with what was asked about
+Go on = Jatka
+Stop anyway = Lopeta silti
+#. the computer still uses the storage of the player
+Still in use = Yhä käytössä
+Eject it first, or files may get lost = Poista se ensin, tai tiedostoja katoaa
+OK = OK
+#. the other answer to "Go on"
+Not now = Ei nyt
+#. everything is copied, and the cable can stay
+Keep charging = Jatka latausta
+Stop = Seis
+#: here in other words than elsewhere
+#. the player shows its storages to a computer as drives: the name of the setting, and the title of its pages
+Copy files = Tiedostot
+
+[usbalarm.c]
+#: alarm_scene
+Alarm = Herätys
+Timer = Ajastin
+#. the alarm rings; a button puts it off for some minutes
+Any button: later = Nappi: torkku
+#. the alarm rings: this button is held, and it is switched off
+Hold {Back} Off = {Back} 2 s: pois
+Press any button = Paina jotain nappia
+
+[updateapp.c]
+#: count_text
+_ file = _ tiedosto
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ tiedostoa
+#: amount
+_ B = _ t
+_ KB = _ kt
+_ MB = _ Mt
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = jäljellä _ min
+_ s left = jäljellä _ s
+#: with_computer
+To get a newer one, install it with a computer, like this one = Uudempi asennetaan tietokoneella, kuten tämäkin
+#: tell_about
+#. the file is not newer than what the player has
+Nothing to do = Ei tarvitse
+The player has version _ already = Soittimessa on jo versio _
+#. the file of a new version, as the cable came out too early
+Not complete = Vajaa tiedosto
+Copy the file again. Wait until the computer is done before you unplug it = Kopioi tiedosto uudelleen. Irrota johto vasta, kun tietokone on valmis
+#. the file of a new version is for another model
+Wrong player = Väärä soitin
+This file is for a different model. Nothing was changed = Tiedosto on toiselle mallille. Mitään ei muutettu
+#. for the new version, as long as another one is there
+No room = Ei tilaa
+#. the new version cannot be installed from its file, only with a computer
+Not this way = Ei näin
+Go back to the first version in Settings, then update from there = Palaa asetuksissa ensimmäiseen versioon ja päivitä vasta sitten
+#: refused
+#. the new version: the player keeps the one it has
+Not saved = Ei tallennettu
+The player restarts to put its storage in order. Then it asks you again = Soitin käynnistyy uudelleen ja järjestää muistinsa. Sitten se kysyy taas
+The player can't store it. Nothing was changed = Soitin ei voi tallentaa sitä. Mitään ei muutettu
+#: unread
+You took it out. Put it in and start again = Kortti otettiin pois. Aseta se ja aloita alusta
+#: scene_work
+#. the new version is being written; below it stands how much is done
+Updating = Päivitetään
+Restarting = Käynnistyy
+Leave the card in = Älä poista korttia
+One moment = Hetkinen
+#: scene
+#. the other answer to "Go on"
+Not now = Ei nyt
+#. the answer that installs the new version
+Update now = Päivitä nyt
+#. of the player's system: the title above the question whether to install it
+New version = Uusi versio
+Version = Versio
+The player restarts = Soitin käynnistyy
+Charge it a little. Then it goes on by itself = Lataa sitä hetki. Sitten se jatkuu itsestään
+#. to the version that was installed first
+Go back = Palaa
+Your songs and settings stay = Kappaleet ja asetukset säilyvät
+#. to the version with that number, the one that was installed first
+Back to _ = Takaisin: _
+Part of it is damaged. Go back, then copy its file again = Osa siitä on vioittunut. Palaa ja kopioi sitten tiedosto uudelleen
+#. the one that was installed with a computer
+The first version is still there, too = Ensimmäinen versio on myös tallessa
+To get a newer one, copy its file onto the player = Jos haluat uudemman, kopioi sen tiedosto soittimeen
+OK = OK
+#: open
+#. the player, to the version it had before the update
+It went back = Palasi entiseen
+Version _ did not start well. Nothing is lost. Wait for the next one = Versio _ ei käynnistynyt kunnolla. Mitään ei kadonnut. Odota seuraavaa
+#: key
+#. the new version, after "Not now"
+It waits in Settings = Odottaa asetuksissa
+
+[nameapp.c]
+#: count_text
+_ file = _ tiedosto
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ tiedostoa
+#: amount
+_ B = _ t
+_ KB = _ kt
+_ MB = _ Mt
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = jäljellä _ min
+_ s left = jäljellä _ s
+#: change
+The name is full = Enempää ei mahdu
+#: scene
+New name = Uusi nimi
+New folder = Uusi kansio
+#: finish
+Type a name first = Kirjoita ensin nimi
+Windows forbids it = Windows kieltää sen
+This name is taken = Nimi on varattu
+#: lay_out
+abcdefghijklm = abcdefghijklm
+nopqrstuvwxyz = nopqrstuvwxyzåäö
+
+[namejob.c]
+#: count_text
+_ file = _ tiedosto
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ tiedostoa
+#: amount
+_ B = _ t
+_ KB = _ kt
+_ MB = _ Mt
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = jäljellä _ min
+_ s left = jäljellä _ s
+#: work
+#. the card was exchanged in the middle
+Another card = Toinen kortti
+This name is taken = Nimi on varattu
+#: scene
+Moving = Siirretään
+New name = Uusi nimi
+New folder = Uusi kansio
+Moved = Siirretty
+Stopped = Lopetettu
+One moment = Hetkinen
+
+[epubapp.c]
+#: scene
+Can't read it = Ei voi lukea
+Copy it once more = Kopioi se uudelleen
+Locked = Lukittu
+Only the shop's own app can open it = Vain kaupan oma sovellus avaa sen
+#. for the new version, as long as another one is there
+No room = Ei tilaa
+Open it once more = Avaa se uudelleen
+Too large = Liian suuri
+Make it ready on the computer first = Muunna se ensin tietokoneella
+No room for it = Ei mahdu
+Not while something is recorded = Ei tallennuksen aikana
+Only pictures = Vain kuvia
+There is no text in this book = Tässä kirjassa ei ole tekstiä
+Getting ready = Valmistellaan
+Stop = Seis
+
+[recsetapp.c]
+#: tell
+_ MB an hour = _ Mt tunnissa
+Voices stand out = Puhe erottuu
+All sounds stay = Kaikki kuuluu
+Can't save there = Ei onnistu sinne
+Nearly full = Lähes täynnä
+#. there is room on the card for a recording of so many minutes
+_ min free = _ min vapaana
+_ hours free = _ h vapaana
+#: name
+Quality = Laatu
+Save to = Paikka
+Noise filter = Kohinasuodin
+#: value
+Best = Paras
+Small = Pieni
+Good = Hyvä
+#. the colors of the system, see Style
+Player = Soitin
+#: change
+The card is full = Kortti on täynnä
+The player is full = Soitin on täynnä
+
+[aboutapp.c]
+#: look
+Processor = Suoritin
+_% at _ MHz = _%, _ MHz
+Running for = Käynnissä
+No fault for = Ilman vikoja
+_ h _ min = _ h _ min
+#: scene
+#. of the player's system: the title above the question whether to install it
+New version = Uusi versio
+Version = Versio
+
+[shelf.c]
+#: large
+#. "3 of 25" files
+_ of _ = _ / _
+#: words
+Next = Seuraava
+Can't play this = Ei voi toistaa
+
+[ringapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = 1.|Tammikuu|tammikuuta
+February = 2.|Helmikuu|helmikuuta
+March = 3.|Maaliskuu|maaliskuuta
+April = 4.|Huhtikuu|huhtikuuta
+May = 5.|Toukokuu|toukokuuta
+June = 6.|Kesäkuu|kesäkuuta
+July = 7.|Heinäkuu|heinäkuuta
+August = 8.|Elokuu|elokuuta
+September = 9.|Syyskuu|syyskuuta
+October = 10.|Lokakuu|lokakuuta
+November = 11.|Marraskuu|marraskuuta
+December = 12.|Joulukuu|joulukuuta
+#. days of the week: the short name, and behind | the whole one
+Monday = ma|Maanantai
+Tuesday = ti|Tiistai
+Wednesday = ke|Keskiviikko
+Thursday = to|Torstai
+Friday = pe|Perjantai
+Saturday = la|Lauantai
+Sunday = su|Sunnuntai
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D.SY
+#: tune_names
+#. the name of a tune for the alarm: the light before the sun
+First light = Ensi valo
+Bells = Kellot
+#. the name of a tune for the alarm: it climbs
+Rising = Nousu
+Beeps = Piip-piip
+#: tells_what
+Time's up = Aika on täynnä
+Press any button = Paina jotain nappia
+#. the alarm rings; a button puts it off for some minutes
+Any button: later = Nappi: torkku
+#. the alarm rings: this button is held, and it is switched off
+Hold {Back} Off = {Back} 2 s: pois
+#: tells_next
+Good night = Hyvää yötä
+Good morning = Huomenta
+Good day = Hyvää päivää
+Good evening = Hyvää iltaa
+#. the alarm was put off for some minutes. Above it stands when, in large figures
+Rings again = Soi uudelleen
+Keep sleeping = Nuku vielä
+#. the alarm is off, and there is another one on the same day; its time stands below
+Next alarm = Seuraava herätys
+The alarm is off = Herätys on pois
+#: scene
+Timer = Ajastin
+#. the order of a date beside the battery: W = Monday, short, L = Monday, all of it, D = 1 to 31, S = month, short, M = month in a date, N = month alone, Y = year. Other signs stay as they are
+W, S D = W D.S
+#. the alarm rang, and nobody was there. Its time stands above
+Missed = Ohitettu
+OK = OK
+#: tune_on
+#. the memory card is too slow for a song: a tune rings instead
+Slow card = Hidas kortti
+
+[bigapp.c]
+#: unknown
+#. an artist, an album or a genre whose name is not known
+Unknown = Tuntematon
+#: still
+The card is full = Kortti on täynnä
+#. the player is still finding songs
+Still finding songs = Haku on kesken
+#. all songs are known; their lists are being made, and so much of that is done
+Sorting: _% = Järjestetään: _%
+#. so many songs have been found; there will be more
+Songs so far: _ = Löydetty: _
+#: ours
+Artists = Artistit
+Albums = Albumit
+Genres = Genret
+Search = Haku
+#. the songs of this artist or genre
+Play all = Soita kaikki
+#: scene
+#. there are too many artists or albums
+Too many to show = Kaikki ei mahdu
+Album by album = Albumi kerrallaan
+letter by letter = kirjaimittain
+
+[bookshelf.c]
+#: large
+#. "3 of 25" files
+_ of _ = _ / _
+#: tell_time
+#. of a book
+_% read = _% luettu
+#. of a book that was never opened
+New = Uusi
+_ min left = vielä _ min
+_ h left = vielä _ h
+_ h _ min left = vielä _ h _ min
+_ h _ min = _ h _ min
+
+[clipapp.c]
+#: voice_name
+#. of a recording: its voice is not changed. This one and the next nine answer: how does it sound?
+Original = Ennallaan
+#. a lower voice
+Deep = Matala
+#. a higher voice, like that of a child; neither a loud voice nor the height of something
+High = Korkea
+#. a voice like that of a very large person
+Giant = Jättiläinen
+Robot = Robotti
+#. somebody whispers
+Whisper = Kuiskaus
+#. a voice like that of somebody from another planet
+Alien = Marsilainen
+#. a voice as through an old telephone
+Telephone = Puhelin
+Echo = Kaiku
+#. a voice as in a church or in a concert hall, not in a corridor
+Hall = Iso sali
+#: no_song
+Can't read it = Ei voi lukea
+#: full
+The player is full = Soitin on täynnä
+The card is full = Kortti on täynnä
+#: save_begins
+Too long = Liian pitkä
+#: buttons
+#. in the Recorder the button Back ends and saves the recording; with "Change voice" Play saves the new one. These may be two different words
+Save = Tallenna
+Stop = Seis
+#. the button Play plays this recording. It stands beside "Delete", and both have 76 pixels together
+Play = Toista
+#: play_key
+Choose a voice first = Valitse ensin ääni
+#: key
+Stopped = Lopetettu
+
+[powermenu.c]
+#: scene_menu
+Power off = Sammuta
+Lock buttons = Lukitse napit
+#. the player is not switched off
+Stay on = Jätä päälle
+#. a computer is at the cable: it is not to copy anything
+Just charge = Vain lataus
+Computer = Tietokone
+The recording is saved first = Tallenne talletetaan ensin
+#. of the clock, when the player is switched off now
+The timer stops = Ajastin pysähtyy
+Hold {Play} to switch it on again = Käynnistä taas: pidä {Play} alhaalla
+#: scene_goodbye
+Goodbye = Näkemiin
+#: cable_in
+#. the player, into the computer
+Plug it in = Kytke johto
+Connect the player to the computer = Liitä soitin tietokoneeseen
+#. the other answer to "Go on"
+Not now = Ei nyt
+#: power_leave
+Restarting = Käynnistyy
+Start the installer on the computer. Unplug to go back = Aloita asennus tietokoneella. Johto irti: takaisin
+#: taken
+The computer does the rest = Tietokone hoitaa loput
+#: power_repair
+One moment = Hetkinen
+The player checks its storage = Soitin tarkistaa muistinsa
+
+[shell/help.c]
+#: __attribute__
+#. below the row that leads to the original system
+To come back here, switch off and on = Takaisin tänne: pois ja päälle
+#. below the row USB recovery
+For repairs with a computer = Korjaukseen tietokoneella
+Even during a song = Vaikka musiikki soi
+When nothing plays = Kun mikään ei soi
+One moment = Hetkinen
+Hold the button on your headphones until a light blinks = Pidä kuulokkeiden nappia painettuna, kunnes valo vilkkuu
+Nothing found. Hold the button until a light blinks = Ei löytynyt. Pidä nappia, kunnes valo vilkkuu
+No answer. Hold the button until a light blinks = Ei vastausta. Pidä nappia, kunnes valo vilkkuu
+No answer. Is it switched on? = Ei vastausta. Ovatko ne päällä?
+Switch it on or bring it nearer = Kytke ne päälle tai tuo lähemmäs
+#. the headphones are not in the list: the button on them
+Not in the list? Hold its button until a light blinks = Eikö näy? Pidä nappia, kunnes valo vilkkuu
+Your songs and other files stay = Kappaleet ja tiedostot säilyvät
+To use it later, connect it again = Tarvitsetko taas? Yhdistä uudelleen
+No music yet = Ei musiikkia
+No photos yet = Ei kuvia
+No videos yet = Ei videoita
+No books yet = Ei kirjoja
+No songs here = Ei musiikkia
+It plays MP3, FLAC, M4A, OGG, WMA, APE and WAV = Soittaa MP3, FLAC, M4A, OGG, WMA, APE ja WAV
+No photos here = Ei kuvia
+It shows JPEG, PNG, BMP and GIF = Näyttää JPEG, PNG, BMP ja GIF
+No videos here = Ei videoita
+It shows AMV and AVI = Näyttää AMV ja AVI
+No books here = Ei kirjoja
+It opens TXT and EPUB = Avaa TXT ja EPUB
+#: say_closed
+Nothing can be saved until you switch off and on = Tallennus toimii taas, kun sammutat ja käynnistät
+Nothing can be saved until the player is charged = Tallennus toimii taas, kun soitin on ladattu
+Worn out: everything still plays, but nothing more can be saved = Kulunut loppuun: kaikki soi yhä, mutta uutta ei voi tallentaa
+Everything still plays, but nothing is saved until a computer repairs it = Kaikki soi yhä, mutta tallennus vaatii korjauksen tietokoneella
+#: say_new
+#. the same place, when there is a file with a newer version of the player's system: it can be had behind this row. One line; "there is a new version" is as good
+A new version waits = Uusi versio odottaa

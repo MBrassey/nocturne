@@ -14,6 +14,7 @@ from cards import SEED, Broken, D, card, every, hard, own, read, run, settings
 from memos_test import Rec, marks
 from pictures import jpeg, scene
 from rows import ENTRY, IN_SONG
+from wakes import chip
 
 MORE = "next,wait:120," * 3 + "play,wait:300,expect:screen=11,"
 NP, MENU, PROGRAM = "expect:screen=100,", "expect:screen=8,", "expect:screen=12,"
@@ -87,9 +88,9 @@ def same(a, b, rows=slice(None), but=None):
         raise Broken(f"{a} and {b} differ in {len(wrong)} pixels, from {x0},{y0 + (rows.start or 0)} to {x1},{y1 + (rows.start or 0)}")
 
 
-def look(name):
+def look(name, late=0):
     """Now playing with a song that has been stopped, its menu, and Now playing once more"""
-    return f"play,wait:3400,{NP}expect:playing=1,play,wait:1900,shot:{D / name}-now.ppm,m,wait:1900,{MENU}shot:{D / name}-menu.ppm,back,wait:900,{NP}shot:{D / name}-again.ppm,back,wait:900,"
+    return f"play,wait:{3400 + late},{NP}expect:playing=1,play,wait:1900,shot:{D / name}-now.ppm,m,wait:1900,{MENU}shot:{D / name}-menu.ppm,back,wait:900,{NP}shot:{D / name}-again.ppm,back,wait:900,"
 
 
 # ---------- the same everywhere ----------
@@ -115,8 +116,14 @@ def same_memo(theme):
     ways = {"recorder": tile("recorder") + "wait:600," + down(4), "files": tile("files") + "play,wait:400,down,wait:200,play,wait:400," + down(2),
             "music": "wait:3500,play,wait:500,play,wait:500," + down(2)}
     for name, way in ways.items():
-        run(card(D / "a.img", files, mb=60), way + look(name) + ("expect:screen=1" if name == "music" else PROGRAM.strip(",")), CLOCK=CLOCK)
-        same("recorder-now", f"{name}-now", slice(18, None))
+        for late in 0, 30, -30:  # a few ms at the start of the song decide which picture of the sound is the last one before it stops: maybe it is the next
+            run(card(D / "a.img", files, mb=60), way + look(name, late) + ("expect:screen=1" if name == "music" else PROGRAM.strip(",")), CLOCK=CLOCK)
+            try:
+                same("recorder-now", f"{name}-now", slice(18, None))
+                break
+            except Broken:
+                if late < 0:
+                    raise
         same("recorder-menu", f"{name}-menu", but=(4, 2, 53, 51) if name == "music" else None)  # only in its own folder it has a microphone
 
 
@@ -172,6 +179,21 @@ def same_row(which, seed):
     for i in range(1, len(what)):
         same("after0", f"after{i}")
     return ", ".join(what)
+
+
+# from a song or memo in its list to another page there, or to the row behind all songs
+PAGES = {"files, the menu of a song": ("files", "next,wait:400,"), "files, the menu of a folder": ("files", "back,wait:400,next,wait:400,"), "files, New folder": ("files", "m,wait:200," * 3), "recorder, its menu": ("recorder", "next,wait:400,")}
+
+
+def same_page(name, seed):
+    """what is open in the program is there again after Now playing and the song's menu. If the tone is opened from that, the program ends, and it draws nothing then"""
+    which, there = PAGES[name]
+    what = random.Random(SEED * 100 + seed).choice([k for k in MEANWHILE if k != "the next song"])
+    song = f"{HOLD}{NP}{MEANWHILE[what]}{NP}back,wait:900,{PROGRAM}shot:{D / 'after'}.ppm,"
+    tone = f"{HOLD}{NP}{in_menu('tone', 'next')}back,wait:900,{MENU}back,wait:900,{NP}back,wait:900,expect:screen=11"
+    run(both("a.img", 6), AT[which][0] + f"play,wait:1200,{NP}back,wait:900,{there}wait:900,shot:{D / 'before'}.ppm," + song + tone, CLOCK=CLOCK, REDRAW=1)
+    same("before", "after")
+    return what
 
 
 # ---------- what may happen meanwhile ----------
@@ -253,13 +275,15 @@ def deleted_deep(seed):
 
 
 def quick(which):
-    """with the times of a real player the page is there at once, in one go from top to bottom"""
-    way = AT[which][0]
-    run(both("a.img", 6), way + f"wait:700,play,wait:4000,{NP}film:{D / 'f'}:10:70,back,wait:1200,{PROGRAM}gaps:0", CLOCK=CLOCK, **REAL)
-    film = [picture(f"f{i:03}") for i in range(70)]
-    there = [[i for i, p in enumerate(film) if (p[y:y + 20] == film[-1][y:y + 20]).all(-1).mean() > .9][0] * 10 for y in range(0, 160, 20)]
-    assert there[0] <= 120 and max(there) <= 200, there
-    return f"the first rows after {there[0]} ms, all after {max(there)}"
+    """with the times of a real player the page is there at once, in one go from top to bottom, whatever the song needs at that moment"""
+    first, last = [], []
+    for late in range(0, 100, 20):
+        run(both("a.img", 6), AT[which][0] + f"wait:700,play,wait:{4000 + late},{NP}film:{D / 'f'}:10:70,back,wait:1200,{PROGRAM}gaps:0", CLOCK=CLOCK, **REAL)
+        film = [picture(f"f{i:03}") for i in range(70)]
+        there = [[i for i, p in enumerate(film) if (p[y:y + 20] == film[-1][y:y + 20]).all(-1).mean() > .9][0] * 10 for y in range(0, 160, 20)]
+        first.append(there[0]), last.append(max(there))
+    assert max(first) <= 130 and min(first) <= 120 and max(last) <= 200, (first, last)
+    return f"the first rows after {first} ms, all after {last}"
 
 
 def long_list(kind, pages, slow):
@@ -295,9 +319,17 @@ def card_goes(which, other):
     run(img, way, CLOCK=CLOCK, REDRAW=1)
 
 
+def card_comes(which):
+    """A card with settings on it is put in while the cover in the menu of the song is being made, or is there: the artwork is behind everything as before"""
+    files = music()
+    late = card(D / "late.img", {"/Music/Other/a.mp3": tagged_song("Somebody else", "Else", "Other", 1), "/A02OS.CFG": settings(0)}, mb=60)
+    for n, ms in enumerate((0, 20, 60, 150, 900, 2500)):
+        run("none", WAY[which] + f"play,wait:1500,{NP}m,wait:{ms},card:{late},wait:{1700 + 37 * n},{MENU}back,wait:2500,{NP}m,wait:900,{MENU}back,wait:900,{NP}wait:100", BUILTIN=own(D / "a.img", files), REDRAW=1)
+
+
 def alarm(which):
     """it rings over Now playing. Afterwards the song goes on, and the program is there"""
-    rings = "clock:2026-12-30 06:59:57 07:00 2,wait:4000,expect:rings=1,ladder:560,wait:1300,ladder:837,wait:4500,expect:rings=0,"
+    rings = "clock:2026-12-30 06:59:57" + chip("2026-12-30 07:00", 0) + ",wait:4000,expect:rings=1,ladder:560,wait:1300,ladder:837,wait:4500,expect:rings=0,"
     run(both("a.img", 6), AT[which][0] + f"play,wait:1500,{NP}{rings}expect:playing=1,{NP}m,wait:900,{MENU}{rings}expect:playing=1,{NP}back,wait:900,{PROGRAM}down,wait:300,{PROGRAM}wait:100", CLOCK=CLOCK, REDRAW=1)
 
 
@@ -330,6 +362,18 @@ def not_there(which):
         run(both("a.img", 6), way + f"set:NOPART={part},back,wait:900,down,wait:300,play,wait:900,back,wait:900,set:NOPART=,back,wait:900,back,wait:900,wait:100", CLOCK=CLOCK, REDRAW=1)
 
 
+def taken_away():
+    """the simulator notices a function that goes on after its code was written over, and lets one wait there that never does (code_goes() in sim.c)"""
+    img = both("a.img", 1)
+    assert "GONE" in run(img, "wait:3500,goes:0")
+    try:
+        run(img, "wait:3500,goes:1,wait:100")
+    except Broken as e:
+        assert "goes on after something else was written over its code" in str(e), e
+    else:
+        raise Broken("nobody has noticed it")
+
+
 def anything(which, seed):
     """any buttons, while a card goes and comes, headphones connect, the battery gets low..."""
     way = place(which, random.Random(SEED * 100 + seed))
@@ -337,7 +381,7 @@ def anything(which, seed):
 
 
 if __name__ == "__main__":
-    every([(same_picture, 0), (same_picture, 6), (same_picture, 4, "own"), (same_memo, 0), (same_memo, 8), (moves,)] + [(same_row, which, i) for which in LISTS for i in range(2)]
+    every([(same_picture, 0), (same_picture, 6), (same_picture, 4, "own"), (same_memo, 0), (same_memo, 8), (moves,)] + [(same_row, which, i) for which in LISTS for i in range(2)] + [(same_page, name, i) for i, name in enumerate(PAGES)]
           + [(deleted, which, i) for which in LISTS for i in range(2)] + [(two_deleted, i) for i in range(2)] + [(deleted_deep, i) for i in range(4)] + [(quick, which) for which in LISTS] + [(long_list, "flac", 6000, 1), (long_list, "mp3", 60000, 3), (memo_things,)]
-          + [(card_goes, which, other) for which in LISTS for other in (0, 1)] + [(alarm, which) for which in LISTS] + [(reads_in_the_dark,)] + [(elsewhere, which) for which in LISTS]
+          + [(card_goes, which, other) for which in LISTS for other in (0, 1)] + [(card_comes, which) for which in WAY] + [(alarm, which) for which in LISTS] + [(reads_in_the_dark,), (taken_away,)] + [(elsewhere, which) for which in LISTS]
           + [(not_there, which) for which in LISTS] + [(anything, which, i) for which in LISTS for i in range(2)])

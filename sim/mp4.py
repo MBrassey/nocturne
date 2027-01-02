@@ -66,14 +66,17 @@ def other(kind, more=b""):
     return track(2, kind, 1000, 2000, tables([box("text" if kind == "text" else "mp4v", bytes(60))], [20, 20], [1, 1], [40, 60]), more=more)
 
 
-def names(title, artist, meta=full):
+def names(title, artist, meta=full, smpb=None):
+    """smpb: as iTunes tells what its encoder has added: samples before the song, behind it, and the song's own"""
     def one(kind, text): return box(kind, box("data", u32(1, 0), text.encode()))
-    return box("udta", meta("meta", full("hdlr", u32(0), b"mdirappl", bytes(9)), box("ilst", one("\xa9nam", title), one("\xa9ART", artist))))
+    numbers = [box("----", full("mean", b"com.apple.iTunes"), full("name", b"iTunSMPB"), box("data", u32(1, 0), " 00000000 {:08X} {:08X} {:016X}".format(*smpb).encode() + b" 00000000" * 8))] if smpb else []
+    return box("udta", meta("meta", full("hdlr", u32(0), b"mdirappl", bytes(9)), box("ilst", one("\xa9nam", title), one("\xa9ART", artist), *numbers)))
 
 
-def m4a(sound, said=b"", chunks=(22,), gap=0, first=True, big=False, kinds=None, before=b"", after=b"", mdia=("mdhd", "hdlr", "minf"), more=b"", **k):
+def m4a(sound, said=b"", chunks=(22,), gap=0, first=True, big=False, kinds=None, before=b"", after=b"", mdia=("mdhd", "hdlr", "minf"), more=b"", clock=1000, **k):
     """The file. sound: from adts(); said: from names(); chunks: blocks in each, over and over; gap: bytes of something else between
-    them; first: the tables are, before the sound; before, after: other tracks; more: boxes in the track; the rest as in tables()"""
+    them; first: the tables are, before the sound; before, after: other tracks; more: boxes in the track; clock: how all tracks count a second; the rest
+    as in tables()"""
     blocks, rate, channels = sound
     counts, left = [], len(blocks)
     while left:
@@ -88,7 +91,7 @@ def m4a(sound, said=b"", chunks=(22,), gap=0, first=True, big=False, kinds=None,
 
     def moov(base):
         t = tables(kinds or [described(rate, channels)], [len(b) for b in blocks], counts, [base + s for s in starts], **k)
-        return box("moov", full("mvhd", u32(0, 0, 1000, len(blocks) * 1024000 // HZ[rate]), bytes(80)), before,
+        return box("moov", full("mvhd", u32(0, 0, clock, len(blocks) * 1024 * clock // HZ[rate]), bytes(80)), before,
                    track(1, "soun", HZ[rate], len(blocks) * 1024, t, mdia, more), after, said)
     head = box("ftyp", b"M4A \0\0\2\0M4A mp42isom\0\0\0\0")
     base = len(head) + (16 if big else 8) + (len(moov(0)) if first else 0)

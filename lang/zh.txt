@@ -1,0 +1,2011 @@
+# Nocturne in Chinese (simplified): all texts on the screen
+#
+# English = translation
+#
+# _ is a place where a number or a name is put in: it has to be in the translation as well, wherever it belongs there.
+# {Back}, {Play}, {Next}, {M} and {VOL} are the signs of these buttons.
+# There is little room on the screen: short words, and rather another one than a longer one. mklang.py says what is too long.
+# After a change: python3 tools/mklang.py
+
+[shell/ways.c]
+#: go_home
+Continue the radio? = 继续听收音机?
+Continue your song? = 继续听这首歌?
+
+[shell/home.c]
+#: tiles
+Music = 音乐
+Bluetooth = 蓝牙
+#. the name of a tile that shows the song itself; nobody sees it yet
+Now playing = 正在播放
+#. the menu with photos, videos, books, recorder, clock and equalizer; in the radio: more about this station
+More = 更多
+Radio = 收音机
+Settings = 设置
+#. the menu that switches off or locks the buttons, and the settings for battery and switching off by itself
+Power = 电源
+#: music_word
+Bad card = 卡出错
+No card = 没有卡
+#: now_title
+#. for the chapters
+Searching = 搜索中
+#. nothing is playing yet
+Choose a song = 选一首歌
+#: home_tile
+#. also below the sign for Bluetooth, instead of a name that is too long
+Connected = 已连接
+#: home_play
+#. the song that is to play is on a card that was taken out
+Put the card back in = 请把卡插回去
+
+[shell/rows.c]
+#: on_off
+On = 开
+Off = 关
+#: leads_to
+Switch on = 打开
+Connect = 连接
+Try again = 再试一次
+#: scene_empty
+SD card = SD 卡
+#. the player shows its storages to a computer as drives: the name of the setting, and the title of its pages
+Copy files = 复制文件
+#: scene_explained
+Menu = 菜单
+#: list_title
+Style = 风格
+#. go on with headphones or speaker: the title above "Reconnect" and "Use speaker"
+Play where? = 在哪播放?
+#: scene_list
+The radio waits = 收音机等待中
+The video waits = 视频等待中
+The music waits = 音乐等待中
+
+[shell/music.c]
+#: enter
+Name too long = 名称太长
+#: music_play
+Can't play file = 无法播放此文件
+
+[shell/choices.c]
+#: store_word
+_ TB = _ TB
+#. the size of a storage or a file
+_ GB = _ GB
+#. with the number of the check that failed
+Error _ = 错误 _
+Error = 出错
+#. there is no such storage
+None = 无
+#: store_free
+#. "7.3 of 14.8 GB free" of a storage; only the second one has a unit
+_ of _ free = _ / _ 可用
+#: group_tile
+Sound = 声音
+Screen = 屏幕
+Storage = 存储
+#. the group of settings with version, language and resetting
+System = 系统
+Other systems = 其他系统
+#: repeat_name
+#. repeat all songs
+All = 全部
+#. repeat one song
+One = 单曲
+#: off_name
+#. also: the screen never goes off, there is no limit, this station is no favorite
+No = 否
+15 s = 15 秒
+30 s = 30 秒
+60 s = 60 秒
+#: idle_name
+30 min = 30 分
+60 min = 60 分
+10 min = 10 分
+#: rows
+Shuffle = 随机播放
+Repeat = 循环
+Sleep = 睡眠
+Equalizer = 均衡器
+#. no louder than this
+Vol. limit = 音量上限
+Brightness = 亮度
+Screen off = 熄屏
+#. the player switches off when it is not used
+Auto off = 自动关机
+#. the row "Battery" is called so while the cable is in; and the row that says what is on the screen meanwhile: Liquid or Dark
+Charging = 充电中
+Battery = 电池
+#. when the plug of the headphones is pulled out
+Auto pause = 自动暂停
+#. the ones of the player itself, when it is switched on and off
+Chimes = 提示音
+#. the storage in the player itself, unlike the SD card
+Built-in = 内置
+#. there is little room: "AΩЯ" stands in the same row, for those who cannot read the language that is set
+Language = 语言
+This player = 这台播放器
+Reset settings = 重置设置
+Stay here = 留在这里
+#. the one of the maker, which is still there
+Original system = 原厂系统
+#. a mode of the player in which a computer can install a system
+USB recovery = USB 恢复
+#. how fast the song plays, from 0.75x to 2x: a row in its menu
+Speed = 速度
+#. a row in the menu of a song: a passage of it is to be repeated, and begins here
+Repeat part = 重复片段
+#. in the menu of a song, while a part of it repeats: this part is saved as a recording of its own
+Save this part = 保存片段
+#. opens the folder of the song that plays
+Show in folder = 打开文件夹
+#. this song is to wake somebody: a new alarm with it
+Use as alarm = 用作闹钟
+#. shows them or not while the song plays
+Lyrics = 歌词
+Delete song = 删除歌曲
+Favorite = 收藏
+#: choice
+#. short for Equalizer, where there is no room for it
+EQ = EQ
+#. what is on the screen while the battery charges: nothing
+Dark = 熄屏
+#. what is on the screen while the battery charges, and a program in More: a luminous liquid that moves when the player is tilted
+Liquid = 液体
+#. the battery. In Files: there is no room on the storage
+Full = 已满
+#. the same row while the passage plays over and over
+Stop repeating = 停止重复
+#. the same row when the beginning is chosen: the passage ends here
+Repeat to here = 重复到这里
+#. the recording that plays, in its menu
+Delete memo = 删除录音
+Delete it = 删除
+Yes = 是
+#: change
+#. the button Next leads from the ready-made sounds to the single sliders
+{Next} Edit = {Next} 编辑
+Unplug: it pauses = 拔耳机: 暂停播放
+Unplug: it plays on = 拔耳机: 继续播放
+
+[shell/question.c]
+#: scene_ask
+#. what is deleted
+You can't get it back = 删除后无法恢复
+Are you sure? = 确定吗?
+#: app_ask
+#. the first of two answers to "Delete it?"
+Keep it = 保留
+#: ask_first
+All settings = 全部设置
+#. all settings: they are not reset
+Keep them = 保留
+#. all settings
+Reset them = 重置
+Remove it = 移除
+#: ask_over
+Settings are reset = 设置已重置
+Removed = 已移除
+#: ask_tape
+Recording = 正在录音
+It ends, and is saved = 录音会结束并保存
+Keep recording = 继续录音
+Stop it = 停止
+
+[shell/nowplaying.c]
+#: np_step
+#. what two buttons do while a song is on the screen: its menu; another picture of its sound
+{M} Menu  {VOL} View = {M} 菜单  {VOL} 画面
+
+[shell/playing.c]
+#: set_speed
+#. the player can't decode this kind of song any faster, so the speed stays
+This song: no faster = 这首歌不能再快
+#: part_step
+#. after "Repeat part": at the end of the passage, open the menu once more with M and press Play
+At its end: {M}, {Play} = 到结尾: {M}、{Play}
+#: delete_it
+Deleted = 已删除
+Can't delete it = 无法删除
+#: goes_on
+Can't open: try again = 打不开, 请重试
+#: silence
+Card removed = 卡已取出
+
+[shell/phones.c]
+#: away_word
+#. of the Bluetooth headphones
+Signal lost = 信号丢失
+#. for the Bluetooth headphones, which are not in reach
+Waiting = 等待中
+Connecting = 连接中
+#: bt_word
+No answer = 没有回应
+#: parted
+#. the connection to Bluetooth headphones broke off
+Connection lost = 连接已断开
+Disconnected = 已断开
+#: bt_events
+Couldn't connect = 连接失败
+#: phones_row
+Find devices = 查找设备
+#: phone_row
+Disconnect = 断开连接
+#: out_row
+#. go on playing without the lost headphones
+Use speaker = 用扬声器
+#. for the lost headphones
+Keep waiting = 继续等待
+#. to the lost headphones
+Reconnect = 重新连接
+
+[shell/programs.c]
+#: app_begin
+Can't show this file = 无法显示此文件
+#: more_row
+#. a bar below the folders with songs; it leads to the Library, where they are listed by artist, album or name
+Find music = 查找音乐
+Photos = 照片
+Videos = 视频
+Books = 图书
+Recorder = 录音机
+Clock = 时钟
+Alarms = 闹钟
+Files = 文件
+Steps = 计步
+#. the name of the synthesizer, which plays rhythms with turning shapes; it stays as it is in languages with Latin letters
+Pulse = 脉动
+
+[shell/storages.c]
+#: card_tick
+Can't read card = 无法读取此卡
+Card ready = 卡已就绪
+
+[shell/rest.c]
+#: sleep_word
+_ min = _ 分
+#: locked
+Hold {Back} to unlock = 按住 {Back} 解锁
+Unlocked = 已解锁
+#: wake
+#. the player does not switch itself off now
+Staying on = 保持开机
+#. how the player is switched off from here
+Hold {Back} to switch off = 按住 {Back} 关机
+#: sleep_tick
+#. minutes until the sleep timer, very short, at the top beside the battery: "15m"
+_m = _分
+#. the player is about to switch itself off
+Any button: stay on = 按任意键: 不关机
+#: battery_tick
+Battery low = 电量不足
+Charge it now = 请马上充电
+#. the battery is nearly empty, and an alarm is on: the player needs power to ring
+Charge it: alarm set = 请充电: 已设闹钟
+
+[shell/buttons.c]
+#: step_in_rows
+#. in a long list: this button leads to the names that begin with the next letter
+{Next} Next letter = {Next} 下个字母
+
+[library.c]
+#: pretty_name
+#. the name of a recording: "Memo 7"
+Memo _ = 录音 _
+#: or_closed
+#. why something was not saved: the storage in the player takes nothing now, and Settings, Storage says what helps. Where there is no room, "see Settings" says enough
+Built-in: see Settings = 内置: 请查看设置
+#: no_place
+Insert an SD card = 请插入 SD 卡
+Card is locked = 卡已锁定
+Can't write to card = 无法写入此卡
+#: no_save
+#. the favorites could not be written; perhaps the storage is full
+Can't save: is it full? = 无法保存: 满了?
+#: ent_name
+All songs = 全部歌曲
+All photos = 全部照片
+All videos = 全部视频
+All books = 全部图书
+#. songs that lie in no folder
+Others = 其他
+#. the folder with the recordings of the microphone
+Memos = 录音
+#. the player's own playlist, among the folders of Music
+Favorites = 我的收藏
+#: folder_name
+Songs = 歌曲
+
+[places.c]
+#: place_recall
+#. a long recording goes on where it was left, such as "From 1:23:45"
+From _ = 从 _ 开始
+
+[eq.c]
+#: LIST
+#. a sound of the equalizer, and the left end of its curve: the lowest tones (at the right: "Treble")
+Bass = 低音
+Rock = 摇滚
+#. a sound of the equalizer, for speech
+Voice = 人声
+#. a sound of the equalizer
+Clear = 清澈
+#. a sound of the equalizer
+Soft = 柔和
+Pop = 流行
+Jazz = 爵士
+Classical = 古典
+Hip hop = 嘻哈
+Dance = 舞曲
+#. a sound of the equalizer: the one the listener has made
+My own = 自定义
+
+[ui.c]
+#: themes
+#. the names of the nine colors the whole system can have: Teal, Blue, Purple, Pink, Red, Orange, Yellow, Green, Grey
+Teal = 青色
+Blue = 蓝色
+Purple = 紫色
+Pink = 粉色
+Red = 红色
+Orange = 橙色
+Yellow = 黄色
+Green = 绿色
+Grey = 灰色
+#: custom_name
+#. colors from the user's own files, instead of one of the nine
+Custom = 自定义
+
+[tapes.c]
+#: place_said
+#. a recording: it went into the player itself, as the SD card did not take it
+Saved in the player = 已保存到播放器
+#. a recording: it went onto the SD card, as the player itself did not take it
+Saved on the card = 已保存到卡
+#: take
+#. the same where the player's own storage is meant
+Parts are missing = 有部分缺失
+#. while something is recorded: the card is too slow, and parts of the recording are missing
+Slow card: parts lost = 卡太慢: 有缺失
+#: tape_stop
+#. a recording has ended, and its last parts are written
+Saving... = 正在保存...
+#: tape_end
+Recording cut short = 录音不完整
+#. the recording stopped, and what was recorded is saved
+Storage full: saved = 存储已满: 已保存
+Card full: saved = 卡已满: 已保存
+#. the same when the recording is over
+Saved, parts missing = 已保存, 有缺失
+#. the recording of the radio
+Saved in Memos = 已保存到录音
+
+[bt.c]
+#: bt_name
+#. one that has not told its name
+Bluetooth device = 蓝牙设备
+#: bt_awaited
+Headphones = 耳机
+
+[alarm.c]
+#: clock_half
+am = AM
+pm = PM
+
+[coverfind.c]
+#: tell
+#. what is in a folder that is alone on the screen: "24 songs"; so are the next ones
+_ songs = _ 首歌
+_ song = _ 首歌
+_ photos = _ 张照片
+_ photo = _ 张照片
+_ videos = _ 个视频
+_ video = _ 个视频
+_ books = _ 本书
+_ book = _ 本书
+_ folders = _ 个文件夹
+_ folder = _ 个文件夹
+
+[steps.c]
+#: judge
+#. the steps wished for this day are made
+Goal reached = 目标达成
+
+[libapp.c]
+#: unknown
+#. an artist, an album or a genre whose name is not known
+Unknown = 未知
+#: still
+#. the player is still finding songs
+Still finding songs = 正在查找歌曲
+#: ours
+Artists = 歌手
+Albums = 专辑
+Genres = 流派
+Search = 搜索
+#. the songs of this artist or genre
+Play all = 全部播放
+#: scene
+#. there are too many artists or albums
+Too many to show = 太多, 显示不完
+Album by album = 逐张专辑播放
+letter by letter = 逐个字母
+
+[photos.c]
+#: why_scene
+#. first line of two, with "Copy it once more"
+Damaged photo = 照片已损坏
+Copy it once more = 请重新复制
+#. first line of two, with "Save it anew"
+Unusual JPEG = 少见的 JPEG
+Save it once more = 请重新保存
+#. first line of two, with "Save it as RGB"
+For printing = 印刷用格式
+Save it as RGB = 请另存为 RGB
+#. first line of two, with "Save it as JPEG"
+Rare kind of file = 少见的格式
+Save it as JPEG = 请另存为 JPEG
+Can't read it = 无法读取
+Open it once more = 请再打开一次
+Too large = 太大了
+Save it smaller = 请存成较小的
+No room for it = 内存不足
+The song has to wait while you look at it = 看照片时歌曲会暂停
+Not while something is recorded = 录音时无法显示
+Open = 打开
+#. "3 of 25" files
+_ of _ = _ / _
+#: menu_scene
+Zoom in = 放大
+#. the photo, by a quarter
+Turn = 旋转
+Slideshow = 幻灯片
+#. how long a slideshow shows it: "Each photo 5 s"
+Each photo = 每张
+#. of the photos in a slideshow: Repeat, Once or Shuffle
+Order = 顺序
+Wallpaper = 壁纸
+Delete = 删除
+Once = 一次
+_ s = _ 秒
+Can't save = 无法保存
+#: title
+#. the date of a photo: _ is the day, # the year. The same for the other months
+Jan _, # = #/1/_
+Feb _, # = #/2/_
+Mar _, # = #/3/_
+Apr _, # = #/4/_
+May _, # = #/5/_
+Jun _, # = #/6/_
+Jul _, # = #/7/_
+Aug _, # = #/8/_
+Sep _, # = #/9/_
+Oct _, # = #/10/_
+Nov _, # = #/11/_
+Dec _, # = #/12/_
+#: around
+#. the button Back shows the whole photo again
+Whole = 全图
+
+[videos.c]
+#: title
+Reconnecting = 正在重新连接
+Start over = 从头播放
+#: choices
+#. the photo, by a quarter
+Turn = 旋转
+#. makes the picture smaller, so that all of it is to be seen
+Whole film = 完整画面
+Delete = 删除
+#. makes the picture larger, so that it fills the display; its edges are lost
+Full screen = 全屏
+#: begin_film
+#. the film plays, but its sound is of a kind the player does not know
+Can't play its sound = 无法播放声音
+#: load_film
+Can't read it = 无法读取
+#: scene
+Can't play this = 无法播放
+Make it ready on the computer first = 请先在电脑上转换格式
+#: erase
+Deleting = 正在删除
+
+[books.c]
+#: looks
+Paper = 纸张
+Night = 夜间
+Dusk = 黄昏
+White = 白色
+Sepia = 怀旧
+Mint = 薄荷
+#: menu
+Go to = 跳到
+Chapters = 章节
+Bookmarks = 书签
+#. of a book: Serif, as in print, or Sans, the letters of the player
+Font = 字体
+#. of the letters in a book: Medium, Large or Small. Where the words are too long: A, A+ and A-
+Size = 字号
+#. the colors of a book's pages: Paper, Night, Dusk, White, Sepia, Mint, or Player for those of the player
+Colors = 颜色
+#. the pages turn by themselves: Off, or after "10 s"
+Auto turn = 自动翻页
+Delete = 删除
+#: put_part
+#. how far one has read
+_% = _%
+#: menu_value
+Medium = 中
+Large = 大
+Small = 小
+_ s = _ 秒
+#. the colors of the system, see Style
+Player = 跟随系统
+#: place_row
+#. the place where one was before; behind it stands how far that is: "Back to 4%"
+Back to = 返回
+#: row_says
+Mark this page = 标记此页
+Delete this mark = 删除此书签
+#: panel_lines
+Your page is kept = 页码会保留
+until you switch off = 直到关机
+Page _ of _ = 第 _ / _ 页
+Page _ = 第 _ 页
+Chapter: _ min left = 本章剩 _ 分
+#: scene_list
+#. no chapters
+This book has none = 这本书没有章节
+You find your marked pages here = 标记过的页面会出现在这里
+#: scene_panel
+Cancel = 取消
+Read = 阅读
+#: scene
+Can't read it = 无法读取
+This page is empty = 这一页是空的
+Try the next page = 请看下一页
+#: turn
+The end = 全书完
+The beginning = 开头
+#: key_apart
+#. the title of the question whether it is to be deleted
+Bookmark = 书签
+#. there is no room for another one
+The list is full = 列表已满
+
+[memos.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = 1|1月|1月
+February = 2|2月|2月
+March = 3|3月|3月
+April = 4|4月|4月
+May = 5|5月|5月
+June = 6|6月|6月
+July = 7|7月|7月
+August = 8|8月|8月
+September = 9|9月|9月
+October = 10|10月|10月
+November = 11|11月|11月
+December = 12|12月|12月
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = Y/S/D
+#: when
+Yesterday _ = 昨天 _
+#. with a time: "Today 14:32"
+Today _ = 今天 _
+#. the order of a date in front of a time: see "W, S D"
+S D = S月D日
+#: why
+Getting ready = 正在准备
+The card is full = 卡已满
+Radio is recording = 收音机正在录音
+#: cure
+Try another card = 请换一张卡
+Delete some first = 请先删除一些
+#. the radio is recording, so the microphone cannot: it has to be stopped there
+Stop it in Radio = 请在收音机里停止
+#: below_disc
+The player is full = 播放器已满
+#: disc
+Record = 录音
+#: row
+Just now = 刚刚
+In the player = 在播放器里
+On the SD card = 在 SD 卡上
+#: scene_menu
+#. in the menu of a recording: it is heard with another voice, and saved as a new one
+Change voice = 变声
+New name = 新名称
+Delete = 删除
+#: scene
+One moment = 请稍候
+#. the button Play leads to the recording that plays already; as "Play"
+Show = 查看
+#. the button Play plays this recording. It stands beside "Delete", and both have 76 pixels together
+Play = 播放
+#: find_space
+#. there is hardly any room for a recording
+Less than 1 min free = 不足 1 分钟
+#. there is room on the card for a recording of so many minutes
+_ min free = 剩余 _ 分
+_ hours free = 剩余 _ 小时
+#: step
+#. the list shows only the newest recordings; the others are found in Files
+Older ones: in Files = 更早的在文件里
+#: leap
+#. a place in the recording that one wants to find again
+Mark _ = 标记 _
+#. the button Prev has led to the beginning of the recording
+Beginning = 开头
+#: stuck
+#. delete it: the storage in the player can only be changed over USB
+Needs a computer = 需要用电脑
+
+[clockapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = 1|1月|1月
+February = 2|2月|2月
+March = 3|3月|3月
+April = 4|4月|4月
+May = 5|5月|5月
+June = 6|6月|6月
+July = 7|7月|7月
+August = 8|8月|8月
+September = 9|9月|9月
+October = 10|10月|10月
+November = 11|11月|11月
+December = 12|12月|12月
+#. days of the week: the short name, and behind | the whole one
+Monday = 周一|星期一
+Tuesday = 周二|星期二
+Wednesday = 周三|星期三
+Thursday = 周四|星期四
+Friday = 周五|星期五
+Saturday = 周六|星期六
+Sunday = 周日|星期日
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = Y/S/D
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = 一 二 三 四 五 六 日
+#: title_next
+#. the day of the week, all of it: the title of the Clock. It is the L from above, and stays as it is
+L = L
+#: scene_clock
+Set the time = 设置时间
+Set the date = 设置日期
+What time is it? = 现在几点?
+Set the clock = 设置时钟
+#. the order of a date, see above
+W, M D = MD日 L
+#. the same where the day of the week stands at the top: only the day and the month
+M D = MD日
+12 hours = 12 小时制
+24 hours = 24 小时制
+Cancel = 取消
+#. the button Play leads on from the time to the date
+Date = 日期
+Done = 完成
+#: scene_alarm
+Alarm = 闹钟
+#. the day on which the alarm rings: "On Monday"
+On _ = _响铃
+#. the time until the alarm rings: "In 7 h 30 min"
+In _ h _ min = _ 小时 _ 分后
+In _ min = _ 分后
+No alarm = 没有闹钟
+#: scene_watch
+Stopwatch = 秒表
+#. of the stopwatch: "Lap 3"
+Lap _ = 第 _ 圈
+#. of the stopwatch: the button M takes the time and goes on
+Lap = 计圈
+#. back to 0:00
+Reset = 归零
+Stop = 停止
+#. with what was asked about
+Go on = 继续
+Start = 开始
+#: scene_timer
+Time's up = 时间到
+Timer = 倒计时
+#. the time at which the timer ends: "Until 12:30"
+Until _ = 到 _
++1 min = +1 分
+#. the button M gives the timer more time, before it runs
+Longer = 加时
+#: scene_dates
+#. the title of the calendar: month and year, see above
+N Y = Y年N
+Calendar = 日历
+Earlier = 往前
+Today = 今天
+Later = 往后
+
+[alarmsapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = 1|1月|1月
+February = 2|2月|2月
+March = 3|3月|3月
+April = 4|4月|4月
+May = 5|5月|5月
+June = 6|6月|6月
+July = 7|7月|7月
+August = 8|8月|8月
+September = 9|9月|9月
+October = 10|10月|10月
+November = 11|11月|11月
+December = 12|12月|12月
+#. days of the week: the short name, and behind | the whole one
+Monday = 周一|星期一
+Tuesday = 周二|星期二
+Wednesday = 周三|星期三
+Thursday = 周四|星期四
+Friday = 周五|星期五
+Saturday = 周六|星期六
+Sunday = 周日|星期日
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = Y/S/D
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = 一 二 三 四 五 六 日
+#: tune_names
+#. the name of a tune for the alarm: the light before the sun
+First light = 晨光
+Bells = 铃声
+#. the name of a tune for the alarm: it climbs
+Rising = 上升
+Beeps = 嘀嘀声
+#: its_name
+#. in the place of its name: its file is not there any more, or can't be played
+Song missing = 歌曲不见了
+#: until
+#. the day on which the alarm rings: "On Monday"
+On _ = _响铃
+In _ min = _ 分后
+#. the time until the alarm rings: "In 7 h 30 min"
+In _ h _ min = _ 小时 _ 分后
+#: which_day
+Today = 今天
+Tomorrow = 明天
+#: row_of_a_new_one
+New alarm = 新建闹钟
+#: about_it
+#. the time at which the timer ends: "Until 12:30"
+Until _ = 到 _
+#: scene_list
+Set the clock = 设置时钟
+No alarm = 没有闹钟
+What time is it? = 现在几点?
+Edit = 编辑
+#: seconds
+_ s = _ 秒
+#: item_row
+#. a row with On or Off: every day another song of the folder
+New daily = 每天换歌
+Volume = 音量
+#. a row with Off, 30 s, 1 min or 3 min: the alarm begins quietly, and so long it gets louder
+Fade in = 渐强
+#. a row with 3 to 20 min: a button was pressed, and so much later the alarm rings again
+Snooze = 小睡
+#. a row with On or Off: the alarm does not ring the next time, but after that again
+Skip next = 跳过一次
+Delete = 删除
+#: scene_dial
+Alarm sound = 闹钟铃声
+#. this song, as the sound of the alarm
+Use it = 使用
+OK = 好
+#: key_list
+#. there are 24 already
+No more alarms = 闹钟已满
+#: here in other words than elsewhere
+#. the battery. In Files: there is no room on the storage
+Full = 最大
+
+[toneapp.c]
+#: buttons
+Move = 移动
+#. without the equalizer
+Without = 无效果
+Next = 下一个
+Edit = 编辑
+#: foot
+#. the first of the five sliders of the equalizer: Deep bass, Warmth, Voices, Clarity, Sparkle
+Deep bass = 超低音
+Warmth = 温暖
+Voices = 人声
+Clarity = 清晰
+Sparkle = 明亮
+Treble = 高音
+#: heard
+Not for the radio = 收音机不适用
+#: key
+Choose a sound first = 请先选择音效
+
+[files.c]
+#: count_text
+_ file = _ 个文件
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ 个文件
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = 剩 _ 分
+_ s left = 剩 _ 秒
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = 1|1月|1月
+February = 2|2月|2月
+March = 3|3月|3月
+April = 4|4月|4月
+May = 5|5月|5月
+June = 6|6月|6月
+July = 7|7月|7月
+August = 8|8月|8月
+September = 9|9月|9月
+October = 10|10月|10月
+November = 11|11月|11月
+December = 12|12月|12月
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = Y/S/D
+#: about
+Put one in = 请插卡
+#. there is no file system on the card, or a damaged one
+Can't be read = 无法读取
+Can't be changed = 无法更改
+#. first line of two, with "can copy to it": the storage inside the player
+Only a computer = 只有电脑
+#. first line of two, with "can only be read": the card
+It is locked and = 卡已锁定,
+It is damaged and = 卡已损坏,
+#. second line, after "Only a computer"
+can copy to it = 能往里复制
+#. second line, after "It is locked and"
+can't be changed = 无法更改
+#. "7.3 GB free"
+_ free = _ 可用
+#. whether steps are counted: on or off
+Counting = 正在统计
+Parts can't be read = 部分无法读取
+#: read_folder
+Reading = 正在读取
+#: stays
+Only a computer can change it: Settings, Storage, Copy files = 只有电脑能更改: 设置、存储、复制文件
+#: entry
+New folder = 新文件夹
+#: foot_of_entry
+#. how many files and folders are in this folder: "12 inside". There is little room
+_ inside = _ 项
+Empty = 空的
+#: scene_folder
+Keep a copy of your files = 请备份你的文件
+Check the card. Copy what you can = 请检查这张卡。把还能读的文件复制出来
+Copy here = 复制到这里
+Move here = 移动到这里
+#: gauge
+#. below a number in a ring: "38%" / "full". If it is wider than 26 pixels it is left out
+full = 满
+#: scene_first
+Copy to = 复制到
+Move to = 移动到
+#. where one is told how to do it: the names of the group and of its row
+Settings, Storage = 设置、存储
+#: scene_store
+Open = 打开
+Check card = 检查卡
+Format card = 格式化卡
+Insert a card to see its files = 插入卡, 查看里面的文件
+#. with the size of the card in it: "14.8 GB"
+Format it to use its _ here = 格式化后, 这里就能使用它的 _
+A computer may help: Settings, Storage, Copy files = 可以用电脑试试: 设置、存储、复制文件
+#. the card in the slot
+It does not answer. Try it in a computer = 卡没有回应。请在电脑上试试
+Add files: Settings, Storage, Copy files = 添加文件: 设置、存储、复制文件
+#: scene_menu
+Copy to... = 复制到...
+Move to... = 移动到...
+New name = 新名称
+Delete = 删除
+Details = 详情
+File = 文件
+Folder = 文件夹
+#: open_list
+#. none of the songs in a playlist is on the player
+Songs not found = 找不到歌曲
+#: open_entry
+#. a folder has this name twice, so neither can be opened
+Two with this name = 有两个同名的
+#. there are too many folders in folders
+Too many folders = 文件夹层太多
+It is playing = 正在播放
+#: taping
+Radio is recording = 收音机正在录音
+#: choose
+#. why a folder like Music can't be moved or get another name: the player looks for it in this place. A short message
+The player needs it = 播放器需要它
+#: play
+Insert a card = 请插入卡
+#: look_first
+Can't be opened = 无法打开
+Song = 歌曲
+Photo = 照片
+Video = 视频
+Book = 图书
+#. of the player's system: the title above the question whether to install it
+New version = 新版本
+Playlist = 播放列表
+#: look_inside
+Nothing in here = 这里是空的
+
+[stepsapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = 1|1月|1月
+February = 2|2月|2月
+March = 3|3月|3月
+April = 4|4月|4月
+May = 5|5月|5月
+June = 6|6月|6月
+July = 7|7月|7月
+August = 8|8月|8月
+September = 9|9月|9月
+October = 10|10月|10月
+November = 11|11月|11月
+December = 12|12月|12月
+#. days of the week: the short name, and behind | the whole one
+Monday = 周一|星期一
+Tuesday = 周二|星期二
+Wednesday = 周三|星期三
+Thursday = 周四|星期四
+Friday = 周五|星期五
+Saturday = 周六|星期六
+Sunday = 周日|星期日
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = Y/S/D
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = 一 二 三 四 五 六 日
+#: unit
+miles = 英里
+km = 公里
+#: no_days
+#. the steps of each day are kept on one, and there is none
+Days need a card = 需要 SD 卡
+#: thought
+Counting is off = 计步已关
+#. the clock is not set, so nobody knows which day the steps belong to
+No day is kept yet = 尚未记录每日步数
+#. the time at which the goal of today is reached at this pace: "18:40"
+Done at _ = 预计 _ 达成
+#. says the player, when nobody has walked yet today
+Take me for a walk = 带我去散步吧
+#. the steps that are left to the goal, and how long they take: "1 155 to go, 14 min"
+_ to go, _ min = 还差 _ 步, _ 分
+#. how far somebody has walked on this day, and how long
+_ miles, _ min = _ 英里, _ 分
+#. how far somebody has walked on this day, and how long
+_ km, _ min = _ 公里, _ 分
+#. the goal was reached on all of them
+_ days in a row = 连续 _ 天
+The best day so far = 目前最佳的一天
+#. so many steps are missing to the most that a day ever had
+_ to your best day = 离纪录 _ 步
+_ kcal = _ 千卡
+#. an offer: the button VOL makes this number of steps the goal
+{VOL} Goal: _? = {VOL} 目标: _?
+#. the button VOL leads to the setting of the height
+{VOL} How tall are you? = {VOL} 你的身高?
+#: scene_day
+#. so many steps a day are wished for
+Goal = 目标
+Today = 今天
+Yesterday = 昨天
+#. the order of a date beside the battery: W = Monday, short, L = Monday, all of it, D = 1 to 31, S = month, short, M = month in a date, N = month alone, Y = year. Other signs stay as they are
+W, S D = S月D日 W
+#. below the steps of a day: its goal, "of 8 000". If it is too long, the player writes "/ 8 000"
+of _ = / _
+#. so many steps on average
+You walk _ a day = 平均每天 _ 步
+#. the goal, below "8 000"
+steps every day = 每天步数
+Cancel = 取消
+Done = 完成
+_ steps = _ 步
+#. the button Play begins to count steps; there is little room
+Turn on = 开启
+#. the button Play leads to the setting of the clock; there is little room
+Set clock = 时钟
+#. the button Play leads to the calendar with all days; there is little room
+Month = 月历
+#. the title of the page for a walk, and of the button that leads there; there is little room
+Walk = 散步
+#: scene_month
+#. the title of the calendar: month and year, see above
+N Y = Y年N
+#. a day of the week and of the month, above the calendar: "Tue 29"
+W D = D日 W
+_ miles = _ 英里
+_ km = _ 公里
+Open = 打开
+#: per_unit
+#. how long one takes: "15:20" above, "a mile" below
+per mile = 每英里
+#. how long one takes: "9:30" above, "a km" below
+per km = 每公里
+#: record_of
+#. this walk
+Longest so far = 目前最长
+#. this walk
+Fastest so far = 目前最快
+#: scene_past
+#. how long a walk took: "42:10" above, this below
+time = 时间
+steps = 步
+#: scene_walk
+#. says the player during a walk, while somebody stands still
+Waiting for you = 正在等你
+Pause = 暂停
+Start = 开始
+#. the button that ends this walk
+End = 结束
+#. with what was asked about
+Go on = 继续
+#: scene_height
+#. the title of a page after the first walk: how tall the listener is, with the number below it
+Your height = 你的身高
+_ cm = _ 厘米
+#: scene_goal
+Height = 身高
+Weight = 体重
+#. km or miles
+Units = 单位
+#. whether steps are counted: on or off
+Counting = 计步
+_ lb = _ 磅
+_ kg = _ 公斤
+Nothing is counted = 现在不计步
+#. when steps are counted
+All day, in a pocket = 全天放在口袋里
+#. how long one is, which follows from the height
+A step: _ inches = 每步 _ 英寸
+#. how long one is, which follows from the height
+A step: _ cm = 每步 _ 厘米
+#. why the player asks for the weight: to work out the energy, in kcal
+for the kcal = 用来算千卡
+Miles, feet, pounds = 英里、英尺、磅
+km, cm and kg = 公里、厘米、公斤
+#: scene_none
+No sensor = 没有运动传感器
+This player can't count steps = 这台播放器无法计步
+
+[pulseapp.c]
+#: none_free
+Delete one first = 请先删除一个
+#: voice_name
+#. a sound of Pulse, like the next eleven; this one is the large, low drum
+Drum = 鼓
+Snare = 军鼓
+#. a sound of Pulse: the small closed one, very short
+Cymbal = 镲
+#. a sound of Pulse: as if somebody knocks on wood
+Wood = 木块
+#. a sound of Pulse: a drop of water
+Drop = 水滴
+#. a sound of Pulse: a short tone of a synthesizer
+Synth = 合成器
+Guitar = 吉他
+Piano = 钢琴
+Bell = 铃
+Glass = 玻璃
+#. a sound of Pulse: several soft tones at once
+Chord = 和弦
+#: row_drawn
+#. in Pulse: which tones a shape plays one after the other; a picture beside it shows them
+Melody = 旋律
+#. in Pulse: an octave lower, as it is, or an octave higher
+Pitch = 音高
+#. of one shape in Pulse, unlike the volume of the player
+Loudness = 强弱
+Echo = 回声
+Tempo = 速度
+#. the tones that all shapes of Pulse play in; the keys of a piano beside it show them
+Scale = 音阶
+Volume = 音量
+#. makes a recording of what Pulse plays; it lies with the memos
+Record 1 minute = 录制 1 分钟
+#. one of the listener's own in Pulse
+Delete pattern = 删除节奏
+#: tick
+#. whoever shakes the player gets another pattern in Pulse
+Shake for a new one = 摇一摇换新节奏
+#: here in other words than elsewhere
+#. a sound of the equalizer, and the left end of its curve: the lowest tones (at the right: "Treble")
+Bass = 贝斯
+
+[liquidapp.c]
+#: job
+#. "it" is the player. The program Liquid says so when it opens
+Tilt or shake it = 倾斜或摇一摇
+
+[radioapp.c]
+#: record_in
+The player is full = 播放器已满
+The card is full = 卡已满
+Can't save: try again = 无法保存, 请重试
+Getting ready = 正在准备
+#: record
+No station yet = 还没有电台
+#: buttons
+#. the button Play looks for a station
+Find one = 搜索电台
+List = 列表
+#: plug
+Plug in headphones = 请插入耳机
+#: reception
+Weak signal = 信号弱
+Good signal = 信号好
+#: title
+No station = 没有电台
+#: line
+#. second line, after "Plug in headphones"
+as the antenna = 用作天线
+#. there is hardly any reception: the cable of the headphones is the antenna
+Let the cable hang = 让耳机线垂下来
+#: menu
+Auto = 自动
+Europe = 欧洲
+America = 美洲
+Japan = 日本
+Stations = 电台
+Find stations = 搜索电台
+Record = 录音
+Stop = 停止
+#. the part of the world with its own radio band
+Region = 地区
+#. how well the station comes in: opens a page with a curve
+Signal = 信号
+#: list
+No stations yet = 还没有电台
+Plug in headphones as the antenna = 请插入耳机, 它就是天线
+Find them all = 全部搜索
+#. the search for the names of the stations: "Names 3/12"
+Names _ = 名称 _
+Find all again = 重新搜索
+Start = 开始
+#. the radio plays each station for a moment: this one is to stay
+Stay = 听这个
+Listen = 收听
+#: options
+Remove = 移除
+#. the station that is taken out of the list
+Can be found again = 以后能再搜到
+#. where a favorite station stands
+At the top of the list = 排在列表最前
+Until you switch off = 直到关机
+#: places
+Automatic = 自动
+Europe, World = 欧洲、世界
+For most countries = 适合多数国家
+For the USA and Canada = 适合美国和加拿大
+76 to 95 MHz = 76 至 95 MHz
+#: chip
+#. the strength of a station: No signal, Very weak, Weak, Good, Very good
+No signal = 无信号
+Very weak = 很弱
+Weak = 弱
+Good = 好
+Very good = 很好
+Paused = 已暂停
+Go where the curve is highest = 走到曲线最高处
+#. with what was asked about
+Go on = 继续
+#. changes the frequency by a very small step
+Fine-tune = 微调
+#: heaven
+Finding stations = 正在搜台
+_ station = _ 个电台
+_ stations = _ 个电台
+#: find
+Stop recording first = 请先停止录音
+#: favour
+#. there is no room for another one
+The list is full = 列表已满
+#: do_station
+#. the station that is taken out of the list
+It comes back with the next search = 下次搜索时会再出现
+
+[fileask.c]
+#: count_text
+_ file = _ 个文件
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ 个文件
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = 剩 _ 分
+_ s left = 剩 _ 秒
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = 1|1月|1月
+February = 2|2月|2月
+March = 3|3月|3月
+April = 4|4月|4月
+May = 5|5月|5月
+June = 6|6月|6月
+July = 7|7月|7月
+August = 8|8月|8月
+September = 9|9月|9月
+October = 10|10月|10月
+November = 11|11月|11月
+December = 12|12月|12月
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = Y/S/D
+#: answer
+#. of two files with the same name
+Keep both = 两个都保留
+#. the other answer to "Go on"
+Not now = 以后再说
+#. without the files that cannot be copied
+Copy the rest = 复制其余的
+#. with what was asked about
+Go on = 继续
+#. copies only what is not there yet, and leaves the others as they are
+Only new ones = 只要新的
+#: scene_facts
+#. of the letters in a book: Medium, Large or Small. Where the words are too long: A, A+ and A-
+Size = 大小
+#. how many folders a folder holds: below its name, before a number
+Folders = 文件夹
+#. the button Play leads on from the time to the date
+Date = 日期
+#. in which folder it lies: before the name of the folder
+In = 位于
+Can't be changed = 无法更改
+Hidden = 隐藏
+#: scene
+Stop = 停止
+OK = 好
+#: ask_sure
+Your radio stations = 你的电台
+Your style = 你的风格
+Your memos = 你的录音
+Your favorite songs = 你收藏的歌曲
+#: consider
+#. with "3 files" in it: they are left out
+_ of over 4 GB: too big for this storage = _超过 4 GB: 太大, 这里存不下
+#. with "3 files" in it: they are left out
+_ with a name this storage can't hold = _的名称无法存到这里
+Not all files = 不是全部文件
+Can't do it = 无法完成
+It needs _, but only _ are free = 需要 _, 但只剩 _
+No space left = 空间不足
+The music stops = 音乐会停止
+#: count
+It is gone = 它已经不在了
+One of its folders can't be opened = 里面有个文件夹打不开
+#: open
+Copy = 复制
+Move = 移动
+Delete = 删除
+Details = 详情
+The card is no longer there = 卡已经不在了
+It is playing right now. Pause the music first = 正在播放。请先暂停音乐
+A folder can't go into itself = 文件夹不能放进它自己里面
+It is already here = 它已经在这里了
+#. there are too many folders in folders
+Too many folders = 文件夹层太多
+There is a folder with this name = 已有同名文件夹
+There is a file with this name = 已有同名文件
+
+[filejob.c]
+#: count_text
+_ file = _ 个文件
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ 个文件
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = 剩 _ 分
+_ s left = 剩 _ 秒
+#: scene
+One moment = 请稍候
+Stop = 停止
+OK = 好
+#. "3 of 25" files
+_ of _ = _ / _
+#: add
+#. what stands between two sentences
+_. _ = _。_
+#: not_there
+Not everything was done = 没有全部完成
+#: fail
+It stopped halfway = 中途停止了
+You took the card out = 卡被取出了
+Put it back in: the player repairs it = 请插回去: 播放器会修复它
+Nothing can be saved there = 那里无法保存
+Keep a copy of your files = 请备份你的文件
+Not finished = 未完成
+#: halt
+Stopping = 正在停止
+#: say_what_was_done
+Copied = 已复制
+Moved = 已移动
+Stopped = 已停止
+#. the storage after files were deleted
+Now _ free = 现在 _ 可用
+It is full = 已经满了
+#. with "3 files" in it
+_ deleted = _已删除
+#. with a size in it, as "1.42 GB", or with "3 files"
+_ copied = _已复制
+Nothing deleted = 没有删除任何文件
+Nothing copied = 没有复制任何文件
+#. with a number in it, of files
+_ could not be read = _ 个无法读取
+#. with a number in it, of files
+_ left out = 跳过 _ 个
+#. with a number in it, of files
+_ were there already = _ 个已经在那里
+All are in their new place = 全部已到新位置
+Nothing is lost = 什么都没丢
+#: repair
+The card is fine again = 卡又正常了
+#: open
+Copying = 正在复制
+Moving = 正在移动
+Deleting = 正在删除
+The alarm rang = 闹钟响了
+
+[card.c]
+#: count_text
+_ file = _ 个文件
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ 个文件
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = 剩 _ 分
+_ s left = 剩 _ 秒
+#: result
+Check card = 检查卡
+Not finished = 未完成
+Formatted = 已格式化
+#: conclude
+It holds only about _ and loses all the rest. Use another card = 实际只能存约 _, 其余会丢失。请换一张卡
+#. the card says that it has more room than it really has
+Fake card = 假容量卡
+#: use
+#. the card is formatted: "FAT32, with folders for your files."
+_, with folders for your files = _, 并建好了文件夹
+#. the card has been formatted
+Ready = 已就绪
+#: turn
+Broken card = 卡坏了
+It saves nothing new. Copy your files to another card = 它存不了新东西。请把文件复制到另一张卡
+#: format
+It loses your files. Use another card = 它会丢失文件。请换一张卡
+#: verdict
+Fast enough, but it can't be changed = 速度够快, 但无法更改内容
+It can be read. Format it to use it here = 可以读取。要在这里使用, 请格式化
+It is full, but fast enough = 已经满了, 但速度够快
+Fast enough for everything = 速度够快, 什么都能用
+Bad contact = 接触不良
+Take the card out and put it in again = 请取出卡, 再插进去
+Slow = 慢
+Songs may take a moment to start = 歌曲可能要等一下才开始
+#. only a little slow, and only when files are copied to it
+Slow to write = 写入较慢
+It copies slowly, but it is fine = 复制较慢, 但卡没问题
+The card is fine = 卡一切正常
+#: failed
+You took it out. Put it in and start again = 卡被取出了。请插回去重新开始
+You took it out = 卡被取出了
+#. the card was exchanged in the middle
+Another card = 换了一张卡
+This is not the same card. Nothing on it was changed = 这不是同一张卡。卡上没有任何改动
+Damaged = 已损坏
+It saves nothing. Use another card = 它存不了东西。请换一张卡
+Copy your files to another card and use that one = 请把文件复制到另一张卡, 以后用那张
+#: run
+Formatting = 正在格式化
+Checking = 正在检查
+#: scene_asks
+#. with what was asked about
+Go on = 继续
+#. the other answer to "Go on"
+Not now = 以后再说
+The music stops = 音乐会停止
+#: scene_works
+Leave the card in = 请不要取出卡
+Writing = 正在写入
+Reading = 正在读取
+Stop = 停止
+#: scene_ended
+OK = 好
+#. beside Reads or Writes: "20 MB/s"
+_/s = _/秒
+Writes = 写入
+Reads = 读取
+#: begin
+#. what is on the card that is to be formatted: "3 GB of files"
+_ of files = _ 的文件
+Can't be read here = 这里无法读取
+Parts can't be read = 部分无法读取
+Almost empty = 几乎是空的
+Delete all = 全部删除
+#: open
+Stopped = 已停止
+The alarm rang = 闹钟响了
+Format card = 格式化卡
+Locked = 已锁定
+Too small = 太小
+It can't be changed. Old cards do that: copy your files to another card = 无法更改。旧卡会这样: 请把文件复制到另一张卡
+This card is too small to be formatted here = 这张卡太小, 无法在这里格式化
+
+[recapp.c]
+#: set_engine_error
+Can't save = 无法保存
+Try another card = 请换一张卡
+Restart the player = 请重启播放器
+#. the card
+Put it back in = 请插回去
+No microphone = 没有麦克风
+Too long = 太长
+#. a new recording: this one cannot become longer
+Begin a new one = 请新录一段
+#. first line of two, with "recordings"
+Too many = 录音
+Delete old ones = 请删除旧的
+Storage full = 存储已满
+Card full = 卡已满
+#. by deleting something
+Delete something = 请删除一些文件
+#. the same the other way round: the next recording goes onto the SD card
+The card has room = 卡还有空间
+#. the recording has ended because the SD card is full or broken, which stands above. The next one goes into the player itself
+The player has room = 播放器还有空间
+#: room_left
+_ min left = 剩 _ 分
+_ hours left = 剩 _ 小时
+Nearly full = 快满了
+#: headline
+Paused = 已暂停
+#: ended
+Recording stopped = 录音已停止
+#. second line, after "Too many"
+recordings = 太多了
+Memo not saved = 录音未保存
+#. with the name of a recording: "Memo 7 is saved"
+_ is saved = _ 已保存
+#. of a recording whose card was pulled out: minutes and seconds
+Saved up to _ = 已保存到 _
+#. the seconds of that recording that are missing
+The last _ s are lost = 丢失最后 _ 秒
+The last _ s is lost = 丢失最后 _ 秒
+Back = 返回
+#: scene
+#. in the Recorder the button Back ends and saves the recording; with "Change voice" Play saves the new one. These may be two different words
+Save = 保存
+#. the button M sets a mark in the recording. Up to 32 pixels; longer ones become a small flag
+Mark = 标记
+#: finish
+Too short, not kept = 太短, 未保留
+#. the marks of a recording, for want of room; the recording itself is saved
+Marks not saved = 标记未保存
+Saved = 已保存
+#: recapp_key
+Paused: try again = 已暂停: 请重试
+Can't set a mark = 无法加标记
+
+[usbapp.c]
+#: count_text
+_ file = _ 个文件
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ 个文件
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = 剩 _ 分
+_ s left = 剩 _ 秒
+#: stay
+#. the computer copies
+Leave the cable in = 请不要拔线
+#: not_all
+Not all saved = 没有全部保存
+#: words
+#. the player, into the computer
+Plug it in = 请接上电脑
+One moment = 请稍候
+No computer = 没有找到电脑
+Some cables only charge: try another = 有些线只能充电: 请换一根
+#. a program on the computer sends the files; nothing is left to do here
+The computer is copying = 电脑正在复制
+Copying = 正在复制
+Reading = 正在读取
+Reconnect the player and copy the last files again = 请重新连接播放器, 把最后的文件再复制一次
+#. only the drive has to be ejected
+Almost done = 快好了
+#. "eject" as the computer calls it: what makes a drive safe to remove
+Eject the player on the computer, then unplug it = 请先在电脑上弹出播放器, 再拔线
+Unplug now = 可以拔线了
+Everything is saved = 全部已保存
+The last files are being saved = 正在保存最后的文件
+Unplugged = 已拔线
+Next time, eject the player first = 下次请先弹出播放器
+#. the cable was pulled out before the last file was complete
+Too early = 拔得太早
+The cable came out. Copy the last file once more = 线被拔出了。请把最后一个文件再复制一次
+Copy songs to the folder Music = 把歌曲复制到 Music 文件夹
+Copy photos to the folder Photos = 把照片复制到 Photos 文件夹
+Copy videos to the folder Videos = 把视频复制到 Videos 文件夹
+Copy books to the folder Books = 把图书复制到 Books 文件夹
+#. with a size in it, as "1.42 GB", or with "3 files"
+_ copied = 已复制 _
+The card is locked = 卡已锁定
+#. the computer can only copy to that: the storage in the player cannot be changed
+Use the SD card = 请用 SD 卡
+#. the computer sees both: a song can be copied to the storage in the player or to the card
+Player or SD card = 播放器或 SD 卡
+You can only copy from the player = 只能从播放器往外复制
+#. the storage in the player cannot be read
+Insert an SD card to copy files to it = 请插入 SD 卡, 再往卡里复制文件
+The computer says when it is done = 完成后电脑会提示
+#. beside Reads or Writes: "20 MB/s"
+_/s = _/秒
+#: scene
+#. with what was asked about
+Go on = 继续
+Stop anyway = 仍然停止
+#. the computer still uses the storage of the player
+Still in use = 仍在使用
+Eject it first, or files may get lost = 请先弹出, 否则可能丢失文件
+OK = 好
+#. the other answer to "Go on"
+Not now = 以后再说
+#. everything is copied, and the cable can stay
+Keep charging = 继续充电
+Stop = 停止
+
+[usbalarm.c]
+#: alarm_scene
+Alarm = 闹钟
+Timer = 倒计时
+#. the alarm rings; a button puts it off for some minutes
+Any button: later = 按任意键: 稍后
+#. the alarm rings: this button is held, and it is switched off
+Hold {Back} Off = 按住 {Back} 关闭
+Press any button = 请按任意键
+
+[updateapp.c]
+#: count_text
+_ file = _ 个文件
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ 个文件
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = 剩 _ 分
+_ s left = 剩 _ 秒
+#: with_computer
+To get a newer one, install it with a computer, like this one = 要装更新的版本, 请像这个版本一样用电脑安装
+#: tell_about
+#. the file is not newer than what the player has
+Nothing to do = 无需更新
+The player has version _ already = 播放器已是版本 _
+#. the file of a new version, as the cable came out too early
+Not complete = 文件不完整
+Copy the file again. Wait until the computer is done before you unplug it = 请重新复制文件。等电脑完成后再拔线
+#. the file of a new version is for another model
+Wrong player = 型号不对
+This file is for a different model. Nothing was changed = 这个文件用于其他型号。没有任何改动
+#. for the new version, as long as another one is there
+No room = 空间不足
+#. the new version cannot be installed from its file, only with a computer
+Not this way = 不能这样安装
+Go back to the first version in Settings, then update from there = 请先在设置中退回最初版本, 再从那里更新
+#: refused
+#. the new version: the player keeps the one it has
+Not saved = 未保存
+The player restarts to put its storage in order. Then it asks you again = 播放器会重启并整理存储。然后会再问一次
+The player can't store it. Nothing was changed = 播放器无法保存它。没有任何改动
+#: unread
+You took it out. Put it in and start again = 卡被取出了。请插回去重新开始
+#: scene_work
+#. the new version is being written; below it stands how much is done
+Updating = 正在更新
+Restarting = 正在重启
+Leave the card in = 请不要取出卡
+One moment = 请稍候
+#: scene
+#. the other answer to "Go on"
+Not now = 以后再说
+#. the answer that installs the new version
+Update now = 立即更新
+#. of the player's system: the title above the question whether to install it
+New version = 新版本
+Version = 版本
+The player restarts = 播放器正在重启
+Charge it a little. Then it goes on by itself = 请充一会儿电。之后会自动继续
+#. to the version that was installed first
+Go back = 退回
+Your songs and settings stay = 歌曲和设置都会保留
+#. to the version with that number, the one that was installed first
+Back to _ = 退回 _
+Part of it is damaged. Go back, then copy its file again = 部分已损坏。请先退回, 再重新复制它的文件
+#. the one that was installed with a computer
+The first version is still there, too = 最初的版本也还在
+To get a newer one, copy its file onto the player = 要更新, 请把新版本的文件复制到播放器
+OK = 好
+#: open
+#. the player, to the version it had before the update
+It went back = 已恢复原版本
+Version _ did not start well. Nothing is lost. Wait for the next one = 版本 _ 未能正常启动。没有丢失任何内容。请等下一个版本
+#: key
+#. the new version, after "Not now"
+It waits in Settings = 可在设置中更新
+
+[nameapp.c]
+#: count_text
+_ file = _ 个文件
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ 个文件
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = 剩 _ 分
+_ s left = 剩 _ 秒
+#: change
+The name is full = 不能再长了
+#: scene
+New name = 新名称
+New folder = 新文件夹
+#: finish
+Type a name first = 请输入名称
+Windows forbids it = Windows 不允许
+This name is taken = 名称已被使用
+#: lay_out
+abcdefghijklm = abcdefghijklm
+nopqrstuvwxyz = nopqrstuvwxyz
+
+[namejob.c]
+#: count_text
+_ file = _ 个文件
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ 个文件
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = 剩 _ 分
+_ s left = 剩 _ 秒
+#: work
+#. the card was exchanged in the middle
+Another card = 换了一张卡
+This name is taken = 名称已被使用
+#: scene
+Moving = 正在移动
+New name = 新名称
+New folder = 新文件夹
+Moved = 已移动
+Stopped = 已停止
+One moment = 请稍候
+
+[epubapp.c]
+#: scene
+Can't read it = 无法读取
+Copy it once more = 请重新复制
+Locked = 已锁定
+Only the shop's own app can open it = 只有书店的应用才能打开
+#. for the new version, as long as another one is there
+No room = 空间不足
+Open it once more = 请再打开一次
+Too large = 太大了
+Make it ready on the computer first = 请先在电脑上转换格式
+No room for it = 内存不足
+Not while something is recorded = 录音时无法显示
+Only pictures = 只有图片
+There is no text in this book = 这本书没有文字
+Getting ready = 正在准备
+Stop = 停止
+
+[recsetapp.c]
+#: tell
+_ MB an hour = 每小时 _ MB
+Voices stand out = 人声更清晰
+All sounds stay = 保留所有声音
+Can't save there = 那里不能保存
+Nearly full = 快满了
+#. there is room on the card for a recording of so many minutes
+_ min free = 剩余 _ 分
+_ hours free = 剩余 _ 小时
+#: name
+Quality = 音质
+Save to = 保存到
+Noise filter = 降噪
+#: value
+Best = 最佳
+Small = 小
+Good = 好
+#. the colors of the system, see Style
+Player = 播放器
+#: change
+The card is full = 卡已满
+The player is full = 播放器已满
+
+[aboutapp.c]
+#: look
+Processor = 处理器
+_% at _ MHz = _%, _ MHz
+Running for = 已运行
+No fault for = 无故障运行
+_ h _ min = _ 小时 _ 分
+#: scene
+#. of the player's system: the title above the question whether to install it
+New version = 新版本
+Version = 版本
+
+[shelf.c]
+#: large
+#. "3 of 25" files
+_ of _ = _ / _
+#: words
+Next = 下一个
+Can't play this = 无法播放
+
+[ringapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = 1|1月|1月
+February = 2|2月|2月
+March = 3|3月|3月
+April = 4|4月|4月
+May = 5|5月|5月
+June = 6|6月|6月
+July = 7|7月|7月
+August = 8|8月|8月
+September = 9|9月|9月
+October = 10|10月|10月
+November = 11|11月|11月
+December = 12|12月|12月
+#. days of the week: the short name, and behind | the whole one
+Monday = 周一|星期一
+Tuesday = 周二|星期二
+Wednesday = 周三|星期三
+Thursday = 周四|星期四
+Friday = 周五|星期五
+Saturday = 周六|星期六
+Sunday = 周日|星期日
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = Y/S/D
+#: tune_names
+#. the name of a tune for the alarm: the light before the sun
+First light = 晨光
+Bells = 铃声
+#. the name of a tune for the alarm: it climbs
+Rising = 上升
+Beeps = 嘀嘀声
+#: tells_what
+Time's up = 时间到
+Press any button = 请按任意键
+#. the alarm rings; a button puts it off for some minutes
+Any button: later = 按任意键: 稍后
+#. the alarm rings: this button is held, and it is switched off
+Hold {Back} Off = 按住 {Back} 关闭
+#: tells_next
+Good night = 晚安
+Good morning = 早上好
+Good day = 下午好
+Good evening = 晚上好
+#. the alarm was put off for some minutes. Above it stands when, in large figures
+Rings again = 再次响铃
+Keep sleeping = 再睡一会儿
+#. the alarm is off, and there is another one on the same day; its time stands below
+Next alarm = 下一个闹钟
+The alarm is off = 闹钟已关
+#: scene
+Timer = 倒计时
+#. the order of a date beside the battery: W = Monday, short, L = Monday, all of it, D = 1 to 31, S = month, short, M = month in a date, N = month alone, Y = year. Other signs stay as they are
+W, S D = S月D日 W
+#. the alarm rang, and nobody was there. Its time stands above
+Missed = 已错过
+OK = 好
+#: tune_on
+#. the memory card is too slow for a song: a tune rings instead
+Slow card = 卡太慢
+
+[bigapp.c]
+#: unknown
+#. an artist, an album or a genre whose name is not known
+Unknown = 未知
+#: still
+The card is full = 卡已满
+#. the player is still finding songs
+Still finding songs = 正在查找歌曲
+#. all songs are known; their lists are being made, and so much of that is done
+Sorting: _% = 正在排序: _%
+#. so many songs have been found; there will be more
+Songs so far: _ = 已找到 _ 首歌
+#: ours
+Artists = 歌手
+Albums = 专辑
+Genres = 流派
+Search = 搜索
+#. the songs of this artist or genre
+Play all = 全部播放
+#: scene
+#. there are too many artists or albums
+Too many to show = 太多, 显示不完
+Album by album = 逐张专辑播放
+letter by letter = 逐个字母
+
+[bookshelf.c]
+#: large
+#. "3 of 25" files
+_ of _ = _ / _
+#: tell_time
+#. of a book
+_% read = 已读 _%
+#. of a book that was never opened
+New = 未读
+_ min left = 剩 _ 分
+_ h left = 剩 _ 小时
+_ h _ min left = 剩 _ 小时 _ 分
+_ h _ min = _ 小时 _ 分
+
+[clipapp.c]
+#: voice_name
+#. of a recording: its voice is not changed. This one and the next nine answer: how does it sound?
+Original = 原声
+#. a lower voice
+Deep = 低音
+#. a higher voice, like that of a child; neither a loud voice nor the height of something
+High = 高音
+#. a voice like that of a very large person
+Giant = 巨人
+Robot = 机器人
+#. somebody whispers
+Whisper = 悄悄话
+#. a voice like that of somebody from another planet
+Alien = 外星人
+#. a voice as through an old telephone
+Telephone = 电话
+Echo = 回声
+#. a voice as in a church or in a concert hall, not in a corridor
+Hall = 音乐厅
+#: no_song
+Can't read it = 无法读取
+#: full
+The player is full = 播放器已满
+The card is full = 卡已满
+#: save_begins
+Too long = 太长
+#: buttons
+#. in the Recorder the button Back ends and saves the recording; with "Change voice" Play saves the new one. These may be two different words
+Save = 保存
+Stop = 停止
+#. the button Play plays this recording. It stands beside "Delete", and both have 76 pixels together
+Play = 播放
+#: play_key
+Choose a voice first = 请先选择声音
+#: key
+Stopped = 已停止
+
+[powermenu.c]
+#: scene_menu
+Power off = 关机
+Lock buttons = 锁定按键
+#. the player is not switched off
+Stay on = 不关机
+#. a computer is at the cable: it is not to copy anything
+Just charge = 只充电
+Computer = 电脑
+The recording is saved first = 会先保存录音
+#. of the clock, when the player is switched off now
+The timer stops = 倒计时会停止
+Hold {Play} to switch it on again = 再次开机请按住 {Play}
+#: scene_goodbye
+Goodbye = 再见
+#: cable_in
+#. the player, into the computer
+Plug it in = 请接上电脑
+Connect the player to the computer = 请把播放器连接到电脑
+#. the other answer to "Go on"
+Not now = 以后再说
+#: power_leave
+Restarting = 正在重启
+Start the installer on the computer. Unplug to go back = 请在电脑上启动安装程序。拔线可返回
+#: taken
+The computer does the rest = 剩下的由电脑完成
+#: power_repair
+One moment = 请稍候
+The player checks its storage = 播放器正在检查存储
+
+[shell/help.c]
+#: __attribute__
+#. below the row that leads to the original system
+To come back here, switch off and on = 关机再开机就能回到这里
+#. below the row USB recovery
+For repairs with a computer = 用电脑修复时使用
+Even during a song = 播放中也会关机
+When nothing plays = 没有播放时
+One moment = 请稍候
+Hold the button on your headphones until a light blinks = 按住耳机上的按键, 直到指示灯闪烁
+Nothing found. Hold the button until a light blinks = 没找到。按住按键, 直到指示灯闪烁
+No answer. Hold the button until a light blinks = 没有回应。按住按键, 直到指示灯闪烁
+No answer. Is it switched on? = 没有回应。它开机了吗?
+Switch it on or bring it nearer = 请打开它, 或靠近一些
+#. the headphones are not in the list: the button on them
+Not in the list? Hold its button until a light blinks = 不在列表里? 按住它的按键, 直到指示灯闪烁
+Your songs and other files stay = 歌曲和其他文件都会保留
+To use it later, connect it again = 以后要用, 请重新连接
+No music yet = 还没有音乐
+No photos yet = 还没有照片
+No videos yet = 还没有视频
+No books yet = 还没有图书
+No songs here = 这里没有歌曲
+It plays MP3, FLAC, M4A, OGG, WMA, APE and WAV = 能播放 MP3, FLAC, M4A, OGG, WMA, APE 和 WAV
+No photos here = 这里没有照片
+It shows JPEG, PNG, BMP and GIF = 能显示 JPEG、PNG、BMP 和 GIF
+No videos here = 这里没有视频
+It shows AMV and AVI = 能播放 AMV 和 AVI
+No books here = 这里没有图书
+It opens TXT and EPUB = 能打开 TXT 和 EPUB
+#: say_closed
+Nothing can be saved until you switch off and on = 关机再开机之后才能保存
+Nothing can be saved until the player is charged = 给播放器充电之后才能保存
+Worn out: everything still plays, but nothing more can be saved = 存储已老化。全部仍能播放, 但无法再保存新内容
+Everything still plays, but nothing is saved until a computer repairs it = 全部仍能播放, 但要用电脑修复后才能保存
+#: say_new
+#. the same place, when there is a file with a newer version of the player's system: it can be had behind this row. One line; "there is a new version" is as good
+A new version waits = 有新版本

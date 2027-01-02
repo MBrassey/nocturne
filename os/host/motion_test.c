@@ -16,6 +16,7 @@ static int fails;
 
 static uint64_t t = 96000000; /* turns of the processor */
 uint32_t clock_ms(void) { return (uint32_t)(t / 96000); }
+void sim_must(int ok, const char *what) { CHECK(ok, "%s", what); }
 
 /* ---------- the chips, and the wires: a line is up unless somebody pulls it down ---------- */
 
@@ -148,7 +149,7 @@ volatile uint32_t *sim_reg(uint32_t a)
 
 struct settings set;
 int player_bell;
-char tape_news[20];
+char tape_news[24];
 uint8_t shared_buf[SHARED_BUF];
 void player_fill(void) { }
 int clock_now(void) { return 0; }
@@ -221,6 +222,7 @@ static double lasts(void) /* one look of the counter, in ms */
 static int found(void)
 {
 	pace.there = 0;
+	part_in = A_FILE + 1; /* the part that has it */
 	sensor();
 	return pace.there == AWAKE && motion.reg[0x0f] == 0x42 && motion.reg[0x10] == 0x06 && motion.reg[0x11] == 0x1c;
 }

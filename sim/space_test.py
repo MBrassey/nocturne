@@ -3,11 +3,12 @@
 states, and looks for rows with nothing on them. More than MOST in one piece are too many, unless ALLOWED says how many there may be, and why.
 And no text may name a button in words where its sign says it, as in "M: options".
 
-  space_test.py [-o DIRECTORY] [--look [THEME]] [--keep DIRECTORY] [NAME]...
+  space_test.py [-o DIRECTORY] [--look [THEME] | --pieces] [--keep DIRECTORY] [NAME]...
 
 -o keeps the pictures, also four times as large. --look takes them as they are in a theme (0 is the first; without a number as it comes)
-and judges nothing. --keep: what is on the storages is made once and used again. Names choose screens: every one that has one of
-them in its own name; with a $ behind it, only that one.
+and judges nothing. --pieces: is each piece of each screen, drawn alone, what it is in the whole? The light from a socket draws such
+pieces anew (os/src/shell/ripple.c). --keep: what is on the storages is made once and used again. Names choose screens: every one that
+has one of them in its own name; with a $ behind it, only that one.
 
 To be measured, the storages have a style of their own, one flat colour as ground and wallpaper, and the artwork is left out: whatever
 differs from that colour was drawn on purpose. Needs Pillow, numpy, ffmpeg, mtools and mkfs.fat."""
@@ -29,24 +30,32 @@ import days
 import drive_test as cable
 import fat
 from rows import ENTRY, IN_SONG, ROW, SRC
+from wakes import EVERY, ORBIT, SAT, SUN, WEEKDAYS, alm, moment, wake
 
 SIM = Path(__file__).resolve().parent / "sim"
+sys.path.insert(0, str(SIM.parent.parent / "tools"))
+import image  # noqa: E402
+import kept  # noqa: E402
+subprocess.run(["make", "-s", "-C", SIM.parent, "sim"], check=True)
 T = tempfile.TemporaryDirectory()
 RUNS = Path(T.name)
 MOST = 16   # empty rows in one piece that nobody minds: a line of text takes as many. 17 at the lower edge were seen at once
 FAINT = 24  # so little difference to the ground, of 255, is no more than the edge of a light
 GROUND = (32, 48, 64)
 W, H = 128, 160
-ENV = {**os.environ, "ASAN_OPTIONS": "detect_leaks=0", "MTOOLS_SKIP_CHECK": "1", "LC_ALL": "C.UTF-8"}
+ENV = {**os.environ, "ASAN_OPTIONS": "detect_leaks=0", "MTOOLS_SKIP_CHECK": "1", "LC_ALL": "C.UTF-8", "HOURS": "24"}
 
 NEXT, PREV, DOWN, UP, OPEN, BACK, M = ("next,wait:120,", "prev,wait:120,", "down,wait:120,", "m,wait:120,", "play,wait:400,", "back,wait:400,", "m,wait:400,")
 SETTINGS, MORE = NEXT * 5 + OPEN, NEXT * 3 + OPEN
-NIGHT = {"CLOCK": "2026-12-29 22:08:24 07:00 5"}
-MORNING = {"CLOCK": "2026-12-29 06:59:52 07:00 2"}  # the alarm is on
+NIGHT, MORNING = {"CLOCK": "2026-12-29 22:08:24"}, {"CLOCK": "2026-12-29 06:59:52"}
 
 
 def tile(name):
     return MORE + NEXT * ENTRY[name] + "play,wait:1200,"
+
+
+ALARM = tile("alarms") + "next,wait:600,"  # the one at 7
+TUNES = ALARM + DOWN * 2 + "play,wait:900,"
 
 
 def setting(name):
@@ -79,7 +88,7 @@ SCREENS = {
     "home-playing-more": ("own", SONG + HOME + NEXT * 3, NIGHT, "More"),
     "home-paused": ("own", SONG + "play,wait:300," + HOME, NIGHT, "Amber Rooms"),
     "home-long": ("long", SECOND + DOWN * 5 + "play,wait:3500," + HOME, NIGHT, "Sommerliche Fahrt"),
-    "home-radio": ("own", RADIO + "back,wait:500,", NIGHT, "MOON 88"),
+    "home-radio": ("own", RADIO + "back,wait:500,", NIGHT, "WAVE 88"),
     "home-bt": ("own", FOUND + "back,wait:300," + PREV + "wait:2500,", {**PHONES, **NIGHT}, "Connected"),
     "home-bt-long": ("own", FOUND + "back,wait:300,wait:2500,", {**PHONES, **NIGHT, "BTNAMES": "Bose QuietComfort Ultra Headphones|JBL Flip 6|x"}, "Bose QuietComfort"),
     # Music
@@ -112,11 +121,13 @@ SCREENS = {
     "song": ("own", SONG + M, {}, "Equalizer"),
     "song-end": ("two", SONG + M + UP, {}, "Delete song"),
     "song-tone": ("own", SONG + M + DOWN * IN_SONG["tone"] + "play,wait:300," * 5 + "wait:2500,", {}, "Jazz"),
-    "song-toast": ("own", SONG + M + "play,wait:300,", {}, "Shuffle on"),
+    "song-toast": ("own", SONG + M + DOWN * IN_SONG["tone"] + "play,wait:300,", {}, "\ue003 Edit$"),
     "song-delete": ("two", SONG + M + UP + OPEN, {}, "Keep it"),
     "where": ("own", FOUND + "back,wait:300," + PREV + SONG + "btaway:1,wait:4500,play,wait:600,", PHONES, "Keep waiting"),
     # Bluetooth
     "bt-off": ("own", FOUND + "wait:3000," + UP + "play,wait:3500,", PHONES, "Switch on$"),
+    "bt-starts": ("own", NEXT + "play,wait:600,", {"BTDEAD": "1"}, "One moment"),  # the player's own part for it has not answered yet, and here it never will
+    "bt-no-answer": ("own", NEXT + "play,wait:9000,", {"BTDEAD": "1"}, "No answer"),
     "bt-starting": ("own", NEXT + "play,wait:300,", {}, "Find devices"),
     "bt-searching": ("own", NEXT + "play,wait:1700,", {}, "Searching"),
     "bt-found": ("own", NEXT + "play,wait:7000,", {}, "WH-1000XM5"),
@@ -139,23 +150,26 @@ SCREENS = {
     "screen": ("own", SETTINGS + NEXT + OPEN, {}, "Screen off"),
     "power-settings": ("own", SETTINGS + NEXT * 2 + OPEN, {}, "Auto off"),
     "storage": ("own", SETTINGS + NEXT * 3 + OPEN, {}, "Copy files"),
-    "system": ("own", SETTINGS + NEXT * 4 + OPEN, {}, "Version"),
     "storage-both": ("both", SETTINGS + NEXT * 3 + OPEN, {}, "Copy files"),
     "style": ("own", setting("style") + OPEN, {}, "Red$"),
     "ask-reset": ("own", setting("reset") + OPEN, {}, "Your songs and"),
-    "ask-original": ("own", setting("original") + OPEN, {}, "To come back here"),
-    "ask-usb": ("own", setting("usb") + OPEN, {}, "To install a new"),
-    "sleep-toast": ("own", setting("sleep") + "play,wait:300,", {}, "Off in 15 min"),
-    "limit-toast": ("own", setting("limit") + "play,wait:300,", {}, "Not louder than 25"),
+    "system": ("own", setting("language"), {}, "This player$"),
+    "other-systems": ("own", setting("stay"), {}, "Stay here$"),
+    "original-system": ("own", setting("original"), {}, "To come back here"),
+    "usb-recovery": ("own", setting("usb"), {}, "For repairs with"),
+    "this-player": ("own", setting("about") + "play,wait:1500,", {}, "Battery"),
+    "this-player-card": ("own", setting("about") + "play,wait:300,down,down,wait:1500,", {}, "None"),
+    "sleep-toast": ("own", setting("sleep") + "play,wait:300,", {}, "15 min$"),
+    "limit-toast": ("own", setting("limit") + "play,wait:300,", {}, "25$"),
     "power": ("own", "power,wait:600,", {}, "Power off"),
-    "power-lock": ("own", "power,wait:600,down,wait:300,", {}, "Good for a pocket"),
+    "power-lock": ("own", "power,wait:600,down,wait:300,", {}, "Hold \ue001 to unlock"),
     "power-locked": ("own", "power,wait:600,down,wait:200,play,wait:300,", {}, "Hold \ue001 to unlock"),
     "power-recording": ("both", RADIO + M + DOWN + "play,wait:4000,power,wait:600,", {}, "The recording"),
     # Equalizer
     "equalizer": ("own", tile("tone"), {}, "Voices"),
     "equalizer-playing": ("own", SONG + HOME + tile("tone") + "down,wait:300,down,wait:900,", {}, "Rock"),
     "equalizer-without": ("own", SONG + HOME + tile("tone") + "down,wait:300,down,wait:300,play,wait:900,", {}, "Without"),
-    "equalizer-silent": ("own", tile("tone") + "down,wait:900,", {}, "Play a song to hear it"),
+    "equalizer-silent": ("own", tile("tone") + "down,wait:900,", {}, "Without"),
     "equalizer-fine": ("own", tile("tone") + "next,wait:900,", {}, "Deep bass"),
     # Library
     "library": ("own", LIBRARY, {}, "Search"),
@@ -172,7 +186,7 @@ SCREENS = {
     "artist": ("both", LIBRARY + OPEN + OPEN, {}, "Play all"),
     "album": ("two", LIBRARY + DOWN + OPEN + DOWN * 2, {}, "Mira Sol"),
     "artist-long": ("long", LIBRARY + OPEN + DOWN + OPEN, {}, "Another One"),
-    "search": ("both", LIBRARY + DOWN * 4 + OPEN, {}, "Type a few letters"),
+    "search": ("both", LIBRARY + DOWN * 4 + OPEN, {}, "Search$"),
     "search-typed": ("both", LIBRARY + DOWN * 4 + OPEN + "play,wait:600,", {}, "Amber Rooms"),
     "search-row": ("both", LIBRARY + DOWN * 4 + OPEN + "play,wait:600," + DOWN * 5, {}, "Mira Sol"),
     # Photos, Videos, Books
@@ -184,14 +198,14 @@ SCREENS = {
     "photo-delete": ("both", tile("photos") + OPEN + "wait:1500," + M + UP + OPEN, {}, "Delete it"),
     "photos-none": ("own", tile("photos"), {}, "No photos yet"),
     "photo-damaged": ("both", tile("photos") + NEXT * 2 + OPEN + "wait:1500,", {}, "Damaged photo"),
-    "videos": ("both", tile("videos"), {}, "Sunrise"),
+    "videos": ("both", tile("videos") + "wait:600,", {}, "Last ferry"),
     "video": ("both", tile("videos") + "play,wait:2500,", {}, "Last ferry"),
     "video-menu": ("both", tile("videos") + "play,wait:2500," + M, {}, "Start over"),
     "video-delete": ("both", tile("videos") + "play,wait:2500," + M + UP + OPEN, {}, "Keep it"),
     "videos-none": ("own", tile("videos"), {}, "No videos yet"),
     "video-damaged": ("both", tile("videos") + UP + "play,wait:1500,", {}, "Can't play this"),
-    "books": ("both", tile("books"), {}, "Edda Fallow"),
-    "books-nobody": ("both", tile("books") + DOWN + "wait:900,", {}, "New$"),
+    "books": ("both", tile("books") + "wait:600,", {}, "Edda Fallow"),
+    "books-nobody": ("both", tile("books") + DOWN + "wait:900,", {}, "* min$"),
     "book": ("both", tile("books") + "play,wait:1500,", {}, "\u034fThe Sea Road"),
     "book-menu": ("both", tile("books") + "play,wait:1500,play,wait:500,", {}, "Go to"),
     "book-menu-end": ("both", tile("books") + "play,wait:1500,play,wait:500," + UP, {}, "Delete$"),
@@ -200,30 +214,29 @@ SCREENS = {
     "book-marks": ("both", tile("books") + "play,wait:1500,play,wait:500," + DOWN * 2 + "play,wait:900,", {}, "Mark this page"),
     "book-delete": ("both", tile("books") + "play,wait:1500,play,wait:500," + UP + "play,wait:500,", {}, "Keep it"),
     "books-none": ("own", tile("books"), {}, "No books yet"),
-    "book-text": ("both", tile("books") + "play,wait:1500,next,wait:900,", {}, "\u034fThe last bus"),
+    "book-text": ("both", tile("books") + "play,wait:1500,next,wait:900,", {}, "\u034fhe last bus"),  # before it stands the large T
     "photo-wide": ("both", tile("photos") + NEXT + OPEN + NEXT * 2 + "play,wait:6000,", {}, "3 of 3"),
     # Recorder
-    "recorder": ("both", tile("recorder"), {}, "Press Play to record"),
+    "recorder": ("both", tile("recorder"), {}, "Record$"),
     "recorder-runs": ("both", tile("recorder") + "play,wait:6000,", {}, "Mark$"),
     "recorder-paused": ("both", tile("recorder") + "play,wait:4000,play,wait:600,", {}, "Paused"),
     "recorder-saved": ("both", tile("recorder") + "play,wait:4000,back,wait:900,", {}, "Saved"),
     "recorder-plays": ("both", tile("recorder") + "play,wait:6000,back,wait:900,play,wait:1500,", {}, "Memo 1"),
     "recorder-list": ("both", tile("recorder") + ("play,wait:2500,back,wait:900," + UP) * 3 + DOWN * 2 + "wait:2500,", {}, "Memo 1"),
     "recorder-disc": ("both", tile("recorder") + ("play,wait:2500,back,wait:900," + UP) * 3 + "wait:2500,", {}, "Memo 1"),
-    "recorder-delete": ("both", tile("recorder") + "play,wait:2500,back,wait:900,next,wait:600,", {}, "Keep it"),
+    "recorder-menu": ("both", tile("recorder") + "play,wait:2500,back,wait:900,next,wait:600,", {}, "New name"),
+    "recorder-delete": ("both", tile("recorder") + "play,wait:2500,back,wait:900,next,wait:600,m,wait:200,play,wait:600,", {}, "Keep it"),  # the last row
     "recorder-card-out": ("both", tile("recorder") + "play,wait:4000,cardout,wait:2500,", {}, ""),
     "recorder-none": ("own", tile("recorder"), {}, "Insert an SD card"),
     # Clock
-    "clock": ("own", tile("clock"), NIGHT, "Half moon"),
+    "clock": ("own", tile("clock"), NIGHT, "Tuesday$"),
     "clock-unset": ("own", tile("clock"), {}, "What time is it?"),
-    "clock-hands": ("own", tile("clock") + "down,wait:900,", NIGHT, "Tue 29 Dec"),
+    "clock-hands": ("own", tile("clock") + "down,wait:900,", NIGHT, "Tuesday$"),
     "clock-set": ("own", tile("clock") + "play,wait:600,", NIGHT, "24 hours"),
     "clock-date": ("own", tile("clock") + "play,wait:600,play,wait:600,", NIGHT, "December"),
-    "alarm": ("own", tile("clock") + NEXT, NIGHT, "Every day"),
-    "alarm-row": ("own", tile("clock") + NEXT + DOWN * 2, NIGHT, "Every day"),
-    "alarm-chosen": ("own", tile("clock") + NEXT + UP, NIGHT, "Every day"),
-    "alarm-time": ("own", tile("clock") + NEXT + UP + "play,wait:600,", NIGHT, "Every day"),
-    "alarm-set": ("own", tile("clock") + NEXT + "play,wait:600,", NIGHT, "In 8 h"),
+    "clock-next": ("alarms", tile("clock"), NIGHT, "7:00$"),
+    "clock-alarm": ("alarms", tile("clock") + NEXT, NIGHT, "In 8 h"),
+    "clock-alarm-none": ("own", tile("clock") + NEXT, NIGHT, "No alarm"),
     "stopwatch": ("own", tile("clock") + NEXT * 2, NIGHT, "Stopwatch$"),
     "stopwatch-laps": ("own", tile("clock") + NEXT * 2 + "play,wait:1200," + "m,wait:900," * 6, NIGHT, "Lap 6"),
     "timer": ("own", tile("clock") + NEXT * 3, NIGHT, "Timer$"),
@@ -231,11 +244,30 @@ SCREENS = {
     "calendar": ("own", tile("clock") + NEXT * 4, NIGHT, "December 2026"),
     "calendar-away": ("own", tile("clock") + NEXT * 4 + "down,wait:300,down,wait:600,", NIGHT, "Today$"),
     "calendar-six": ("own", tile("clock") + NEXT * 4 + "m,wait:300," * 4 + "wait:600,", NIGHT, "August 2026"),
-    "alarm-rings": ("own", "wait:9000,", MORNING, "Good morning"),
-    "alarm-later": ("own", "wait:9000,play,wait:900,", MORNING, "Keep sleeping"),
+    # Alarms
+    "alarms": ("alarms", tile("alarms"), NIGHT, "Alarms$"),
+    "alarms-switched": ("alarms", tile("alarms") + "play,wait:900,", NIGHT, "Off$"),
+    "alarms-end": ("alarms", tile("alarms") + DOWN * 3 + "wait:600,", NIGHT, "New alarm$"),
+    "alarms-none": ("own", tile("alarms"), NIGHT, "New alarm$"),
+    "alarms-unset": ("own", tile("alarms"), {}, "Set the clock"),
+    "alarm": ("alarms", ALARM, NIGHT, "New daily$"),
+    "alarm-days": ("alarms", ALARM + DOWN, NIGHT, "In 8 h"),
+    "alarm-end": ("alarms", ALARM + DOWN * 8, NIGHT, "Skip next$"),
+    "alarm-delete": ("alarms", ALARM + DOWN * 8 + "play,wait:600,", NIGHT, "Delete it$"),
+    "alarm-volume": ("alarms", ALARM + DOWN * 4 + "play,wait:1500,", NIGHT, "OK$"),
+    "alarm-full": ("alarms", ALARM + DOWN * 4 + "play,wait:1500," + UP * 7, NIGHT, "Full$"),
+    "alarm-tunes": ("alarms", TUNES, NIGHT, "Songs$"),
+    "alarm-songs": ("alarms", TUNES + "play,wait:900,", NIGHT, "Choose a song$"),
+    "alarm-song": ("alarms", TUNES + "play,wait:900,play,wait:900,play,wait:2500,", NIGHT, "Use it$"),
+    "alarm-rings": ("alarms", "wait:9000,", MORNING, "Any button: later$"),
+    "alarm-later": ("alarms", "wait:9000,play,wait:900,", MORNING, "Keep sleeping$"),
+    "alarm-off": ("alarms", "wait:9000,playflag:1300,wait:1700,", MORNING, "Good morning$"),
+    "alarm-missed": ("alarms", "wait:9000,wait:3000000,", MORNING, "Missed$"),
     # Radio
-    "radio": ("both", RADIO, {}, "MOON 88"),
-    "radio-plain": ("both", RADIO + "wait:7000,", {}, "MOON 88"),
+    "radio": ("both", RADIO, {}, "WAVE 88"),
+    "radio-plain": ("both", RADIO + "wait:7000,", {}, "WAVE 88"),
+    "radio-nameless": ("both", RADIO + "next,wait:4000,", {}, "Weak signal"),  # one that sends neither name nor text
+    "radio-nameless-paused": ("both", RADIO + "next,wait:4000,play,wait:900,", {}, "Weak signal"),
     "radio-no-phones": ("both", NEXT * 4 + "play,wait:9000,", {}, "Plug in headphones"),
     "radio-menu": ("both", RADIO + M, {}, "Signal"),
     "radio-none": ("both", RADIO + "down,wait:500,", {}, "Find them all"),
@@ -244,18 +276,32 @@ SCREENS = {
     "radio-station": ("both", RADIO + "m,wait:500,play,until:text=Find all again,wait:300,next,wait:500,", {}, "Remove"),
     "radio-area": ("both", RADIO + M + DOWN * 4 + "play,wait:500,", {}, "Automatic"),
     "radio-reception": ("both", RADIO + M + DOWN * 5 + "play,wait:19000,", {}, "Fine-tune"),
-    "radio-paused": ("both", RADIO + "play,wait:900,", {}, "MOON 88"),
-    "radio-records": ("both", RADIO + M + DOWN + "play,wait:4000,", {}, "MOON 88"),
+    "radio-paused": ("both", RADIO + "play,wait:900,", {}, "WAVE 88"),
+    "radio-records": ("both", RADIO + M + DOWN + "play,wait:4000,", {}, "WAVE 88"),
     "radio-recorded": ("both", RADIO + M + DOWN + "play,wait:4000,m,wait:400,down,wait:120,play,wait:700,", {}, "Saved"),
-    "home-records": ("both", RADIO + M + DOWN + "play,wait:4000,back,wait:900,", {}, "MOON 88"),
+    "home-records": ("both", RADIO + M + DOWN + "play,wait:4000,back,wait:900,", {}, "WAVE 88"),
     # Steps
-    "steps": ("both", tile("steps") + "prev,wait:200,prev,wait:200,prev,wait:900,", WALKS, "kcal"),
-    "steps-week": ("both", tile("steps") + "prev,wait:200,prev,wait:900,", WALKS, "Today"),
-    "steps-month": ("both", tile("steps") + "prev,wait:900,", WALKS, "Today"),
-    "steps-walk": ("both", tile("steps") + "wait:900,", WALKS, "per km"),
-    "steps-choices": ("both", tile("steps") + "next,wait:900,", WALKS, "Counting"),
-    "steps-new": ("own", tile("steps") + "wait:900,", WALKS, "kcal"),
-    "steps-none": ("both", tile("steps"), NIGHT, "This player has no"),
+    "steps": ("both", tile("steps") + "prev,wait:1500,", WALKS, "Today"),  # it opens at the walk
+    "steps-day": ("both", tile("steps") + "prev,wait:200,m,wait:200,m,wait:1500,", WALKS, "Sun; Dec 27"),
+    "steps-month": ("both", tile("steps") + "prev,wait:200,play,wait:900,", WALKS, "December"),
+    "steps-walk": ("both", tile("steps") + "wait:900,", WALKS, "Go on"),
+    "steps-walked": ("both", tile("steps") + "m,wait:2000,", WALKS, "time"),
+    "steps-goal": ("both", tile("steps") + "next,wait:900,", WALKS, "Counting"),
+    "steps-ring": ("both", tile("steps") + "next,wait:300,play,wait:900,", WALKS, "Cancel"),
+    "steps-new": ("own", tile("steps") + "wait:900,", WALKS, "Days need a card"),
+    "steps-none": ("both", tile("steps"), NIGHT, "No sensor"),
+    # Liquid
+    "pool": ("own", "hold:0," + tile("liquid"), WALKS, "Tilt or shake it"),
+    "pool-calm": ("own", tile("liquid") + "hold:0,wait:7000,", WALKS, ""),
+    # Pulse
+    "pulse": ("both", tile("pulse"), {}, "Aurora"),
+    "pulse-shape": ("both", tile("pulse") + UP * 2 + NEXT + "wait:900,", {}, "Rigel"),
+    "pulse-quiet": ("both", tile("pulse") + "play,wait:9000,", {}, "Aurora"),
+    "pulse-second": ("both", tile("pulse") + DOWN + "wait:300,", {}, "Melody"),
+    "pulse-last": ("both", tile("pulse") + UP + NEXT + DOWN * 10 + "wait:300,", {}, "Delete pattern"),
+    "pulse-records": ("both", tile("pulse") + DOWN * 8 + NEXT + "wait:3000,", {}, "Record 1 minute"),
+    "pulse-delete": ("both", tile("pulse") + UP + NEXT + DOWN * 10 + NEXT + "wait:600,", {}, "Delete it"),
+    "pulse-novol": ("both", tile("pulse") + DOWN * 8 + "wait:300,", {"NOVOL": "1"}, "Volume"),
     # without a card, and all that is in the player can only be read
     "song-end-all": ("all", SONG + M + UP, {}, "Show in folder"),
     "song-favorite-all": ("all", SONG + M + DOWN * IN_SONG["favourite"] + "play,wait:600,", {}, "Insert an SD card"),
@@ -265,14 +311,14 @@ SCREENS = {
     "photos-all": ("all", tile("photos"), {}, "Lakes"),
     "photo-menu-all": ("all", tile("photos") + OPEN + "wait:1500," + M, {}, "Slideshow"),
     "photo-menu-end-all": ("all", tile("photos") + OPEN + "wait:1500," + M + UP, {}, "Order"),
-    "videos-all": ("all", tile("videos"), {}, "Sunrise"),
+    "videos-all": ("all", tile("videos") + "wait:600,", {}, "Last ferry"),
     "video-menu-all": ("all", tile("videos") + "play,wait:2500," + M + UP, {}, "Start over"),
     "video-damaged-all": ("all", tile("videos") + UP + "play,wait:1500,", {}, "Can't play this"),
-    "books-all": ("all", tile("books"), {}, "Edda Fallow"),
+    "books-all": ("all", tile("books") + "wait:600,", {}, "Edda Fallow"),
     "book-menu-end-all": ("all", tile("books") + "play,wait:1500,play,wait:500," + UP, {}, "Brightness"),
     "book-marks-all": ("all", tile("books") + "play,wait:1500,play,wait:500," + DOWN * 2 + "play,wait:900,", {}, "Mark this page"),
     "book-marked-all": ("all", tile("books") + "play,wait:1500,play,wait:500," + DOWN * 2 + "play,wait:900,play,wait:900,", {}, "\u034fThe Sea Road"),
-    "book-closed-all": ("all", tile("books") + "play,wait:1500,next,wait:900,next,wait:900,back,wait:900,", {}, "1% read"),
+    "book-closed-all": ("all", tile("books") + "play,wait:1500,next,wait:900,next,wait:900,back,wait:900,", {}, "* min left$"),
     "radio-record-all": ("all", RADIO + M + DOWN + "play,wait:700,", {}, "Insert an SD card"),
     "radio-list-all": ("all", RADIO + "m,wait:500,play,until:text=Find all again,wait:300,", {}, "Find all again"),
     "radio-favorite-all": ("all", RADIO + "m,wait:500,play,until:text=Find all again,wait:300,next,wait:500,down,wait:120,play,wait:600,", {}, "Until you switch off"),
@@ -280,19 +326,38 @@ SCREENS = {
     "files-file-all": ("all", FILES + OPEN * 2 + "next,wait:500,", {}, "Only a computer"),
     "files-store-all": ("all", FILES + "next,wait:900,", {}, "Open$"),
     "files-details-all": ("all", FILES + OPEN * 2 + "next,wait:500," + UP + "play,wait:900,", {}, "Details"),
-    "steps-week-all": ("all", tile("steps") + "next,wait:900,", WALKS, "With an SD card"),
-    "steps-month-all": ("all", tile("steps") + NEXT * 2 + "wait:900,", WALKS, "Bright"),
-    "steps-walk-all": ("all", tile("steps") + NEXT * 3 + "wait:900,", WALKS, "Go for a walk"),
-    "steps-walks-all": ("all", tile("steps") + NEXT * 3 + "play,wait:4000,", WALKS, "Pause"),
-    "steps-last-all": ("all", tile("steps") + NEXT * 3 + "play,wait:4000,play,wait:600,m,wait:900,", WALKS, "Last walk"),
-    "steps-choices-all": ("all", tile("steps") + "prev,wait:900,", WALKS, "Counting"),
+    "steps-all": ("all", tile("steps") + "wait:900,", WALKS, "Days need a card"),
+    "steps-month-all": ("all", tile("steps") + "play,wait:900,", WALKS, "December"),
+    "steps-walk-all": ("all", tile("steps") + NEXT + "wait:900,", WALKS, "Start"),
+    "steps-walks-all": ("all", tile("steps") + NEXT + "play,wait:4000,", WALKS, "Pause"),
+    "steps-last-all": ("all", tile("steps") + NEXT + "play,wait:4000,play,wait:600,m,wait:1900,", WALKS, "time"),
+    "steps-goal-all": ("all", tile("steps") + NEXT * 2 + "wait:900,", WALKS, "Counting"),
+    "pulse-all": ("all", tile("pulse") + UP + NEXT + "wait:2000,", {}, "Insert an SD card"),
+    # ..and it cannot be written although this version does that: where one finds what helps
+    "own-now-closed": ("own", "shut," + setting("own"), WRITES, "switch off and on$"),
+    "own-weak-closed": ("own", "shut,battery:740," + setting("own"), WRITES, "player is charged$"),
+    "own-worn-closed": ("own", "shut:-1," + setting("own"), WRITES, "Worn out:$"),
+    "own-wrong-closed": ("own", "shut:-2," + setting("own"), WRITES, "computer repairs it$"),
+    "song-favorite-closed": ("all", "shut:-2," + SONG + M + DOWN * IN_SONG["favourite"] + "play,wait:600,", WRITES, "Built-in: see Settings$"),
+    "book-page-closed": ("all", "shut:-2," + tile("books") + "play,wait:1500,next,wait:2500,", WRITES, "Built-in: see Settings$"),
+    "radio-record-closed": ("all", "shut:-2," + RADIO + M + DOWN + "play,wait:700,", WRITES, "Built-in: see Settings$"),
+    "recorder-closed": ("own", "shut:-2," + tile("recorder"), WRITES, "Built-in: see Settings$"),
+    "files-file-closed": ("all", "shut:-2," + FILES + OPEN * 2 + "next,wait:500,", WRITES, "Built-in: see Settings$"),
+    "files-folder-closed": ("all", "shut:-2," + FILES + OPEN + DOWN + "play,wait:900,", WRITES, "Built-in: see Settings$"),
+    "files-to-closed": ("both", "shut:-2," + FILES + "play,wait:900,next,wait:500," + DOWN + "play,wait:900," + DOWN, WRITES, "Can't be changed$"),
+    "pulse-closed": ("all", "shut:-2," + tile("pulse") + UP + NEXT + "wait:2000,", WRITES, "Built-in: see Settings$"),
+    "steps-closed": ("all", "shut:-2," + tile("steps") + "wait:900,", {**WALKS, **WRITES}, "Built-in: see Settings$"),
     # what the player says by itself
-    "boot": ("own", "^wait:900,", {}, ""),
-    "goodbye": ("own", "power,wait:600,play,wait:300,", {}, "Goodbye"),
-    "plug-it-in": ("own", setting("usb") + OPEN + DOWN + "play,wait:900,", {}, "Plug it in"),
+    "boot": ("own", "^wait:300,", {}, ""),  # later there is light in it
+    "goodbye": ("own", "power,wait:600,play,wait:150,", {}, "Goodbye"),
+    "plug-it-in": ("own", setting("usb") + "play,wait:900,", {}, "Plug it in"),
     "battery-low": ("own", "battery:720,wait:13000,", NIGHT, "Battery low"),
     "battery-empty": ("own", "battery:690,wait:3000,", NIGHT, "Choose a song"),
     "charging": ("own", "usb:1,wait:2500,", NIGHT, "Choose a song"),
+    "liquid": ("own", "usb:1,battery:765,next,wait:18000,", NIGHT, "48"),
+    "liquid-low": ("own", "usb:1,battery:655,next,wait:18000,", NIGHT, "1"),
+    "liquid-full": ("own", "usb:1,battery:835,next,wait:15000,", NIGHT, "100"),
+    "liquid-clock": ("own", "usb:1,battery:835,next,wait:24000,", NIGHT, ""),
     # a player without volume buttons
     "playing-novol": ("own", SONG, {"NOVOL": "1"}, "Awake in the Rain"),
     # playlists, lyrics, a song beside the folders
@@ -305,8 +370,10 @@ SCREENS = {
     "cable-plug": ("cable", cable.OPEN + "wait:900,", OUT, "Plug it in"),
     "cable-search": ("cable", cable.OPEN + "wait:1500,", {"USB": "1"}, "One moment"),
     "cable-nobody": ("cable", cable.OPEN + "wait:9000,", {"USB": "1"}, "No computer"),
-    "cable-ready": ("cable", cable.READY + "wait:900,", IN, ""),
+    "cable-ready": ("cable", cable.READY + "wait:900,", IN, "Player or SD card"),
+    "cable-ready-own": ("cable-own", cable.READY + "wait:900,", IN, "Copy songs to"),
     "cable-ready-locked": ("cable", cable.READY + "wait:900,", {**IN, "BUILTIN_WRITE": None}, ""),
+    "cable-card-locked": ("cable", "readonly:2,cardout,wait:2000,cardin,wait:2000," + cable.READY + "wait:900,", IN, "The card is locked"),
     "cable-takes": ("cable", COPIES + "until:text=Copying$,wait:900,", {**IN, "PCSLOW": "100"}, "Copying"),
     "cable-gives": ("cable", cable.READY + "pc:read=card,until:text=Reading$,wait:600,", {**IN, "PCSLOW": "100"}, "Reading"),
     "cable-eject": ("cable", COPIES + cable.EJECT.split(",")[0] + ",wait:700,", IN, ""),
@@ -314,16 +381,15 @@ SCREENS = {
     "cable-unplugged": ("cable", COPIES + "until:pc=0," + cable.EJECT.split(",")[0] + ",wait:3000,usb:0,until:text=Unplugged$,wait:700,", IN, "Unplugged"),
     "cable-torn": ("cable", COPIES + "until:text=Copying$,wait:300,usb:0," + cable.TORN + "wait:700,", IN, ""),
     "cable-failed": ("cable", COPIES + "until:text=Copying$,wait:400,readonly:1,until:text=Not all saved$,wait:700,", {**IN, "PCSLOW": "300"}, ""),
-    "cable-alarm": ("cable", cable.READY + cable.RINGS_NOW, {**IN, **cable.AT_SEVEN}, ""),
-    "cable-alarm-takes": ("cable", COPIES + "until:text=Copying$," + cable.RINGS_NOW, {**IN, **cable.SLOWLY}, ""),
-    "cable-alarm-torn": ("cable", COPIES + "until:text=Copying$," + cable.RINGS_NOW + "usb:0,wait:1500,", {**IN, **cable.SLOWLY}, ""),
+    "cable-alarm": ("cable", cable.READY + cable.RINGS_24, {**IN, **cable.AT_SEVEN}, ""),
+    "cable-alarm-takes": ("cable", COPIES + "until:text=Copying$," + cable.RINGS_24, {**IN, **cable.SLOWLY}, ""),
+    "cable-alarm-torn": ("cable", COPIES + "until:text=Copying$," + cable.RINGS_24 + "usb:0,wait:1500,", {**IN, **cable.SLOWLY}, ""),
     "cable-timer": ("cable", cable.TIMER + cable.ASKS + "until:rings=1,wait:700,", IN, ""),
     "cable-program": ("cable", cable.ASKS + "wait:700,", IN, ""),
     "cable-program-done": ("cable", cable.ASKS + cable.CARD + "until:text=Copying$,until:pc=0,wait:4000,", IN, ""),
     "cable-in-use": ("cable", COPIES + "until:text=Copying$,back,wait:900,", IN, "Still in use"),
-    "cable-ways": ("cable-own", cable.OPEN + "wait:900,", {**OUT, "USB": "1"}, "Original system"),
-    "cable-ways-steps": ("cable-own", cable.OPEN + "wait:300,play,wait:900,", {**OUT, "USB": "1"}, "1  Charge"),
-    "cable-reads-only": ("cable-own", cable.OPEN + "wait:300,down,wait:300,play,until:text=Connected$,wait:900,", {**OUT, "USB": "1"}, "You can only copy"),
+    "cable-nothing": ("none", cable.READY + "wait:900,", IN, "Insert an SD card"),
+    "cable-reads-only": ("cable-own", cable.READY + "wait:900,", {**IN, "BUILTIN_WRITE": None}, "You can only copy"),
     # very many
     "songs-many": ("many", "play,wait:2500,play,wait:3000," + DOWN * 9, {}, "0007 Dawn Chorus"),
     "folders-many": ("many", "play,wait:2500," + UP + "wait:900,", {}, "Box 29"),
@@ -337,6 +403,9 @@ SCREENS = {
     "files-menu": ("both", FILES + "play,wait:900,next,wait:500,", {}, "Copy to..."),
     "files-menu-own": ("own", FILES + "play,wait:900,next,wait:500,", {}, "Only a computer"),
     "files-details": ("both", FILES + "play,wait:900,next,wait:500," + UP + "play,wait:900,", {}, "Details"),
+    "files-name": ("own", FILES + "play,wait:900,play,wait:900,next,wait:500," + DOWN * 3 + "play,wait:900,", WRITES, "New name"),
+    "files-name-stays": ("both", FILES + "play,wait:900,next,wait:500," + DOWN * 3 + "play,wait:900,", {}, "The player needs it"),
+    "files-new": ("both", FILES + "play,wait:900," + UP + "play,wait:750,", {}, "New folder"),  # while the cursor is dark
     "files-delete": ("both", FILES + "play,wait:900,next,wait:500," + UP * 2 + "play,wait:900,", {}, "Delete"),
     "files-to": ("both", FILES + "play,wait:900,next,wait:500," + DOWN + "play,wait:900,", WRITES, "Copy to$"),
     "files-to-none": ("both", FILES + "play,wait:900,next,wait:500," + DOWN + "play,wait:900,", {}, "Only a computer"),
@@ -353,33 +422,42 @@ SCREENS = {
 
 # Rows that may stay empty in one piece, and why
 ALLOWED = {
-    **dict.fromkeys(("music-none", "library-none", "music-no-storage", "music-message", "photos-none", "videos-none", "books-none", "folder-empty", "photo-damaged", "video-damaged", "video-damaged-all", "files-empty", "radio-none", "recorder-none"),
+    **dict.fromkeys(("music-none", "library-none", "alarms-none", "alarms-unset", "music-no-storage", "music-message", "photos-none", "videos-none", "books-none", "folder-empty", "photo-damaged", "video-damaged", "video-damaged-all", "steps-none", "files-empty", "radio-none", "recorder-none", "recorder-closed", "files-folder-closed"),
                     (43, "a sign and what it means, in the middle")),
-    **dict.fromkeys(("bt-off", "bt-starting", "bt-searching", "bt-found", "bt-done", "bt-connecting", "bt-connected", "bt-connected-long", "bt-failed", "bt-device", "bt-device-away", "screen", "power-settings",
-                     "storage", "storage-both", "system", "sleep-toast", "power", "power-lock", "power-recording", "radio-area", "book-marks", "book-marks-all", "cable-choice", "cable-choice-charge"), (45, "a short list, and at the bottom what the chosen row does")),
+    **dict.fromkeys(("bt-off", "bt-starts", "bt-no-answer", "bt-starting", "bt-searching", "bt-connecting", "bt-connected", "bt-connected-long", "bt-failed", "bt-device", "bt-device-away", "power-settings", "power-lock",
+                     "sleep-toast", "book-marks", "book-marks-all", "cable-choice", "cable-choice-charge", "own-now-closed", "own-weak-closed"), (45, "a short list, and at the bottom what the chosen row does")),
     "plug-it-in": (38, "what happens above, what can be done below"),
+    **dict.fromkeys(("cable-plug", "cable-search"), (56, "the picture stays where it is while the words below it come and go")),
     **dict.fromkeys(("recorder-runs", "recorder-paused"), (31, "the sound swings there")),
+    "recorder-menu": (31, "a recording without a date above two rows"),
+    "files-new": (25, "the name will stand there"),
     **dict.fromkeys(("book", "book-goto", "book-marked-all"), (88, "a page with the title alone")),
     "songs-one": (33, "the cover or the sign of the only song, in the middle below it"),
     "songs-three": (21, "the cover of the chosen song, in the middle below the list"),
     **dict.fromkeys(("equalizer", "equalizer-playing", "equalizer-without", "equalizer-silent", "equalizer-fine", "radio-reception"), (38, "the curve moves there")),
-    "calendar-away": (18, "a month may have six weeks"),
+    "calendar-away": (20, "this month has four weeks, and another may have six"),
     **dict.fromkeys(("photos", "photos-all"), (18, "the last one of an odd number has its name beside it")),
-    **dict.fromkeys(("videos", "videos-all"), (17, "the dark hills of the film made here")),
     **dict.fromkeys(("photo-menu-all", "photo-menu-end-all"), (30, "all rows there are: nothing can be deleted")),
     "video-menu-all": (51, "the film goes on below its menu"),
     "library-reading": (37, "a fifth row may still come"),
-    "alarm-later": (18, "the line that names a button while it rings"),
-    "book-text": (17, "a chapter begins further down"),
-    "books-nobody": (22, "no author is known; the line below shows how far one is"),
-    "clock-unset": (19, "sky"),
+    "search": (21, "the letters have the whole page, in even rows"),
+    **dict.fromkeys(("library-both", "library-all", "artist", "artist-long", "artist-all"), (33, "five rows: a picture would need more room than they leave")),
+    **dict.fromkeys(("books", "books-nobody", "books-all"), (36, "the solid of a book without a cover turns: at another moment it is higher")),
+    **dict.fromkeys(("clock-unset", "clock-alarm-none"), (19, "sky")),
+
+    "screen": (18, "the row of colors is lower than the pictures of the other rows, and in the middle as they are"),
+    **dict.fromkeys(("storage", "storage-both"), (37, "one of less than a gigabyte has no words, and the ring stays where it is for the others")),
+    "liquid-low": (56, "sky: the battery is nearly empty"),
+    "pool-calm": (88, "air: room to splash in; it is never quite at rest"),
+    **dict.fromkeys(("files-file-all", "files-menu-own"), (22, "the name and a sentence of three lines, in the middle between the title and the answers")),
+    "files-file-closed": (24, "the name and one line, in the middle between the title and the answers"),
     **dict.fromkeys(("radio-station", "radio-favorite-all"), (37, "no name is known yet, and Listen needs no sentence")),
     "goodbye": (75, "one word, then the display goes dark"),
 }
 # Not good yet. The line goes with the change that fills the room: the test says so
 TO_COME = {}
 IN_WORDS = set()
-FULL = ("photos-grid", "photo", "photo-plain", "photo-wide", "video", "video-menu", "boot")  # a picture that fills the display
+FULL = ("photos-grid", "photo", "photo-plain", "photo-wide", "videos", "videos-all", "video", "video-menu", "boot")  # a picture that fills the display
 
 
 # ---------- what is on the storages ----------
@@ -422,9 +500,9 @@ def photo(w, h, i):
 
 
 NAMES = ["Amber Rooms", "Awake in the Rain", "Before the Snow", "Bright Water", "Bright Water (Remix)", "Cloud Atlas Boulevard at Night", "Copper Wire", "Dawn Chorus", "Distant Radio", "Echo Park",
-         "Empty Trains", "Falling Upwards", "Glass Garden", "Half Moon", "Harbour Lights", "Homeward", "Ink and Paper", "Juniper", "Kites", "Lanterns", "Low Tide", "Midnight Ferry", "Neon Harbour", "Northern Line",
+         "Empty Trains", "Falling Upwards", "Glass Garden", "Half Light", "Harbour Lights", "Homeward", "Ink and Paper", "Juniper", "Kites", "Lanterns", "Low Tide", "Midnight Ferry", "Neon Harbour", "Northern Line",
          "Ocean Floor", "Paper Boats", "Quiet Engine", "Rooftops", "Silver Birch", "Slow Motion City", "Ten Thousand Stars", "Undertow", "Velvet", "Window Seat"]
-TALE = "The Sea Road\n\n" + "".join(f"Chapter {i}\n{t}\n\n" + "The last bus had gone, so Mara walked. The road kept close to the water, and the water kept close to the moon. Somewhere behind the dunes a bell was ringing, slowly, as if it had all night.\n\n" * 12
+TALE = "The Sea Road\n\n" + "".join(f"Chapter {i}\n{t}\n\n" + "The last bus had gone, so Mara walked. The road kept close to the water, and the water kept close to the dark. Somewhere behind the dunes a bell was ringing, slowly, as if it had all night.\n\n" * 12
                                     for i, t in enumerate(("The Lamp", "The Letter", "A Boat Called Patience", "What the Bell Said", "Home"), 1))
 
 
@@ -464,9 +542,11 @@ def storages(d):
     short = file(body[:120000])
     several = {f"Music/A box of a thousand/{i:04} {NAMES[i % len(NAMES)]}.mp3": short for i in range(1, 1235)} | {f"Music/Box {i:02}/{NAMES[i]}.mp3": short for i in range(1, 30)}
     names = [LONG, LONG + " Part 2", "Édith und die außergewöhnlich langen Straßenbahnen", "A", "Straßenbahnhaltestellenschilder", "Interstellar Overdrive 1967 Remaster", "Several Species of Small Furry Animals Gathered Together in a Cave", "Another One"]
-    few = album("Drift", NAMES[:3], "Mira Sol", 1)
+    few = album("Drift", NAMES[:3], "Mira Sol", 1) | {"A02OS.ALM": file(alm(wake("7:00", EVERY)))}
+    alarms = few | album("Kites", NAMES[20:22], "Juniper Lane", 0) | {"A02OS.ALM": file(alm(wake("6:15", WEEKDAYS, on=0, tune=ORBIT), wake("7:00", WEEKDAYS, song=1, rise=2), wake("9:30", SAT | SUN, song=2, each=1), wake("9:45", day=moment("2026-12-30 00:00") // 1440),
+                                                                                             songs=[("/Music/Drift", f"{NAMES[1]}.mp3"), ("/Music/Kites", f"{NAMES[20]}.mp3")]))}
     long = album("Wolfgang Amadeus Mozart: Die Zauberflöte".replace(":", ","), names, "Wolfgang Amadeus Mozart and the Philharmonic Orchestra", name="Die Zauberflöte, eine große Oper") | album("Antonín Dvořák, Symphony No. 9 From the New World", NAMES[:2], "Antonín Dvořák")
-    for name, sector, files in (("own", 1024, own), ("all", 1024, {f: at for f, at in many.items() if f != "A02OS.STP"}), ("card", 512, many), ("two", 512, two), ("single", 1024, album("Kites", ["Low Tide"], "Juniper Lane")), ("long", 512, long), ("lists", 512, lists), ("many", 512, several), ("blank", 512, {}), ("cable", 512, few), ("cable-own", 1024, few)):
+    for name, sector, files in (("own", 1024, own), ("all", 1024, {f: at for f, at in many.items() if f != "A02OS.STP"}), ("card", 512, many), ("two", 512, two), ("single", 1024, album("Kites", ["Low Tide"], "Juniper Lane")), ("long", 512, long), ("lists", 512, lists), ("many", 512, several), ("blank", 512, {}), ("cable", 512, few), ("cable-own", 1024, few), ("alarms", 512, alarms)):
         img, small = d / f"{name}.img", name.startswith("cable")  # the computer at the cable holds them in memory
         sh("truncate", "-s", "72M" if small else "400M", img)
         sh("mkfs.fat", "-F", 32, "-S", sector, "-s", 1 if small else 2 if sector > 512 else 8, "-n", "PLAYER", img)
@@ -488,17 +568,17 @@ def storages(d):
 
 
 # the card, and the built-in storage
-SETS = {"own": (None, "own"), "all": (None, "all"), "both": ("card", "own"), "two": ("two", None), "single": (None, "single"), "long": ("long", None), "lists": ("lists", None), "many": ("many", None), "blank": ("blank", None), "none": (None, None),
+SETS = {"own": (None, "own"), "all": (None, "all"), "both": ("card", "own"), "two": ("two", None), "single": (None, "single"), "long": ("long", None), "lists": ("lists", None), "many": ("many", None), "blank": ("blank", None), "none": (None, None), "alarms": ("alarms", None),
         "cable": ("cable", "cable-own"), "cable-own": (None, "cable-own")}
 
 
-def simulate(d, name, look):
-    """the picture of that screen; or what went wrong"""
+def simulate(d, name, look, end=None, settings=None, **more):
+    """the picture of that screen; or what went wrong. end: the last steps, instead of a look for its word; settings: what the clock's registers hold"""
     which, steps, env, word = SCREENS[name]
     card, own = SETS[which]
     run = RUNS / name
     run.mkdir()
-    env = {**ENV, **({"NOART": "1"} if look is None and name != "boot" else {}), **env}
+    env = {**ENV, **({"NOART": "1"} if look is None and name != "boot" else {}), **env, **more}
     for img, there in (("card", card), ("own", own)):
         if there:
             sh("cp", "--sparse=always", d / f"{there}.img", run / img)
@@ -506,12 +586,13 @@ def simulate(d, name, look):
                 sh("mdeltree", "-i", run / img, "::Style")
     if own:
         env["BUILTIN"] = str(run / "own")
-    if (RUNS / f"kept.{which}").exists():
-        sh("cp", RUNS / f"kept.{which}", run / "kept")
+    if settings or (RUNS / f"kept.{which}").exists():
+        (run / "kept").write_bytes(settings or (RUNS / f"kept.{which}").read_bytes())
         env["KEPT"] = str(run / "kept")
     steps = (steps[1:] if steps[0:1] == "^" else f"wait:3500,{steps}").replace("=CARD", f"={d}/cable.new")
     env = {k: v for k, v in env.items() if v is not None}
-    p = subprocess.run([SIM, run / "card" if card else "none", steps + (f"expect:text={word}," if word else "") + f"shot:{run}/a.ppm"], capture_output=True, text=True, errors="replace", env=env)
+    end = end if end is not None else f"expect:text={word}," if word else ""
+    p = subprocess.run([SIM, run / "card" if card else "none", f"{steps}{end}shot:{run}/a.ppm"], capture_output=True, text=True, errors="replace", env=env)
     im = Image.open(run / "a.ppm").convert("RGB") if not p.returncode and (run / "a.ppm").exists() else None
     if im:
         im.load()
@@ -530,12 +611,31 @@ def choose(d, which, way):
     img.unlink(missing_ok=True)
 
 
+# ---------- in pieces ----------
+
+# They have none: the power menu and what comes after it, and programs that send their picture by themselves
+WHOLE = ("power", "power-lock", "power-recording", "goodbye", "plug-it-in", "videos", "videos-all", "video", "video-menu", "video-menu-all", "books", "books-nobody", "books-all",
+         "book-closed-all", "pool", "pool-calm", "liquid", "liquid-low", "liquid-full", "liquid-clock", "cable-choice", "cable-choice-charge", "files-checked")
+DARK = ("timer-runs", "alarm-missed")  # so long after the last button that the next one only brings the light
+
+
+def pieces(d, name):
+    """simulate() with a look at each piece of that screen. Each has another color, and two of three are in a language that is written to the left, unless a step looks for words"""
+    which, steps = SCREENS[name][:2]
+    i, there, settings = list(SCREENS).index(name), RUNS / f"kept.{which}", None
+    if there.exists():
+        language = "en" if re.search("expect:|until:", steps) else ("en", "ar", "he")[i % 3]
+        values = kept.unpack(struct.unpack("<4I", there.read_bytes()))[1]
+        settings = struct.pack("<4I", *kept.pack({**values, "look": i % kept.NTHEMES * kept.LEVELS + 8, "language": image.LANGUAGES.index(language)}))
+    return simulate(d, name, 0, "back,wait:100," * (name in DARK) + "pieces,", settings)
+
+
 # ---------- measuring ----------
 
-def measure(im, plain):
+def measure(im, plain, page=False):
     """first and last row with something on them, the largest empty band (its rows, and the first of them), and how much of all that is no ground.
-    plain: without the style for measuring; then the ground of a row is what most of it shows"""
-    a = np.asarray(im).astype(int)[:, :125]  # behind that is the scroll bar
+    plain: without the style for measuring; then the ground of a row is what most of it shows. page: of a book, which has its shadow at one of the edges"""
+    a = np.asarray(im).astype(int)[:, 6 * page:125 - 3 * page]  # behind that is the scroll bar
     ground = np.median(a, axis=1, keepdims=True) if plain else np.array([GROUND[0] >> 3, GROUND[1] >> 2, GROUND[2] >> 3]) * 255 // (31, 63, 31)
     on = (abs(a - ground) > FAINT).any(-1)
     ends = np.flatnonzero(np.diff(np.r_[0, on.any(1), 0]))
@@ -544,19 +644,53 @@ def measure(im, plain):
     return there[0][0], there[-1][1] - 1, *max(bands), on.mean()
 
 
+# Books are read on paper, whatever the style is, and so are their lists
+PAPER = ("book", "book-menu", "book-menu-end", "book-menu-end-all", "book-goto", "book-chapters", "book-marks", "book-marks-all", "book-marked-all", "book-text", "book-page-closed")
+
+# Under the lists of programs, and under what is asked over a program, lie waves (style_waves()). A page with a picture of its own has nothing of them
+WAVES = ("files", "files-list", "files-menu", "files-details", "files-delete", "files-store", "files-format", "library", "library-songs", "artists", "alarms", "alarm", "alarm-tunes", "radio-menu",
+         "radio-list", "radio-station", "radio-area", "recorder-list", "recorder-delete", "book-delete", "photo-delete")
+BARE = ("radio", "radio-finding", "clock", "stopwatch", "timer", "calendar", "steps", "steps-day", "steps-month", "steps-walk", "equalizer", "recorder-runs", "book", "book-menu", "book-chapters", "book-marks",
+        "photos-grid", "photo", "video", "videos", "videos-all")
+
+
+def wrong_ground(d, name):
+    """what is wrong with the ground of this page, if anything: compared with the same one without artwork"""
+    (with_it, a), (without, b) = simulate(d, name, -1), simulate(d, name, -1, NOART="1")
+    if not with_it or not without:
+        return f"{name}: {a if not with_it else b}"
+    differ = (np.asarray(with_it) != np.asarray(without)).any(-1)
+    if name in BARE:
+        return f"{name}: waves where another picture is" if differ[84:].any() else ""
+    edge = np.flatnonzero(differ[:, [0, 1, W - 2, W - 1]].any(1))  # there a list has nothing but its bar
+    return f"{name}: no waves" if len(edge) < 20 else f"{name}: waves above the lower half" if edge[0] < 84 else ""
+
+
+# In the place of the picture below a short list: a sentence of up to four lines
+WORDS = ("own-now-closed", "own-weak-closed", "own-worn-closed", "own-wrong-closed")
+
+
+def over_the_words(im):
+    """Is anything below the list that is brighter than words are there?"""
+    return (np.asarray(im)[88:].max(-1) > 200).any()
+
+
 def buttons_in_words():
     """texts in the program like "M: options": the sign of the button is shorter, and is what one sees on it. Or what IN_WORDS need not name any more"""
-    return {f"{f.name}: {text}" for f in sorted(SRC.glob("*.[ch]")) for text in re.findall(r'"((?:M|M / VOL|VOL|Play|Next|Previous|Back): [^"]*)"', f.read_text())} ^ IN_WORDS
+    return {f"{f.name}: {text}" for f in sorted(SRC.rglob("*.[ch]")) for text in re.findall(r'"((?:M|M / VOL|VOL|Play|Next|Previous|Back): [^"]*)"', f.read_text())} ^ IN_WORDS
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("-o", type=Path, metavar="DIRECTORY")
     p.add_argument("--look", nargs="?", const=-1, type=int, metavar="THEME")
+    p.add_argument("--pieces", action="store_true")
     p.add_argument("--keep", type=Path, metavar="DIRECTORY")
     p.add_argument("name", nargs="*")
     a = p.parse_args()
     names = [n for n in SCREENS if not a.name or any(w in n if w[-1:] != "$" else w[:-1] == n for w in a.name)]
+    if a.pieces:
+        a.look, names = 0, [n for n in names if n not in WHOLE]
     if a.o:
         a.o.mkdir(parents=True, exist_ok=True)
     bad = 0
@@ -567,7 +701,7 @@ def main():
     with ThreadPoolExecutor(int(os.environ.get("JOBS", 4))) as pool:
         if a.look != -1:  # the last one is that for measuring
             list(pool.map(lambda w: choose(d, w, UP if a.look is None else DOWN * a.look), {SCREENS[n][0] for n in names} - {"none"}))
-        for name, (im, out) in zip(names, pool.map(lambda n: simulate(d, n, a.look), names)):
+        for name, (im, out) in zip(names, pool.map(lambda n: pieces(d, n) if a.pieces else simulate(d, n, a.look), names)):
             if a.o and im:
                 im.save(a.o / f"{name}.small.png")
                 im.resize((W * 4, H * 4), Image.NEAREST).save(a.o / f"{name}.png")
@@ -575,15 +709,21 @@ def main():
                 bad += not im
                 print(f"ok    {name}" if im else f"FAIL  {name}: {out}", flush=True)
                 continue
-            first, last, empty, at, much = measure(im, SETS[SCREENS[name][0]] == (None, None) or "cardout" in SCREENS[name][1])
+            first, last, empty, at, much = measure(im, SETS[SCREENS[name][0]] == (None, None) or "cardout" in SCREENS[name][1] or name in PAPER, name in PAPER)
             most, why = (TO_COME[name], "not good yet") if name in TO_COME else ALLOWED.get(name, (MOST, ""))
             wrong = "" if name in FULL else "the ground is not flat" if much > .9 else f"more than {most}" if empty > most else "needs no exception any more" if why and empty <= MOST else ""
+            if name in WORDS and over_the_words(im):
+                wrong = "a picture is drawn over the words"
             bad += bool(wrong)
             print(f"{'FAIL ' if wrong else 'ok   '} {name:22} rows {first:3} to {last:3}, {empty:2} empty from {at:3} on" + f"{': ' * bool(wrong or why)}{wrong or why}", flush=True)
     if not a.name and a.look is None:
         words = buttons_in_words()
         bad += bool(words)
         print("FAIL  a button in words: " + "; ".join(sorted(words)) if words else "ok    buttons by their signs")
+        with ThreadPoolExecutor(int(os.environ.get("JOBS", 4))) as pool:
+            for name, wrong in zip(WAVES + BARE, pool.map(lambda n: wrong_ground(d, n), WAVES + BARE)):
+                bad += bool(wrong)
+                print(f"FAIL  the ground of {wrong}" if wrong else f"ok    the ground of {name}", flush=True)
     sys.exit(bad > 0)
 
 

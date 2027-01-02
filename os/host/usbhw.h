@@ -7,6 +7,7 @@
 
 /* The player's side */
 void uh_power(int on);                            /* its reset lines; off: everything is forgotten */
+void uh_restart(void);                            /* off because the whole chip restarts: the rules of an orderly end do not count */
 void uh_ram(uint32_t at, uint32_t size, void *p); /* memory that its DMA reaches */
 void uh_ram_read(uint32_t at, uint32_t size, void *p); /* memory that it only reads: what it writes there is lost */
 uint32_t uh_read(uint32_t offset);
@@ -37,12 +38,18 @@ enum {
 	UH_ONE_PACKET = 64,  /* a transfer to the control pipe does not go on behind its first packet */
 	UH_STUBBORN = 128,   /* a DMA that has stopped for good does not come back when the block is switched off and on */
 	UH_HOLDS = 256,      /* a transfer to the computer cannot be stopped, not even by the DMA's own switch: the DMA hangs */
+	UH_DARES = 512,      /* requests may be fetched with the DMA: tools/usbtest.py tries how that goes */
 };
 extern int uh_quirks, uh_steps;                   /* uh_steps: packets a DMA channel moves each time somebody looks, 0 = all */
 extern void (*uh_meanwhile)(void);                /* what the computer does right before the player's next look at a register; 0 = nothing */
 extern int uh_hung;                               /* the DMA has stopped for good: see channel_write() */
 extern int uh_deaf;                               /* it hears no request until it is switched off and on */
+extern int uh_dead;                               /* its line part is dead: no computer sees it. So often it has to be switched on until that is over */
 extern int uh_swallow;                            /* so many of the next packets from the computer are counted, but do not get into memory */
+extern int uh_old;                                /* so often in a hundred a packet has the contents of the one before: see stays_old() */
+extern int uh_stale;                              /* so have the next ones from the computer, so many, whatever else goes on */
+extern unsigned uh_olds;                          /* how often that has happened */
+extern unsigned uh_between[3];                    /* requests that came while the player was reading the one before: nothing of that was read, half, all */
 extern int uh_complaints;
 extern char uh_complaint[120];                    /* the first */
 extern unsigned uh_lost;                          /* packets thrown away because of a wrong toggle */

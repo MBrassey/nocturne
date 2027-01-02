@@ -12,6 +12,7 @@ from pathlib import Path
 from rows import ENTRY, IN_SONG, ROW, SEL
 
 SIM = Path(__file__).resolve().parent / "sim"
+subprocess.run(["make", "-s", "-C", SIM.parent, "sim"], check=True)
 SRC = SIM.parent.parent / "os/src"
 T = tempfile.TemporaryDirectory()
 D = Path(T.name)
@@ -153,7 +154,7 @@ def keys():
     """every key in the program does what the screen says"""
     run(MORE + "".join(f"expect:text={n}$," + DOWN for n in ORDER) + "expect:text=Off$," + "".join(UP + f"expect:text={n}$," for n in ORDER[::-1]), "song")
     bands = "Deep bass", "Warmth", "Voices", "Clarity", "Sparkle"
-    run(MORE + DOWN * 2 + "".join(NEXT + f"expect:text={b}$,expect:text={v}$," for b, v in zip(bands, ("+4.5", "+1.5", "-3.0", "+3.0", "+4.5"))) + NEXT + "expect:text=Voices$,expect:notext=+,expect:text=Rock$,"
+    run(MORE + DOWN * 2 + "".join(NEXT + f"expect:text={b}$,expect:text={v}$," for b, v in zip(bands, ("+4.5", "+1.5", "-3.0", "+3.0", "+4.5"))) + "wait:700," + NEXT + "expect:text=Voices$,expect:notext=+,expect:text=Rock$,"
         + "".join(PREV + f"expect:text={b}$," for b in bands[::-1]) + PREV + "expect:text=Bass$,expect:text=Treble$", "song")
     # a handle: it makes the sound the listener's own, begins where it was, and stops at both ends
     run(MORE + DOWN * 2 + NEXT * 3 + "expect:text=Rock$," + UP + "expect:text=My own$,expect:text=-1.5$," + UP + "expect:text=0.0$," + UP * 9 + "expect:text=+10.5$," + DOWN * 16 + "expect:text=-10.5$," + UP
@@ -167,11 +168,11 @@ def keys():
 
 
 def helps():
-    """the lowest line has the buttons, and whoever changes something and hears nothing of it is told why"""
-    idle, air, title = "Play a song to hear it", "Not for the radio", "Equalizer"
-    run(MORE + f"expect:text=Edit$,expect:notext=Without,expect:text={title}$," + DOWN + f"expect:text=Edit$,expect:text=Without$,expect:text={idle}$,wait:2500,expect:text={title}$,"
-        + NEXT + f"expect:text=Move$,expect:text=Next$,expect:notext=Edit,expect:notext=Without,expect:notext={idle}," + UP + f"expect:text={idle}$,wait:2500,play,wait:200,expect:text={idle}$", "song")
-    run(SONG + OPTIONS + f"expect:text={title}$," + (DOWN + f"expect:notext={idle},") * 2 + "play,wait:200," + heard_without("Rock") + f"expect:notext={idle}," + NEXT + UP + f"expect:text=Move$,expect:notext={idle}", "song")
+    """the lowest line has the buttons, and whoever changes something while the radio plays is told why nothing of it is heard; where nothing plays, nothing is said"""
+    idle, air, title = "Play a song", "Not for the radio", "Equalizer"
+    for way in MORE, SONG + OPTIONS:
+        run(way + f"expect:text=Edit$,expect:notext=Without,expect:text={title}$," + DOWN + f"expect:text=Edit$,expect:text=Without$,expect:text={title}$,expect:notext={idle},"
+            + NEXT + f"expect:text=Move$,expect:text=Next$,expect:notext=Edit,expect:notext=Without,expect:text={title}$," + UP + f"expect:text={title}$,expect:notext={idle},play,wait:200,expect:text={title}$", "song")
     radio = NEXT * 4 + "play,wait:2500,expect:screen=10,expect:air=3,back,wait:300,expect:screen=0,expect:sel=2," + NEXT
     tuned = "ladder:700,wait:1500," + radio + "play,wait:300,expect:screen=11," + NEXT * APP + "play," + OPEN + f"expect:notext={air}," + DOWN + f"expect:text={air}$,"
     run(tuned + "volup,wait:200,expect:text=13$,expect:screen=12,back,wait:300,expect:screen=11,back,wait:300,expect:air=3", "song")
@@ -241,14 +242,14 @@ def kept(card, own, writes):
 def limit():
     """the player's own volume: goes down at once, no further up, also at the next start; and none again"""
     high, up = "volup," * 20 + "wait:200,", "volup," * 9 + "wait:200,"
-    run(high + "expect:text=30$," + LIMIT + "expect:text=Vol. limit$,expect:text=Off$," + "".join(PLAY + f"expect:text=Not louder than {n}$,expect:text={n}$," + up + f"expect:text={n}$," for n in (25, 20, 15))
-        + "voldn,wait:200,expect:text=14$," + PLAY + "expect:text=No limit$," + up + "expect:text=23$", "song")
+    run(high + "expect:text=30$," + LIMIT + "expect:text=Vol. limit$,expect:text=Off$," + "".join(PLAY + f"expect:on={n}$," + up + f"expect:text={n}$," for n in (25, 20, 15))
+        + "voldn,wait:200,expect:text=14$," + PLAY + "expect:on=Off$," + up + "expect:text=23$", "song")
     run(SONG + high + HOME + LIMIT + PLAY * 3 + AWAY + "back,wait:300,expect:screen=100," + "m,m,m,wait:200,expect:text=15$,down,wait:200,expect:text=14$,gaps:0", "song", NOVOL="1")  # M and Down are the volume there
     kept = str(D / f"{next(count)}.kept")
     run(high + LIMIT + PLAY * 3 + "back,wait:300," + OFF, ends=False, KEPT=kept)
     run("volup,wait:200,expect:text=15$,voldn,wait:200,expect:text=14$", KEPT=kept)
     kept = str(D / f"{next(count)}.kept")
-    run(high + LIMIT + PLAY * 4 + "expect:text=No limit$,back,wait:300," + OFF, ends=False, KEPT=kept)
+    run(high + LIMIT + PLAY * 4 + "expect:on=Off$,back,wait:300," + OFF, ends=False, KEPT=kept)
     run("volup,wait:200,expect:text=16$", KEPT=kept)  # it does not come back as loud as it was before the limit
     _, p = run(LIMIT + PLAY * 3 + "wait:2500," + up + "shot:full," + "voldn," * 9 + "wait:200,shot:low")
     bar = [[p[k][8][x] for x in range(24, 104)] for k in ("full", "low")]

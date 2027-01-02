@@ -10,7 +10,6 @@
 #define SMALL __attribute__((noinline)) /* used often: once is shorter */
 
 static int paper; /* dark on light: a theme like a printed page */
-static int lit;   /* the middle of the figures that can be changed */
 
 /* Figures and signs are drawn with a pen: { x, y, x, y, 0 } is a line, { x, y, from, to, radius } a part of a circle, at least
  * half of it, clockwise and in 64ths of a turn from the right on, and with a radius below 0 both ends of the line are such halves.
@@ -83,21 +82,30 @@ static int distance(const struct line *l, int x, int y)
 
 #define HALO 80
 
-/* n lines as one shape in a box of pixels, `wide` from the middle to the edge. shine: with a light around it, and moonlight on
- * its lower half */
-static void draw(const struct line *l, int n, int left, int top, int w, int h, int wide, uint16_t c, int shine)
+/* n lines as one shape, `wide` from the middle to the edge, between two rows. shine: with a light around it, and some of that on its lower half. How far it
+ * is from a pixel tells also how many of the next ones are too far away: they are passed over */
+static void draw(const struct line *l, int n, int top, int h, int wide, uint16_t c, int shine)
 {
 	shine >>= paper; /* there it is a shadow */
+	int reach = shine ? HALO + 2 - root(2048 / shine) : 8; /* what is farther away gets less than a 16th */
 	for (int y = top - 6; y < top + h + 6; y++) {
-		uint16_t *p = g_line(y), body = shine ? g_mix(c, T->glow, (y - top + 6) * 12 / (h + 12)) : c;
-		for (int x = left < 6 ? 0 : left - 6; p && x < left + w + 6 && x < LCD_W; x++) {
+		uint16_t *p = g_line(y);
+		if (!p)
+			continue;
+		uint16_t body = shine ? g_mix(c, T->glow, (y - top + 6) * 12 / (h + 12)) : c;
+		for (int x = g_x0, met = 0; x < g_x1; x++) {
 			int d = 999;
 			for (int i = 0; i < n; i++) {
 				int e = distance(&l[i], x * 16 + 8, y * 16 + 8);
 				d = e < d ? e : d;
 			}
 			d -= wide;
-			if (shine && d < HALO) {
+			if (d > reach) {
+				x += met ? LCD_W : (d - reach) >> 4;
+				continue;
+			}
+			met = n == 1 && !l->r; /* a single straight line does not come again */
+			if (shine && d > -8) {
 				int e = HALO - (d < 0 ? 0 : d);
 				mix(&p[x], T->accent, e * e * shine >> 11);
 			}
@@ -126,14 +134,21 @@ static void sign(int which, int x, int y, int u, int wide, uint16_t c, int shine
 		}
 		m->length = root(m->bx * m->bx + m->by * m->by);
 	}
-	draw(l, m - l, x >> 4, y >> 4, u >> 3, which < SIGNS ? u >> 2 : u >> 3, wide, c, shine);
+	draw(l, m - l, y >> 4, which < SIGNS ? u >> 2 : u >> 3, wide, c, shine);
 }
 
 /* ---------- figures ---------- */
 
-#define ADVANCE(c) ((c) == ':' || (c) == '.' ? 18 : 43)
+#ifdef NO_POINT /* stands among them */
+#define IS_POINT(c) 0
+#else
+#define IS_POINT(c) ((c) == '.')
+#endif
+#define ADVANCE(c) ((c) == ':' || IS_POINT(c) ? 18 : 43)
+#ifndef NO_ROWS /* of figures */
 enum { NONE_LIT = 9, IN_LIGHT };
-static uint16_t weak(int hot) { return hot == IN_LIGHT ? T->sel_text : T->dim; }
+static int lit;   /* the middle of the figures that can be changed */
+static uint16_t weak(int hot) { return hot == IN_LIGHT ? ON_GLASS : T->dim; }
 
 /* "19:05", its upper edge at y; what follows a point is half as high. hot: only this one of the parts between the colons is lit, or
  * with 0 all are, or they lie IN_LIGHT. x in 16ths of a pixel, and so is what it returns: where the next figure would begin */
@@ -142,11 +157,11 @@ static int figures(const char *s, int x, int y, int u, int hot)
 	int from = x;
 	for (int part = 1; *s; x += u * ADVANCE(*s) >> 4, s++) {
 		int on = !hot || (part == hot && *s != ':');
-		if (*s == '.') {
+		if (IS_POINT(*s)) {
 			y += u >> 3;
 			u /= 2;
 		}
-		sign(*s == ':' ? COLON : *s == '.' ? POINT : *s - '0', x, y * 16, u, 9 + u / 10, on ? T->text : weak(hot), on ? 5 : 0);
+		sign(*s == ':' ? COLON : IS_POINT(*s) ? POINT : *s - '0', x, y * 16, u, 9 + u / 10, on ? T->text : weak(hot), on ? 5 : 0);
 		if (*s == ':') {
 			part++;
 			from = x + (u * ADVANCE(':') >> 4);
@@ -161,22 +176,24 @@ static int figures(const char *s, int x, int y, int u, int hot)
 static int figures_in(const char *s, int w, int y, int u, int hot)
 {
 	int all = -22;
-	for (const char *p = s, *half = strchr(s, '.'); *p; p++)
+	for (const char *p = s, *half = IS_POINT('.') ? strchr(s, '.') : 0; *p; p++)
 		all += half && p >= half ? ADVANCE(*p) : 2 * ADVANCE(*p);
 	if (all * u > (w - 7) * 512) /* some room for its light */
 		u = (w - 7) * 512 / all;
 	all += *s == '1' ? 18 : 0; /* its left part is empty. Only at the front: else all of them would move with every minute */
 	return figures(s, (w + 6) * 8 - (all * u >> 6), y - (u >> 3), u, hot);
 }
+#endif
 
+#ifndef NO_TIME
 static void time_big(int at, int y, int high, int hot)
 {
 	char s[8];
-	int half = set.clock & CLOCK_12H;
+	const char *half = clock_half(at);
 	clock_str(s, at);
-	int x = figures_in(s, half ? 102 : 122, y, high * 4, hot) >> 4;
-	if (half)
-		g_text(&f_body, x - 1, y + high / 2 - 16, at < 720 ? "am" : "pm", weak(hot));
+	int x = figures_in(s, *half ? 102 : 122, y, high * 4, hot) >> 4;
+	g_text(&f_body, x - 1, y + high / 2 - 16, half, weak(hot));
 }
+#endif
 
 #endif

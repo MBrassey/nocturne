@@ -6,10 +6,12 @@
  * beside it are made, for the next key. What is on the display is always drawn from the copies in memory (photo_copy.h), but for GIF
  * (photo_gif.h).
  *
- * The program is larger than its place in memory. Six parts of it take turns there, behind what is always needed: one that
+ * The program is larger than its place in memory. Eight parts of it take turns there, behind what is always needed: one that
  * finds out what a file has and what is to be done next (photo_head.h), one for the data of JPEG (jpeg_data.h), one for that of other files
  * (photo_bmp.h, photo_gif.h), one for the options and the folder (photo_menu.h), one for all that is around a photo and over it, and for
- * the way to the next one (photo_view.h), and one for the grid (photo_grid.h). They do not know each other: the linker makes sure. */
+ * the way to the next one (photo_view.h), one for the grid (photo_grid.h), and two for PNG: the data (photo_png.h), and what the file has and
+ * where there is memory for it (photo_room.h). They do not know each other: the linker makes sure. That for the data of PNG is larger than the
+ * others: it lies over what these share, too (SHARED). So only they may use that, and nothing that is always there: the linker sees to it. */
 #include <stddef.h>
 #include <string.h>
 #include "app.h"
@@ -26,8 +28,15 @@
 #include "ff.h"
 #include "fs.h"
 #include "diskio.h"
+#include "codec.h"
+#include "radio.h"
+#include "tapes.h"
+#include "chime.h"
+#include "style.h"
+#include "turned.h"
+#undef PLACES
 
-enum { HEADS, JPEG, MORE, MENU, VIEW, GRID };
+enum { HEADS, JPEG, MORE, MENU, VIEW, GRID, ROOM, PNG, LIGHT };
 static uint8_t part_in; /* the one that is there, + 1 */
 #define ALWAYS inline __attribute__((always_inline))
 #ifdef SIM
@@ -36,29 +45,37 @@ void sim_work(unsigned us); /* what takes the player time takes the simulator's 
 #define PART(which) __attribute__((noinline))
 #define ALSO(which)
 #define CONST(which)
+#define DATA(which)
 static int at_work; /* so many functions of a part are running: no other part may take its place meanwhile */
 static void leaves(const int *here) { at_work -= *here; }
-#define HERE(which) sim_must(part_in == which + 1, "a part of Photos that is not there"); __attribute__((cleanup(leaves), unused)) const int here_ = (at_work++, 1)
+#define AT_WORK __attribute__((cleanup(leaves), unused)) const int here_ = (at_work++, 1)
+#define HERE(which) sim_must(part_in == which + 1, "a part of Photos that is not there"); AT_WORK
+#define SHARED
+#define SHARED_HERE() sim_must(part_in && part_in != PNG + 1, "what the parts of Photos share is not there"); AT_WORK
 #define SPENT(cycles) sim_work((unsigned)(cycles) / 96)
 #else
 #define PART(which) __attribute__((noinline, section(".photos_" #which))) /* a function that others call, */
 #define ALSO(which) __attribute__((section(".photos_" #which)))           /* one for the part itself, */
 #define CONST(which) __attribute__((section(".photos_" #which "_const"))) /* and its tables */
+#define DATA(which) __attribute__((section(".photos_" #which "_data")))   /* variables that last as long as it is there */
 #define HERE(which) (void)0
+#define SHARED __attribute__((noinline, section(".photos_shared")))       /* what several parts use, but not that for the data of PNG */
+#define SHARED_HERE() (void)0
 #define SPENT(cycles) (void)0
 #endif
 #define SLICE (4 * 96000) /* cycles at a time */
-#define NAME 128          /* bytes of a name on show, as in main.c */
+#define NAME 128          /* bytes of a name on show, as in shell.h */
 
 /* ---------- what is going on ---------- */
 
 /* What comes next: nothing, but for small pictures; the data of the file; a piece of its head; the rest of a scan, or all of them; a pass is
- * complete; all is known for another one; a row of a small picture from the large one; that is complete, or it cannot be made; the head of
- * another kind of file; the folder; and then on to a photo in it; how that is to lie; how all of them are to lie. */
-enum { DONE, WORK, HEAD, SKIP, LIST, NEXT, READY, TAKE, KEEP, OTHER, FOLDER, GO, MEET, LAY };
+ * complete; all is known for another one; the memory for it (PNG); a row of a small picture from the large one; that is complete, or it cannot be
+ * made; the head of another kind of file; a piece of that (PNG); the folder; and then on to a photo in it; how that is to lie; how all of them are
+ * to lie; it is to cover the display; and to be the wallpaper then. */
+enum { DONE, WORK, HEAD, SKIP, LIST, NEXT, READY, PLAN, TAKE, KEEP, OTHER, CHUNKS, FOLDER, GO, MEET, LAY, FILL, SAVE };
 static uint8_t stage;
 static uint8_t then;            /* the one after FOLDER */
-static uint8_t kind;            /* of the file: JPEG, or MORE for BMP and GIF */
+static uint8_t kind;            /* of the file: JPEG, PNG, or MORE for BMP and GIF */
 static uint8_t small, listed;   /* the picture inside is being read; all scans are known */
 static uint8_t many;            /* the photos are beside each other, and one of them is chosen: */
 static uint8_t nx, ny;          /* so many in a row, so many rows are to be seen, */
@@ -71,17 +88,24 @@ static uint8_t menu;            /* the options are open */
 static uint8_t bars;            /* name, number and signs are over the picture */
 static uint8_t news;            /* what they say has changed; 2: all of the display has */
 static uint8_t slides, fresh_round, once; /* the slideshow: goes on; begins; ends after the last photo */
+static uint8_t lie;             /* how the photos lie as the player is held (turned.h) */
+static uint8_t by_hand;         /* none turns with the player: 1 = somebody has turned one, until all are on show; 2 = this one becomes the wallpaper */
+static uint8_t walls;           /* the wallpaper (photo_light.h): 1 = this photo is to be it, 2 = not any more, or that has just been seen to */
+static uint8_t walled;          /* it is: 1, that could not be written: 2, not known: 3 */
 static uint8_t skipped;         /* so many files it could not show, one after the other */
 static uint8_t settled;         /* there is nothing more to be made ahead */
 static uint8_t left;            /* so many rows of the display, up to its lower edge, are to be drawn once more; in the grid see redo() */
 static uint32_t load_t, shown_t, bars_t, view_t, slide_t;
-static uint8_t why;             /* it cannot be shown: one of these. photo_view.h has the page that says so */
-enum { DAMAGED = 1, RARE, PRINTING, UNKNOWN, SILENT };
+static uint8_t why;             /* it cannot be shown: one of these. photo_room.h has the page that says so. SONG: not beside this one; LARGE: never. The
+	* grid has the same words for these two */
+enum { DAMAGED = 1, RARE, PRINTING, UNKNOWN, SILENT, SONG, REASONS = SONG, LARGE = SONG + REASONS };
+static uint8_t hushed, still;   /* the song waits, as a photo needs its memory; and that is still on show. hushed = 3: the program ends when the song goes on.
+	* It would open its own screen if the program had ended before */
 
 static uint16_t full_w, full_h; /* of the picture in the file that is open */
 static uint8_t exif_o;          /* how the camera was held: 4 = rows become columns, then 1 = right to left, 2 = upside down */
 static uint16_t day;            /* when it was taken, as folders have it; 0 = not known */
-static uint8_t turns[2];        /* and quarters to the right since: for tall pictures, for wide ones */
+static uint8_t turns[3];        /* and quarters to the right since: for tall pictures, for wide ones, for the one that is opened while its size is not known */
 static uint8_t nearer;          /* enlarged so many times to double size, */
 static uint32_t mid[2];         /* and what is in the middle then, 65536ths */
 static uint8_t lit;             /* the light of the photo on show is known (glow) */
@@ -93,8 +117,9 @@ static uint8_t beside_gif;      /* but only these if it is a GIF: it would have 
 
 static void fail(int what);
 static void show_all(void);
-static void open_file(void);
-static void start_over(void);
+static void close(void);
+SHARED static void open_file(void);
+SHARED static void start_over(void);
 
 /* ---------- the folder and the file ---------- */
 
@@ -114,6 +139,16 @@ static uint8_t away;            /* the file is not that of the photo on show, bu
 
 #include "photo_copy.h"
 
+#ifndef SIM
+extern uint8_t photos_part[], photos_shared[], photos_end[];
+__attribute__((noinline)) static uint32_t bring(char which, uint8_t *to, uint8_t *end)
+{
+	static char name[] = "NOCPHOT0APP";
+	name[7] = which;
+	return load(name, to, (uint32_t)(end - to));
+}
+#endif
+
 static int part(int which)
 {
 	if (part_in == which + 1)
@@ -123,10 +158,11 @@ static int part(int which)
 #ifdef SIM
 	sim_must(!at_work, "a part of Photos goes while it is at work");
 #else
-	extern uint8_t photos_part[], __photos_part_most[];
-	static char name[] = "NOCPHOT0APP";
-	name[7] = (char)('0' + which);
-	if (!load(name, photos_part, (uint32_t)__photos_part_most))
+	static uint8_t gone; /* what they share */
+	if (gone && which != PNG && !bring('S', photos_shared, photos_part))
+		return 0;
+	gone = which == PNG;
+	if (!bring((char)('0' + which), gone ? photos_shared : photos_part, photos_end))
 		return 0;
 	player_fill();
 #endif
@@ -145,11 +181,25 @@ static UINT get(uint32_t at, void *to, UINT n)
 	return got;
 }
 
+/* By how many quarters to the right the photo on show is turned */
+static __attribute__((noinline)) uint8_t *quarters(void) { return turns + (it.w ? (uint32_t)(it.h - it.w) >> 31 ^ it.held >> 2 : 2); }
+
 #include "photo_head.h"
 #define PLACES (j.nscan == 1 && now.h == now.th)
 #include "jpeg_data.h"
+PART(JPEG) static int jpeg_step(uint32_t t0)
+{
+	if (!cut.by)
+		return jpeg_work(t0);
+	trim();
+	return 0;
+}
 #include "photo_bmp.h"
 #include "photo_gif.h"
+#define BORROWS ALSO(ROOM)
+#include "borrow.h"
+#include "photo_png.h"
+#include "photo_room.h"
 
 static char *path(void) /* scratch has not enough room for the longest */
 {
@@ -165,12 +215,13 @@ static void close(void)
 	is_open = 0;
 }
 
-static const char *dir_of(uint32_t at) { return merged ? source(PHOTOS, (int)(at & 31)) : file_dir; }
+SHARED static const char *dir_of(uint32_t at) { return merged ? source(PHOTOS, (int)(at & 31)) : file_dir; }
 
 /* The entry of photo number n, by its place, which takes no time in a folder with a thousand of them: it is in fno then, and `folder` stands
  * behind it. 0 = its place is not known. If it is the one on show its name goes to file_name. */
-static int entry_of(int n)
+SHARED static int entry_of(int n)
 {
+	SHARED_HERE();
 	uint32_t i = (uint32_t)(n - 1 - first), at = i < places ? where[i] : 0;
 	if (i >= places || f_opendir(&folder, dir_of(at)) != FR_OK || f_goto(&folder, at & ~31u) != FR_OK || !next_entry(&folder, PHOTOS))
 		return 0;
@@ -183,8 +234,9 @@ static int entry_of(int n)
 }
 
 /* The file of the photo on show, or that of another one whose small picture is to be made; by its name as long as its place is not known. */
-static void open_file(void)
+SHARED static void open_file(void)
 {
+	SHARED_HERE();
 	int n = aside ? aside : nth;
 	close();
 	away = n != nth;
@@ -195,9 +247,33 @@ static void open_file(void)
 	failed = !is_open;
 }
 
-/* It is read from its beginning; what is on the display stays. */
-static void start_over(void)
+/* A number for the photo on show: by that the options know it again in the file of the wallpaper */
+SHARED static uint32_t wall_of(void)
 {
+	uint32_t id;
+	__builtin_memcpy(&id, &it, 4); /* its size */
+	for (const char *p = file_name; *p;)
+		id = id * 31 + (uint8_t)*p++;
+	return id | 1;
+}
+
+/* Where that lies: path begins with 1: for the player's own storage. 0 = nothing can be written */
+static ALWAYS const char *goes_to(const char *path) { return can_write(CARD) ? path + 2 : can_write(OWN) ? path : 0; }
+
+/* On the display, if the photo lies as o (see exif_o): to the next pixel of a row of it, and to the next row */
+static ALWAYS void lies_as(int o)
+{
+	int dx = o & 1 ? -1 : 1, dy = o & 2 ? -LCD_W : LCD_W;
+	spot[1] = o & 4 ? dy : dx;
+	spot[2] = o & 4 ? dx : dy;
+}
+
+/* It is read from its beginning; what is on the display stays. */
+SHARED static void start_over(void)
+{
+	SHARED_HERE();
+	if (!is_full(&now)) /* how the rest of it was to be made is forgotten, too */
+		now.n = 0;
 	small = listed = exif_o = 0;
 	day = 0;
 	thumb = 0;
@@ -285,27 +361,13 @@ static void show_rows(int from, int to)
 /* Is all there that can be seen of the photo on show? */
 static int is_complete(void) { return stage == DONE || aside || (stage == FOLDER && then == DONE); }
 
-/* Waits so long, or until there is nothing left to do, or until a button is pressed: it goes to key() then. */
-static int passes(uint32_t ms, int (*work)(void))
-{
-	uint32_t t = clock_ms();
-	int k;
-	do {
-		delay(!work);
-		wdt_feed();
-		player_fill();
-		k = keys_poll();
-		if (k != KEY_NONE && k != KEY_LOCKED) {
-			key_inject = (uint32_t)k;
-			return 0;
-		}
-	} while (clock_ms() - t < ms && (!work || work()));
-	return 1;
-}
+/* A slideshow: so many seconds for each photo */
+static ALWAYS uint32_t seconds(void) { return 0x031e0a05u >> (set.photos & 3) * 8 & 255; }
 
 #include "photo_menu.h"
 #include "photo_view.h"
 #include "photo_grid.h"
+#include "photo_light.h"
 
 static void scene(void)
 {
@@ -316,7 +378,7 @@ static void scene(void)
 		return;
 	}
 	if (menu || why) {
-		if (part(MENU))
+		if (part(menu ? MENU : ROOM))
 			menu ? menu_scene() : why_scene();
 		return;
 	}
@@ -324,7 +386,7 @@ static void scene(void)
 		redraw = 1;
 	find_sight();
 	int inside = sight[0][0] >= 0 && sight[0][1] <= view.w && sight[1][0] >= 0 && sight[1][1] <= view.h;
-	g_rect(0, 0, LCD_W, LCD_H, 0);
+	g_rect(0, 0, LCD_W, LCD_H, g_mix(T->bg2, T->surface, 8)); /* what is still to come: as among all of them */
 	if (it.anim) {
 		if (sight[0][0] < view.w && sight[0][1] > 0 && sight[1][0] < view.h && sight[1][1] > 0) {
 			again = 1;
@@ -335,7 +397,7 @@ static void scene(void)
 		if (!aside && (is_whole(&now) || now.tw <= view.tw || !was.n)) /* a part of the enlarged photo is of no use any more when all of it is to be seen */
 			show(&now);
 	}
-	if ((!inside || (bars && (g_y0 < SHADE || g_y1 > LCD_H - SHADE))) && part(VIEW))
+	if ((!inside || (bars && (nearer || g_y0 < SHADE || g_y1 > LCD_H - SHADE))) && part(VIEW))
 		around();
 }
 
@@ -351,7 +413,7 @@ static void unit_done(void)
 	unit++;
 	fresh = 1;
 	tries = 0;
-	if (y >= 0 && shown && !aside) {
+	if (y >= 0 && shown && !aside && !menu) {
 		sight[1][0] = 0;
 		sight[1][1] = view.h;
 		measure(&now);
@@ -378,14 +440,12 @@ static void unit_done(void)
 /* One step further: 0 = there is nothing left to do, or not now. */
 static int step(void)
 {
-	static const uint8_t needs[] = { [DONE] = MENU, [KEEP] = MENU, [OTHER] = MORE, [FOLDER] = MENU, [GO] = VIEW, [MEET] = VIEW, [LAY] = GRID }; /* the
-		* others: HEADS */
-	static void (*const work[])(void) = { [HEADS] = heads, [MORE] = other_kind, [MENU] = later, [VIEW] = next_view, [GRID] = grid_work };
-	int r = 0, which = many && (left || stage == DONE || stage == KEEP) ? GRID : stage == WORK ? kind : needs[stage];
-	if (cut.by) {
-		trim();
-		return 1;
-	}
+	static const uint8_t needs[] = { [DONE] = MENU, [PLAN] = ROOM, [KEEP] = MENU, [OTHER] = MORE, [CHUNKS] = ROOM, [FOLDER] = MENU, [GO] = VIEW,
+		[MEET] = VIEW, [LAY] = GRID, [FILL] = LIGHT, [SAVE] = LIGHT }; /* the others: HEADS */
+	static void (*const work[])(void) = { [HEADS] = heads, [MORE] = other_kind, [MENU] = later, [VIEW] = next_view, [GRID] = grid_work,
+		[ROOM] = room_work, [LIGHT] = light_work };
+	int r = 0, which = cut.by ? stage == WORK && kind != PNG ? kind : ROOM : many && (left || stage == DONE || stage == KEEP) ? GRID : stage == WORK ? kind :
+		needs[stage]; /* cut: whichever has the data of the file does that, too, but for PNG: there is no room */
 	if (left && !many) {
 		draw(LCD_H - left, LCD_H + 40 - left);
 		left -= 40;
@@ -393,58 +453,45 @@ static int step(void)
 	}
 	if (stage == DONE && settled && !left)
 		return 0;
-	if (failed && ++tries < 4) { /* the file has to be opened again: perhaps it was only a moment. What was being made of it begins once more */
-		again = lost = 1;
-		open_file();
+	if (failed && ++tries < 4 && part(ROOM)) { /* the file has to be opened again: perhaps it was only a moment */
+		once_more();
 		return 1;
 	}
 	if (failed || !part(which)) {
 		failed = 0;
 		fail(SILENT);
-	} else if (stage != WORK || which == GRID) {
+	} else if (stage != WORK || which != kind) {
 		work[which]();
-		if (failed) {
-			if (stage != SKIP) /* it was in the middle of something: nothing of that counts */
-				start_over();
+		if (failed)
 			return 1;
-		}
 	} else {
-		r = lost == WAITS ? 1 : kind == JPEG ? jpeg_work(cycles()) : more_work(cycles());
+		static uint32_t mark; /* the beginning of the rows, as they were left */
+		uint32_t is;
+		__builtin_memcpy(&is, strip, sizeof(is));
+		if (is != mark) /* somebody else had that memory meanwhile: the words of a song come through it, too */
+			lost = 1;
+		r = lost == WAITS && !cut.by ? 1 : kind == JPEG ? jpeg_step(cycles()) : kind == PNG ? png_work(cycles()) : more_work(cycles());
+		__builtin_memcpy(&mark, strip, sizeof(mark));
 		if (failed)
 			return 1;
 		if (r < 0)
 			fail(DAMAGED);
 		else if (r == 1)
 			unit_done();
-		else if (r == 2)
-			stage = DONE;
 		else if (r == 4 && part(VIEW))
 			show_around();
 	}
 	if (shown || !slides)
 		show_news();
-	return r != 3 && (stage || !settled);
+	return r != 3;
 }
 
 /* ---------- the program ---------- */
 
-#define PHOTO_OPEN 0x54 /* app_page: an alarm came while a photo was on show, and it is there again. Files (files.h) has no such page */
-
-/* From Files it is one photo, and app_next says that Files follows. Otherwise it is all that there are in the folder on show, or, at the top, in
- * all places for photos. */
 static int open(void)
 {
-	kept_at = POOL;
-	bars = shown = 1;
-	bars_t = clock_ms();
-	seen = store_rev;
-	stage = FOLDER;
-	then = GO;
-	if (!app_next) {
-		merged = !*cwd;
-		many = app_page != PHOTO_OPEN;
-		app_page = 0;
-	}
+	if (part(ROOM))
+		first_of_all();
 	if (part(MENU))
 		first_pass();
 	return 1;
@@ -453,12 +500,12 @@ static int open(void)
 /* Without the part that knows what to do, only Back does something. */
 static int key(int k)
 {
-	int here = many ? GRID : menu ? MENU : VIEW, what = k != KEY_BACK;
+	int here = many ? GRID : menu ? MENU : why == SONG && k == KEY_PLAY ? ROOM : VIEW, what = k != KEY_BACK;
 	if (part(here))
-		what = many ? grid_key(k) : menu ? menu_key(k) : photo_key(k);
+		what = many ? grid_key(k) : menu ? menu_key(k) : here == ROOM ? song_waits() : photo_key(k);
 	if (what == ACTION + DELETE)
 		app_say(cannot);
-	else if (what > 1 && part(VIEW))
+	else if (what > 1 && !keys_again && part(VIEW)) /* VOL held turns it once */
 		what = do_it(what);
 	if (what)
 		show_news();
@@ -468,48 +515,51 @@ static int key(int k)
 /* The program ends. */
 static void leave(void)
 {
-	close();
-	if (ringing && !many && !app_next)
-		app_page = PHOTO_OPEN;
+	if (part(ROOM))
+		the_end();
+}
+
+/* The title has been there for two seconds: it goes, but not while rows of a photo are in the strip, as they would go with it. The light of a GIF
+ * is added up there, and has to be known first. 1 = it has gone */
+static int title_goes(void)
+{
+	if (!bars || (int)(clock_ms() - bars_t) <= 2000 || why || (it.anim ? !lit : stage == WORK && !fresh && unit >= 0))
+		return 0;
+	bars = 0;
+	if (nearer) /* two of its arrows are half way up */
+		left = LCD_H;
+	else
+		show_bars();
+	return 1;
 }
 
 static void tick(void)
 {
 	uint32_t t0 = cycles(), t = clock_ms();
-	if (merged && seen != store_rev && (many || is_complete()) && part(MORE)) {
-		seen = store_rev;
+	if (seen != store_rev && (many || is_complete()) && part(MENU))
 		count_again();
-	}
-	if (menu)
+	if (menu && walls < 2)
 		return;
+	int to = turned(lie);
+	if (to != lie && !by_hand && part(VIEW)) /* at any moment, as with the button */
+		held(to);
 	keys_seek = 2;
 	if (redraw)
 		show_all();
-	/* The light of a GIF has to be known first: what its edges look like is added up in the strip */
-	if (bars && (int)(t - bars_t) > 2000 && !why && (lit || !it.anim)) {
-		bars = 0;
-		show_bars(); /* takes long enough for this time */
-	} else if (stage != READY || t - view_t > 250) {
-		while (step() && cycles() - t0 < 20 * 96000)
+	if (hushed > still && part(ROOM))
+		song_back();
+	if (!title_goes() && (stage != READY || t - view_t > 250))
+		while (step() && !title_goes() && cycles() - t0 < 20 * 96000)
 			wdt_feed();
-	}
 	t = clock_ms();
 	if (!slides)
 		return;
 	app_awake();
 	int late = why && !shown ? 0 : (int)(t - slide_t); /* one that cannot be shown is skipped at once */
-	if (late < 0 || !(is_complete() || it.anim || late > 5000) || !part(MENU))
+	if (late < 0 || !(is_complete() || it.anim || late > 5000) || !part(LIGHT))
 		return;
-	if (!slide()) {
-		show_news(); /* it may be over */
-	} else {
-		show_all();
-		if (it.anim)
-			passes(1500, step); /* it makes its first image, still in the dark */
-		if (part(MENU))
-			light_up();
-		backlight_on(set.backlight);
-	}
+	slide();
+	show_news(); /* the next photo, or that it is over */
 }
 
 APP_HEAD app_photos = { APP_MAGIC, open, scene, key, tick, leave, 0, 0, 1 };

@@ -29,6 +29,8 @@ uint32_t nand_sectors, sd_sectors, sd_id;
 uint8_t sd_locked;
 int stores = 3;
 FATFS store_fs[STORES]; /* not the one in use: then nobody looks whether Files was cut short there */
+int load_rare(void *to) { (void)to; return 1; }
+uint32_t load(const char *name, void *to, uint32_t room) { (void)name; (void)to; (void)room; return 0; } /* no rings of light */
 static uint8_t *flash, *lent;
 static uint64_t size;
 static uint32_t next_lba, held, begins; /* begins: its blocks do not begin with sector 0 */
@@ -121,6 +123,16 @@ int sd_read(uint32_t lba, uint32_t n, void *b) { (void)lba, (void)n, (void)b; re
 int sd_write(uint32_t lba, uint32_t n, const void *b) { (void)lba, (void)n, (void)b; return 1; }
 uint32_t clock_ms(void) { static uint32_t t; return t += 3; }
 void player_fill(void) { }
+void wait_sign(void) { }
+void player_turn(void) { player_fill(); }
+void (*fill_also)(void);
+void wdt_feed(void) { }
+volatile uint32_t key_inject; /* for f_claim(), which has a test of its own (sim/claim.c) */
+int keys_lock;
+uint8_t keys_again;
+int keys_poll(void) { return 0; }
+int ladder_key(void) { return 0; }
+volatile uint32_t *sim_reg(uint32_t a) { static uint32_t r; (void)a; return &r; }
 int store_of(const char *path) { return path[0] == '1' && path[1] == ':' ? OWN : CARD; }
 
 /* ---- an empty file system */
@@ -196,6 +208,7 @@ static void folder(uint32_t c, int cut)
 }
 
 static int exact, unsure; /* how often the storage said how much is free, and that it does not know */
+static uint32_t late;     /* as many bytes can have been recorded since the last f_sync() */
 static uint32_t look(int cut) /* the number of clusters that belong to nobody */
 {
 	uint32_t lost = 0, spare = 0;
@@ -207,11 +220,13 @@ static uint32_t look(int cut) /* the number of clusters that belong to nobody */
 		spare += !entry(0, c);
 	}
 	free(owner);
-	if (cut)
+	uint32_t said = rd32(sector(1) + 488);
+	if (cut) { /* more is linked than any count on the storage knows: then it must not name one. What FatFs links by itself is counted at the next f_sync() */
+		CHECK(said == 0xffffffff || said <= spare + late / (cs * ss) + 2, "after a cut %u clusters are said to be free, but %u are", said, spare);
 		return lost;
+	}
 	CHECK(!lost, "%u clusters belong to nobody", lost);
 	CHECK(fats < 2 || !memcmp(sector(reserved), sector(reserved + fsize), fsize * ss), "the two tables differ");
-	uint32_t said = rd32(sector(1) + 488);
 	*(said == spare ? &exact : &unsure) += 1;
 	CHECK(said == spare || said == 0xffffffff, "%u clusters are said to be free, but %u are", said, spare);
 	return 0;
@@ -304,6 +319,7 @@ static uint32_t record(const char *path, uint32_t bytes, uint32_t pieces, uint32
 	UINT bw;
 	uint32_t at = 0, due = 0, most = 0, lists = 0;
 	int busy = !pieces;
+	late = 5 * 16384;
 	*safe = 0;
 	f_mkdir("1:/REC");
 	if (run % 4 != 2) /* else that could not be read, and nobody knows how much is free: a number below 32 MB is not believed */
@@ -332,6 +348,7 @@ static uint32_t record(const char *path, uint32_t bytes, uint32_t pieces, uint32
 				break;
 			*safe = at;
 			due = at / 14 + (busy ? rnd(300000) : 524288);
+			late = due + 5 * 16384;
 		}
 		most = slow > (int)most ? (uint32_t)slow : most;
 		if (busy && !rnd(40))

@@ -16,7 +16,6 @@ static const struct scan *cur;
 #define PLACES 0
 #define SLICE (4 * 96000)
 #define MOST_CALLS 20000 /* more than a minute's work: no picture is worth that */
-static ALWAYS int remembers(const struct comp *c) { return !c; }
 static uint8_t again;
 static int calls;
 #include "jpeg_data.h"

@@ -10,7 +10,8 @@ was made for. The player takes the first copy of that program if the sum of that
 program is in there, it never starts again. --own 1: Nocturne has a program of its own in there (made up; more about that in
 test_startup.py), 0: it has none.
 
-What is tried at every step takes long: with --part several computers share it."""
+What is tried at every step takes long: with --part several computers share it. Without --parts the longest checks only try every fourth or eighth
+step, and with the next seed the next ones."""
 import argparse
 import errno
 import functools
@@ -143,6 +144,8 @@ class Storage:
         self.begun = False  # there is something in a block that the list calls empty: the power went away before the list was changed
         self.stands = False  # the driver that can only read never comes to its end, whatever that is about, until something else has put it in order
         self.fails = 0  # why the chips do not answer: os/boot/mend.c
+        self.repaired, self.hopeless = 0, False  # so many things that a repair from the computer has put in order; that nothing can
+        self.misread = 0  # to so many repairs all looks fine: a page that can only be read now and then
         self.tables = {}
 
     def fill(self, chip, place, last, table=False):
@@ -166,6 +169,27 @@ class Storage:
             del self.last[at]
         self.begun, self.stands, self.tables = False, False, {}
         self.change(False)
+
+    def repair(self, kit, session, _):
+        """In the place of mend.repair(): that one is tried in tools/test_remedy.py. Here one thing after the other gets in order, and it can break off before
+        and after each. What an earlier start has left out of all tables is there again"""
+        chips = mend.Chips(session, kit)
+        while True:
+            chips.pages(0, 5 * 512, 1, 1, 0)
+            if self.hopeless:
+                raise flash.Unfit(mend.NO_HELP, tables=["nothing helps"])
+            if self.misread:
+                self.misread -= 1
+                return
+            if self.full():
+                del self.last[min(self.full())]
+            elif self.gone:
+                self.gone.remove(min(self.gone))
+            elif self.begun or self.stands or self.changing:
+                self.begun = self.stands = self.changing = False
+            else:
+                return
+            self.repaired, self.tables = self.repaired + 1, {}
 
     def change(self, now):
         if now != self.changing:
@@ -783,7 +807,7 @@ class Wall(Clock):
         return 1.8e9 + self.p.now
 
 
-def rehearse(player, home, restore=False, person=True, only_try=False, check=False, net=None):
+def rehearse(player, home, restore=False, person=True, only_try=False, check=False, net=None, once_more=False):
     """One run of the command. Returns None or the problem it ended with."""
     copies.documents = lambda: home / "documents"
     lines = []
@@ -831,12 +855,12 @@ def rehearse(player, home, restore=False, person=True, only_try=False, check=Fal
     U.control = lambda self, *a, **k: player.control(*a, **k)
     U.command = command
     flash.connected, flash.plugged, flash.found, flash.eject, flash.time, flash.print = player.connected, player.plugged, player.found, player.eject, Clock(player), say
-    nocturne.plugged, nocturne.time, nocturne.print, nocturne.allow, nocturne.HOME = player.plugged, Clock(player), say, lambda: None, home
-    clock.time, mend.print = Wall(player), say
+    nocturne.plugged, nocturne.time, nocturne.print, nocturne.allow, nocturne.HOME = player.plugged, Clock(player), say, lambda *need, more=(): "", home
+    clock.time, mend.print, mend.repair = Wall(player), say, player.storage.repair
     flash.progress.shown, flash.slow.said = None, False
     flash.wait_for, flash.Timer = wait_for, lambda secs, do: Alarm(player, secs, do)
     try:
-        nocturne.start() if only_try else nocturne.check(["check"]) if check else flash.run(home, restore, nocturne.VERSION, net=net)
+        nocturne.start() if only_try else nocturne.check(["check"]) if check else flash.run(home, restore, nocturne.VERSION, net=net, once_more=once_more)
         return None, lines
     except usb.Problem as e:
         return true(str(e)), lines
@@ -870,7 +894,7 @@ def made_up(rng, more=(), large=False):
     """A small firmware with the files the image builder looks for. more: those that older versions have made shorter. large: with room
     for the whole files of Nocturne"""
     names = ["KER_TEXTBIN", "KER_DATABIN", "KER_INITBIN", "MUSIC   AP ", *image.DONORS, *more, "LAST    BIN"]
-    donor, rest = (800, 300) if large else (150, 20)
+    donor, rest = (1600, 300) if large else (200, 20)
     sizes = {"KER_INITBIN": 0xA00, **{n: donor * 512 for n in image.DONORS}, **{n: rest * 512 for n in more}}
     files = [[n, bytes(32), rng.randbytes(sizes.get(n, 5 * 512))] for n in names]
     head = bytearray(rng.randbytes(512))
@@ -878,9 +902,31 @@ def made_up(rng, more=(), large=False):
     return image.build(bytes(head), files)
 
 
+def with_files(orig, files, *more):
+    """The image of a Nocturne that has these files. One that there is not today is in the image's own list, where the installer sees it."""
+    mine, known = (image.ADD, image.SYSTEM), {name for name, *_ in WHOLE}
+    image.ADD, image.SYSTEM = files, (*image.SYSTEM, *(name for name, *_ in files if name not in known))
+    try:
+        return image.make(orig, *more)
+    finally:
+        image.ADD, image.SYSTEM = mine
+
+
+def from_before(img):
+    """This Nocturne as they were up to 0.9: all its files are in the image's own list. That has no room for as many as there are today, so the last one that
+    still goes in gets all the rest."""
+    files = image.parse(img)
+    at = next(i for i, f in enumerate(files) if f[0] == image.OURS)
+    _, entry, body = files[at]
+    old = [[name, entry, b] for name, b in image.split(body).items() if name != image.PICTURE][:90]
+    old[-1][2] = body[sum(len(b) for *_, b in old[:-1]):]
+    files[at:at + 1] = old
+    return image.build(img[:512], files)
+
+
 def files_of(orig):
-    """An older Nocturne: its last file but two differs."""
-    files = image.parse(image.make(orig))
+    """An older Nocturne: its last file but two differs from what it is today."""
+    files = image.parse(from_before(image.make(orig)))
     files[-3][2] = bytes(x ^ 0x55 for x in files[-3][2])
     return files
 
@@ -931,6 +977,7 @@ class Stage:
 
     def __init__(self, folder, rng):
         self.folder, self.rng, self.homes = Path(folder), rng, {}
+        os.fsync = lambda *_: None  # the power only goes away in the model here, and thousands of installations would wait for the disk
         image.ADD = tuple((name, self.cut(path), limit) for name, path, limit in WHOLE)
 
     def cut(self, path):
@@ -953,14 +1000,14 @@ class Stage:
         for home in self.homes.pop(os.getpid(), []):
             shutil.rmtree(home)
 
-    def scene(self, orig, start=None, came=None, program=None):
+    def scene(self, orig, start=None, came=None, program=None, home=None):
         """A player with header fields of its own, an empty computer, the player's own system and the one that it should get.
-        start: what is on it now; came: the system that it came with, if that is not `orig`"""
+        start: what is on it now; came: the system that it came with, if that is not `orig`; home: a computer that is used already"""
         head = bytearray(orig[:512])
         for s, e in flash.OWN:
             head[s:e] = self.rng.randbytes(e - s)
         own = flash.personal(came or orig, head)
-        home = self.computer()
+        home = home or self.computer()
         p = Player(flash.personal(start, head) if start else own, self.rng, program)
 
         def before_writing():
@@ -987,6 +1034,11 @@ def main():
 
     def share(items):
         return list(items)[part - 1::of]
+
+    def steps(count, every=1):
+        """Of so many steps every so-manieth, but each one if the player's own files are there: (the words for that, their numbers)"""
+        every = 1 if a.parts else every
+        return {1: "each", 4: "every fourth", 8: "every eighth"}[every] + f" of {count}", range(1 + a.seed % every, count + 1, every)
 
     def check(what, ok, more=""):
         nonlocal failed
@@ -1015,21 +1067,24 @@ def main():
         files = image.parse(image.make(orig))
         files[-3][2] = rng.randbytes(len(files[-3][2]))
         p, home, own, new = scene(orig, image.build(orig[:512], files))
-        settings = kept.pack({"theme": 3, "vol": 17, "device": 0x665544332211, "secs": 300, "song": 0x2ABCDEF, "radio": 93}, kept.NEWEST - 1)
+        settings = kept.pack({"theme": 3, "vol": 17, "bt_mark": 0x3213, "secs": 300, "song": 0x2ABCDEF, "radio": 93}, 7)  # the last order with seven themes
         p.registers = dict(zip(kept.REGISTERS, settings))
         r, lines = rehearse(p, home)
         check("upgrade on another computer", r is None and p.main == new, r)
         now = [p.registers[a] for a in kept.REGISTERS]
-        check("its settings are where this version looks for them", now == kept.renewed(settings) and kept.unpack(now)[1]["vol"] == 17 and kept.theme(now) == kept.theme(settings) == 7 and any("settings" in x for x in lines), now)
+        check("its settings are where this version looks for them", now == kept.renewed(settings) and kept.unpack(now)[1]["vol"] == 17 and kept.unpack(now)[1]["bt_mark"] == 0x213 and kept.theme(now) == kept.theme(settings) == 7 and any("settings" in x for x in lines), now)
         p, home, own, new = scene(orig)
         p.registers = junk = {a: rng.randrange(1 << 32) for a in kept.REGISTERS}
         before = [junk[a] for a in kept.REGISTERS]
         r, _ = rehearse(p, home)
         check("what is no settings stays as it is", r is None and p.main == new and [p.registers[a] for a in kept.REGISTERS] == (kept.renewed(before) or before), r)
-        for what, others in (("an older one with fewer files", (image.ADD[0], *image.ADD[2:])), ("a newer one with more", (*image.ADD, ("NOCEXTRABIN", *image.ADD[1][1:])))):
-            ours, image.ADD = image.ADD, others
-            start = image.make(orig)
-            image.ADD = ours
+        p, home, own, new = scene(orig, image.build(orig[:512], files))
+        p.registers = dict(zip(kept.REGISTERS, kept.pack({"vol": 17, "language": 21}, kept.NEWEST)))
+        r, _ = rehearse(p, home)
+        now = kept.unpack([p.registers[a] for a in kept.REGISTERS])[1]
+        check("an update keeps the language that was chosen", r is None and p.main == new and now["language"] == 21 and now["vol"] == 17, (r, now))
+        for what, start in (("an older one with fewer files", from_before(with_files(orig, (image.ADD[0], *image.ADD[2:])))),
+                            ("a newer one with more", with_files(orig, (*image.ADD, ("NOCEXTRABIN", *image.ADD[1][1:]))))):
             for restore in (False, True):
                 p, home, own, new = scene(orig, start)
                 r, _ = rehearse(p, home, restore=restore)
@@ -1134,7 +1189,7 @@ def main():
             p, home, *_ = scene(orig)
             p.state, p.allowed = state, False
             r, _ = rehearse(p, home)
-            check(f"no access to the player ({state})", "nocturne setup" in str(r) and p.now < 30, (r, p.now))
+            check(f"no access to the player ({state})", " setup'" in str(r) and p.now < 30, (r, p.now))
             if state == "nocturne":  # nobody else can keep it busy
                 break
             p, home, *_ = scene(orig)
@@ -1250,7 +1305,7 @@ def main():
         r, lines = rehearse(p, home, person=False)
         check("  it takes longer than that: three tries in less than four minutes, and the person is told what to do", str(r).endswith(flash.AGAIN) and
               "did not answer in time" in r and p.main == own and p.stuck == 3 and p.now - began < 240 and lines.count(flash.SLOW) == 1 and
-              lines.count(flash.NOT_READY) == 2, (r, p.stuck, p.now - began, lines))
+              [lines.count(x) for x in (flash.NOT_READY, flash.IN_ORDER_HERE)] == [1, 1], (r, p.stuck, p.now - began, lines))
 
         # the look at the storage's tables, before the maker's driver that can write starts for the first time
         def worn(start=None, last=510, table=False, chips=1):
@@ -1263,32 +1318,60 @@ def main():
         def all_there(p):
             return bytes(p.main), bytes(p.second), {b: list(d) for b, d in p.areas.items()}, dict(p.registers), p.finished, p.area_writes
 
-        def says_why(home, r):
+        def says_why(home, r, whole=True):
             """The person is told what is wrong, where that is written down, and what to do"""
             found = [f for f in (home / "documents/Nocturne").glob("Damaged storage *.txt") if f"  {f}\n" in str(r)]
-            return str(r).startswith(mend.DANGER) and str(r).endswith(flash.REPAIR) and len(found) == 1 and found[0].read_text()
+            return str(r).startswith(mend.NO_HELP) and str(r).endswith((flash.REPAIR if whole else flash.UNREADY).format(flash.UPDATES)) and len(found) == 1
+
+        def only_said(home, r, whole=True):
+            """Looking says that a repair is needed, and what does it. There is no file about that"""
+            return r == f"{mend.DANGER}\n{(flash.REPAIR if whole else flash.UNREADY).format(flash.INSTALLS)}" and not list((home / "documents").rglob("*.txt"))
         older, today = image.build(orig[:512], files_of(orig)), image.make(orig)
-        for what, start, how in (("a new player", None, {}), ("one with an older Nocturne", older, {}), ("one with this Nocturne", today, {}),
-                                 ("going back", today, {"restore": True}), ("only looking", None, {"check": True})):
+        logs = (510, False, 1), (511, False, 1), (511, True, 1), (510, False, 4)
+        for what, start, restore in ("a new player", None, False), ("one with an older Nocturne", older, False), ("one with this Nocturne", today, False), (
+                "going back", today, True):
             bad = []
-            for last, table, chips in ((510, False, 1), (511, False, 1), (511, True, 1), (510, False, 4)):
+            for (last, table, chips), started in itertools.product(logs, (False, True)):
                 p, home, own, new = worn(start, last, table, chips)
-                before = all_there(p)
-                r, lines = rehearse(p, home, person=False, **how)
-                said = says_why(home, r)
-                if not said or f"is written up to page {last}" not in said or before != all_there(p) or p.storage.lost != ["player"] or \
-                        p.state != ("nocturne" if start else "normal") or (home / "player/no-screen").exists() or list((home / "player").glob("job*")):
-                    bad.append((last, table, chips, p.storage.lost, r))
-                p.back = 0
-                r, _ = rehearse(p, home, person=False, **how)  # its own start has ended that log, with a loss: that is not in order either
-                if not says_why(home, r) or before != all_there(p) or p.storage.lost != ["player"]:
-                    bad.append(("again", last, table, chips, p.storage.lost, r))
-            check(f"a log of its storage is too full, {what}: refused before anything is written, with a report", not bad, bad[:2])
+                if started:  # its own start has ended that log, with a loss: that is not in order either
+                    p.start()
+                    p.back = 0
+                r, lines = rehearse(p, home, restore, person=False)
+                if r is not None or p.main != (own if restore else new) or p.storage.lost != ["player"] * started or p.storage.repaired != 1 or \
+                        lines.count(mend.REPAIR) != 1 or (home / "player/no-screen").exists() or list((home / "player").glob("job*")):
+                    bad.append((last, table, chips, started, p.storage.lost, p.storage.repaired, r))
+            check(f"a log of its storage is too full, {what}: that is repaired first, without a loss, and then all goes on", not bad, bad[:2])
+            bad = []
+            for last, table, chips in logs:
+                p, home, own, new = worn(start, last, table, chips)
+                p.storage.hopeless, before = True, all_there(p)
+                for again in False, True:
+                    p.back = 0
+                    r, _ = rehearse(p, home, restore, person=False)
+                    if not says_why(home, r) or before != all_there(p) or p.storage.lost != ["player"] or p.state != ("nocturne" if start else "normal"):
+                        bad.append((last, table, chips, again, p.storage.lost, r))
+                    shutil.rmtree(home / "documents/Nocturne", True)
+            check("  if nothing helps: refused before anything is written, with a report", not bad, bad[:2])
+        ways = []
+        for misread in 1, 2, 3:
+            p, home, own, new = worn()
+            p.storage.misread, before = misread, all_there(p)
+            r, lines = rehearse(p, home, person=False)
+            fine = r is None and p.main == new and p.storage.repaired == 1 if misread < 3 else says_why(home, r) and before == all_there(p)
+            ways.append(fine and p.storage.lost == ["player"] * (misread == 3) and lines.count(mend.REPAIR) == min(misread + 1, 3))
+        check("  what looks fine to the repair, and not to the look after it, gets up to three of them", all(ways), ways)
+        bad = []
+        for last, table, chips in logs:
+            p, home, own, new = worn(None, last, table, chips)
+            before = all_there(p)
+            r, lines = rehearse(p, home, check=True, person=False)
+            if not only_said(home, r) or before != all_there(p) or p.storage.repaired or not any("Its storage:" in x and x.endswith(flash.DAMAGED_TABLES) for x in lines):
+                bad.append((last, table, chips, r))
+        check("  only looking: it says that a repair is needed, and nothing is written", not bad, bad[:2])
         p, home, own, new = worn()
-        before, p.slow = all_there(p), 45
+        p.slow = 45
         r, lines = rehearse(p, home, person=False)
-        check("  also if the driver has taken 45 seconds to start", says_why(home, r) and lines.count(flash.SLOW) == 1 and
-              before == all_there(p), (r, lines))
+        check("  also if the driver has taken 45 seconds to start", r is None and p.main == new and lines.count(flash.SLOW) == 1 and p.storage.repaired == 1, (r, lines))
         bad = []
         for last, table, chips in ((509, False, 1), (510, True, 4)):
             p, home, own, new = worn(None, last, table, chips)
@@ -1296,28 +1379,39 @@ def main():
             ok = r is None and any("Its storage:" in x and x.endswith("in order") for x in lines)
             p.back = 0
             r, _ = rehearse(p, home)
-            if not ok or r is not None or p.main != new or p.storage.lost or not p.looks:
+            if not ok or r is not None or p.main != new or p.storage.lost or p.storage.repaired or not p.looks:
                 bad.append((last, table, chips, p.storage.lost, r, lines[-8:]))
         check("  one that has room for one more page and its table is in order", not bad, bad)
+        ways = []
+        for look in False, True:
+            p, home, own, new = scene(orig)
+            p.storage.begun, before = True, all_there(p)
+            r, lines = rehearse(p, home, check=look)
+            ways.append(r is None and lines.count(flash.IN_ORDER) == (not look) and not p.storage.repaired and (
+                before == all_there(p) and any("Its storage:" in x and x.endswith("in order after the next start") for x in lines) if look else p.main == new))
+        check("it was switched off while it saved something: one start of the player puts that in order, and then all goes on", all(ways), ways)
         p, home, own, new = scene(orig)
-        p.storage.begun, before = True, all_there(p)
-        r, _ = rehearse(p, home)
-        alone = r == f"{mend.SWITCH_ON}\n{flash.UNFIT}" and before == all_there(p) and p.state == "normal" and not list((home / "documents").rglob("*.txt"))
-        p.back = 0
-        again, _ = rehearse(p, home)
-        check("it was switched off while it saved something: nothing is written, and its next start puts that in order", alone and
-              again is None and p.main == new, (r, again))
+        start, p.storage.begun = p.start, True
+
+        def in_vain(mark=False):
+            start(mark)
+            p.storage.begun, p.storage.tables = not p.storage.repaired, {}
+        p.start = in_vain
+        r, lines = rehearse(p, home)
+        check("  if that does not help, it is repaired", r is None and p.main == new and p.storage.repaired == 1 and lines.count(flash.IN_ORDER) == 1, (r, lines))
 
         bad = []
-        for full, how in itertools.product((False, True), ({}, {"check": True}, {"restore": True})):
+        for state, how in itertools.product(("in order", "something was only begun", "a log is full"), ({}, {"check": True}, {"restore": True})):
+            full, look = state == "a log is full", "check" in how
             p, home, own, new = worn(today) if full else scene(orig, today)
-            p.storage.stands, before = True, all_there(p)
+            p.storage.begun, p.storage.stands, before = state == "something was only begun", True, all_there(p)
             r, lines = rehearse(p, home, person=False, **how)
-            refused = str(r).startswith(mend.DANGER) and r.endswith(flash.UNREADY) and before == all_there(p)  # it was not read yet
-            if (r is not None if not full else not refused) or p.stuck != 1 or \
-                    lines.count(flash.NOT_READY) != (not full) or p.storage.lost != ["player"] * full:
-                bad.append((full, how, p.stuck, p.storage.lost, r))
-        check("the driver that can only read never comes to its end: after one start of the player it does. If that would lose something, it is refused", not bad, bad)
+            fine = only_said(home, r, False) and before == all_there(p) if full and look else r is None  # it was not read yet
+            if not fine or p.stuck != 1 or lines.count(flash.NOT_READY) != (not full) or p.storage.lost != ["player"] * (full and look) or \
+                    p.storage.repaired != (2 if full and not look else 0):
+                bad.append((state, how, p.stuck, p.storage.lost, p.storage.repaired, r))
+        check("the driver that can only read never comes to its end: after one start of the player it does. If that would lose something, it is repaired",
+              not bad, bad)
 
         def unfinished(how="waits", request=2, start=None):
             """A player and the computer that has left it like that: trouble at that request to write the system"""
@@ -1326,31 +1420,42 @@ def main():
             r, _ = rehearse(p, home)
             assert r == "computer stopped" if how == "computer" else flash.UNFINISHED in r, r
             return p, home, own, new
-        for what, prepare, first, lost in (
-                ("its storage needs a repair", lambda p: (p.start(True), p.storage.change(False), p.storage.fill(0, 3, 511)), 1, ["driver"]),
-                ("its own start has ended a log of its storage that was too full", lambda p: (p.start(), p.storage.fill(0, 3, 511), p.start()), 1, ["player"]),
-                ("nobody can look at its storage", lambda p: (p.start(), setattr(p.storage, "fails", 1)), 0, []),
-                ("something was only begun in its storage", lambda p: (p.start(), setattr(p.storage, "begun", True)), 0, []),
-                ("something else was only begun there, and all tables are made anew", lambda p: setattr(p.storage, "begun", True), 0, []),
-                ("a log is too full, but all tables are made anew anyway", lambda p: p.storage.fill(0, 3, 511), 0, []),
-                ("something gets lost when all tables are made anew", lambda p: p.storage.gone.add((0, 3)), 1, ["player"])):
-            p, home, own, new = unfinished()
-            prepare(p)
-            p.storage.tables, p.back = {}, 0
-            r, lines = rehearse(p, home)
-            check(f"a player that is not finished, and {what}: it is finished", r is None and p.main == new and p.stuck == 0 and
-                  lines.count(flash.FIRST) == first and p.storage.lost == lost, (r, p.stuck, p.storage.lost, lines.count(flash.FIRST)))
-        for only_look in (False, True):  # who does not know what has happened there does not say yes for its owner
+        p, _, own, new = worn(today)
+        p.storage.stands, p.storage.hopeless, before, home = True, True, all_there(p), unfinished()[1]
+        r, lines = rehearse(p, home, person=False)
+        check("  one that is complete, at a computer that has left another player unfinished, and nothing helps: refused as well", says_why(home, r, False) and
+              flash.FIRST not in lines and p.stuck == 1 and before == all_there(p), (r, p.stuck, lines[-5:]))
+        for what, prepare, lost in (
+                ("its storage needs a repair", lambda p: (p.start(True), p.storage.change(False), p.storage.fill(0, 3, 511)), "driver"),
+                ("its own start has ended a log of its storage that was too full", lambda p: (p.start(), p.storage.fill(0, 3, 511), p.start()), ""),
+                ("nobody can look at its storage", lambda p: (p.start(), setattr(p.storage, "fails", 1)), None),
+                ("something was only begun in its storage", lambda p: (p.start(), setattr(p.storage, "begun", True)), None),
+                ("something else was only begun there, and all tables are made anew", lambda p: setattr(p.storage, "begun", True), None),
+                ("a log is too full, but all tables are made anew anyway", lambda p: p.storage.fill(0, 3, 511), None),
+                ("something gets lost when all tables are made anew", lambda p: p.storage.gone.add((0, 3)), "player")):
+            for hopeless in (False, True)[:1 + (lost is not None)]:  # lost: who ends something if nothing helps. None: there is nothing to repair
+                p, home, own, new = unfinished()
+                prepare(p)
+                p.storage.hopeless, p.storage.tables, p.back, before = hopeless, {}, 0, list(p.storage.lost)
+                r, lines = rehearse(p, home)
+                check(f"a player that is not finished, and {what}{', and nothing helps' * hopeless}: it is finished", r is None and p.main == new and p.stuck == 0 and
+                      lines.count(flash.FIRST) == hopeless and p.storage.lost == before + [lost] * bool(hopeless and lost) and
+                      bool(p.storage.repaired) == (lost is not None and not hopeless), (r, p.stuck, p.storage.lost, p.storage.repaired, lines.count(flash.FIRST)))
+        p, home, own, new = unfinished()
+        p.storage.gone.add((0, 3))
+        p.storage.tables, p.back, before = {}, 0, all_there(p)
+        r, _ = rehearse(p, home, check=True)
+        check("  only looking: it says that a repair is needed", only_said(home, r, False) and before == all_there(p) and not p.storage.repaired, r)
+        for hopeless in False, True:  # who does not know what has happened there does not say yes for its owner
             p, home, own, new = unfinished()
             p.storage.gone.add((0, 3))
-            p.storage.tables, p.back, before = {}, 0, all_there(p)
-            home = home if only_look else computer()
-            r, _ = rehearse(p, home, check=only_look)
-            found = [f for f in (home / "documents/Nocturne").glob("Damaged storage *.txt") if f"  {f}\n" in str(r)]
-            refused = str(r).startswith(mend.DANGER) and r.endswith(flash.UNREADY) and len(found) == 1 and before == all_there(p)
-            again, _ = rehearse(p, home)  # its own start has done meanwhile what cannot be prevented
-            check(f"  the last of these {'and only looking' if only_look else 'at another computer'}: refused with a report. The next time it is finished",
-                  refused and again is None and p.main == new and p.storage.lost == ["player"], (r, again, p.storage.lost))
+            p.storage.tables, p.storage.hopeless, p.back, before, there = {}, hopeless, 0, all_there(p), computer()
+            r, _ = rehearse(p, there)
+            fine = says_why(there, r, False) and before == all_there(p) if hopeless else r is None and p.main == new
+            if hopeless:
+                r, _ = rehearse(p, there)  # its own start has done meanwhile what cannot be prevented
+            check(f"  at another computer{', and nothing helps: refused with a report. The next time' * hopeless}: it is finished",
+                  fine and r is None and p.main == new and p.storage.lost == ["player"] * hopeless, (fine, r, p.storage.lost))
         flash.RUNS, bad = usual, []
         for why in mend.WHY:
             p, home, own, new = scene(orig)
@@ -1390,27 +1495,30 @@ def main():
             how, k = case
             rng.seed(f"look {a.seed} {case}")
             p, home, own, new = worn(older if k % 2 else None)
+            p.storage.gone.add(next((0, i) for i in range(5) if (0, i) not in p.storage.last))
             before, p.cut, p.how, p.obeys = all_there(p), first + k, how, rng.random() < .8
             r, _ = rehearse(p, home)
-            same, p.cut = before == all_there(p), None
+            fine, p.cut = p.main == new if r is None else before == all_there(p), None  # it may have gone on by itself
             again, _ = rehearse(p, home)
-            return None if r and same and says_why(home, again) and before == all_there(p) and "driver" not in p.storage.lost and not p.never_starts else (case, r, again)
+            return None if fine and again is None and p.main == new and "driver" not in p.storage.lost and not p.never_starts else (case, r, again)
         real_look, where = mend.check, []
 
-        def noted(kit, session):
+        def noted(*what):
             where.append(p.ops)
             try:
-                return real_look(kit, session)
+                return real_look(*what)
             finally:
                 where.append(p.ops)
         mend.check = noted
         p, home, own, new = worn()
+        p.storage.gone.add(next((0, i) for i in range(5) if (0, i) not in p.storage.last))
         rehearse(p, home)
         mend.check, (first, last) = real_look, where
-        cases = share((how, k) for how in ("cable", "computer") for k in range(1, last - first + 1))
+        which, those = steps(last - first, 8)
+        cases = share((how, k) for how in ("cable", "computer") for k in those)
         bad = list(filter(None, spread(cases, cut_in_the_look)))
-        check(f"the look is cut at each of its {last - first} steps, cable and computer: nothing is written, and the next one ends as it should ({len(cases)} runs)",
-              not bad, bad[:3])
+        check(f"the look and the repair are cut at {which} steps, cable and computer: the next one goes on, and nothing gets lost "
+              f"({len(cases)} runs)", not bad, bad[:3])
         p, home, own, new = scene(orig)
         p.state, p.deaf = "recovery", True
         r, lines = rehearse(p, home)
@@ -1444,24 +1552,29 @@ def main():
                 known = not r.endswith(flash.AGAIN)
             if flash.OTHER in r:
                 return "there is only one player"
-            if known and "cannot start" not in r and flash.DAMAGED not in r and not r.endswith(flash.UNREADY):
+            if r.startswith((mend.DANGER, mend.NO_HELP)):
+                needs = flash.INSTALLS if r.startswith(mend.DANGER) else flash.UPDATES
+                return None if r.endswith(flash.UNREADY.format(needs)) else "it does not say what its storage means for the player, and what helps"
+            if known and "cannot start" not in r and flash.DAMAGED not in r:
                 return "it does not say that the player cannot start"
             if r.endswith(flash.AGAIN) != (not known):
                 return "it knows more than it says, or less"
             if "old Play" in r and known and flash.BY_HAND not in r:
                 return "a restart by hand, and there are better ways"
-            return None if re.search("run the same command|nocturne (install|restore|update)'", r, re.I) else "it does not say what to do"
+            return None if re.search(f"run the same command|{re.escape(flash.NOCTURNE)} (install|restore|update)'", r, re.I) else "it does not say what to do"
 
         def command(p, home, what, **more):
             return rehearse(p, home, restore=what == "restore", check=what == "check", **more)
 
-        def finished_there(p, home, new):
-            """The next runs at that computer put everything right"""
+        def finished_there(p, home, new, before):
+            """The next runs at that computer put everything right. before: what was said by the command that broke off"""
             r, _ = rehearse(p, home)
-            if flash.DAMAGED in str(r):  # not even the first sector is whole, and nobody here knows it
-                r = rehearse(p, home, restore=True)[0] or rehearse(p, home)[0]
-                return r is None and p.valid(p.main) and p.boot_records
-            return r is None and p.main == new and p.boot_records and not p.never_starts
+            # If not even the first sector is whole, nobody here knows what only this player had in it: then that comes from the usual system
+            lost = any("It gets the usual original system" in x for x in before)
+            if flash.DAMAGED in str(r):
+                lost, r = True, rehearse(p, home, restore=True)[0] or rehearse(p, home)[0]
+            wanted = flash.personal(new, p.main[:512]) if lost and p.valid(p.main) else new
+            return r is None and p.main == wanted and p.boot_records and not p.never_starts
         requests = (len(image.make(orig)) // 512 + 31) // 32
         lengths = {}
         for what in ("install", "restore", "check"):
@@ -1489,7 +1602,7 @@ def main():
             r, lines = command(p, home, what)
             p.cut, p.step = None, go_on
             odd = odd_words(p, home, r, lines)
-            return None if not odd and finished_there(p, home, new) else (case, odd, r, lines[-3:])
+            return None if not odd and finished_there(p, home, new, lines) else (case, odd, r, lines[-3:])
         ways = "waits", "cable", "computer", "stop"  # the last request is the finishing command
         cases = share((request, how, where, what, then, i) for request in (1, 2, requests // 2, requests, requests + 1)
                       for how in ways[:3] for where in ("this", "other") for what in lengths for then in ways for i in range(2))
@@ -1508,7 +1621,8 @@ def main():
             "another program has it": lambda p: setattr(p, "busy", True), "no player": lambda p: setattr(p, "cable", False),
             "its storage takes too long": lambda p: setattr(p, "slow", 61), "its storage does not start": lambda p: setattr(p, "hangs", list(range(1, 999))),
             "nobody can look at its storage": lambda p: setattr(p.storage, "fails", 1), "nothing is read correctly": lambda p: setattr(p, "bad_reads", 1),
-            "nothing is written correctly": lambda p: setattr(p, "bad_writes", 1), "songs get lost": lambda p: p.storage.gone.add((0, 3)),
+            "nothing is written correctly": lambda p: setattr(p, "bad_writes", 1), "its storage needs a repair": lambda p: p.storage.gone.add((0, 3)),
+            "nothing helps its storage": lambda p: (p.storage.gone.add((0, 3)), setattr(p.storage, "hopeless", True)),
             "its storage chip is another one": lambda p: setattr(p, "chip_id", bytes(8)),
             "this computer's disk is full": full_disk}
 
@@ -1526,10 +1640,10 @@ def main():
             odd = odd_words(p, home, r, lines)
             for name in ("count", "allowed", "busy", "cable", "slow", "hangs", "bad_reads", "bad_writes", "chip_id"):
                 setattr(p, name, before[name])
-            p.storage.fails = 0
+            p.storage.fails, p.storage.hopeless = 0, False
             p.storage.gone.clear()
             p.storage.tables = {}
-            return None if not odd and finished_there(p, home, new) else (case, odd, r, lines[-3:])
+            return None if not odd and finished_there(p, home, new, lines) else (case, odd, r, lines[-3:])
         cases = share((why, how, where, what) for why in troubles for how in ways[:3] for where in ("this", "other") for what in lengths)
         bad = list(filter(None, spread(cases, trouble)))
         check(f"  the next command ends for another reason, like {', '.join(list(troubles)[:3])} ({len(cases)} runs)", not bad, bad[:3])
@@ -1544,16 +1658,17 @@ def main():
             other = computer()
             p.first_write = None  # it looks into the first computer
             r, _ = rehearse(p, other)
-            if "nocturne restore" in str(r):
+            if f"{flash.NOCTURNE} restore" in str(r):
                 asked = 1
                 r = rehearse(p, other, restore=True)[0] or rehearse(p, other)[0]
                 ok = r is None and p.valid(p.main) and p.state != "normal"
             else:
                 ok = r is None and p.main == new
             return None if ok and p.boot_records else (k, r), asked
-        got = spread(share(range(1, ops + 1)), elsewhere)
+        which, those = steps(ops, 4)
+        got = spread(share(those), elsewhere)
         bad, asked = [x for x, _ in got if x], sum(n for _, n in got)
-        check(f"continued on another computer ({asked} times by way of restore)", not bad and asked <= 1, (bad[:5], asked))
+        check(f"cut at {which} steps, and continued on another computer ({asked} times by way of restore)", not bad and asked <= 1, (bad[:5], asked))
 
         # one computer, two players: the first is left unfinished, the second installed, then the first continued
         p, home, own, new = scene(orig)
@@ -1586,9 +1701,10 @@ def main():
             if r is not None:
                 r, _ = rehearse(p, home, restore=start == "nocturne")
             return None if r is None and not p.never_starts and p.main == (own if start == "nocturne" else new) and p.boot_records and (p.makers() if start == "nocturne" else p.nocturnes()) else (case, r)
-        cases = share((start, how, k) for start in ("original", "nocturne") for how in ("cable", "computer") for k in range(1, ops + 1))
-        bad, runs = list(filter(None, spread(cases, cut_at))), len(cases)
-        check(f"cut at each of {ops} steps, installing and restoring, cable and computer ({runs} runs)", not bad, bad[:5])
+        which, those = steps(ops, 8)
+        cases = share((start, how, k) for start in ("original", "nocturne") for how in ("cable", "computer") for k in those)
+        bad = list(filter(None, spread(cases, cut_at)))
+        check(f"cut at {which} steps, installing and restoring, cable and computer ({len(cases)} runs)", not bad, bad[:5])
 
         # Ctrl-C: it says how things are, and the player is left waiting for the computer only if it could not start
         def interrupted(k):
@@ -1623,9 +1739,10 @@ def main():
             p.cut, p.how, p.obeys = k, "cable", rng.random() < .8
             r, lines = rehearse(p, home, restore=start == "nocturne")
             return None if r is None and p.main == (own if start == "nocturne" else new) and p.boot_records and not p.never_starts else (case, r)
-        cases = share((start, k) for start in ("original", "nocturne") for k in range(1, ops + 1))
+        which, those = steps(ops, 8)
+        cases = share((start, k) for start in ("original", "nocturne") for k in those)
         bad = list(filter(None, spread(cases, goes_on)))
-        check(f"the cable comes off for a moment at each of {ops} steps: it goes on by itself ({len(cases)} runs)", not bad, bad[:5])
+        check(f"the cable comes off for a moment at {which} steps: it goes on by itself ({len(cases)} runs)", not bad, bad[:5])
 
         def unlucky(i):
             rng.seed(f"random {a.seed} {i}")
@@ -1654,6 +1771,8 @@ def main():
                 raise SystemExit("the parts are not complete")
             use(real)
             orig, image.ADD = real["original.lfi"], WHOLE
+            n = [len(image.parse(img)) for img in (orig, image.make(orig))]
+            check(f"real firmware: {n[0]} files are in its list, and {n[1]} with Nocturne: there is room for {image.LINES}", n[0] == image.THEIRS, n)
             p, home, own, new = scene(orig)
             r, _ = rehearse(p, home)
             check("real firmware: installation", r is None and p.main == new and p.boot_records, r)

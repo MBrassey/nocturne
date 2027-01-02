@@ -1,15 +1,19 @@
-/* How the letters of a text file are written. For books.c, and for coverbook.c, which looks for the author of a book. Whoever includes this
+/* How the letters of a text file are written. For books.c, and for bookshelf.c, which looks for the author of a book. Whoever includes this
  * has `b` with code, unit (bytes of the smallest piece), t0 and t1 (from where to where the text goes), and at(): the byte at a place, or
- * -1. LOADED and LOADED_CONST say where to put what is only needed when a file is opened. */
+ * -1. LOADED and LOADED_CONST say where to put what is only needed when a file is opened, TEXT_HERE and TEXT_CONST where the rest goes. */
 #ifndef A02_BOOKTEXT_H
 #define A02_BOOKTEXT_H
 #include <stdint.h>
 #include <string.h>
+#ifndef TEXT_HERE
+#define TEXT_HERE
+#define TEXT_CONST
+#endif
 
 enum { UTF8, LATIN, CYRILLIC, LITTLE, BIG }; /* code; the last two: UTF-16 */
 #define NOTHING 0xfeffu /* a character that is not to be seen */
 
-static int raw(uint32_t o)
+TEXT_HERE static int raw(uint32_t o)
 {
 	int a = at(o), c;
 	if (b.unit == 1 || a < 0 || (c = at(o + 1)) < 0)
@@ -18,16 +22,17 @@ static int raw(uint32_t o)
 }
 
 /* What stands from 0x80 on in text files of old Windows: signs, and in the Cyrillic ones up to 0xbf all letters that are not Russian */
-static const uint16_t west[32] LOADED_CONST = { 0x20ac, 0x81, 0x201a, 0x192, 0x201e, 0x2026, 0x2020, 0x2021, 0x2c6, 0x2030, 0x160, 0x2039, 0x152, 0x8d, 0x17d, 0x8f,
-	0x90, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014, 0x2dc, 0x2122, 0x161, 0x203a, 0x153, 0x9d, 0x17e, 0x178 };
-static const uint16_t east[64] LOADED_CONST = { 0x402, 0x403, 0x201a, 0x453, 0x201e, 0x2026, 0x2020, 0x2021, 0x20ac, 0x2030, 0x409, 0x2039, 0x40a, 0x40c, 0x40b, 0x40f,
-	0x452, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014, 0x98, 0x2122, 0x459, 0x203a, 0x45a, 0x45c, 0x45b, 0x45f,
-	0xa0, 0x40e, 0x45e, 0x408, 0xa4, 0x490, 0xa6, 0xa7, 0x401, 0xa9, 0x404, 0xab, 0xac, 0xad, 0xae, 0x407,
-	0xb0, 0xb1, 0x406, 0x456, 0x491, 0xb5, 0xb6, 0xb7, 0x451, 0x2116, 0x454, 0xbb, 0x458, 0x405, 0x455, 0x457 };
+static const uint16_t west[32] LOADED_CONST = {
+	0x20ac, 0x81, 0x201a, 0x192, 0x201e, 0x2026, 0x2020, 0x2021, 0x2c6, 0x2030, 0x160, 0x2039, 0x152, 0x8d, 0x17d, 0x8f, 0x90, 0x2018, 0x2019, 0x201c,
+	0x201d, 0x2022, 0x2013, 0x2014, 0x2dc, 0x2122, 0x161, 0x203a, 0x153, 0x9d, 0x17e, 0x178 };
+static const uint16_t east[64] LOADED_CONST = {
+	0x402, 0x403, 0x201a, 0x453, 0x201e, 0x2026, 0x2020, 0x2021, 0x20ac, 0x2030, 0x409, 0x2039, 0x40a, 0x40c, 0x40b, 0x40f, 0x452, 0x2018, 0x2019, 0x201c,
+	0x201d, 0x2022, 0x2013, 0x2014, 0x98, 0x2122, 0x459, 0x203a, 0x45a, 0x45c, 0x45b, 0x45f, 0xa0, 0x40e, 0x45e, 0x408, 0xa4, 0x490, 0xa6, 0xa7, 0x401,
+	0xa9, 0x404, 0xab, 0xac, 0xad, 0xae, 0x407, 0xb0, 0xb1, 0x406, 0x456, 0x491, 0xb5, 0xb6, 0xb7, 0x451, 0x2116, 0x454, 0xbb, 0x458, 0x405, 0x455, 0x457 };
 static uint16_t signs[64]; /* those of this book */
 
 /* The character at *o, which moves on. 0 = the text has ended. Whatever ends a line is '\n', and all empty ones are ' '. */
-static uint32_t next(uint32_t *o)
+TEXT_HERE static uint32_t next(uint32_t *o)
 {
 	int first = raw(*o), d;
 	uint32_t c = (uint32_t)first;
@@ -82,7 +87,7 @@ static LOADED int text_begins(void)
 	return b.t0 > 0;
 }
 
-#define SAMPLE 3500 /* bytes; a little less than one reading brings */
+#define SAMPLE 3500 /* bytes; a little less than two readings bring */
 
 /* If it did not (known: 0), so many places of the text tell it, which are so far apart. 0 = it is no text */
 static LOADED int text_code(int known, uint32_t apart, int places)
@@ -123,7 +128,7 @@ static LOADED int text_code(int known, uint32_t apart, int places)
 /* What headings begin with: four letters of each word, of Russian ones the last byte. The first ones all mean "chapter", the others may
  * also begin a sentence. */
 #define CHAPTER_WORDS 24 /* bytes */
-static const char words[] = "CHAPKAPICAPIHOOFROZD\x13\x1b\x10\x12"
+static const char chapter_words[] TEXT_CONST = "CHAPKAPICAPIHOOFROZD\x13\x1b\x10\x12"
 	"PARTBOOKPROLEPILPREFINTRAPPETEILBUCHVORWLIVRLIBRDEELCAST\x27\x10\x21\x22\x1f\x20\x1e\x1b\x2d\x1f\x18\x1b";
 
 #endif

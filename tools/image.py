@@ -17,6 +17,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MAGIC, DIR, DIR_END, SEC = 0x0FF0AA55, 0x200, 0x2000, 512
+LINES = (DIR_END - DIR) // 32 - 1  # so many files a list may have: behind the last one is an empty line
+THEIRS = 139  # so many the original system has in the image's list
 DONORS = ("STUDY   STY", "VHEAD   DIC")
 SHORTENED = (*DONORS, "874L    TBL", "1253L   TBL", "1255L   TBL", "1257L   TBL", "1254L   TBL", "1256L   TBL")  # by any version so far
 KER_INIT = "d7656abea3d5bab031962609501b4b41e8e875e18f82a984d009c02fd9a8e50d"
@@ -25,26 +27,51 @@ OWN = ((0x28, 0x38), (0x4F, 0x80))  # fields of the header that belong to the si
 SUMS = ((0x10, 0x14), (0x1FE, 0x200))  # in the header: of the list of files, and of the header itself
 FILLER = "NOCFILL BIN"  # zeros, for a player that expects a larger image
 MARK = re.compile("NOC([0-9A-F]{8})")  # the name of a note: see came_with
-ADD = (("A02OS   BIN", "os/a02os.bin", 0x17E00), ("NOCMORE BIN", "os/more.bin", 0x8000), ("NOCSIDE BIN", "os/side.bin", 0x3000),
+# All files of Nocturne: (name, where the build leaves it, how large it may be). In the list of an image there is no room for all of them beside those
+# of the original. So that has only what the boot loader reads, and one file, OURS, with all that the running system reads. Both read the startup picture.
+SYSTEM, PICTURE, OURS = ("A02OS   BIN", "NOCMORE BIN", "NOCSIDE BIN"), "NOCBOOT ART", "NOCTURNEBIN"
+ADD = (("A02OS   BIN", "os/a02os.bin", 0x17C00), ("NOCMORE BIN", "os/more.bin", 0x8000), ("NOCSIDE BIN", "os/side.bin", 0x3000),
        ("NOCBOOT ART", "os/art/boot.art", 0x5600), ("NOCWALL ART", "os/art/wallpaper.art", 0x2A00),
-       # read by the running system when they are needed (os/src/load.h)
+       ("NOCSAID TXT", "os/parts/said.bin", 0x400),  # the short messages. They have to follow the wallpaper: there show_toast() looks for them
+       ("NOCFIFTHCOD", "os/parts/fifth.bin", 0x800),  # read by the running system before all that follows, as that needs it
+       # and these when they are needed (os/src/load.h)
        ("NOCMP3  COD", "os/parts/mp3.bin", 0x5000), ("NOCAAC  COD", "os/parts/aac.bin", 0x5000), ("NOCFLAC COD", "os/parts/flac.bin", 0x5000),
        ("NOCOGG  COD", "os/parts/vorbis.bin", 0x5000), ("NOCWMA  COD", "os/parts/wma.bin", 0x5000), ("NOCAPE  COD", "os/parts/ape.bin", 0x5000),
-       ("NOCFILM COD", "os/parts/film.bin", 0x5000), ("NOCRADIOCOD", "os/parts/radio.bin", 0x1800),
-       ("NOCSTARTCOD", "os/parts/start.bin", 0x5000),
+       ("NOCFILM COD", "os/parts/film.bin", 0x5000), ("NOCRADIOCOD", "os/parts/radio.bin", 0x1C00), ("NOCMP3ENCOD", "os/parts/mp3enc.bin", 0x3400), ("NOCQUIETCOD", "os/parts/quiet.bin", 0xA00), ("NOCVOICECOD", "os/parts/voice.bin", 0x2400), ("NOCCLIPSAPP", "os/parts/clipapp.bin", 0x2A00), ("NOCSYNTHCOD", "os/parts/synth.bin", 0x5000), ("NOCBCOVRCOD", "os/parts/bookcover.bin", 0x3000), *((f"NOCBCOV{i}COD", f"os/parts/bookcover{i}.bin", 0x1E00) for i in range(2)),
+       ("NOCSTARTCOD", "os/parts/start.bin", 0x5000), ("NOCLIGHTCOD", "os/parts/light.bin", 0x1800), ("NOCTRIALCOD", "os/parts/trial.bin", 0x2A00),
+       ("NOCFIGURCOD", "os/parts/figure.bin", 0x1000), ("NOCKEEPSCOD", "os/parts/settings.bin", 0x1400),
+       ("NOCFOLDECOD", "os/parts/folder.bin", 0x1400), ("NOCRARE COD", "os/parts/rare.bin", 0xC00), ("NOCRIPPLCOD", "os/parts/ripple.bin", 0xC00),
        ("NOCMP2  COD", "os/parts/mp2.bin", 0x5000),
        ("NOCPHOTOAPP", "os/parts/photos.bin", 0x2A00), ("NOCVIDEOAPP", "os/parts/videos.bin", 0x2A00), ("NOCBOOKSAPP", "os/parts/books.bin", 0x2A00),
-       *((f"NOCPHOT{i}APP", f"os/parts/photos{i}.bin", 0x1000) for i in range(6)), ("NOCBOOK0APP", "os/parts/books_open.bin", 0x1400),
-       ("NOCMEMOSAPP", "os/parts/memos.bin", 0x2A00), ("NOCRECORAPP", "os/parts/recorder.bin", 0x2A00), ("NOCCLOCKAPP", "os/parts/clockapp.bin", 0x2A00),
+       *((f"NOCPHOT{i}APP", f"os/parts/photos{i}.bin", 0x1400 if i == 7 else 0x1000) for i in range(9)),
+       ("NOCPHOTSAPP", "os/parts/photos_shared.bin", 0x400), ("NOCBOOK0APP", "os/parts/books_open.bin", 0x1400),
+       ("NOCBOOK1APP", "os/parts/books_lists.bin", 0x1400),
+       ("NOCMEMOSAPP", "os/parts/memos.bin", 0x2A00), ("NOCRECORAPP", "os/parts/recorder.bin", 0x2A00), ("NOCRECO0APP", "os/parts/rec_once.bin", 0x1000), ("NOCCLOCKAPP", "os/parts/clockapp.bin", 0x2A00),
+       ("NOCCLOCWAPP", "os/parts/clockapp_words.bin", 0x600), ("NOCCLOC0APP", "os/parts/clock_set.bin", 0x1400), ("NOCALARMAPP", "os/parts/alarmsapp.bin", 0x2A00), ("NOCALARWAPP", "os/parts/alarmsapp_words.bin", 0x600), ("NOCRINGSAPP", "os/parts/ringapp.bin", 0x2A00),
        ("NOCTONE APP", "os/parts/toneapp.bin", 0x2A00), ("NOCLIBRAAPP", "os/parts/libapp.bin", 0x2A00),
        *((f"NOCLIBA{i}APP", f"os/parts/libapp{i}.bin", 0x800) for i in range(3)), ("NOCLIBAWAPP", "os/parts/libapp_words.bin", 0x400),
+       ("NOCLARGEAPP", "os/parts/bigapp.bin", 0x2A00), *((f"NOCLARG{i}APP", f"os/parts/bigapp{i}.bin", 0x1400) for i in range(4)),
+       ("NOCLARGWAPP", "os/parts/bigapp_words.bin", 0x600),
        ("NOCRADIOAPP", "os/parts/radioapp.bin", 0x2A00),
        ("NOCFILESAPP", "os/parts/files.bin", 0x2A00), *((f"NOCFILE{i}APP", f"os/parts/files{i}.bin", 0x1200) for i in range(2)),
        ("NOCFASK APP", "os/parts/fileask.bin", 0x2A00), ("NOCFJOB APP", "os/parts/filejob.bin", 0x2A00),
        ("NOCCARD APP", "os/parts/card.bin", 0x2A00), ("NOCSTEPSAPP", "os/parts/stepsapp.bin", 0x2A00),
-       ("NOCCOPY APP", "os/parts/usbapp.bin", 0x2A00), ("NOCCOPY0APP", "os/parts/usb_once.bin", 0x1400), ("NOCCOPY1APP", "os/parts/usbalarm.bin", 0xA00),
+       *((f"NOCSTEP{i}APP", f"os/parts/stepsapp{i}.bin", 0x1200) for i in range(5)), *((f"NOCRADI{i}APP", f"os/parts/radioapp{i}.bin", 0x1200) for i in range(3)), ("NOCPULSEAPP", "os/parts/pulseapp.bin", 0x2A00),
+       ("NOCLIQUIAPP", "os/parts/liquidapp.bin", 0x2A00),
+       ("NOCCOPY APP", "os/parts/usbapp.bin", 0x2A00), ("NOCCOPY0APP", "os/parts/usb_once.bin", 0x1400),
+       ("NOCCOPY1APP", "os/parts/usb_stays.bin", 0x1600), ("NOCCOPY2APP", "os/parts/usb_claim.bin", 0x1400),
+       ("NOCLANGUAPP", "os/parts/langapp.bin", 0x2A00), ("NOCCHARGAPP", "os/parts/chargeapp.bin", 0x2A00), ("NOCCHARDCOD", "os/parts/charge_draws.bin", 0x1000),
+       ("NOCUPDATAPP", "os/parts/updateapp.bin", 0x2A00), ("NOCNAMESAPP", "os/parts/nameapp.bin", 0x2A00), ("NOCRECSEAPP", "os/parts/recsetapp.bin", 0x2A00), ("NOCNJOB APP", "os/parts/namejob.bin", 0x2A00), ("NOCEPUB APP", "os/parts/epub.bin", 0x2A00),
+       *((f"NOCEPUB{i}APP", f"os/parts/epub{i}.bin", most) for i, most in enumerate((0xE00, 0x1E00, 0x2E00, 0xE00))), ("NOCEPUBSAPP", "os/parts/epub_shared.bin", 0x1600), ("NOCABOUTAPP", "os/parts/aboutapp.bin", 0x2A00),
+       ("NOCSHELFAPP", "os/parts/shelf.bin", 0x2A00), *((f"NOCSHEL{i}APP", f"os/parts/shelf{i}.bin", 0x1A00) for i in range(2)),
+       ("NOCBSHELAPP", "os/parts/bookshelf.bin", 0x2A00), *((f"NOCBSHL{i}APP", f"os/parts/bookshelf{i}.bin", 0x1400) for i in range(2)),
        ("NOCHELP TXT", "os/parts/help.bin", 0x1000),
-       *((f"NOCCOVE{i + 1}APP", f"os/parts/cover{part}.bin", 0x2400) for i, part in enumerate(("find", "jpeg", "more", "keep", "png", "book", "film"))))
+       *((f"NOCCOVE{i + 1}APP", f"os/parts/cover{part}.bin", 0x2400) for i, part in enumerate(("find", "jpeg", "more", "keep", "png", "viz"))),
+       *((f"NOCBFNT{i}FNT", f"os/art/book{i}.art", 0x1000) for i in range(3)), *((f"NOCBCAP{i}FNT", f"os/art/bookcap{i}.art", 0x1400) for i in range(9)),
+       ("NOCLETTRART", "os/art/letters.art", 0x48000), ("NOCLANG BIN", "os/parts/lang.bin", 0x68000))  # of these only pieces
+# The languages by their numbers, from 0 on: the player remembers these, so they keep their places, and a new one comes to the end.
+# English is 0: the one that every player starts with.
+LANGUAGES = "en cs da de es fr hr id it hu nl no pl pt pt-BR ro sk fi sv vi tr el ru uk he ar th ja zh zh-TW ko".split()
 
 
 class Bad(Exception):
@@ -61,6 +88,54 @@ def sum16(b):
 
 def pad(b):
     return b + bytes(-len(b) % SEC)
+
+
+def built(files):
+    """[(name, contents)] of these files of the build in os/"""
+    out = []
+    for name, path, limit in files:
+        body = (ROOT / path).read_bytes()
+        if not 0 < len(pad(body)) <= limit:
+            raise Bad(f"{path} is {'too big' if body else 'empty'}")
+        out.append((name, body))
+    return out
+
+
+def joined(files):
+    """What follows the first sector of an update (os/src/update.h), and of OURS, which is built like one: the list of these files [(name, contents)],
+    and the files. Their places are counted from that first sector on."""
+    listed, out, at = b"", [], DIR_END // SEC
+    for name, body in files:
+        body = pad(body)
+        listed += name.encode().ljust(16, b"\0") + struct.pack("<IIII", at, len(body), 0, sum32(body))
+        out.append(body)
+        at += len(body) // SEC
+    if len(out) > LINES:
+        raise Bad("too many files")
+    return b"".join((listed.ljust(DIR_END - DIR, b"\0"), *out))
+
+
+def listing(data):
+    """[(name, first sector, bytes, sum)] by the list at the beginning of an image, of an update or of OURS"""
+    return [(data[i:i + 11].decode("latin1"), *struct.unpack_from("<II4xI", data, i + 16)) for i in range(DIR, DIR_END, 32) if data[i]]
+
+
+def split(data):
+    """{name: contents} of the files in an update, or in OURS; every checksum is verified."""
+    files, at = {}, DIR_END // SEC
+    for name, sector, size, total in listing(data):
+        body = data[sector * SEC:sector * SEC + size]
+        if sector != at or size % SEC or len(body) != size or sum32(body) != total:
+            raise Bad(f"file {name!r}")
+        files[name] = body
+        at += size // SEC
+    return files
+
+
+def added(files=None):
+    """[(name, contents)] of what is Nocturne's in the list of an image. files: [(name, contents)], if they are not those of the build"""
+    files = files or built(ADD)
+    return [*((name, pad(body)) for name, body in files if name in (*SYSTEM, PICTURE)), (OURS, bytes(SEC) + joined([f for f in files if f[0] not in SYSTEM]))]
 
 
 def parse(lfi):
@@ -111,7 +186,7 @@ def make(orig, sectors=None, came=None):
     if build(orig[:SEC], files) != orig:
         raise Bad("the original cannot be rebuilt exactly")
     names = [f[0] for f in files]
-    if any(n in names for n, _, _ in ADD):
+    if any(n in names for n in (*SYSTEM, PICTURE, OURS)):
         raise Bad("this copy already contains Nocturne; the untouched original is needed")
     by = {f[0]: f for f in files}
     stub = bytearray((ROOT / "os/boot/stub.bin").read_bytes())
@@ -124,11 +199,7 @@ def make(orig, sectors=None, came=None):
     stub[KEPT] = by["KER_INITBIN"][2]
     by["KER_INITBIN"][2] = pad(bytes(stub))
     entry = by[DONORS[0]][1]
-    for name, path, limit in ADD:
-        body = pad((ROOT / path).read_bytes())
-        if not 0 < len(body) <= limit:
-            raise Bad(f"{path} is {'too big' if body else 'empty'}")
-        files.append([name, entry, body])
+    files += [[name, entry, body] for name, body in added()]
     if came:
         files.append([f"NOC{came[:8].upper()}", entry, pad(f"This player came with another version of its system: {came[:8]}\n".encode())])
     new = sized(orig[:SEC], files, sectors)
@@ -149,7 +220,7 @@ def sized(head, files, sectors):
         extra -= take
     if extra:
         raise Bad("not enough room")
-    if len(files) * 32 >= DIR_END - DIR:
+    if len(files) > LINES:
         raise Bad("directory is full")
     return build(head, files)
 
@@ -166,7 +237,7 @@ def entries(lfi):
     if len(lfi) < DIR_END or struct.unpack_from("<I", lfi)[0] != MAGIC or sum16(lfi[:0x1FE]) != struct.unpack_from("<H", lfi, 0x1FE)[0] \
             or sum32(lfi[DIR:DIR_END]) != struct.unpack_from("<I", lfi, 0x10)[0]:
         return None
-    return [(lfi[i:i + 11].decode("latin1"), *struct.unpack_from("<I4xI", lfi, i + 20)) for i in range(DIR, DIR_END, 32) if lfi[i]]
+    return [(name, size, total) for name, _, size, total in listing(lfi)]
 
 
 def length(lfi):

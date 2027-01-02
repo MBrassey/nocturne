@@ -88,15 +88,9 @@ def opened(u):
     choose(u, names(MAIN, "H").index("SETTINGS"), "next")
     choose(u, row.tile, "next")
     choose(u, int(row), "down")
-    t = until(lambda: shows() == 2, 6)
-    if t is None:
-        if u.state()["screen"] != 12:
-            raise Problem(f"the program does not open: screen {u.state()['screen']}")
-        print("      No storage can be written: \"From the player\" is chosen.")
-        u.key("down")
-        time.sleep(0.5)
-        u.key("play")
-        t = until(lambda: shows() == 2, 10)
+    t = until(lambda: shows() == 2, 10)
+    if t is None and u.state()["screen"] != 12:
+        raise Problem(f"the program does not open: screen {u.state()['screen']}")
     u.close()
     if not check("the player shows its drives", t is not None, "" if t is None else f"after {t:.1f} s"):
         raise Problem("the drives do not appear")
@@ -349,9 +343,10 @@ class Drives(Talk):
         return f"{n} times, {sum(all_) / n * 1000:.0f} ms each, at most {max(all_) * 1000:.0f} ms"
 
     def given_up(self, seed=5):
-        """A program on the computer gives up on a request while the player still answers it. What is asked next gets its own answer, and neither the
-        drives nor what flows from them notice anything."""
-        n, rng, buf, before = [0, 0], random.Random(seed), ctypes.create_string_buffer(512), self.u.troubles()[1]
+        """A program on the computer gives up on a request while the player still answers it. What is asked next gets its own answer, and what flows from the drives is right. But a command
+        that comes just at such a moment may be something old (docs/dev/usb.md), and nothing tells: then the player wants it said once more, after a reset of the drive, as every computer
+        does it by itself. That may only be a few."""
+        n, rng, buf, more = [0, 0], random.Random(seed), ctypes.create_string_buffer(512), [0]
 
         def asks():
             r = self.c.l.libusb_control_transfer(self.c.h, 0xC0, 0x52, 0, 0x12, buf, 512, rng.randrange(1, 5))  # ms
@@ -361,18 +356,30 @@ class Drives(Talk):
             if self.c.control(0x80, 6, 0x100, size=18)[:12] != DEVICE:
                 raise Failed("the next request gets the answer to the one before")
 
+        def once_more(f, *a):
+            for tries in range(9):
+                try:
+                    if tries:
+                        self.drive_reset()
+                    return f(*a)
+                except Failed as e:
+                    if "refused" not in str(e) or tries == 8:
+                        raise
+                    more[0] += 1
+
         def flows():
             for at in range(MB, MB + N * 65536, 65536):
-                self.right(0, at, self.read(0, at, 65536))
+                self.right(0, at, once_more(self.read, 0, at, 65536))
         for _ in range(2 * N):
             asks()
-            self.sure(bytes(6))
+            once_more(self.sure, bytes(6))
         rests = n[1]
         self.c.both(flows, asks)
-        self.fine()
-        if self.u.troubles()[1] > before:
-            raise Failed("the player did not know any more what had arrived")
-        return f"{rests} times while nothing flowed, and {n[1] - rests} times while it was read; {n[0]} times the answer was faster"
+        once_more(self.fine)
+        if more[0] > 5 + n[1] // 20:
+            raise Failed(f"{more[0]} commands had to be said once more, with {n[1]} requests that were given up")
+        return (f"{rests} times while nothing flowed, and {n[1] - rests} times while it was read; {n[0]} times the answer was faster, "
+                f"and {more[0]} commands had to be said once more")
 
     def ejected(self):
         for unit in 0, 1:
@@ -532,11 +539,21 @@ def symbols():
     return [(int(x[1], 16), int(x[2], 16), x[3]) for x in re.finditer(r"^(\w+) (\w+) [bB] (\S+)\t.*/usb(?:disk|app)\.c:", r.stdout, re.M)]
 
 
+# What is under way, as it lies in `u` of usbdisk.c. Behind it are the pipes
+UNDER_WAY = "<6B2x4I7Bx9IIBB2x"
+ITS_NAMES = ("phase unit status halt late sure at n waste moved lent all_sure wedged epoch stands asks spoken came came_t last_t rests look_t gap card_t turns own_t "
+             "reader_at reader_unit reader_times").split()
+
+
 def variables(u):
     """What the program has in mind. It only means something if the player runs the system built here."""
     for at, n, name in symbols():
         b = u.peek(at, n)
-        print(f"      {at:06x} {name}: " + (" ".join(f"{x:x}" for x in struct.unpack(f"<{n // 4}I", b)) if n % 4 == 0 else f"{int.from_bytes(b, 'little'):x}"))
+        if name == "u":
+            size = struct.calcsize(UNDER_WAY)
+            print("\n".join(f"      {x}: {value:x}" for x, value in zip(ITS_NAMES, struct.unpack(UNDER_WAY, b[:size]))))
+            b, name = b[size:], "pipes"
+        print(f"      {at:06x} {name}: " + (" ".join(f"{x:x}" for x in struct.unpack(f"<{len(b) // 4}I", b)) if len(b) % 4 == 0 else f"{int.from_bytes(b, 'little'):x}"))
 
 
 def chosen(words):

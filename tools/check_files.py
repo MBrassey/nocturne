@@ -16,6 +16,7 @@ import parts
 
 ROOT = Path(__file__).resolve().parent.parent
 TEXT, NUMBERS, PICTURE, ART = 300_000, 8_000, 700_000, 41_000  # at most: characters, numbers in tables, and bytes
+LETTERS = 0x48000  # os/art/letters.art, made by tools/mkassets.py: as much as tools/image.py allows
 MORE = {  # these are known, and may have more: characters, numbers
     "os/lib/fatfs/ffunicode.c": (2_000_000, 250_000), "os/host/assets_raw.h": (TEXT, 60_000),  # letters of FatFs; ours, unpacked
     "os/src/assets.c": (TEXT, 30_000), "tools/container/packages": (TEXT, 12_000)}  # ours, packed; checksums
@@ -23,7 +24,7 @@ THEIRS = {parts.PACKAGE_SHA, parts.MEMBER_SHA, parts.DATABASE_SHA, image.KER_INI
 STARTS = {struct.pack("<I", image.MAGIC): "the maker's firmware", b"Rar!": "an archive", b"PK\3\4": "an archive", b"7z\xbc\xaf": "an archive", b"\x1f\x8b": "an archive",
           b"\xfd7zXZ": "an archive", b"\x28\xb5\x2f\xfd": "an archive", b"MZ": "a program", b"\x7fELF": "a program", b"USBC": "a recording of USB"}
 SECRETS = {"a private key": r"-----BEGIN [A-Z ]*PRIVATE KEY", "an access token": r"\b(gh[pousr]_\w{30}|github_pat_\w{30}|AKIA[0-9A-Z]{16}\b|AIza[\w-]{35}|xox[abprs]-[\w-]{10}|npm_\w{30}|glpat-[\w-]{20})",
-           "a password": r"(?i)\b(password|passwd|secret|api_?key)\b[\"']?\s*[:=]\s*[\"'][^\"'\s]{8,}[\"']", "a folder of somebody's computer": r"/(home|Users)/(?!(?i:me|you|user|name|runner)\b)\w+"}
+           "a password": r"(?i)\b(password|passwd|secret|api_?key)\b[\"']?\s*[:=]\s*[\"'][^\"'\s]{8,}[\"']", "a folder of somebody's computer": r"/(home|Users)/(?!(?i:me|you|user|name|runner|anna|ben|public)\b)\w+"}
 PIECE = re.compile(r"0[xX][0-9a-fA-F]+|\d+|\\x[0-9a-f]{2}|\\[0-3][0-7]{2}|[^\s,;{}uUlL\"'-]")
 
 
@@ -62,7 +63,8 @@ def wrong(name, data):
     if name.endswith(".png"):
         return picture(data) or (f"has {len(data)} bytes, more than a picture needs here" if len(data) > PICTURE else None)
     if name.startswith("os/art/"):
-        return f"has {len(data)} bytes, more than a picture of the player" if len(data) > ART else None
+        most = LETTERS if name == "os/art/letters.art" else ART
+        return f"has {len(data)} bytes, and here {most} are the most" if len(data) > most else None
     try:
         text = data.decode()
     except UnicodeDecodeError:

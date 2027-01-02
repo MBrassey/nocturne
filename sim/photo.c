@@ -5,7 +5,9 @@
  * The folder has three photos, all like this one; FOLDER=dir: it has the files of that one instead, and FILE is one of them. FILM=dir: with
  * every change of the display a picture of it. GRID=1: it begins with all of them beside each other, and FILE is the chosen one; PLACES=1:
  * they lie in all four places for photos by turns and are shown together. Among the KEYS, x = the card is pulled out, or in again; e = the
- * storage does not answer any more, or does so again
+ * storage does not answer any more, or does so again; w = the options, and then the wallpaper; t = the player is held another way; TILT=1: it
+ * has a sensor for that, and is held upright at first; TILT=2: nobody counts steps, so that sleeps; HELD=R: it is held so from
+ * the beginning; R, L and U = so that the buttons of the player are to its right, to its left, or below; O = it lies on its back
  *   photo moments FILE                again and again, disturbed at each moment: the copy has to become the same
  *   photo fuzz ROUNDS SEED FILE...    each round takes a file, damages it, and presses keys and draws parts of the display at random
  *                                     meanwhile; reads fail now and then, and half of the rounds begin with the grid
@@ -49,13 +51,15 @@ void delay(uint32_t ms) { waited_us += ms * 1000; }
 void wdt_feed(void) { turns_feed(); }
 void player_fill(void) {} /* it feeds the watchdog only while a song plays */
 volatile uint32_t key_inject;
+uint8_t keys_again;
+void keys_anew(void) {}
 int keys_seek;
 struct settings set = { .backlight = 7 };
 void settings_save(void) {}
 uint8_t next_value(int v, int n) { return (uint8_t)((v + 1) % n); }
 void backlight_on(uint8_t l) { if (l > 10) failed_test("backlight"); }
 int nand_system(uint32_t sector, uint32_t count, void *buf) { (void)sector; (void)count; (void)buf; return -1; } /* no letters but ours */
-int can_write(int s) { (void)s; return 1; }
+int can_write(int s) { return HAS(s); }
 static void film(void);
 void lcd_blit(int x, int y, int w, int h, const uint16_t *p)
 {
@@ -76,7 +80,7 @@ uint32_t store_rev = 1;
 const char *source(int kind, int i) { static const char *const at[] = { "/Photos", "/", "1:/Photos", "1:/" }; (void)kind; return at[i < 4 ? i : 2]; }
 int same_name(const char *a, const char *b) { return !strcasecmp(a, b); }
 const char *folder_name(void) { return "Photos"; }
-void scroll_bar(int at, int sight, int all) /* as in main.c */
+void scroll_bar(int at, int sight, int all) /* as in shell/rows.c */
 {
 	if (all <= sight) return;
 	int way = 136, h = way * sight / all < 14 ? 14 : way * sight / all;
@@ -90,7 +94,12 @@ static int place_of(const char *dir)
 	return i;
 }
 static int broken; /* the storage did not answer just now */
-static int answers(void) { waited_us += 5; return !(broken = fail_every && !(rand() % fail_every)); }
+static int answers(void)
+{
+	broken = fail_every && !(rand() % fail_every);
+	waited_us += broken ? 30000 : 5; /* a read is tried four times before it counts as failed (sd.c): no step follows in the same tick */
+	return !broken;
+}
 DSTATUS disk_status(BYTE d) { (void)d; return broken ? STA_NOINIT : 0; }
 int next_entry(DIR *d, int kind)
 {
@@ -122,6 +131,69 @@ int upper(int c) { return c >= 97 && c <= 122 ? c - 32 : c; }
 int store_of(const char *path) { return path[0] == '1' ? OWN : CARD; }
 void path_join(char *o, const char *d, const char *n) { sprintf(o, "%s%s%s", d, d[strlen(d) - 1] == '/' ? "" : "/", n); }
 void pretty_name(char *o, int cap, const char *n) { const char *dot = strrchr(n, '.'); while (--cap && *n && n != dot) *o++ = *n++; *o = 0; }
+static int quiet; /* only what is wrong is said */
+/* The wallpaper of the listener is the only thing that Photos writes: files in /Style, of which their size and first bytes count */
+static struct { char name[64]; uint32_t size; uint8_t head[64]; } style[4];
+#define IS_STYLE(f) ((f)->obj.sclust >= 0xff00)
+#define STYLE_OF(f) (&style[(f)->obj.sclust - 0xff00])
+int have_wall;
+static int style_at(const char *p) /* 4 = it is not there; -1 = it is no such file */
+{
+	const char *name = strstr(p, "/Style/");
+	int i = 0;
+	if (!name) return -1;
+	while (i < 4 && strcmp(style[i].name, name + 7)) i++;
+	return i;
+}
+int style_own_wall(void)
+{
+	int i = style_at("/Style/wallpaper.bmp");
+	have_wall = i < 4;
+	if (have_wall && (memcmp(style[i].head, "BM", 2) || style[i].size != LCD_W * LCD_H * 3 + (memcmp(style[i].head + 6, "\0\0\0", 4) ? 512 : 54))) failed_test("half a wallpaper");
+	return have_wall;
+}
+FRESULT f_mkdir(const char *p) { if (strcmp(strrchr(p, '/'), "/Style")) failed_test("another folder is made"); return answers() ? FR_OK : FR_DISK_ERR; }
+/* As in FatFs a file that could not be read or written says no from then on, at once, until it is opened again */
+static FRESULT fails(FIL *f) { f->err = FR_DISK_ERR; return FR_DISK_ERR; }
+FRESULT f_write(FIL *f, const void *b, UINT n, UINT *bw)
+{
+	*bw = 0;
+	if (!IS_STYLE(f)) failed_test("a photo is written to");
+	if (f->err || !answers()) return fails(f);
+	for (UINT i = 0; i < n && f->fptr + i < sizeof(STYLE_OF(f)->head); i++) STYLE_OF(f)->head[f->fptr + i] = ((const uint8_t *)b)[i];
+	f->fptr += *bw = n;
+	STYLE_OF(f)->size = (uint32_t)f->fptr;
+	return FR_OK;
+}
+/* A new wallpaper gets its name as style.c does it, but all at once: the power does not go here (photos_test.py, cuts). That code comes to where the rows
+ * of the photo were made */
+int settings_code(void) { memset(strip, rand(), 5120); return answers(); }
+void sim_strip(const char *what) { (void)what; }
+static int is_of_photo(int i) { return i < 4 && memcmp(style[i].head + 6, "\0\0\0", 4); }
+static void gets_name(int i, const char *path)
+{
+	int was = style_at(path);
+	if (was < 4) *style[was].name = 0;
+	strcpy(style[i].name, strstr(path, "/Style/") + 7);
+}
+int style_take_wall(int store)
+{
+	int i = style_at(WALL_NEW), was = style_at(WALL_FILE);
+	if (!HAS(store)) failed_test("the wallpaper goes to a storage that is not there");
+	if (!is_of_photo(i) || style[i].size != LCD_W * LCD_H * 3 + 512) failed_test("half a photo is to be the wallpaper");
+	if (!answers()) return 0;
+	if (!quiet) printf("the wallpaper goes to the %s\n", store == CARD ? "card" : "player");
+	if (was < 4 && !is_of_photo(was)) gets_name(was, WALL_BEFORE);
+	gets_name(i, WALL_FILE);
+	return 1;
+}
+void style_drop_wall(int store)
+{
+	int i = style_at(WALL_FILE), before = style_at(WALL_BEFORE);
+	if (!HAS(store) || !answers()) return;
+	if (i < 4) *style[i].name = 0;
+	if (before < 4) gets_name(before, WALL_FILE);
+}
 static int file_at(const char *p)
 {
 	const char *name = strrchr(p, '/') + 1;
@@ -134,16 +206,32 @@ static int file_at(const char *p)
 }
 FRESULT f_open(FIL *f, const char *p, BYTE m)
 {
-	(void)m;
-	int i = file_at(p);
+	int i = style_at(p);
+	if (i >= 0) {
+		for (int k = 0; i == 4 && m & FA_WRITE && k < 4; k++)
+			if (!*style[k].name) strcpy(style[i = k].name, strstr(p, "/Style/") + 7);
+		if (i == 4) return FR_NO_FILE;
+		memset(f, 0, sizeof(*f));
+		if (m & FA_WRITE) style[i].size = 0;
+		f->obj.sclust = 0xff00 + (DWORD)i;
+		f->obj.objsize = style[i].size;
+		return answers() ? FR_OK : fails(f);
+	}
+	if (m & FA_WRITE) failed_test("a photo is opened for writing");
+	i = file_at(p);
 	if (i == nfiles) return FR_NO_FILE;
 	found(f, i);
-	return answers() ? FR_OK : FR_DISK_ERR;
+	return answers() ? FR_OK : fails(f);
 }
-FRESULT f_close(FIL *f) { (void)f; return FR_OK; }
+FRESULT f_close(FIL *f) { return IS_STYLE(f) && !answers() ? FR_DISK_ERR : FR_OK; }
 FRESULT f_unlink(const char *p)
 {
-	int i = file_at(p);
+	int i = style_at(p);
+	if (i >= 0) {
+		if (i < 4) *style[i].name = 0;
+		return i < 4 ? FR_OK : FR_NO_FILE;
+	}
+	i = file_at(p);
 	if (i == nfiles) return FR_NO_FILE;
 	free(files[i].data);
 	memmove(files + i, files + i + 1, sizeof(files[0]) * (size_t)(--nfiles - i));
@@ -151,13 +239,25 @@ FRESULT f_unlink(const char *p)
 }
 FRESULT f_opendir(DIR *d, const char *p) { memset(d, 0, sizeof(*d)); d->obj.id = (WORD)place_of(p); return HAS(store_of(p)) && answers() ? FR_OK : FR_DISK_ERR; }
 FRESULT f_closedir(DIR *d) { (void)d; return FR_OK; }
-FRESULT f_lseek(FIL *f, FSIZE_t to) { f->fptr = to > f->obj.objsize ? f->obj.objsize : to; return FR_OK; }
+FRESULT f_lseek(FIL *f, FSIZE_t to)
+{
+	if (f->err) return fails(f);
+	f->fptr = to > f->obj.objsize ? f->obj.objsize : to;
+	return FR_OK;
+}
 FRESULT f_read(FIL *f, void *b, UINT n, UINT *br)
 {
 	uint64_t rest_ = f->obj.objsize - f->fptr;
 	reads++;
+	if (IS_STYLE(f)) {
+		*br = 0;
+		if (f->fptr + n > sizeof(STYLE_OF(f)->head)) failed_test("more of the wallpaper is read than its head");
+		if (f->err || !answers()) return fails(f);
+		memcpy(b, STYLE_OF(f)->head + f->fptr, *br = n < rest_ ? n : (UINT)rest_);
+		return FR_OK;
+	}
 	turns_read((uint64_t)f->obj.sclust << 40 | f->fptr, n);
-	if (!answers() || !HAS(files[f->obj.sclust].place / 2)) { *br = 0; return FR_DISK_ERR; }
+	if (f->err || !answers() || !HAS(files[f->obj.sclust].place / 2)) { *br = 0; return fails(f); }
 	n = n > rest_ ? (UINT)rest_ : n;
 	memcpy(b, data_of(f) + f->fptr, n);
 	f->fptr += *br = n;
@@ -165,15 +265,95 @@ FRESULT f_read(FIL *f, void *b, UINT n, UINT *br)
 }
 
 /* the system around it */
-static void whole(void) { g_rect(0, 0, LCD_W, LCD_H, T->bg); app_photos.scene(); } /* as in main.c */
+static void whole(void) { g_rect(0, 0, LCD_W, LCD_H, T->bg); app_photos.scene(); } /* as in the shell */
 void app_draw(int y, int h) { gfx_paint(whole, y, h); }
-static int quiet;
 void app_say(const char *t) { if (!quiet) printf("says \"%s\"\n", t); }
 void app_awake(void) {}
 static int asked;
 void app_ask(const struct icon *sign, const char *name, const char *line, const char *deed) { (void)sign, (void)name, (void)line, (void)deed; asked = 1; }
 int bt_state, tape_on;
+uint8_t alarm_near;
 int ui_told(void) { return 0; }
+char toast[64];
+
+/* How the player is held: 0 to 2 as in turned.h, 3 = it lies flat */
+struct pace pace; /* .there: 0 = it has no sensor */
+static int lies = UPRIGHT;
+static void feel(void) /* as steps_poll() does it */
+{
+	for (; pace.there & AWAKE && (int32_t)(clock_ms() - pace.due) >= 0; pace.due += 40)
+		pace.lies = pace.lies << 2 | ((uint32_t)lies + 1) % 4;
+}
+static void felt(void) { if (pace.there == AWAKE) pace.lies = ((uint32_t)lies + 1) % 4 * 0x55555555; } /* ..and has done all the time */
+int wires(int id, const uint8_t *out, int n, uint8_t *in, int m) /* it is woken, or sleeps again */
+{
+	if (id != SENSOR || n != 2 || *out != 0x11 || in || m || pace.there == AWAKE) failed_test("the sensor is told something else");
+	pace.due = clock_ms();
+	return 1;
+}
+
+/* What sounds meanwhile, and leaves less memory for PNG (photo_room.h): nothing; BESIDE=NAME: a song of that kind; "radio"; "tape" while something is
+ * recorded. Each piece is one of its own here, so that nothing goes beyond it unseen. How much the decoders really leave is known to sim/fuzz.c. */
+struct song song;
+FIL song_file;
+uint8_t song_in[INBUF + AFTER], more_buf[MORE_BUF + sizeof(song_wide)], codec_place[CODEC_PLACE];
+uint32_t codec_mem[CODEC_MEM / 4], codec_more[CODEC_MORE / 4];
+int on_air, chime_n = -1, np_paused, cut_song;
+int np_bar[NBANDS];
+int sounding(void)
+{
+	np_bar[rand() % NBANDS] = rand() % 256; /* anything */
+	return song_file.obj.fs != 0;
+}
+static const struct { const char *name; uint32_t bytes[SPARE_MOST]; } unused[] = { { "wav", { CODEC_MEM, CODEC_MORE, 13200 } }, { "ape", { 16928, 2800 } },
+	{ "ape-high", { 1896, 2800 } }, { "mp3", { 12533, CODEC_MORE, 3836 } }, { "mp2", { 4096, CODEC_MORE - 32, 13200 } }, { "flac", { 16, CODEC_MORE, 7300 } },
+	{ "aac", { 1612, 7000 } }, { "vorbis", { 0 } }, { "wma", { 0 } } };
+#define KINDS_OF_SONGS ((int)(sizeof(unused) / sizeof(*unused)))
+static uint8_t *left_by[KINDS_OF_SONGS][SPARE_MOST];
+static int song_kind, song_went; /* so often it had to stop for a photo */
+static int its_spare(struct spare *s)
+{
+	int n = 0;
+	for (; n < SPARE_MOST && unused[song_kind].bytes[n]; n++) {
+		uint8_t **at = &left_by[song_kind][n];
+		if (!*at) *at = malloc(unused[song_kind].bytes[n]);
+		s[n] = (struct spare){ *at, unused[song_kind].bytes[n] };
+	}
+	return n;
+}
+static void noise(void *at, size_t n) { for (uint8_t *p = at; n--;) *p++ = (uint8_t)rand(); }
+static void plays(int kind) /* -1: nothing does. Whoever has borrowed something is not asked */
+{
+	static struct codec codec;
+	codec.spare = kind < 7 ? its_spare : 0;
+	song_file.obj.fs = 0;
+	if (kind >= 0) {
+		song_kind = kind;
+		memset(&song, 0, sizeof(song));
+		song.codec = &codec;
+		song.hz = 44100;
+		song_file.obj.fs = (void *)&song;
+	}
+	noise(song_in, sizeof(song_in)), noise(more_buf, sizeof(more_buf)), noise(codec_place, sizeof(codec_place));
+	noise(codec_mem, sizeof(codec_mem)), noise(codec_more, sizeof(codec_more));
+	for (int i = 0; kind >= 0 && i < SPARE_MOST; i++)
+		if (left_by[kind][i]) noise(left_by[kind][i], unused[kind].bytes[i]);
+}
+static void sounds(const char *name)
+{
+	plays(-1);
+	on_air = !strcmp(name, "radio");
+	tape_on = !strcmp(name, "tape");
+	for (int i = 0; i < KINDS_OF_SONGS; i++)
+		if (!strcmp(name, unused[i].name)) plays(i);
+}
+void codec_lend(void) { if (song_file.obj.fs || on_air || tape_on) failed_test("the decoder's place is in use"); }
+void app_song(int on)
+{
+	song_went += !on;
+	if (on) plays(song_kind);
+	else song_file.obj.fs = 0;
+}
 
 /* The longest time in which it answers no button. STEP=MS tells about those that are longer than that */
 static unsigned most_ms;
@@ -193,7 +373,7 @@ static int done(void) { return stage == DONE && settled && !left && !(merged && 
 /* LOG=1: what happens, for a round that fails */
 static void report(const char *what)
 {
-	static const char *const name[] = { "DONE", "WORK", "HEAD", "SKIP", "LIST", "NEXT", "READY", "TAKE", "KEEP", "OTHER", "FOLDER", "GO", "MEET", "LAY" };
+	static const char *const name[] = { "DONE", "WORK", "HEAD", "SKIP", "LIST", "NEXT", "READY", "PLAN", "TAKE", "KEEP", "OTHER", "CHUNKS", "FOLDER", "GO", "MEET", "LAY", "FILL", "SAVE" };
 	static int last[7];
 	int here[7] = { stage, aside, why, nth, menu, slides, many };
 	if (!getenv("LOG") || (!what && !memcmp(last, here, sizeof(here)))) return;
@@ -205,6 +385,7 @@ static void report(const char *what)
 static void tick_once(void)
 {
 	wdt_feed(); /* as main() does it */
+	feel();
 	uint64_t t = time_us();
 	unsigned long r = reads;
 	waits(0);
@@ -264,6 +445,7 @@ static void compare(void)
 	unsigned long drawn = blits;
 	for (int i = 0; done() && !bars && !menu && !slides && i < 50; i++) {
 		tick_once();
+		if (blits != drawn && pace.there) return; /* it has turned */
 		if (blits != drawn) failed_test("nothing goes on, but it draws");
 	}
 	if (many) {
@@ -278,7 +460,7 @@ static void compare(void)
 	app_draw(0, LCD_H);
 	for (int i = 0; !done() && !menu; i++) { /* GIF starts again */
 		tick_once();
-		if (i > 100000) failed_test("it does not come back");
+		if (i > 1000000) failed_test("it does not come back"); /* some wait for minutes */
 	}
 	if (why != said || bars != had_bars || number != nth || !shown) return; /* or the slideshow has gone on meanwhile */
 	set_area(0, 0, view.w, view.h);
@@ -356,11 +538,12 @@ static void holes(void)
 
 static uint64_t complete; /* since then */
 static int page; /* it has said at some time that it cannot show it */
+static int under_menu(void) { return menu && walls < 2; } /* the options may open by themselves, after a wallpaper: nothing goes on under them */
 static void run(unsigned ms) /* 0 = until it is done and the title is gone */
 {
 	uint64_t from = time_us(), end = from + (ms ? ms : 600000) * 1000ull, look = from + 150000;
 	complete = 0;
-	while (time_us() < end && (ms || !done() || (bars && !why))) {
+	while (time_us() < end && (ms || (!under_menu() && (!done() || (bars && !why))))) {
 		tick_once();
 		if (!is_complete()) complete = time_us();
 		page = why ? why : page;
@@ -369,7 +552,7 @@ static void run(unsigned ms) /* 0 = until it is done and the title is gone */
 			look = time_us() + 150000 + (time_us() - from) / 4; /* what is drawn makes the rows at hand begin again */
 		}
 	}
-	if (!ms && !done() && !it.anim) failed_test("it takes ten minutes");
+	if (!ms && !done() && !under_menu() && !it.anim) failed_test("it takes ten minutes");
 	if (done()) compare();
 }
 
@@ -418,11 +601,17 @@ static uint8_t *read_all(const char *name, uint64_t *n)
 	return b;
 }
 
+static void the_end_of_it(void)
+{
+	app_photos.close();
+	if (pace.there == LENT) failed_test("the sensor stays awake");
+}
+
 static void card(void) /* in or out */
 {
 	stores ^= 1;
 	store_rev++;
-	if (HAS(store_of(file_dir)) || !*file_dir) app_draw(0, LCD_H); /* as main.c does it; otherwise the program ends */
+	if (HAS(store_of(file_dir)) || !*file_dir) app_draw(0, LCD_H); /* as the shell does it; otherwise the program ends */
 }
 
 static int press(char c)
@@ -431,6 +620,19 @@ static int press(char c)
 		card();
 		return HAS(store_of(file_dir));
 	}
+	if (c == 't') { /* it is held another way */
+		lies = rand() % 4;
+		return 1;
+	}
+	static const char ways[] = "RLUO"; /* or so that its buttons are to the right, to the left, or below; or on its back */
+	if (c && strchr(ways, c)) {
+		lies = (int)(strchr(ways, c) - ways);
+		return 1;
+	}
+	if (c == 'w' && menu && for_home()) /* its row in the options */
+		chosen = AS_WALL, c = 'y';
+	else if (c == 'w')
+		c = 'm';
 	if (c == 'e') { /* the storage does not answer any more, or does so again */
 		fail_every = !fail_every;
 		return 1;
@@ -528,16 +730,27 @@ static int one_round(unsigned seed, char **names, int n)
 	strcpy(file_dir, source(PHOTOS, files[own].place));
 	fail_every = rand() % 4 ? 0 : 5 + rand() % 200;
 	set.photos = (uint8_t)(rand() % 8);
+	plays(rand() % (KINDS_OF_SONGS + 1) - 1);
+	set.speed = (uint8_t)(rand() % 4 ? 0 : 5);
+	pace.there = (uint8_t)(rand() % 6); /* often there is none; or nobody counts steps, and it sleeps */
+	pace.there = pace.there > ASLEEP ? 0 : pace.there;
+	if (rand() % 2) felt();
+	strcpy(style[0].name, rand() % 2 ? "wallpaper.bmp" : ""); /* one of a computer */
+	style[0].size = 54 + LCD_W * LCD_H * 3;
+	memcpy(style[0].head, "BM", 2);
+	style_own_wall();
 	if (!begin_with(grid_, places_)) return 12;
 	app_draw(0, LCD_H);
 	for (int keys = rand() % 3 ? rand() % 12 : 0; keys-- && there; key_inject = 0) {
 		run(1 + (unsigned)(rand() % 4 ? rand() % 60 : rand() % 3000));
 		if (rand() % 3 == 0) app_draw(rand() % 160 - 20, 1 + rand() % 160);
-		there = press(places_ && rand() % 8 == 0 ? 'x' : "npmdbyNPmdyymd"[rand() % 14]);
+		if (rand() % 4 == 0) plays(rand() % (KINDS_OF_SONGS + 1) - 1);
+		there = press(places_ && rand() % 8 == 0 ? 'x' : "npmdbyNPmdyymdwwtt"[rand() % 18]);
 	}
 	if (!there) return 12;
 	run(slides || menu || it.anim ? 3000 : 0);
-	photos_close();
+	the_end_of_it();
+	style_own_wall();
 	return why ? 11 : 10;
 }
 
@@ -647,7 +860,7 @@ static int fuzz(int rounds, unsigned seed, char **names, int n)
 	}
 	printf("it answers after %u ms at most (%u), %u ms without the watchdog (%u)\n", most->ms, most->seed, most->unfed, most->unfed_seed);
 	printf("%d damaged files: %d shown, %d refused, %d left before, %d failed\n", rounds, got[0], got[1], got[2], bad);
-	return bad || most->ms > 500 || most->unfed > 1000;
+	return bad || most->ms > 250 || most->unfed > 1000;
 }
 
 int main(int n, char **v)
@@ -659,6 +872,11 @@ int main(int n, char **v)
 	data = read_all(v[2], &size);
 	folder_of(v[2]);
 	fail_every = getenv("ERR") ? atoi(getenv("ERR")) : 0;
+	sounds(getenv("BESIDE") ? getenv("BESIDE") : "");
+	if (getenv("SPEED")) set.speed = (uint8_t)atoi(getenv("SPEED")); /* and that song goes at another speed */
+	pace.there = getenv("TILT") ? (uint8_t)atoi(getenv("TILT")) : 0;
+	if (getenv("HELD")) press(*getenv("HELD"));
+	felt();
 	if (!begin_with(getenv("GRID") != 0, getenv("PLACES") != 0)) printf("not opened\n");
 	app_draw(0, LCD_H);
 	if (!strcmp(v[1], "moments")) return moments();
@@ -676,6 +894,6 @@ int main(int n, char **v)
 	for (struct small *k = kept; getenv("KEPT") && k < kept + keeps(); k++)
 		if (k->nth) printf("small one of %d: %dx%d level %d, %d bytes\n", k->nth, k->tw, k->th, k->level, k->end - k->at);
 	if (getenv("FULL")) full(v[3]); else ppm(v[3]);
-	photos_close();
+	the_end_of_it();
 	return page ? 2 : 0;
 }

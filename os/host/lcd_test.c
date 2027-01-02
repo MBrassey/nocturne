@@ -20,13 +20,13 @@ static int fails;
 #define NONE 0x80000000u
 static uint64_t t, ends = NEVER, out, ctl_at, last, byte_at; /* out: when the processor's last pixel is; last: when that was written; ctl_at: the last access to ctl; byte_at: the last byte */
 static uint32_t steps = 2; /* of 48 MHz */
-static uint32_t ctl, ctl_was, regs[16], fifo = NONE, done, dma[8], lcdclk, pads[64], flags, rmu, cmu = 3;
+static uint32_t ctl, ctl_was, regs[16], fifo = NONE, done, dma[8], lcdclk, pads[64], flags, rmu, cmu = 3, devices, pwm;
 static int stuck, silent, awaited, feeds, fed_locked, pictures, resets, late, paced;
 static int pixels, dma_blits, own_pixels; /* sent by the processor; what is expected of the DMA and of the processor */
 
 static struct {
 	uint16_t memory[LCD_H][LCD_W];
-	int command, n, x0, x1, y0, y1, on, awake, naps;
+	int command, n, x0, x1, y0, y1, on, awake, naps, settings; /* all commands but those of a picture */
 	uint64_t since; /* when it was woken or sent to sleep */
 } panel;
 static uint32_t light;
@@ -80,6 +80,7 @@ static void byte(uint32_t v)
 			panel.since = t;
 		}
 		panel.on |= v == 0x29;
+		panel.settings += v < 0x2a || v > 0x2c;
 		return;
 	}
 	CHECK((ctl & 0xc0) == 0x40 && (ctl & 0x100000), "data of 8 bits");
@@ -167,6 +168,10 @@ volatile uint32_t *sim_reg(uint32_t a)
 		return &dma[(a - 0xc0070200) / 4];
 	if (a == 0xc0190418)
 		return &light;
+	if (a == 0xc0190400)
+		return &pwm;
+	if (a == 0xc0001008)
+		return &devices;
 	if (a == 0xc0001034)
 		return &lcdclk;
 	if (a == 0xc0001000)
@@ -204,6 +209,38 @@ void wdt_feed(void)
 	t += !r ? 80000 * US : r % 40 ? 200 : 3000 * US; /* or a piece of sound is decoded: 3 ms; or something takes very long */
 	late += !r && !(ctl & 0x10000000);
 	go_on();
+}
+
+static void show(int i);
+
+/* As the maker's boot program leaves it all: with a picture, in the light. That stays, and the light with it, and pictures go on over it at full speed */
+static void taken_over(void)
+{
+	CHECK(!lcd_lit(), "nobody has put the light on yet");
+	panel.on = panel.awake = 1;
+	light = 7, pwm = 0x1c, lcdclk = 3, ctl = ctl_was = 0x10000041;
+	rmu |= 0x2002603, devices |= 0xa003e03;
+	for (int i = 0; i < 12; i++)
+		pads[i == 9 ? 43 : i] = i == 8 ? 0x1002 : 0x2002;
+	pads[21] = 0x40, pads[22] = 0x10;
+	CHECK(lcd_lit(), "it is on");
+	light = 0;
+	CHECK(!lcd_lit(), "a panel in the dark may be anything");
+	light = 7;
+	lcd_take();
+	CHECK(mhz() >= 24 && light == 7 && pads[22] == 0x10, "at full speed, and the light stays on");
+	for (int i = 0; i < 100; i++)
+		show(i);
+	CHECK(!panel.settings && !resets && light == 7, "nothing but pictures");
+	for (uint32_t i = 8; i <= 10; i++) {
+		uint64_t t0 = t;
+		backlight_level((uint8_t)i);
+		CHECK(light == i && t - t0 < 100 * US, "brighter, without a wait");
+	}
+	dma_blits = own_pixels = pictures = pixels = 0;
+	memset(&panel, 0, sizeof(panel));
+	memset(want, 0, sizeof(want));
+	light = 0;
 }
 
 /* A piece of any size, from any place: whole rows, parts of rows, columns, single pixels */
@@ -251,6 +288,7 @@ int main(void)
 {
 	if (mmap(PIXELS(MAIN), 0x208000, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0) != PIXELS(MAIN))
 		return printf("FAILED: no memory at the player's addresses\n"), 1;
+	taken_over();
 	lcd_init();
 	CHECK(panel.on && panel.awake, "on");
 	CHECK(mhz() >= 24, "at full speed");

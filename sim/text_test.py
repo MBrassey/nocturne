@@ -18,10 +18,12 @@ import threading
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+import ourletters
+from ourletters import MARKS, MORE
 from rows import ROW
 
 HERE = Path(__file__).resolve().parent
-SIM = HERE / "sim"
+SIM, OS = HERE / "sim", HERE.parent / "os"
 T = tempfile.TemporaryDirectory()
 D = Path(T.name)
 SEED = int(os.environ.get("SEED", 1))
@@ -29,11 +31,8 @@ GATE = threading.Semaphore(int(os.environ.get("JOBS", 4)))  # so many simulators
 MAKING = threading.Lock()
 ENV = {**{k: v for k, v in os.environ.items() if k != "SYSTEM"}, "ASAN_OPTIONS": "detect_leaks=0"}
 BAD = 0xfffd
-# our own pictures that are no ASCII letters, as they are numbered in mkassets.py
-ASSETS = (HERE.parent / "tools/mkassets.py").read_text()
-MORE = re.search(r'^MORE = "(.*)"', ASSETS, re.M)[1]
-MARKS = [chr(int(x, 16)) for x in re.findall(r"\((0x3\w\w), ", re.search(r"^MARKS = \[.*?\]", ASSETS, re.M | re.S)[0])]
-OWN = {**{0x7f + i: c for i, c in enumerate(MORE)}, **{0x90 + i: c for i, c in enumerate(MARKS)}}
+# our own pictures that are no ASCII letters, as they are numbered in mkassets.py; from 0xf800 on those that only the typeface for Books has
+OWN = {**{0x7f + i: c for i, c in enumerate(MORE)}, **{0x90 + i: c for i, c in enumerate(MARKS)}, **{0xf800 + i: chr(c) for i, c in enumerate(ourletters.book(0)[0].codes)}}
 
 
 # ---------- the font file ----------
@@ -52,21 +51,24 @@ def record(c):
     rows = [0] * 16
     for i in range(33):
         rows[2 + i // 3] |= 1 << 15 | (spots(c) >> i & 1) << 13 - i % 3 * 2
+    if 0x3041 <= c < 0x3100:  # the Japanese ones have an empty column at the left: they stand closer together (glyphs.c)
+        rows = [r >> 1 for r in rows]
     return (b"".join(struct.pack(">H", r) for r in rows) if square(c) else bytes(r >> 8 for r in rows).ljust(32, b"\0")) + bytes([14 if square(c) else 8])
 
 
 FONT = b"".join(map(record, range(0x10000)))
 
 
-def image(name=b"UNICODE FON", at=40, size=len(FONT), slot=239):
+def image(name=b"UNICODE FON", at=40, size=len(FONT), slot=239, body=FONT):
     """a firmware image: the list of its files in the sectors 1 to 15, and the font from sector `at` on"""
-    b = bytearray(at * 512) + FONT + bytes(512)
+    b = bytearray(at * 512) + body + bytes(512)
     for i in range(240):
         b[512 + i * 32:544 + i * 32] = struct.pack("<11s5xII8x", *((name, at, size) if i == slot else (b"FILE%04dBIN" % i, 16 + i, 512)))
     return bytes(b)
 
 
 (D / "font.img").write_bytes(image())
+(D / "ours.img").write_bytes(image(b"NOCLETTRART", size=len(ourletters.ART), body=ourletters.ART))
 
 
 def read(pic):
@@ -106,12 +108,14 @@ def ask(kind, texts, left=-9999, right=9999, image=D / "font.img", **env):
 
 
 class Drawn:
-    """what is drawn for one text: cells = [x, width, picture, marks over it], from left to right; and where the marks are"""
+    """What is drawn for one text: cells = [x, width, picture, marks over it], from left to right; where the marks are; and of letters from
+    letters.art where the pictures begin and end, and how much lower than usual they stand, in the order they are drawn"""
     def __init__(self, line):
         width, *all_, end = line.split()
-        self.width, self.end, self.cells, self.at = int(width), int(end), [], []
+        self.width, self.end, self.cells, self.at, self.ink = int(width), int(end), [], [], []
         for part in all_:
-            x, w, c, up = part.split(":")
+            x, w, c, up, *ink = part.split(":")
+            self.ink += [tuple(map(int, ink))] if ink else []
             c = OWN.get(int(c, 16), chr(int(c, 16)))
             if int(w):
                 self.cells.append([int(x), int(w), c, []])
@@ -228,6 +232,93 @@ def check_accents():
         for x in drawn([t for name, t in LANGUAGES.items() if t < "Ā" or name in ("Polish", "Romanian", "Icelandic", "Vietnamese")] + [MORE], bold, image=None):
             assert "\ufffd" not in x.text(), ("needs the font file", x.text())
     return f"{len(every)} letters, {n} of them put together"
+
+
+# How far it is from each of our letters in the system to the next one, one digit each: ASCII, MORE, the marks and the signs. Texts are measured with these
+ADVANCES = ("33587a93447734357777777777337775b888976994386b997987797b777454754776774783373b877756586a7665757bb97bb6398779783a0000000000000000037777767a4670a65744488334569aa5",
+            "447a9eb4558945469999999999449997daaab88bb65a8ecc9ca89baea995659659989969a4494fa999787a9d9976869eec9ff85ba99b9b4d00000000000000000")
+EVEN = "!'*+-.08:=AHIMOTUVWXY_ilovwx|ıΑΔΗΘΙΛΜΞΟΠΤΥΦΧΨΩοφωАЖМНОПТФХШжмноптфхш\u0302\u0304\u0306\u0307\u0308\u030a\u030c\u0323"  # the same from both sides
+UPRIGHT = "01FHILPTUYbdfhijklmnopqrtuþıłΓΗΙΠΡΤΥβηιμοπρτυГНПРТЦЧШЩЫЬгнопртцчшщבגדהוחטךםןנףרת"  # all that some rows of them cross goes straight up
+AS_BEFORE = 3582  # bytes that the pictures of the letters in the system took before their strokes lay on whole pixels
+
+
+def check_strokes():
+    """Our own letters: each upright stroke is one full pixel wide, or two, with at most one soft one beside it, and what should look the same from both sides does"""
+    for bold in 0, 1:
+        system, full = ourletters.in_system(bold), [15] * (1 + bold)
+        ours = {**ourletters.in_file(bold), **system}
+        assert "".join(f"{g.advance:x}" for g in system.values()) == ADVANCES[bold], f"another width: {[c for c, n in zip(system, ADVANCES[bold]) if system[c].advance != int(n, 16)]}"
+        for c in EVEN:
+            assert all(row == row[::-1] for row in ours[c].rows), (bold, ourletters.name(c), ours[c].rows)
+        for c in UPRIGHT:
+            clean = [all(run in (full, [*full, 3], [3, *full]) for run in map(list, re.findall(b"[^\0]+", bytes(row)))) for row in ours[c].rows]
+            assert "111" in "".join(str(int(x)) for x in clean), (bold, ourletters.name(c), ours[c].rows)
+        one = ours["1"]
+        assert one.rows[-1][one.advance // 2 - one.x] == 15, (bold, "1 is not in the middle of its place", one)
+        last = ourletters.BASE[bold]
+        assert all(ours[c].y == 3 and ours[c].y + len(ours[c].rows) == last for c in "ABCDEFGHIKLMNOPRSTUVWXYZ0123456789"), "capital letters and figures stand on one line"
+        reach = [(g.y, g.y + len(g.rows)) for g in ours.values() if g.rows and g.rows[0]]
+        assert min(reach)[0] >= -1 and max(y for _, y in reach) <= last + 4, "a letter reaches out of its line"
+    places = [int(x) for x in re.findall(r"const struct icon \w+ HI = \{(\d+),", ourletters.SOURCE)]  # in half bytes; the letters come first
+    assert min(places) <= 2 * AS_BEFORE, f"the letters take {min(places) // 2} bytes, before it were {AS_BEFORE}"
+    return f"{len(EVEN)} the same from both sides, {len(UPRIGHT)} with upright strokes; they take {min(places) // 2} bytes"
+
+
+def check_joints():
+    """Arabic letters that are joined have no gap between them, whichever they are: in our own file of letters"""
+    first, last = ([c for c in LETTERS if c in FORMS and FORMS[c][at] and TWO.get(c, 1)] for at in (2, 1))
+    pairs = [a + b for a in first for b in [*last, "ى"] if a != "ل" or b not in "آأإا"]
+    for bold in 0, 1:
+        for t, x in zip(pairs, drawn(pairs, bold, image=D / "ours.img")):
+            (right, *_), (_, end, _) = x.ink
+            edge = x.cells[1][0]  # between the two
+            assert end >= edge >= right, (bold, t, f"the left one ends at {end} and the right one begins at {right}, where both should reach {edge}")
+    return f"{len(pairs)} pairs"
+
+
+# In the typeface for Books: the same from both sides; with an upright stroke; what ends at the line, and what begins where capital letters do; what of it a book
+# needs beside our languages; and what a chapter can begin with in every size
+BOOK_EVEN = "!*+-.0:=HIOT^_o|ΗΘΙΞΟΠΤΦΨΩθοІЏЖНОПТФШжноптфшџ\u0302\u0304\u0306\u0307\u0308\u030a\u030c–—†‡•×÷°·"
+BOOK_UPRIGHT = "1BDEFHIKLPRTbdfhijklmnpqrtuþłıΓΗΙΚΠΡικнптшБВГЕИКНПРТ"
+BOOK_STANDS, BOOK_TALL = "ABDEFHIKLMNPRTXYZfhiklmnrxz1247ΑΒΓΔΕΖΗΙΚΛΜΝБИКНПгжикнпт", "BDEFHIKLMNPRTUVWXYZΒΓΕΖΗΙΚΜΝΠΡΤБВГЕИКМНПРТХ"
+BOOK_SIGNS = "“”‘’„‚‹›«»–—―−…†‡•×÷¡¿§©®°£€½¼¾¹²³·™′″№"
+BOOK_LARGE = "ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜÉ" "ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩΆΈΉΊΌΎΏ" "АБВГДЕЖЗИКЛМНОПРСТУФХЧШЭЮЯІЇЄ"
+
+
+def look_at_book(which, t):
+    """What is the same from both sides is so in the picture, upright strokes are clear, all figures have one width, and nothing hangs into another line"""
+    small = t.base - 5  # rows of a small letter
+    tell = {c: (which, ourletters.name(c), one) for c, one in t.letters.items()}
+    for c in BOOK_EVEN:
+        columns = [column for column in zip(*t.letters[c].rows) if any(column)]  # the narrowest pictures have empty ones beside the letter
+        assert columns == columns[::-1], tell[c]
+    for c in BOOK_UPRIGHT:
+        assert max(sum(v >= 12 for v in column) for column in zip(*t.letters[c].rows)) >= small - 2, tell[c]
+    assert len({t.letters[c].advance for c in "0123456789"}) == 1, which
+    for c, one in t.letters.items():
+        assert not any(map(any, one.rows)) or t.base - small - 5 - t.plus // 3 <= one.y and one.y + len(one.rows) <= t.line + 1, tell[c]
+    for letters, end, row in (BOOK_STANDS, max, t.base - 1), (BOOK_TALL, min, t.base - small - t.height + 14):
+        for c in letters:
+            assert end(y for y, shades in enumerate(t.letters[c].rows, t.letters[c].y) if max(shades) > 7) == row, tell[c]
+
+
+def check_books():
+    """All letters of our languages are in the nine fonts of the typeface for Books, those of other scripts stand on the same line, and large ones are two lines high"""
+    written = [path.read_text() for path in (HERE.parent / "lang").glob("*.txt")] + [t for name, t in LANGUAGES.items() if name not in ("Latvian", "Maltese", "Kazakh")]
+    need = sorted({c for c in unicodedata.normalize("NFC", "".join(written)) if " " < c < "\u0530" or "\u1e00" <= c < "\u1f00"} | set(BOOK_SIGNS))
+    for size in range(3):
+        fonts, large = ourletters.book(size), ourletters.large_ones(size)
+        for face, t in enumerate(fonts):
+            which = f"size {size}, font {face}"
+            *all_, hebrew = drawn([*need, "ש"], 3 + 3 * size + face, image=D / "ours.img")
+            for c, x in zip(need, all_):
+                assert x.is_whole() and len(x.cells) == 1 and {x.cells[0][2], *x.cells[0][3]} <= t.letters.keys(), (which, ourletters.name(c), x.cells)
+            assert hebrew.ink[0][2] == t.base - ourletters.BASE[t.bold], (which, hebrew.ink)
+            look_at_book(which, t)
+        high = fonts[0].line + fonts[0].height - 14 + fonts[0].base - 5
+        assert set(BOOK_LARGE) <= set(large) and all(-large[c].y == high for c in BOOK_TALL), (size, {c: one.y for c, one in large.items()})
+    sizes = [(OS / f"art/book{size}.art").stat().st_size for size in range(3)]
+    return f"{len(need)} letters and signs in 9 fonts; in memory are {', '.join(map(str, sizes))} bytes"
 
 
 def words(r, letters, most=6):
@@ -528,6 +619,27 @@ def check_titles():
     return f"{len(TITLES)} titles"
 
 
+def strength(name):
+    """What the bold font makes of a name, from the third row above its line on: how strong each pixel is, 0 to 15"""
+    one, letters = drawn([name], 1)[0], ourletters.in_system(1)
+    rows, at = [[0] * (one.width + 16) for _ in range(20)], iter(one.at)
+    for x, _, c, marks in one.cells:
+        for g, right, up in [(letters[c], 0, 0), *((letters[m], *next(at)) for m in marks)]:
+            for y, row in enumerate(g.rows, 3 + g.y - up):
+                for i, v in enumerate(row, x + right + g.x):
+                    rows[y][i] = max(rows[y][i], v)
+    return rows
+
+
+def in_one_piece(pic, name_rows, top=123, left=24, right=104):
+    """whether all rows of a title that moves have come equally far, those of its accents too"""
+    seen = [[sum(c) for c in row[left:right]] for row in pic[top:top + 16]]  # the background behind soft edges comes to 450 where it is bright
+
+    def here(at):
+        return all(s > 700 if v == 15 else s < 450 for line, row in zip(seen, name_rows) for s, v in zip(line, row[at:]) if v in (0, 15))
+    return any(map(here, range(len(name_rows[0]) - (right - left))))
+
+
 LONG = ["Звезда по имени Солнце, Группа крови и ещё Пачка сигарет", "ירושלים של זהב ועוד שיר ארוך מאוד שלא נגמר עד סוף המסך כלל", "天地玄黃宇宙洪荒日月盈昃辰宿列張寒來暑往秋收冬藏閏餘成歲律呂調陽"]  # 100 bytes and more
 
 
@@ -544,9 +656,8 @@ def check_names():
     run("play,wait:6000,play,wait:6000,play,wait:3000,back,wait:300,back,wait:300,back,wait:300,down,wait:6000", {f"/Music/{high}/{high}.wav": wav(60), "/Music/ZZ/2.wav": wav(1)})
     run("next,play,wait:14000,down,wait:200,play,wait:6000,expect:bt=5,back,wait:6000", {"/Music/A/1.wav": wav(1)}, BTNAMES="|".join([high] * 3))
     p, _ = run(PLAY + ",".join(f"wait:530,shot:s{i}" for i in range(9)), {f"/Music/A/{high}.wav": wav(60), "/Music/B/2.wav": wav(1)})  # ..but not as a title
-    for k, pic in p.items():
-        ink = [{x for x in range(18, 110) if sum(row[x]) > 700} for row in pic[124:128]]  # soft edges come to 600 where the background is bright
-        assert len(ink[1]) > 4 and all({x - 1, x, x + 1} & ink[i + 1] for i in (0, 1) for x in ink[i] if 22 < x < 105), (k, ink)  # each accent is in one piece
+    rows = strength(high)
+    assert all(in_one_piece(pic, rows) for pic in p.values()), [k for k, pic in p.items() if not in_one_piece(pic, rows)]
     p, _ = run(LIST + "down,wait:300,down,wait:500,shot:a", {f"/Music/A/{LONG[2]} - {c}.wav": wav(1) for c in "一乙丁"})
     assert lines(p["a"])[:2] == ["一", "丁"], lines(p["a"])  # the rows leave out what all names begin with
     return f"{len(LONG)} names in a list and as titles"
@@ -606,8 +717,9 @@ def check_failing():
 
 
 def check_reads():
-    """Each letter is read once while it is on the screen: six names of eight letters stay in memory"""
-    run(LIST + "reads:50," + "wait:3000,down," * 5 + "wait:3000,reads:6," + "m,wait:3000," * 5 + "reads:0," + "down,wait:200," * 5 + "down,wait:300,reads:24," * 8, {**chinese(20, 8), "/Music/B/2.wav": wav(1)})
+    """Each letter is read once while it is on the screen: six names of eight letters stay in memory. One in 15 lies in two sectors, which
+    takes two reads, and each of the three files is looked for in up to 15. The last letter of a name comes into sight when it moves."""
+    run(LIST + "reads:90," + "wait:3000,down," * 5 + "wait:3000,reads:9," + "m,wait:3000," * 5 + "reads:0," + "down,wait:200," * 5 + "down,wait:300,reads:24," * 8, {**chinese(20, 8), "/Music/B/2.wav": wav(1)})
     return "none for what is there already"  # with the next name some are read twice, as there is room for 54
 
 

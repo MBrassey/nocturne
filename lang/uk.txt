@@ -1,0 +1,2016 @@
+# Nocturne in Ukrainian: all texts on the screen
+#
+# English = translation
+#
+# _ is a place where a number or a name is put in: it has to be in the translation as well, wherever it belongs there.
+# {Back}, {Play}, {Next}, {M} and {VOL} are the signs of these buttons.
+# There is little room on the screen: short words, and rather another one than a longer one. mklang.py says what is too long.
+# After a change: python3 tools/mklang.py
+
+[shell/ways.c]
+#: go_home
+Continue the radio? = Продовжити радіо?
+Continue your song? = Продовжити пісню?
+
+[shell/home.c]
+#: tiles
+Music = Музика
+Bluetooth = Bluetooth
+#. the name of a tile that shows the song itself; nobody sees it yet
+Now playing = Зараз грає
+#. the menu with photos, videos, books, recorder, clock and equalizer; in the radio: more about this station
+More = Ще
+Radio = Радіо
+Settings = Параметри
+#. the menu that switches off or locks the buttons, and the settings for battery and switching off by itself
+Power = Заряд
+#: music_word
+Bad card = Збій SD
+No card = Без SD
+#: now_title
+#. for the chapters
+Searching = Пошук
+#. nothing is playing yet
+Choose a song = Що грати?
+#: home_tile
+#. also below the sign for Bluetooth, instead of a name that is too long
+Connected = З'єднано
+#: home_play
+#. the song that is to play is on a card that was taken out
+Put the card back in = Вставте карту
+
+[shell/rows.c]
+#: on_off
+On = Так
+Off = Ні
+#: leads_to
+Switch on = Увімкнути
+Connect = З'єднати
+Try again = Ще раз
+#: scene_empty
+SD card = Карта
+#. the player shows its storages to a computer as drives: the name of the setting, and the title of its pages
+Copy files = Копіювання
+#: scene_explained
+Menu = Ще
+#: list_title
+Style = Тема
+#. go on with headphones or speaker: the title above "Reconnect" and "Use speaker"
+Play where? = Де грати?
+#: scene_list
+The radio waits = Радіо чекає
+The video waits = Відео чекає
+The music waits = Музика чекає
+
+[shell/music.c]
+#: enter
+Name too long = Задовга назва
+#: music_play
+Can't play file = Не відтворюється
+
+[shell/choices.c]
+#: store_word
+_ TB = _ ТБ
+#. the size of a storage or a file
+_ GB = _ ГБ
+#. with the number of the check that failed
+Error _ = Збій _
+Error = Збій
+#. there is no such storage
+None = Немає
+#: store_free
+#. "7.3 of 14.8 GB free" of a storage; only the second one has a unit
+_ of _ free = Є _ з _
+#: group_tile
+Sound = Звук
+Screen = Екран
+Storage = Пам'ять
+#. the group of settings with version, language and resetting
+System = Система
+Other systems = Інші системи
+#: repeat_name
+#. repeat all songs
+All = Усі
+#. repeat one song
+One = Одну
+#: off_name
+#. also: the screen never goes off, there is no limit, this station is no favorite
+No = Ні
+15 s = 15 с
+30 s = 30 с
+60 s = 60 с
+#: idle_name
+30 min = 30 хв
+60 min = 60 хв
+10 min = 10 хв
+#: rows
+Shuffle = Упереміш
+Repeat = Повтор
+Sleep = Сон
+Equalizer = Тембр
+#. no louder than this
+Vol. limit = Макс. VOL
+Brightness = Яскравість
+Screen off = Згасання
+#. the player switches off when it is not used
+Auto off = Спокій
+#. the row "Battery" is called so while the cable is in; and the row that says what is on the screen meanwhile: Liquid or Dark
+Charging = Заряд
+Battery = Батарея
+#. when the plug of the headphones is pulled out
+Auto pause = Автопауза
+#. the ones of the player itself, when it is switched on and off
+Chimes = Сигнали
+#. the storage in the player itself, unlike the SD card
+Built-in = Пам'ять
+#. there is little room: "AΩЯ" stands in the same row, for those who cannot read the language that is set
+Language = Мова
+This player = Цей плеєр
+Reset settings = Скинути
+Stay here = Залишитись
+#. the one of the maker, which is still there
+Original system = Стара система
+#. a mode of the player in which a computer can install a system
+USB recovery = Режим USB
+#. how fast the song plays, from 0.75x to 2x: a row in its menu
+Speed = Темп
+#. a row in the menu of a song: a passage of it is to be repeated, and begins here
+Repeat part = Повтор уривка
+#. in the menu of a song, while a part of it repeats: this part is saved as a recording of its own
+Save this part = Запис уривка
+#. opens the folder of the song that plays
+Show in folder = Показати папку
+#. this song is to wake somebody: a new alarm with it
+Use as alarm = На будильник
+#. shows them or not while the song plays
+Lyrics = Текст
+Delete song = Стерти пісню
+Favorite = Улюблена
+#: choice
+#. short for Equalizer, where there is no room for it
+EQ = EQ
+#. what is on the screen while the battery charges: nothing
+Dark = Темно
+#. what is on the screen while the battery charges, and a program in More: a luminous liquid that moves when the player is tilted
+Liquid = Рідина
+#. the battery. In Files: there is no room on the storage
+Full = 100%
+#. the same row while the passage plays over and over
+Stop repeating = Без повтору
+#. the same row when the beginning is chosen: the passage ends here
+Repeat to here = Повтор досюди
+#. the recording that plays, in its menu
+Delete memo = Стерти запис
+Delete it = Видалити
+Yes = Так
+#: change
+#. the button Next leads from the ready-made sounds to the single sliders
+{Next} Edit = {Next} Змінити
+Unplug: it pauses = Вийняти: пауза
+Unplug: it plays on = Вийняти: грає далі
+
+[shell/question.c]
+#: scene_ask
+#. what is deleted
+You can't get it back = Це назавжди
+Are you sure? = Ви певні?
+#: app_ask
+#. the first of two answers to "Delete it?"
+Keep it = Залишити
+#: ask_first
+All settings = Усі параметри
+#. all settings: they are not reset
+Keep them = Залишити
+#. all settings
+Reset them = Скинути
+Remove it = Прибрати
+#: ask_over
+Settings are reset = Параметри скинуто
+Removed = Прибрано
+#: ask_tape
+Recording = Іде запис
+It ends, and is saved = Буде збережено
+Keep recording = Продовжити
+Stop it = Зупинити
+
+[shell/nowplaying.c]
+#: np_step
+#. what two buttons do while a song is on the screen: its menu; another picture of its sound
+{M} Menu  {VOL} View = {M} Ще  {VOL} Вигляд
+
+[shell/playing.c]
+#: set_speed
+#. the player can't decode this kind of song any faster, so the speed stays
+This song: no faster = Швидше не можна
+#: part_step
+#. after "Repeat part": at the end of the passage, open the menu once more with M and press Play
+At its end: {M}, {Play} = У кінці: {M}, {Play}
+#: delete_it
+Deleted = Видалено
+Can't delete it = Не видалено
+#: goes_on
+Can't open: try again = Збій: спробуйте ще
+#: silence
+Card removed = Карту вийнято
+
+[shell/phones.c]
+#: away_word
+#. of the Bluetooth headphones
+Signal lost = Зникли
+#. for the Bluetooth headphones, which are not in reach
+Waiting = Чекає
+Connecting = З'єднання
+#: bt_word
+No answer = Не відповідає
+#: parted
+#. the connection to Bluetooth headphones broke off
+Connection lost = Зв'язок втрачено
+Disconnected = Від'єднано
+#: bt_events
+Couldn't connect = Не з'єднано
+#: phones_row
+Find devices = Шукати
+#: phone_row
+Disconnect = Від'єднати
+#: out_row
+#. go on playing without the lost headphones
+Use speaker = На динамік
+#. for the lost headphones
+Keep waiting = Чекати далі
+#. to the lost headphones
+Reconnect = З'єднати знову
+
+[shell/programs.c]
+#: app_begin
+Can't show this file = Невідомий файл
+#: more_row
+#. a bar below the folders with songs; it leads to the Library, where they are listed by artist, album or name
+Find music = Моя музика
+Photos = Фото
+Videos = Відео
+Books = Книги
+Recorder = Запис
+Clock = Час
+Alarms = Сигнали
+Files = Файли
+Steps = Кроки
+#. the name of the synthesizer, which plays rhythms with turning shapes; it stays as it is in languages with Latin letters
+Pulse = Пульс
+
+[shell/storages.c]
+#: card_tick
+Can't read card = Помилка карти
+Card ready = Карта готова
+
+[shell/rest.c]
+#: sleep_word
+_ min = _ хв
+#: locked
+Hold {Back} to unlock = {Back} довго: відкрити
+Unlocked = Розблоковано
+#: wake
+#. the player does not switch itself off now
+Staying on = Не вимкнеться
+#. how the player is switched off from here
+Hold {Back} to switch off = {Back} довго: вимкнути
+#: sleep_tick
+#. minutes until the sleep timer, very short, at the top beside the battery: "15m"
+_m = _х
+#. the player is about to switch itself off
+Any button: stay on = Кнопка: не спати
+#: battery_tick
+Battery low = Батарея сідає
+Charge it now = Зарядіть зараз
+#. the battery is nearly empty, and an alarm is on: the player needs power to ring
+Charge it: alarm set = Зарядіть: сигнал
+
+[shell/buttons.c]
+#: step_in_rows
+#. in a long list: this button leads to the names that begin with the next letter
+{Next} Next letter = {Next} Наступна буква
+
+[library.c]
+#: pretty_name
+#. the name of a recording: "Memo 7"
+Memo _ = Запис _
+#: or_closed
+#. why something was not saved: the storage in the player takes nothing now, and Settings, Storage says what helps. Where there is no room, "see Settings" says enough
+Built-in: see Settings = Див. Параметри
+#: no_place
+Insert an SD card = Вставте SD-карту
+Card is locked = Карта захищена
+Can't write to card = Карта захищена
+#: no_save
+#. the favorites could not be written; perhaps the storage is full
+Can't save: is it full? = Пам'ять повна?
+#: ent_name
+All songs = Усі пісні
+All photos = Усі фото
+All videos = Усі відео
+All books = Усі книги
+#. songs that lie in no folder
+Others = Інші
+#. the folder with the recordings of the microphone
+Memos = Записи
+#. the player's own playlist, among the folders of Music
+Favorites = Улюблене
+#: folder_name
+Songs = Пісні
+
+[places.c]
+#: place_recall
+#. a long recording goes on where it was left, such as "From 1:23:45"
+From _ = Від _
+
+[eq.c]
+#: LIST
+#. a sound of the equalizer, and the left end of its curve: the lowest tones (at the right: "Treble")
+Bass = Баси
+Rock = Рок
+#. a sound of the equalizer, for speech
+Voice = Голос
+#. a sound of the equalizer
+Clear = Чистий
+#. a sound of the equalizer
+Soft = М'який
+Pop = Поп
+Jazz = Джаз
+Classical = Класика
+Hip hop = Хіп-хоп
+Dance = Денс
+#. a sound of the equalizer: the one the listener has made
+My own = Свій
+
+[ui.c]
+#: themes
+#. the names of the nine colors the whole system can have: Teal, Blue, Purple, Pink, Red, Orange, Yellow, Green, Grey
+Teal = Бірюзова
+Blue = Синя
+Purple = Лілова
+Pink = Рожева
+Red = Червона
+Orange = Оранж
+Yellow = Жовта
+Green = Зелена
+Grey = Сіра
+#: custom_name
+#. colors from the user's own files, instead of one of the nine
+Custom = Свій
+
+[tapes.c]
+#: place_said
+#. a recording: it went into the player itself, as the SD card did not take it
+Saved in the player = Є в плеєрі
+#. a recording: it went onto the SD card, as the player itself did not take it
+Saved on the card = Є на карті
+#: take
+#. the same where the player's own storage is meant
+Parts are missing = Є пропуски
+#. while something is recorded: the card is too slow, and parts of the recording are missing
+Slow card: parts lost = Картка не встигає
+#: tape_stop
+#. a recording has ended, and its last parts are written
+Saving... = Збереження...
+#: tape_end
+Recording cut short = Запис обірвався
+#. the recording stopped, and what was recorded is saved
+Storage full: saved = Повна, збережено
+Card full: saved = Повна: збережено
+#. the same when the recording is over
+Saved, parts missing = Збережено не все
+#. the recording of the radio
+Saved in Memos = Є в Записах
+
+[bt.c]
+#: bt_name
+#. one that has not told its name
+Bluetooth device = Пристрій BT
+#: bt_awaited
+Headphones = Навушники
+
+[alarm.c]
+#: clock_half
+am = дп
+pm = пп
+
+[coverfind.c]
+#: tell
+#. what is in a folder that is alone on the screen: "24 songs"; so are the next ones
+_ songs = пісень: _
+_ song = пісень: _
+_ photos = фото: _
+_ photo = фото: _
+_ videos = відео: _
+_ video = відео: _
+_ books = книг: _
+_ book = книг: _
+_ folders = папок: _
+_ folder = папок: _
+
+[steps.c]
+#: judge
+#. the steps wished for this day are made
+Goal reached = Мету досягнуто
+
+[libapp.c]
+#: unknown
+#. an artist, an album or a genre whose name is not known
+Unknown = Невідомо
+#: still
+#. the player is still finding songs
+Still finding songs = Ще шукає пісні
+#: ours
+Artists = Артисти
+Albums = Альбоми
+Genres = Жанри
+Search = Пошук
+#. the songs of this artist or genre
+Play all = Грати все
+#: scene
+#. there are too many artists or albums
+Too many to show = Усі не вмістилися
+Album by album = По альбомах
+letter by letter = за буквами
+
+[photos.c]
+#: why_scene
+#. first line of two, with "Copy it once more"
+Damaged photo = Пошкоджене
+Copy it once more = Скопіюйте ще раз
+#. first line of two, with "Save it anew"
+Unusual JPEG = Рідкісний JPEG
+Save it once more = Збережіть наново
+#. first line of two, with "Save it as RGB"
+For printing = Для друку
+Save it as RGB = Збережіть у RGB
+#. first line of two, with "Save it as JPEG"
+Rare kind of file = Рідкісний тип
+Save it as JPEG = Збережіть у JPEG
+Can't read it = Не читається
+Open it once more = Відкрийте ще раз
+Too large = Завелике
+Save it smaller = Збережіть меншим
+No room for it = Немає місця
+The song has to wait while you look at it = Пісня зачекає, поки ви дивитеся
+Not while something is recorded = Не під час запису
+Open = Відкрити
+#. "3 of 25" files
+_ of _ = _ з _
+#: menu_scene
+Zoom in = Збільшити
+#. the photo, by a quarter
+Turn = Повернути
+Slideshow = Слайд-шоу
+#. how long a slideshow shows it: "Each photo 5 s"
+Each photo = На фото
+#. of the photos in a slideshow: Repeat, Once or Shuffle
+Order = Показ
+Wallpaper = Шпалери
+Delete = Видалити
+Once = 1 раз
+_ s = _ с
+Can't save = Збій запису
+#: title
+#. the date of a photo: _ is the day, # the year. The same for the other months
+Jan _, # = _ січ #
+Feb _, # = _ лют #
+Mar _, # = _ бер #
+Apr _, # = _ кві #
+May _, # = _ тра #
+Jun _, # = _ чер #
+Jul _, # = _ лип #
+Aug _, # = _ сер #
+Sep _, # = _ вер #
+Oct _, # = _ жов #
+Nov _, # = _ лис #
+Dec _, # = _ гру #
+#: around
+#. the button Back shows the whole photo again
+Whole = Повністю
+#: here in other words than elsewhere
+Shuffle = Мікс
+
+[videos.c]
+#: title
+Reconnecting = З'єднання
+Start over = Спочатку
+#: choices
+#. the photo, by a quarter
+Turn = Повернути
+#. makes the picture smaller, so that all of it is to be seen
+Whole film = Увесь кадр
+Delete = Видалити
+#. makes the picture larger, so that it fills the display; its edges are lost
+Full screen = На весь екран
+#: begin_film
+#. the film plays, but its sound is of a kind the player does not know
+Can't play its sound = Звук не грає
+#: load_film
+Can't read it = Не читається
+#: scene
+Can't play this = Не той формат
+Make it ready on the computer first = Спершу конвертуйте на комп'ютері
+#: erase
+Deleting = Видалення
+
+[books.c]
+#: looks
+Paper = Папір
+Night = Ніч
+Dusk = Сутінки
+White = Білий
+Sepia = Сепія
+Mint = М'ята
+#: menu
+Go to = Перейти
+Chapters = Розділи
+Bookmarks = Закладки
+#. of a book: Serif, as in print, or Sans, the letters of the player
+Font = Шрифт
+#. of the letters in a book: Medium, Large or Small. Where the words are too long: A, A+ and A-
+Size = Розмір
+#. the colors of a book's pages: Paper, Night, Dusk, White, Sepia, Mint, or Player for those of the player
+Colors = Тло
+#. the pages turn by themselves: Off, or after "10 s"
+Auto turn = Гортати
+Delete = Видалити
+#: put_part
+#. how far one has read
+_% = _%
+#: menu_value
+Medium = А
+Large = А+
+Small = А-
+_ s = _ с
+#. the colors of the system, see Style
+Player = Плеєр
+#: place_row
+#. the place where one was before; behind it stands how far that is: "Back to 4%"
+Back to = Назад на
+#: row_says
+Mark this page = Нова закладка
+Delete this mark = Зняти закладку
+#: panel_lines
+Your page is kept = Сторінку збережено
+until you switch off = до вимкнення
+Page _ of _ = Стор. _ з _
+Page _ = Стор. _
+Chapter: _ min left = Розділ: ще _ хв
+#: scene_list
+#. no chapters
+This book has none = У цій книзі немає
+You find your marked pages here = Тут позначені вами сторінки
+#: scene_panel
+Cancel = Ні
+Read = Читати
+#: scene
+Can't read it = Не читається
+This page is empty = Сторінка порожня
+Try the next page = Гортайте далі
+#: turn
+The end = Кінець
+The beginning = Початок
+#: key_apart
+#. the title of the question whether it is to be deleted
+Bookmark = Закладка
+#. there is no room for another one
+The list is full = Список повний
+#: here in other words than elsewhere
+#. for the chapters
+Searching = Шукає
+
+[memos.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = січ|Січень|січня
+February = лют|Лютий|лютого
+March = бер|Березень|березня
+April = кві|Квітень|квітня
+May = тра|Травень|травня
+June = чер|Червень|червня
+July = лип|Липень|липня
+August = сер|Серпень|серпня
+September = вер|Вересень|вересня
+October = жов|Жовтень|жовтня
+November = лис|Листопад|листопада
+December = гру|Грудень|грудня
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: when
+Yesterday _ = Вчора _
+#. with a time: "Today 14:32"
+Today _ = Сьогодні _
+#. the order of a date in front of a time: see "W, S D"
+S D = D S
+#: why
+Getting ready = Підготовка
+The card is full = Карта повна
+Radio is recording = Радіо записує
+#: cure
+Try another card = Візьміть іншу карту
+Delete some first = Звільніть місце
+#. the radio is recording, so the microphone cannot: it has to be stopped there
+Stop it in Radio = Зупиніть у Радіо
+#: below_disc
+The player is full = Пам'ять повна
+#: disc
+Record = Записати
+#: row
+Just now = Щойно
+In the player = У плеєрі
+On the SD card = На SD-карті
+#: scene_menu
+#. in the menu of a recording: it is heard with another voice, and saved as a new one
+Change voice = Змінити голос
+New name = Нова назва
+Delete = Стерти
+#: scene
+One moment = Хвилинку
+#. the button Play leads to the recording that plays already; as "Play"
+Show = Вид
+#. the button Play plays this recording. It stands beside "Delete", and both have 76 pixels together
+Play = Пуск
+#: find_space
+#. there is hardly any room for a recording
+Less than 1 min free = Місця менше 1 хв
+#. there is room on the card for a recording of so many minutes
+_ min free = Вільно _ хв
+_ hours free = Вільно _ год
+#: step
+#. the list shows only the newest recordings; the others are found in Files
+Older ones: in Files = Старіші: Файли
+#: leap
+#. a place in the recording that one wants to find again
+Mark _ = Мітка _
+#. the button Prev has led to the beginning of the recording
+Beginning = Початок
+#: stuck
+#. delete it: the storage in the player can only be changed over USB
+Needs a computer = Лише з комп'ютера
+
+[clockapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = січ|Січень|січня
+February = лют|Лютий|лютого
+March = бер|Березень|березня
+April = кві|Квітень|квітня
+May = тра|Травень|травня
+June = чер|Червень|червня
+July = лип|Липень|липня
+August = сер|Серпень|серпня
+September = вер|Вересень|вересня
+October = жов|Жовтень|жовтня
+November = лис|Листопад|листопада
+December = гру|Грудень|грудня
+#. days of the week: the short name, and behind | the whole one
+Monday = пн|Понеділок
+Tuesday = вт|Вівторок
+Wednesday = ср|Середа
+Thursday = чт|Четвер
+Friday = пт|П'ятниця
+Saturday = сб|Субота
+Sunday = нд|Неділя
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = П В С Ч П С Н
+#: title_next
+#. the day of the week, all of it: the title of the Clock. It is the L from above, and stays as it is
+L = L
+#: scene_clock
+Set the time = Час
+Set the date = Дата
+What time is it? = Котра година?
+Set the clock = Задайте час
+#. the order of a date, see above
+W, M D = W, D M
+#. the same where the day of the week stands at the top: only the day and the month
+M D = D M
+12 hours = 12 годин
+24 hours = 24 години
+Cancel = Назад
+#. the button Play leads on from the time to the date
+Date = Дата
+Done = Готово
+#: scene_alarm
+Alarm = Будильник
+#. the day on which the alarm rings: "On Monday"
+On _ = _
+#. the time until the alarm rings: "In 7 h 30 min"
+In _ h _ min = За _ г _ хв
+In _ min = За _ хв
+No alarm = Без сигналів
+#: scene_watch
+Stopwatch = Секундомір
+#. of the stopwatch: "Lap 3"
+Lap _ = Коло _
+#. of the stopwatch: the button M takes the time and goes on
+Lap = Коло
+#. back to 0:00
+Reset = Скинути
+Stop = Стоп
+#. with what was asked about
+Go on = Далі
+Start = Старт
+#: scene_timer
+Time's up = Час вийшов
+Timer = Таймер
+#. the time at which the timer ends: "Until 12:30"
+Until _ = До _
++1 min = +1 хв
+#. the button M gives the timer more time, before it runs
+Longer = Довше
+#: scene_dates
+#. the title of the calendar: month and year, see above
+N Y = N Y
+Calendar = Календар
+Earlier = До
+Today = Сьогодні
+Later = Після
+
+[alarmsapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = січ|Січень|січня
+February = лют|Лютий|лютого
+March = бер|Березень|березня
+April = кві|Квітень|квітня
+May = тра|Травень|травня
+June = чер|Червень|червня
+July = лип|Липень|липня
+August = сер|Серпень|серпня
+September = вер|Вересень|вересня
+October = жов|Жовтень|жовтня
+November = лис|Листопад|листопада
+December = гру|Грудень|грудня
+#. days of the week: the short name, and behind | the whole one
+Monday = пн|Понеділок
+Tuesday = вт|Вівторок
+Wednesday = ср|Середа
+Thursday = чт|Четвер
+Friday = пт|П'ятниця
+Saturday = сб|Субота
+Sunday = нд|Неділя
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = П В С Ч П С Н
+#: tune_names
+#. the name of a tune for the alarm: the light before the sun
+First light = Світанок
+Bells = Дзвони
+#. the name of a tune for the alarm: it climbs
+Rising = Підйом
+Beeps = Сигнал
+#: its_name
+#. in the place of its name: its file is not there any more, or can't be played
+Song missing = Пісні немає
+#: until
+#. the day on which the alarm rings: "On Monday"
+On _ = _
+In _ min = За _ хв
+#. the time until the alarm rings: "In 7 h 30 min"
+In _ h _ min = За _ г _ хв
+#: which_day
+Today = Сьогодні
+Tomorrow = Завтра
+#: row_of_a_new_one
+New alarm = Додати
+#: about_it
+#. the time at which the timer ends: "Until 12:30"
+Until _ = До _
+#: scene_list
+Set the clock = Задайте час
+No alarm = Без сигналів
+What time is it? = Котра година?
+Edit = Змінити
+#: seconds
+_ s = _ с
+#: item_row
+#. a row with On or Off: every day another song of the folder
+New daily = Чергувати
+Volume = Гучність
+#. a row with Off, 30 s, 1 min or 3 min: the alarm begins quietly, and so long it gets louder
+Fade in = Плавно
+#. a row with 3 to 20 min: a button was pressed, and so much later the alarm rings again
+Snooze = Пауза
+#. a row with On or Off: the alarm does not ring the next time, but after that again
+Skip next = Пропуск
+Delete = Видалити
+#: scene_dial
+Alarm sound = Звук сигналу
+#. this song, as the sound of the alarm
+Use it = Вибрати
+OK = OK
+#: key_list
+#. there are 24 already
+No more alarms = Більше не можна
+#: here in other words than elsewhere
+#. the battery. In Files: there is no room on the storage
+Full = Максимум
+
+[toneapp.c]
+#: buttons
+Move = Зсунути
+#. without the equalizer
+Without = Без
+Next = Далі
+Edit = Змінити
+#: foot
+#. the first of the five sliders of the equalizer: Deep bass, Warmth, Voices, Clarity, Sparkle
+Deep bass = Глибокі баси
+Warmth = Тепло
+Voices = Голос
+Clarity = Чіткість
+Sparkle = Блиск
+Treble = Верхи
+#: heard
+Not for the radio = Не для радіо
+#: key
+Choose a sound first = Оберіть звук
+
+[files.c]
+#: count_text
+_ file = файлів: _
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = файлів: _
+#: amount
+_ B = _ Б
+_ KB = _ КБ
+_ MB = _ МБ
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = ще _ хв
+_ s left = ще _ с
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = січ|Січень|січня
+February = лют|Лютий|лютого
+March = бер|Березень|березня
+April = кві|Квітень|квітня
+May = тра|Травень|травня
+June = чер|Червень|червня
+July = лип|Липень|липня
+August = сер|Серпень|серпня
+September = вер|Вересень|вересня
+October = жов|Жовтень|жовтня
+November = лис|Листопад|листопада
+December = гру|Грудень|грудня
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: about
+Put one in = Вставте карту
+#. there is no file system on the card, or a damaged one
+Can't be read = Не читається
+Can't be changed = Не змінити
+#. first line of two, with "can copy to it": the storage inside the player
+Only a computer = Сюди копіює
+#. first line of two, with "can only be read": the card
+It is locked and = Вона захищена:
+It is damaged and = Пошкоджена:
+#. second line, after "Only a computer"
+can copy to it = лише комп'ютер
+#. second line, after "It is locked and"
+can't be changed = лише читання
+#. "7.3 GB free"
+_ free = ще _
+#. whether steps are counted: on or off
+Counting = Підрахунок
+Parts can't be read = Збої читання
+#: read_folder
+Reading = Читання
+#: stays
+Only a computer can change it: Settings, Storage, Copy files = Зміни лише з ПК: Параметри, Пам'ять
+#: entry
+New folder = Нова папка
+#: foot_of_entry
+#. how many files and folders are in this folder: "12 inside". There is little room
+_ inside = у ній _
+Empty = Пусто
+#: scene_folder
+Keep a copy of your files = Збережіть копію своїх файлів
+Check the card. Copy what you can = Перевірте карту. Скопіюйте, що вдасться
+Copy here = Вставити тут
+Move here = Вставити тут
+#: gauge
+#. below a number in a ring: "38%" / "full". If it is wider than 26 pixels it is left out
+full = зайнято
+#: scene_first
+Copy to = Копіювати в
+Move to = Перемістити в
+#. where one is told how to do it: the names of the group and of its row
+Settings, Storage = Див. Пам'ять
+#: scene_store
+Open = Відкрити
+Check card = Перевірити
+Format card = Очистити
+Insert a card to see its files = Вставте карту, щоб бачити її файли
+#. with the size of the card in it: "14.8 GB"
+Format it to use its _ here = Відформатуйте: буде _
+A computer may help: Settings, Storage, Copy files = Спробуйте з ПК: Параметри, Пам'ять, Копіювання
+#. the card in the slot
+It does not answer. Try it in a computer = Не відповідає. Перевірте її в комп'ютері
+Add files: Settings, Storage, Copy files = З ПК: Параметри, Пам'ять
+#: scene_menu
+Copy to... = Копіювати...
+Move to... = Перемістити...
+New name = Нова назва
+Delete = Видалити
+Details = Докладно
+File = Файл
+Folder = Папка
+#: open_list
+#. none of the songs in a playlist is on the player
+Songs not found = Пісень не знайдено
+#: open_entry
+#. a folder has this name twice, so neither can be opened
+Two with this name = Дві такі назви
+#. there are too many folders in folders
+Too many folders = Забагато папок
+It is playing = Зараз грає
+#: taping
+Radio is recording = Радіо записує
+#: choose
+#. why a folder like Music can't be moved or get another name: the player looks for it in this place. A short message
+The player needs it = Це потрібно тут
+#: play
+Insert a card = Вставте карту
+#: look_first
+Can't be opened = Не відкривається
+Song = Пісня
+Photo = Фото
+Video = Відео
+Book = Книга
+#. of the player's system: the title above the question whether to install it
+New version = Нова версія
+Playlist = Плейлист
+#: look_inside
+Nothing in here = Тут порожньо
+
+[stepsapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = січ|Січень|січня
+February = лют|Лютий|лютого
+March = бер|Березень|березня
+April = кві|Квітень|квітня
+May = тра|Травень|травня
+June = чер|Червень|червня
+July = лип|Липень|липня
+August = сер|Серпень|серпня
+September = вер|Вересень|вересня
+October = жов|Жовтень|жовтня
+November = лис|Листопад|листопада
+December = гру|Грудень|грудня
+#. days of the week: the short name, and behind | the whole one
+Monday = пн|Понеділок
+Tuesday = вт|Вівторок
+Wednesday = ср|Середа
+Thursday = чт|Четвер
+Friday = пт|П'ятниця
+Saturday = сб|Субота
+Sunday = нд|Неділя
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = П В С Ч П С Н
+#: unit
+miles = милі
+km = км
+#: no_days
+#. the steps of each day are kept on one, and there is none
+Days need a card = Потрібна карта SD
+#: thought
+Counting is off = Не рахує
+#. the clock is not set, so nobody knows which day the steps belong to
+No day is kept yet = Дні не зберігаються
+#. the time at which the goal of today is reached at this pace: "18:40"
+Done at _ = Мета о _
+#. says the player, when nobody has walked yet today
+Take me for a walk = Ходімо гуляти
+#. the steps that are left to the goal, and how long they take: "1 155 to go, 14 min"
+_ to go, _ min = Ще _, _ хв
+#. how far somebody has walked on this day, and how long
+_ miles, _ min = _ милі, _ хв
+#. how far somebody has walked on this day, and how long
+_ km, _ min = _ км, _ хв
+#. the goal was reached on all of them
+_ days in a row = Днів поспіль: _
+The best day so far = Найкращий день
+#. so many steps are missing to the most that a day ever had
+_ to your best day = До рекорду: _
+_ kcal = _ ккал
+#. an offer: the button VOL makes this number of steps the goal
+{VOL} Goal: _? = {VOL} Мета: _?
+#. the button VOL leads to the setting of the height
+{VOL} How tall are you? = {VOL} Ваш зріст?
+#: scene_day
+#. so many steps a day are wished for
+Goal = Мета
+Today = Сьогодні
+Yesterday = Вчора
+#. the order of a date beside the battery: W = Monday, short, L = Monday, all of it, D = 1 to 31, S = month, short, M = month in a date, N = month alone, Y = year. Other signs stay as they are
+W, S D = W, D S
+#. below the steps of a day: its goal, "of 8 000". If it is too long, the player writes "/ 8 000"
+of _ = з _
+#. so many steps on average
+You walk _ a day = У середньому: _
+#. the goal, below "8 000"
+steps every day = кроків на день
+Cancel = Ні
+Done = Готово
+_ steps = Кроків: _
+#. the button Play begins to count steps; there is little room
+Turn on = Так
+#. the button Play leads to the setting of the clock; there is little room
+Set clock = Час
+#. the button Play leads to the calendar with all days; there is little room
+Month = Дні
+#. the title of the page for a walk, and of the button that leads there; there is little room
+Walk = Ходьба
+#: scene_month
+#. the title of the calendar: month and year, see above
+N Y = N Y
+#. a day of the week and of the month, above the calendar: "Tue 29"
+W D = W D
+_ miles = _ милі
+_ km = _ км
+Open = Відкрити
+#: per_unit
+#. how long one takes: "15:20" above, "a mile" below
+per mile = / миля
+#. how long one takes: "9:30" above, "a km" below
+per km = на км
+#: record_of
+#. this walk
+Longest so far = Найдовша
+#. this walk
+Fastest so far = Найшвидша
+#: scene_past
+#. how long a walk took: "42:10" above, this below
+time = час
+steps = кроків
+#: scene_walk
+#. says the player during a walk, while somebody stands still
+Waiting for you = Чекаю на вас
+Pause = Пауза
+Start = Старт
+#. the button that ends this walk
+End = Кінець
+#. with what was asked about
+Go on = Далі
+#: scene_height
+#. the title of a page after the first walk: how tall the listener is, with the number below it
+Your height = Ваш зріст
+_ cm = _ см
+#: scene_goal
+Height = Зріст
+Weight = Вага
+#. km or miles
+Units = Одиниці
+#. whether steps are counted: on or off
+Counting = Підрахунок
+_ lb = _ lb
+_ kg = _ кг
+Nothing is counted = Нічого не рахує
+#. when steps are counted
+All day, in a pocket = Завжди в кишені
+#. how long one is, which follows from the height
+A step: _ inches = Крок у дюймах: _
+#. how long one is, which follows from the height
+A step: _ cm = Крок: _ см
+#. why the player asks for the weight: to work out the energy, in kcal
+for the kcal = для калорій
+Miles, feet, pounds = Милі, фути, фунти
+km, cm and kg = км, см і кг
+#: scene_none
+No sensor = Без датчика
+This player can't count steps = Цей плеєр не рахує кроки
+
+[pulseapp.c]
+#: none_free
+Delete one first = Спершу зітріть один
+#: voice_name
+#. a sound of Pulse, like the next eleven; this one is the large, low drum
+Drum = Барабан
+Snare = Снейр
+#. a sound of Pulse: the small closed one, very short
+Cymbal = Тарілка
+#. a sound of Pulse: as if somebody knocks on wood
+Wood = Дерево
+#. a sound of Pulse: a drop of water
+Drop = Крапля
+#. a sound of Pulse: a short tone of a synthesizer
+Synth = Синт
+Guitar = Гітара
+Piano = Піаніно
+Bell = Дзвін
+Glass = Скло
+#. a sound of Pulse: several soft tones at once
+Chord = Акорд
+#: row_drawn
+#. in Pulse: which tones a shape plays one after the other; a picture beside it shows them
+Melody = Мелодія
+#. in Pulse: an octave lower, as it is, or an octave higher
+Pitch = Висота
+#. of one shape in Pulse, unlike the volume of the player
+Loudness = Сила
+Echo = Відлуння
+Tempo = Темп
+#. the tones that all shapes of Pulse play in; the keys of a piano beside it show them
+Scale = Лад
+Volume = Гучність
+#. makes a recording of what Pulse plays; it lies with the memos
+Record 1 minute = Записати 1 хв
+#. one of the listener's own in Pulse
+Delete pattern = Стерти візерунок
+#: tick
+#. whoever shakes the player gets another pattern in Pulse
+Shake for a new one = Струсніть: новий
+#: here in other words than elsewhere
+#. a sound of the equalizer, and the left end of its curve: the lowest tones (at the right: "Treble")
+Bass = Бас
+
+[liquidapp.c]
+#: job
+#. "it" is the player. The program Liquid says so when it opens
+Tilt or shake it = Нахиліть, струсіть
+
+[radioapp.c]
+#: record_in
+The player is full = Пам'ять повна
+The card is full = Карта повна
+Can't save: try again = Збій: спробуйте ще
+Getting ready = Підготовка
+#: record
+No station yet = Станцій ще немає
+#: buttons
+#. the button Play looks for a station
+Find one = Знайти станцію
+List = Список
+#: plug
+Plug in headphones = Треба навушники
+#: reception
+Weak signal = Слабкий сигнал
+Good signal = Добрий сигнал
+#: title
+No station = Без станції
+#: line
+#. second line, after "Plug in headphones"
+as the antenna = як антену
+#. there is hardly any reception: the cable of the headphones is the antenna
+Let the cable hang = Хай дріт висить
+#: menu
+Auto = Авто
+Europe = Європа
+America = Америка
+Japan = Японія
+Stations = Станції
+Find stations = Знайти станції
+Record = Записати
+Stop = Стоп
+#. the part of the world with its own radio band
+Region = Зона
+#. how well the station comes in: opens a page with a curve
+Signal = Сигнал
+#: list
+No stations yet = Станцій немає
+Plug in headphones as the antenna = Під'єднайте навушники: антена
+Find them all = Знайти всі
+#. the search for the names of the stations: "Names 3/12"
+Names _ = Назви _
+Find all again = Знайти знову
+Start = Старт
+#. the radio plays each station for a moment: this one is to stay
+Stay = Тут
+Listen = Слухати
+#: options
+Remove = Прибрати
+#. the station that is taken out of the list
+Can be found again = Можна знайти ще
+#. where a favorite station stands
+At the top of the list = На початку списку
+Until you switch off = До вимкнення
+#: places
+Automatic = Автоматично
+Europe, World = Європа, світ
+For most countries = Для більшості країн
+For the USA and Canada = Для США та Канади
+76 to 95 MHz = 76 - 95 MHz
+#: chip
+#. the strength of a station: No signal, Very weak, Weak, Good, Very good
+No signal = Без сигналу
+Very weak = Дуже слабко
+Weak = Слабко
+Good = Добре
+Very good = Дуже добре
+Paused = Пауза
+Go where the curve is highest = Ідіть туди, де крива найвища
+#. with what was asked about
+Go on = Далі
+#. changes the frequency by a very small step
+Fine-tune = Точніше
+#: heaven
+Finding stations = Пошук станцій
+_ station = станцій: _
+_ stations = станцій: _
+#: find
+Stop recording first = Зупиніть запис
+#: favour
+#. there is no room for another one
+The list is full = Список повний
+#: do_station
+#. the station that is taken out of the list
+It comes back with the next search = Повернеться при новому пошуку
+
+[fileask.c]
+#: count_text
+_ file = файлів: _
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = файлів: _
+#: amount
+_ B = _ Б
+_ KB = _ КБ
+_ MB = _ МБ
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = ще _ хв
+_ s left = ще _ с
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = січ|Січень|січня
+February = лют|Лютий|лютого
+March = бер|Березень|березня
+April = кві|Квітень|квітня
+May = тра|Травень|травня
+June = чер|Червень|червня
+July = лип|Липень|липня
+August = сер|Серпень|серпня
+September = вер|Вересень|вересня
+October = жов|Жовтень|жовтня
+November = лис|Листопад|листопада
+December = гру|Грудень|грудня
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: answer
+#. of two files with the same name
+Keep both = Обидва
+#. the other answer to "Go on"
+Not now = Не зараз
+#. without the files that cannot be copied
+Copy the rest = Решту
+#. with what was asked about
+Go on = Далі
+#. copies only what is not there yet, and leaves the others as they are
+Only new ones = Лише нові
+#: scene_facts
+#. of the letters in a book: Medium, Large or Small. Where the words are too long: A, A+ and A-
+Size = Розмір
+#. how many folders a folder holds: below its name, before a number
+Folders = Папки
+#. the button Play leads on from the time to the date
+Date = Дата
+#. in which folder it lies: before the name of the folder
+In = Де
+Can't be changed = Лише читання
+Hidden = Прихований
+#: scene
+Stop = Стоп
+OK = OK
+#: ask_sure
+Your radio stations = Ваші станції
+Your style = Ваша тема
+Your memos = Ваші записи
+Your favorite songs = Улюблені пісні
+#: consider
+#. with "3 files" in it: they are left out
+_ of over 4 GB: too big for this storage = Понад 4 ГБ не вміститься, _
+#. with "3 files" in it: they are left out
+_ with a name this storage can't hold = Назву не можна записати, _
+Not all files = Не всі файли
+Can't do it = Не вийде
+It needs _, but only _ are free = Треба _, а вільно лише _
+No space left = Немає місця
+The music stops = Музика зупиниться
+#: count
+It is gone = Цього тут уже немає
+One of its folders can't be opened = Одна з папок усередині не відкривається
+#: open
+Copy = Копіювання
+Move = Переміщення
+Delete = Видалити
+Details = Докладно
+The card is no longer there = Карти вже немає
+It is playing right now. Pause the music first = Це зараз грає. Спершу поставте паузу
+A folder can't go into itself = Папку не можна покласти в саму себе
+It is already here = Це вже тут
+#. there are too many folders in folders
+Too many folders = Забагато папок
+There is a folder with this name = Папка з такою назвою вже є
+There is a file with this name = Файл із такою назвою вже є
+
+[filejob.c]
+#: count_text
+_ file = файлів: _
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = файлів: _
+#: amount
+_ B = _ Б
+_ KB = _ КБ
+_ MB = _ МБ
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = ще _ хв
+_ s left = ще _ с
+#: scene
+One moment = Хвилинку
+Stop = Стоп
+OK = OK
+#. "3 of 25" files
+_ of _ = _ з _
+#: add
+#. what stands between two sentences
+_. _ = _. _
+#: not_there
+Not everything was done = Зроблено не все
+#: fail
+It stopped halfway = Усе зупинилося на півдорозі
+You took the card out = Карту вийняли
+Put it back in: the player repairs it = Вставте її назад: плеєр її виправить
+Nothing can be saved there = Туди нічого не зберегти
+Keep a copy of your files = Збережіть копію своїх файлів
+Not finished = Не завершено
+#: halt
+Stopping = Зупинка
+#: say_what_was_done
+Copied = Скопійовано
+Moved = Переміщено
+Stopped = Зупинено
+#. the storage after files were deleted
+Now _ free = Тепер ще _
+It is full = Місця більше немає
+#. with "3 files" in it
+_ deleted = Видалено _
+#. with a size in it, as "1.42 GB", or with "3 files"
+_ copied = Скопійовано _
+Nothing deleted = Нічого не видалено
+Nothing copied = Нічого не скопійовано
+#. with a number in it, of files
+_ could not be read = Не прочитано: _
+#. with a number in it, of files
+_ left out = Пропущено: _
+#. with a number in it, of files
+_ were there already = Уже були там: _
+All are in their new place = Усі вже на новому місці
+Nothing is lost = Нічого не втрачено
+#: repair
+The card is fine again = Карта знову на місці, і все гаразд
+#: open
+Copying = Копіювання
+Moving = Переміщення
+Deleting = Видалення
+The alarm rang = Продзвенів будильник
+
+[card.c]
+#: count_text
+_ file = файлів: _
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = файлів: _
+#: amount
+_ B = _ Б
+_ KB = _ КБ
+_ MB = _ МБ
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = ще _ хв
+_ s left = ще _ с
+#: result
+Check card = Перевірити
+Not finished = Не завершено
+Formatted = Готово
+#: conclude
+It holds only about _ and loses all the rest. Use another card = Вміщує лише близько _, решта губиться. Візьміть іншу карту
+#. the card says that it has more room than it really has
+Fake card = Підробка
+#: use
+#. the card is formatted: "FAT32, with folders for your files."
+_, with folders for your files = _, з папками для ваших файлів
+#. the card has been formatted
+Ready = Готово
+#: turn
+Broken card = Несправна
+It saves nothing new. Copy your files to another card = Нове не зберігається. Скопіюйте файли на іншу карту
+#: format
+It loses your files. Use another card = Вона губить ваші файли. Візьміть іншу карту
+#: verdict
+Fast enough, but it can't be changed = Її можна лише читати, але досить швидко
+It can be read. Format it to use it here = Вона читається. Очистіть її, щоб користуватися тут
+It is full, but fast enough = Вона повна, але досить швидка
+Fast enough for everything = Досить швидка для всього
+Bad contact = Без контакту
+Take the card out and put it in again = Вийміть карту і вставте знову
+Slow = Повільна
+Songs may take a moment to start = Пісні почнуться не відразу
+#. only a little slow, and only when files are copied to it
+Slow to write = Повільнувата
+It copies slowly, but it is fine = Лише копіювання довге
+The card is fine = Карта справна
+#: failed
+You took it out. Put it in and start again = Її вийняли. Вставте й почніть знову
+You took it out = Її вийняли
+#. the card was exchanged in the middle
+Another card = Інша карта
+This is not the same card. Nothing on it was changed = Це не та сама карта. На ній нічого не змінено
+Damaged = Пошкоджена
+It saves nothing. Use another card = Вона нічого не зберігає. Візьміть іншу карту
+Copy your files to another card and use that one = Скопіюйте файли на іншу карту й користуйтеся нею
+#: run
+Formatting = Очищення
+Checking = Перевірка
+#: scene_asks
+#. with what was asked about
+Go on = Далі
+#. the other answer to "Go on"
+Not now = Не зараз
+The music stops = Музика зупиниться
+#: scene_works
+Leave the card in = Не виймайте карту
+Writing = Запис
+Reading = Читання
+Stop = Стоп
+#: scene_ended
+OK = OK
+#. beside Reads or Writes: "20 MB/s"
+_/s = _/с
+Writes = Запис
+Reads = Читання
+#: begin
+#. what is on the card that is to be formatted: "3 GB of files"
+_ of files = Файли: _
+Can't be read here = Тут не читається
+Parts can't be read = Збої читання
+Almost empty = Майже порожня
+Delete all = Видалити все
+#: open
+Stopped = Зупинено
+The alarm rang = Продзвенів будильник
+Format card = Очистити
+Locked = Захищена
+Too small = Мало місця
+It can't be changed. Old cards do that: copy your files to another card = Її не можна змінити. Так буває зі старими: скопіюйте файли на іншу
+This card is too small to be formatted here = Ця карта надто мала, щоб підготувати її тут
+
+[recapp.c]
+#: set_engine_error
+Can't save = Збій запису
+Try another card = Візьміть іншу карту
+Restart the player = Перезапустіть
+#. the card
+Put it back in = Вставте її знову
+No microphone = Немає звуку
+Too long = Задовго
+#. a new recording: this one cannot become longer
+Begin a new one = Почніть новий
+#. first line of two, with "recordings"
+Too many = Забагато
+Delete old ones = Видаліть старі
+Storage full = Пам'ять повна
+Card full = Карта повна
+#. by deleting something
+Delete something = Звільніть місце
+#. the same the other way round: the next recording goes onto the SD card
+The card has room = На карті є місце
+#. the recording has ended because the SD card is full or broken, which stands above. The next one goes into the player itself
+The player has room = У плеєрі є місце
+#: room_left
+_ min left = ще _ хв
+_ hours left = ще _ год
+Nearly full = Мало місця
+#: headline
+Paused = Пауза
+#: ended
+Recording stopped = Запис зупинено
+#. second line, after "Too many"
+recordings = записів
+Memo not saved = Не збережено
+#. with the name of a recording: "Memo 7 is saved"
+_ is saved = _ збережено
+#. of a recording whose card was pulled out: minutes and seconds
+Saved up to _ = Збережено до _
+#. the seconds of that recording that are missing
+The last _ s are lost = Бракує _ с у кінці
+The last _ s is lost = Бракує _ с у кінці
+Back = Назад
+#: scene
+#. in the Recorder the button Back ends and saves the recording; with "Change voice" Play saves the new one. These may be two different words
+Save = ОК
+#. the button M sets a mark in the recording. Up to 32 pixels; longer ones become a small flag
+Mark = Мітка
+#: finish
+Too short, not kept = Надто коротко
+#. the marks of a recording, for want of room; the recording itself is saved
+Marks not saved = Мітки не записано
+Saved = Збережено
+#: recapp_key
+Paused: try again = Пауза: ще раз
+Can't set a mark = Мітка не ставиться
+
+[usbapp.c]
+#: count_text
+_ file = файлів: _
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = файлів: _
+#: amount
+_ B = _ Б
+_ KB = _ КБ
+_ MB = _ МБ
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = ще _ хв
+_ s left = ще _ с
+#: stay
+#. the computer copies
+Leave the cable in = Залиште кабель
+#: not_all
+Not all saved = Не все готово
+#: words
+#. the player, into the computer
+Plug it in = Під'єднайте
+One moment = Хвилинку
+No computer = Немає ПК
+Some cables only charge: try another = Деякі кабелі лише заряджають: спробуйте інший
+#. a program on the computer sends the files; nothing is left to do here
+The computer is copying = Комп'ютер копіює
+Copying = Копіювання
+Reading = Читання
+Reconnect the player and copy the last files again = Під'єднайте знову і скопіюйте останні файли ще раз
+#. only the drive has to be ejected
+Almost done = Майже готово
+#. "eject" as the computer calls it: what makes a drive safe to remove
+Eject the player on the computer, then unplug it = Вилучіть плеєр на комп'ютері й від'єднайте його
+Unplug now = Від'єднуйте
+Everything is saved = Усе збережено
+The last files are being saved = Зберігаються останні файли
+Unplugged = Від'єднано
+Next time, eject the player first = Наступного разу спершу вилучіть плеєр
+#. the cable was pulled out before the last file was complete
+Too early = Зарано
+The cable came out. Copy the last file once more = Кабель випав. Повторіть останній файл
+Copy songs to the folder Music = Скопіюйте пісні в папку Music
+Copy photos to the folder Photos = Скопіюйте фото в папку Photos
+Copy videos to the folder Videos = Скопіюйте відео в папку Videos
+Copy books to the folder Books = Скопіюйте книги в папку Books
+#. with a size in it, as "1.42 GB", or with "3 files"
+_ copied = Готово: _
+The card is locked = Карта захищена
+#. the computer can only copy to that: the storage in the player cannot be changed
+Use the SD card = Лише на карту SD
+#. the computer sees both: a song can be copied to the storage in the player or to the card
+Player or SD card = Плеєр або SD-карта
+You can only copy from the player = Файли можна копіювати лише з плеєра
+#. the storage in the player cannot be read
+Insert an SD card to copy files to it = Вставте SD-карту, щоб копіювати на неї файли
+The computer says when it is done = Комп'ютер скаже, коли закінчить
+#. beside Reads or Writes: "20 MB/s"
+_/s = _/с
+#: scene
+#. with what was asked about
+Go on = Далі
+Stop anyway = Усе одно стоп
+#. the computer still uses the storage of the player
+Still in use = Ще в роботі
+Eject it first, or files may get lost = Вилучіть, інакше файли зникнуть
+OK = OK
+#. the other answer to "Go on"
+Not now = Не зараз
+#. everything is copied, and the cable can stay
+Keep charging = Заряджати далі
+Stop = Стоп
+
+[usbalarm.c]
+#: alarm_scene
+Alarm = Будильник
+Timer = Таймер
+#. the alarm rings; a button puts it off for some minutes
+Any button: later = Кнопка: відкласти
+#. the alarm rings: this button is held, and it is switched off
+Hold {Back} Off = {Back} 2 с: вимк.
+Press any button = Натисніть кнопку
+
+[updateapp.c]
+#: count_text
+_ file = файлів: _
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = файлів: _
+#: amount
+_ B = _ Б
+_ KB = _ КБ
+_ MB = _ МБ
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = ще _ хв
+_ s left = ще _ с
+#: with_computer
+To get a newer one, install it with a computer, like this one = Новішу ставлять з комп'ютера, як і цю
+#: tell_about
+#. the file is not newer than what the player has
+Nothing to do = Не потрібно
+The player has version _ already = У плеєрі вже версія _
+#. the file of a new version, as the cable came out too early
+Not complete = Не весь файл
+Copy the file again. Wait until the computer is done before you unplug it = Скопіюйте файл знову й від'єднуйте кабель, коли комп'ютер закінчить
+#. the file of a new version is for another model
+Wrong player = Не той плеєр
+This file is for a different model. Nothing was changed = Цей файл для іншої моделі. Нічого не змінено
+#. for the new version, as long as another one is there
+No room = Немає місця
+#. the new version cannot be installed from its file, only with a computer
+Not this way = Так не вийде
+Go back to the first version in Settings, then update from there = Поверніться в параметрах до першої версії й оновіть уже з неї
+#: refused
+#. the new version: the player keeps the one it has
+Not saved = Не збережено
+The player restarts to put its storage in order. Then it asks you again = Плеєр перезапуститься і впорядкує пам'ять. Потім запитає знову
+The player can't store it. Nothing was changed = Плеєр не може її зберегти. Нічого не змінено
+#: unread
+You took it out. Put it in and start again = Її вийняли. Вставте й почніть знову
+#: scene_work
+#. the new version is being written; below it stands how much is done
+Updating = Оновлення
+Restarting = Перезапуск
+Leave the card in = Не виймайте карту
+One moment = Хвилинку
+#: scene
+#. the other answer to "Go on"
+Not now = Не зараз
+#. the answer that installs the new version
+Update now = Оновити
+#. of the player's system: the title above the question whether to install it
+New version = Нова версія
+Version = Версія
+The player restarts = Перезапуск плеєра
+Charge it a little. Then it goes on by itself = Трохи зарядіть. Далі він продовжить сам
+#. to the version that was installed first
+Go back = Повернутися
+Your songs and settings stay = Пісні й параметри залишаться
+#. to the version with that number, the one that was installed first
+Back to _ = Назад до _
+Part of it is damaged. Go back, then copy its file again = Є пошкодження. Поверніться і скопіюйте файл знову
+#. the one that was installed with a computer
+The first version is still there, too = Перша версія теж на місці
+To get a newer one, copy its file onto the player = Щоб оновити, скопіюйте файл нової версії на плеєр
+OK = OK
+#: open
+#. the player, to the version it had before the update
+It went back = Усе як раніше
+Version _ did not start well. Nothing is lost. Wait for the next one = Версія _ погано запустилася. Усе ціле. Чекайте на наступну
+#: key
+#. the new version, after "Not now"
+It waits in Settings = Чекає в параметрах
+
+[nameapp.c]
+#: count_text
+_ file = файлів: _
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = файлів: _
+#: amount
+_ B = _ Б
+_ KB = _ КБ
+_ MB = _ МБ
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = ще _ хв
+_ s left = ще _ с
+#: change
+The name is full = Місця вже немає
+#: scene
+New name = Нова назва
+New folder = Нова папка
+#: finish
+Type a name first = Введіть назву
+Windows forbids it = Windows забороняє
+This name is taken = Назва вже зайнята
+#: lay_out
+abcdefghijklm = абвгґдеєжзиіїйклм
+nopqrstuvwxyz = нопрстуфхцчшщьюя'
+
+[namejob.c]
+#: count_text
+_ file = файлів: _
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = файлів: _
+#: amount
+_ B = _ Б
+_ KB = _ КБ
+_ MB = _ МБ
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = ще _ хв
+_ s left = ще _ с
+#: work
+#. the card was exchanged in the middle
+Another card = Інша карта
+This name is taken = Назва вже зайнята
+#: scene
+Moving = Переміщення
+New name = Нова назва
+New folder = Нова папка
+Moved = Переміщено
+Stopped = Зупинено
+One moment = Хвилинку
+
+[epubapp.c]
+#: scene
+Can't read it = Не читається
+Copy it once more = Скопіюйте ще раз
+Locked = Заблокована
+Only the shop's own app can open it = Її відкриє лише застосунок магазину
+#. for the new version, as long as another one is there
+No room = Немає місця
+Open it once more = Відкрийте ще раз
+Too large = Завелика
+Make it ready on the computer first = Спершу конвертуйте на комп'ютері
+No room for it = Немає місця
+Not while something is recorded = Не під час запису
+Only pictures = Самі малюнки
+There is no text in this book = У цій книзі немає тексту
+Getting ready = Підготовка
+Stop = Стоп
+
+[recsetapp.c]
+#: tell
+_ MB an hour = _ МБ на годину
+Voices stand out = Голоси чіткіші
+All sounds stay = Чути все
+Can't save there = Туди не можна
+Nearly full = Мало місця
+#. there is room on the card for a recording of so many minutes
+_ min free = Вільно _ хв
+_ hours free = Вільно _ год
+#: name
+Quality = Якість
+Save to = Куди
+Noise filter = Фільтр шуму
+#: value
+Best = Найкраща
+Small = Мала
+Good = Добра
+#. the colors of the system, see Style
+Player = Плеєр
+#: change
+The card is full = Карта повна
+The player is full = Пам'ять повна
+
+[aboutapp.c]
+#: look
+Processor = Процесор
+_% at _ MHz = _% на _ МГц
+Running for = Працює вже
+No fault for = Без збоїв уже
+_ h _ min = _ год _ хв
+#: scene
+#. of the player's system: the title above the question whether to install it
+New version = Нова версія
+Version = Версія
+
+[shelf.c]
+#: large
+#. "3 of 25" files
+_ of _ = _ з _
+#: words
+Next = Далі
+Can't play this = Не той формат
+
+[ringapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = січ|Січень|січня
+February = лют|Лютий|лютого
+March = бер|Березень|березня
+April = кві|Квітень|квітня
+May = тра|Травень|травня
+June = чер|Червень|червня
+July = лип|Липень|липня
+August = сер|Серпень|серпня
+September = вер|Вересень|вересня
+October = жов|Жовтень|жовтня
+November = лис|Листопад|листопада
+December = гру|Грудень|грудня
+#. days of the week: the short name, and behind | the whole one
+Monday = пн|Понеділок
+Tuesday = вт|Вівторок
+Wednesday = ср|Середа
+Thursday = чт|Четвер
+Friday = пт|П'ятниця
+Saturday = сб|Субота
+Sunday = нд|Неділя
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: tune_names
+#. the name of a tune for the alarm: the light before the sun
+First light = Світанок
+Bells = Дзвони
+#. the name of a tune for the alarm: it climbs
+Rising = Підйом
+Beeps = Сигнал
+#: tells_what
+Time's up = Час вийшов
+Press any button = Натисніть кнопку
+#. the alarm rings; a button puts it off for some minutes
+Any button: later = Кнопка: відкласти
+#. the alarm rings: this button is held, and it is switched off
+Hold {Back} Off = {Back} 2 с: вимк.
+#: tells_next
+Good night = На добраніч
+Good morning = Доброго ранку
+Good day = Добрий день
+Good evening = Добрий вечір
+#. the alarm was put off for some minutes. Above it stands when, in large figures
+Rings again = Повториться
+Keep sleeping = Спіть далі
+#. the alarm is off, and there is another one on the same day; its time stands below
+Next alarm = Наступний
+The alarm is off = Не задзвонить
+#: scene
+Timer = Таймер
+#. the order of a date beside the battery: W = Monday, short, L = Monday, all of it, D = 1 to 31, S = month, short, M = month in a date, N = month alone, Y = year. Other signs stay as they are
+W, S D = W, D S
+#. the alarm rang, and nobody was there. Its time stands above
+Missed = Пропущено
+OK = OK
+#: tune_on
+#. the memory card is too slow for a song: a tune rings instead
+Slow card = Повільна карта
+
+[bigapp.c]
+#: unknown
+#. an artist, an album or a genre whose name is not known
+Unknown = Невідомо
+#: still
+The card is full = Карта повна
+#. the player is still finding songs
+Still finding songs = Ще шукає пісні
+#. all songs are known; their lists are being made, and so much of that is done
+Sorting: _% = Сортування: _%
+#. so many songs have been found; there will be more
+Songs so far: _ = Знайдено пісень: _
+#: ours
+Artists = Артисти
+Albums = Альбоми
+Genres = Жанри
+Search = Пошук
+#. the songs of this artist or genre
+Play all = Грати все
+#: scene
+#. there are too many artists or albums
+Too many to show = Усі не вмістилися
+Album by album = По альбомах
+letter by letter = за буквами
+
+[bookshelf.c]
+#: large
+#. "3 of 25" files
+_ of _ = _ з _
+#: tell_time
+#. of a book
+_% read = Читання: _%
+#. of a book that was never opened
+New = Нова
+_ min left = ще _ хв
+_ h left = ще _ год
+_ h _ min left = ще _ год _ хв
+_ h _ min = _ год _ хв
+
+[clipapp.c]
+#: voice_name
+#. of a recording: its voice is not changed. This one and the next nine answer: how does it sound?
+Original = Оригінал
+#. a lower voice
+Deep = Низький
+#. a higher voice, like that of a child; neither a loud voice nor the height of something
+High = Високий
+#. a voice like that of a very large person
+Giant = Велетень
+Robot = Робот
+#. somebody whispers
+Whisper = Шепіт
+#. a voice like that of somebody from another planet
+Alien = Прибулець
+#. a voice as through an old telephone
+Telephone = Телефон
+Echo = Відлуння
+#. a voice as in a church or in a concert hall, not in a corridor
+Hall = Зала
+#: no_song
+Can't read it = Не читається
+#: full
+The player is full = Пам'ять повна
+The card is full = Карта повна
+#: save_begins
+Too long = Задовго
+#: buttons
+#. in the Recorder the button Back ends and saves the recording; with "Change voice" Play saves the new one. These may be two different words
+Save = Зберегти
+Stop = Стоп
+#. the button Play plays this recording. It stands beside "Delete", and both have 76 pixels together
+Play = Пуск
+#: play_key
+Choose a voice first = Оберіть голос
+#: key
+Stopped = Зупинено
+
+[powermenu.c]
+#: scene_menu
+Power off = Вимкнути
+Lock buttons = Заблокувати
+#. the player is not switched off
+Stay on = Не вимикати
+#. a computer is at the cable: it is not to copy anything
+Just charge = Лише заряд
+Computer = Комп'ютер
+The recording is saved first = Спершу запис збережеться
+#. of the clock, when the player is switched off now
+The timer stops = Таймер зупиниться
+Hold {Play} to switch it on again = Щоб увімкнути знову, тримайте {Play}
+#: scene_goodbye
+Goodbye = До зустрічі
+#: cable_in
+#. the player, into the computer
+Plug it in = Під'єднайте
+Connect the player to the computer = Під'єднайте плеєр до комп'ютера
+#. the other answer to "Go on"
+Not now = Не зараз
+#: power_leave
+Restarting = Перезапуск
+Start the installer on the computer. Unplug to go back = Запустіть установку на комп'ютері. Без кабелю: назад
+#: taken
+The computer does the rest = Решту зробить комп'ютер
+#: power_repair
+One moment = Хвилинку
+The player checks its storage = Плеєр перевіряє свою пам'ять
+
+[shell/help.c]
+#: __attribute__
+#. below the row that leads to the original system
+To come back here, switch off and on = Назад сюди: вимк. і ввімк.
+#. below the row USB recovery
+For repairs with a computer = Для ремонту з комп'ютером
+Even during a song = Навіть посеред пісні
+When nothing plays = Коли нічого не грає
+One moment = Хвилинку
+Hold the button on your headphones until a light blinks = Тримайте кнопку навушників, доки не заблимає вогник
+Nothing found. Hold the button until a light blinks = Нічого немає. Тримайте кнопку, доки не заблимає
+No answer. Hold the button until a light blinks = Не відповідає. Тримайте кнопку, доки не заблимає
+No answer. Is it switched on? = Не відповідає. Вони ввімкнені?
+Switch it on or bring it nearer = Увімкніть їх або піднесіть ближче
+#. the headphones are not in the list: the button on them
+Not in the list? Hold its button until a light blinks = Їх немає? Тримайте кнопку, доки не заблимає
+Your songs and other files stay = Пісні та інші файли залишаться
+To use it later, connect it again = Щоб слухати, з'єднайте знову
+No music yet = Музики немає
+No photos yet = Фото немає
+No videos yet = Відео немає
+No books yet = Книг немає
+No songs here = Пісень немає
+It plays MP3, FLAC, M4A, OGG, WMA, APE and WAV = Грає MP3, FLAC, M4A, OGG, WMA, APE і WAV
+No photos here = Фото немає
+It shows JPEG, PNG, BMP and GIF = Показує JPEG, PNG, BMP і GIF
+No videos here = Відео немає
+It shows AMV and AVI = Показує AMV і AVI
+No books here = Книг немає
+It opens TXT and EPUB = Читає TXT і EPUB
+#: say_closed
+Nothing can be saved until you switch off and on = Нічого не зберегти, поки не вимкнете й не ввімкнете плеєр
+Nothing can be saved until the player is charged = Нічого не зберегти, поки не зарядите плеєр
+Worn out: everything still plays, but nothing more can be saved = Пам'ять зношена: усе грає, але нічого нового не зберегти
+Everything still plays, but nothing is saved until a computer repairs it = Усе грає, але зберігати можна лише після ремонту на комп'ютері
+#: say_new
+#. the same place, when there is a file with a newer version of the player's system: it can be had behind this row. One line; "there is a new version" is as good
+A new version waits = Чекає нова версія

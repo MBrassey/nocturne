@@ -1,6 +1,7 @@
 #!/bin/bash
 # Builds Nocturne from the files of a commit alone, in an empty folder and with the pinned tools (tools/container.sh), and packs it:
-#   tools/pack.sh [DIRECTORY [COMMIT]]      nocturne-X.Y.Z.tar.gz and SHA256SUMS in DIRECTORY (dist), from COMMIT (HEAD)
+#   tools/pack.sh [DIRECTORY [COMMIT]]      nocturne-X.Y.Z.tar.gz, Nocturne-X.Y.Z.nocturne and SHA256SUMS in DIRECTORY (dist), from COMMIT (HEAD)
+# The first is for the computer that installs it, the second for a player that takes it over by itself (docs/dev/start.md#updates).
 # The same commit gives the same bytes, whoever does it, wherever and whenever: tools/test_pack.sh, tools/reproduce.sh.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -25,9 +26,9 @@ rm -rf dist; d=dist/nocturne-$v; mkdir -p "$d/os/art" "$d/os/boot" "$d/os/parts"
 cp VERSION LICENSE NOTICE.md README.md CHANGELOG.md "$d/"
 # the manual and the pictures are not in the package: there the links lead to those of the same version
 sed -i -E "s#\]\((docs/[^)]*\.png)\)#](https://raw.githubusercontent.com/MBrassey/nocturne/v$v/\1)#g; s#\]\((docs/[^)]*)\)#](https://github.com/MBrassey/nocturne/blob/v$v/\1)#g" "$d"/*.md
-cp os/a02os.bin os/more.bin os/side.bin "$d/os/"; cp os/parts/*.bin "$d/os/parts/"; cp os/boot/{stub,panel,page,mend}.bin "$d/os/boot/"
+cp os/a02os.bin os/more.bin os/side.bin "$d/os/"; cp os/parts/*.bin "$d/os/parts/"; cp os/boot/{stub,panel,page,mend,mend_write}.bin "$d/os/boot/"
 cp os/art/*.art os/art/startup.pic "$d/os/art/"
-cp tools/{nocturne,usb,flash,mend,tables,parts,image,screen,clock,kept,bootlogo,copies,report,book,video,song,photo,things,send,places,storage,mkstyle}.py tools/70-mp3-recovery.rules "$d/tools/"
+cp tools/{nocturne,usb,flash,mend,tables,remedy,parts,image,screen,clock,kept,bootlogo,copies,report,book,cover,video,song,photo,things,send,stock,findmusic,places,storage,levels,mkstyle}.py tools/70-mp3-recovery.rules "$d/tools/"
 cp -R os/licenses "$d/licenses"
 # the sums of all files, and at the end that of the list: nothing gets onto a player if one of them does not fit (damaged() in tools/nocturne.py)
 (cd "$d" && find -- * -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) >dist/files.sum
@@ -35,4 +36,5 @@ s=$(sha256sum <dist/files.sum) && echo "$s" >>dist/files.sum && mv dist/files.su
 # neither who packs it nor when leaves a trace: the files are as old as the commit
 tar -C dist --format=ustar --sort=name --mtime="@$SOURCE_DATE_EPOCH" --mode=u=rwX,go=rX --owner=0 --group=0 --numeric-owner -cf - "nocturne-$v" |
 	gzip -9n >"dist/nocturne-$v.tar.gz"
-(cd dist && sha256sum "nocturne-$v.tar.gz" >SHA256SUMS)
+python3 tools/mkupdate.py -o "dist/Nocturne-$v.nocturne"
+(cd dist && sha256sum "nocturne-$v.tar.gz" "Nocturne-$v.nocturne" >SHA256SUMS)

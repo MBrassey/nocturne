@@ -10,6 +10,9 @@ on:
       seed:
         description: "A number: other random keys, files and songs"
         default: "1"
+      rounds:
+        description: "Installations with random trouble. Before a release: 24, in three runs with other seeds (tools/release.sh)"
+        default: "6"
 permissions:
   contents: read
 concurrency: # every push to a branch is tested; in a pull request the newest one takes the place of those before
@@ -62,6 +65,10 @@ jobs:
         run: |
           tools/pack.sh dist
           tools/container.sh python3 tools/test_install.py dist | tee -a result
+          echo "$SEED $ROUNDS" >dist/how
+        env:
+          SEED: ${{ inputs.seed || 1 }}
+          ROUNDS: ${{ inputs.rounds || 6 }}
       - if: always()
         run: .github/summary.sh package result
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -69,7 +76,9 @@ jobs:
           name: nocturne
           path: |
             dist/nocturne-*.tar.gz
+            dist/Nocturne-*.nocturne
             dist/SHA256SUMS
+            dist/how
           retention-days: 14
 
   test:
@@ -91,6 +100,7 @@ jobs:
       - run: tools/container.sh tools/test.sh "@$GROUP" 2>&1 | tee result
         env:
           SEED: ${{ inputs.seed || 1 }}
+          ROUNDS: ${{ inputs.rounds || 6 }}
           JOBS: 4
           TESTS: 2
           LOGS: logs

@@ -18,6 +18,7 @@ static uint32_t chiming, heard; /* chime_test.c: where its pieces are, and how m
 static uint32_t buf[AUDIO_BUFS][AUDIO_BYTES / 4], serial[AUDIO_BUFS]; /* serial: the number of the piece that is in there */
 static uint32_t want = 1, late_silence, repeats;
 static uint32_t cur_id, step, sample = 2000; /* sample: how long one takes, 48 kHz at 96 MHz */
+static uint32_t transfers, latest[AUDIO_BUFS]; /* so far; the number of the latest one of each buffer */
 static uint32_t ring[18432 / 4]; /* played by itself */
 static uint32_t ring_from, turns;
 static int ringing;
@@ -48,14 +49,22 @@ static void latch(void)
 	dst_len = regs[6];
 	ends = t + (uint64_t)dst_len / 4 * sample;
 	taken = 0;
-	if (chiming)
+	if (chiming) { /* from its buffer, up to the end of that, and from one other place: the silence */
+		static uint32_t other;
+		uint32_t in = src - chiming;
+		CHECK(in < SHARED_BUF ? in + dst_len <= SHARED_BUF : !other || other == src, "the sound comes from somewhere else");
+		other = in < SHARED_BUF ? other : src;
 		return;
+	}
 	if (ringing) {
 		CHECK(src == (uint32_t)(uintptr_t)ring + (turns ? 0 : ring_from) && dst_len == sizeof(ring) - (turns ? 0 : ring_from), "ring");
 		turns++;
 		return;
 	}
 	int b = which(src);
+	transfers++;
+	if (b >= 0)
+		latest[b] = transfers;
 	cur_id = b < 0 ? 0 : serial[b];
 	if (out) /* then the samples tell */
 		return;

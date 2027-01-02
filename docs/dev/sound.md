@@ -14,19 +14,25 @@ the next one has to be in there before that.
 - `q[0]` is heard, `q[1]` is in the registers, the others wait. `audio_pump()`, run by every `wdt_feed()`, moves them up, and asks the
   song (`player_pump()`) or the synthesizer (`chime_pump()`) for more.
 - If nothing waits, silence goes into the registers. So running late is a short gap, not the last piece over and over. The gaps are
-  counted in the health record (`underruns`).
+  counted in the health record (`underruns`). The silence is 256 samples long, 5 ms at 48 kHz, and repeats by itself. What comes next
+  begins when it is over. If less than 64 samples of it are left, `audio_queue()` lets it end first, as the channel may have read ahead.
+- So many pieces wait at most: `audio_most`. At another [speed](tempo.md) of the song fewer buffers go round, and `audio_queue(0, 0)`
+  waits until there is room for a piece.
 - `audio_halt()` stops and keeps the queue, for a pause; `audio_drop()` empties it; `audio_stop()` plays it to its end.
+- `audio_ending` is set where a song is over and the next one is to join it ([how](decoders.md#one-song-after-the-other)). That one may be
+  late: running out is no gap then, and `player_pump()` is asked for more only when nothing waits behind the piece that is heard.
 - If the channel does not move for half a second, it is set up again. After ten times in a row the watchdog restarts the player.
 
 **No clicks.** A sound that is cut off, or begins in the middle, clicks. So `audio_halt()` lets it fall to silence within 3 ms before it
 stops the channel, up to 10 ms later, and what goes on, or was wound to, rises as softly (`audio_start(hz, 1)`). That happens in the queued
-pieces themselves. The beginning and the end of a song stay as they are in the file.
+pieces themselves. The beginning and the end of a song stay as they are in the file, unless there is a step between two of them (`join()` in
+`player.c`).
 
 The converter takes the rates that `audio_divider()` can make from its clock: 8, 11.025, 12, 16, 22.05, 24, 32, 44.1, 48 and 64 kHz.
 
 ## Volume
 
-Every change goes through `apply_volume()` in `main.c`: 30 steps for the converter. Headphones with a volume of their own get the step
+Every change goes through `apply_volume()` in `shell/loudness.c`: 30 steps for the converter. Headphones with a volume of their own get the step
 over Bluetooth instead, and the converter stays at one level. In the last 20 seconds of the sleep timer `fade` takes it down.
 
 ## Headphones or speaker
@@ -44,8 +50,8 @@ speaker's amplifier.
 ## The player's own sounds
 
 `chime.c` makes them while they play: a sawtooth synthesizer with two oscillators slightly out of tune, a filter that closes after each
-note, and an echo. A tune is a row of bytes, one for each 48 ms: a note, a slide to a note, or nothing new. There are three (start, USB
-recovery, installed), and `SND_OWN`, for which a program gives the notes: the alarm does.
+note, and an echo. A tune is a row of bytes, one for each 48 ms: a note, a slide to a note, or nothing new. There are six (start, USB
+recovery, installed, the goal of Steps, and something [goes into a socket](design.md#rings-from-a-socket) or comes out), and `SND_OWN`, for which a program gives the notes: the alarm does.
 
 ## Equalizer
 
@@ -101,13 +107,13 @@ colors the page instead.
 `tone_off` is for comparing. It is not saved, and ends with the program, with any change of the sound, and when a song is asked for in
 another way.
 
-**Ways in and out** (`main.c`): `app_row` remembers the screen whose row opened the program, and what lay below that one. `row_end()` goes
+**Ways in and out** (`shell/programs.c`): `app_row` remembers the screen whose row opened the program, and what lay below that one. `row_end()` goes
 back there; if the song has ended meanwhile, its menu is gone, and it goes to what lay below: the list or Home. The program takes the
 memory of Music's lists, so the folder is read again afterwards (`folder_again()`), from the top if its card has gone.
 
 ## Volume limit
 
-`set.limit` is 0 to 3, for `limits` in `main.c`. `apply_volume()` lowers `set.vol` and `vol` to it, so it also holds at the start.
+`set.limit` is 0 to 3, for `limits` in `shell/loudness.c`. `apply_volume()` lowers `set.vol` and `vol` to it, so it also holds at the start.
 
 Headphones with their own volume report it whenever it changes. `bt_limit()` looks at it in each turn of the main loop, and asks them to
 go down if it is too much. Those with only a few steps answer with the next one they have, which may be above again: if that comes within

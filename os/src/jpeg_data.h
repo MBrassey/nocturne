@@ -1,7 +1,7 @@
 /* The data of JPEG with Huffman codes, baseline, extended and progressive (jpeg_head.h has found them). Shared by those who
  * show pictures (photos.c, coverjpeg.c). They define before: heap[HEAP] for tables; STAY: so many of them are kept there for when
- * their scan is read again; LONG: 7, and what follows short codes is remembered, or 0; ORIGIN, where the picture begins in its file; PLACES: j.seen is wanted; remembers() and KNOWN; and
- * where the code goes: ALSO(JPEG), CONST(JPEG).
+ * their scan is read again; LONG: 7, and what follows short codes is remembered, or 0; ORIGIN, where the picture begins in its file;
+ * PLACES: j.seen is wanted; remembers() and KNOWN; and where the code goes: ALSO(JPEG), CONST(JPEG).
  *
  * Every new row is made from the rows of blocks that touch it, at 1/8, 1/4, 1/2 or full size, whatever is just enough,
  * and then averaged (jpeg_rows.h). A row that touches two units (UNIT_ROWS new rows) is read twice: nothing has to be kept. Unless
@@ -16,13 +16,13 @@ static uint32_t raw_at;           /* in the file, what is to be read next */
 static uint16_t raw_i, raw_n;     /* of the upper part: looked at, there */
 static int in_n;                  /* bytes at the start, */
 static uint32_t bit, most;        /* the next bit, and up to where there is enough behind it for a code and its number */
-static uint8_t mark, dry;         /* the marker that came (1: end of the file); read beyond the end */
+static uint8_t marker, dry;       /* the marker that came (1: end of the file); read beyond the end */
 static uint32_t eobrun;           /* so many blocks have nothing more in this scan */
 
 ALSO(JPEG) static void fill(void)
 {
 	int gone = (int)(bit >> 3);
-	if (mark) {
+	if (marker) {
 		if (bit > most) {
 			dry = 1;
 			bit = most;
@@ -36,9 +36,9 @@ ALSO(JPEG) static void fill(void)
 		if (raw_i == raw_n) {
 			raw_i = 0;
 			raw_at += raw_n = (uint16_t)get(raw_at, in + RAW, CHUNK - ((ORIGIN + raw_at) & (CHUNK - 1)));
-			mark = !raw_n;
+			marker = !raw_n;
 		}
-		while (raw_i < raw_n && !mark) {
+		while (raw_i < raw_n && !marker) {
 			uint32_t w;
 			__builtin_memcpy(&w, in + RAW + raw_i, 4);
 			if (raw_i + 4 <= raw_n && !was_ff && !(((w & 0x7f7f7f7f) + 0x01010101) & w & 0x80808080)) { /* none of them is 0xff */
@@ -48,18 +48,18 @@ ALSO(JPEG) static void fill(void)
 				continue;
 			}
 			uint8_t c = in[RAW + raw_i++];
-			if (c == 0xff) {
-				was_ff++;
+			if (c == 0xff) { /* so many, one after the other: this was never written, and may go on for megabytes */
+				marker = !++was_ff;
 			} else if (!was_ff || !c) {
 				in[in_n++] = was_ff ? 0xff : c;
 				was_ff = 0;
 			} else {
-				mark = c;
+				marker = c;
 			}
 		}
-	} while (in_n < 8 && !mark);
+	} while (in_n < 8 && !marker);
 	most = (uint32_t)in_n * 8 - 40;
-	if (mark) {
+	if (marker) {
 		memset(in + in_n, 0, 8);
 		most += 40;
 	}
@@ -91,13 +91,13 @@ ALSO(JPEG) static void seek(uint32_t at)
 	raw_at = at >> 3;
 	bit = at & 7;
 	raw_i = raw_n = 0;
-	in_n = was_ff = mark = dry = 0;
+	in_n = was_ff = marker = dry = 0;
 	fill();
 }
 
 ALSO(JPEG) static uint32_t tell(void)
 {
-	uint32_t at = raw_at - raw_n + raw_i - was_ff - (mark > 1);
+	uint32_t at = raw_at - raw_n + raw_i - was_ff - (marker > 1);
 	for (int i = (int)(bit >> 3); i < in_n; i++)
 		at -= 1 + (in[i] == 0xff);
 	return at << 3 | (bit & 7);
@@ -140,12 +140,14 @@ ALSO(JPEG) static int load_table(const struct scan *s, int which)
 		fast[which & 3] = f;
 		p += LONG ? 260 : 256;
 	}
-	int room = (int)(heap + HEAP - p);
-	if (!at || room < (STAY ? 16 : 16 + 256))
+	int room = (int)(heap + HEAP - p) - 16, n = 0;
+	if (!at || room < (STAY ? 0 : 256) || get(at, p, 16) < 16)
 		return 0;
-	UINT n = STAY && room < 16 + 256 ? (UINT)room : 16 + 256;
-	memset(p, 0, n);
-	get(at, p, n);
+	for (int l = 0; l < 16; l++)
+		n += p[l];
+	/* No more than it has: what follows may lie behind a border up to which the file is read at a time, and the next table before that again */
+	if (n > 256 || (STAY && n > room) || (int)get(at + 16, p + 16, (UINT)n) < n)
+		return 0;
 	const struct huff *h = loaded[which] = (const struct huff *)(void *)p;
 	memset(f, 0, which & 4 ? 256 : 0);
 	for (int l = 1; l <= 16; l++, code <<= 1) {
@@ -161,7 +163,7 @@ ALSO(JPEG) static int load_table(const struct scan *s, int which)
 		}
 	}
 	heap_n = (int)(h->sym - heap) + ((k + 3) & ~3);
-	return k <= 256 && (!STAY || heap_n <= HEAP); /* damaged ones may claim more: long_code() would look for them behind it */
+	return 1;
 }
 
 /* What the scan at hand needs */
@@ -221,7 +223,7 @@ ALSO(JPEG) static void count(const struct comp *c, int k, int v)
 	int at = nat[k];
 	if (at & ~((c->n - 1) * 9))
 		return;
-	co[at] = (int16_t)(co[at] + v * j.q[c->tq][k] * (1 << cur->al));
+	co[at] = (int16_t)((uint32_t)co[at] + ((uint32_t)(v * j.q[c->tq][k]) << cur->al)); /* of a damaged file anything: it runs over */
 	co_any |= k;
 }
 
@@ -386,7 +388,7 @@ ALSO(JPEG) static void one_block(int i, int x, int y)
 			bit += (uint32_t)e >> 8;
 			last_dc[i] = (int16_t)(last_dc[i] + number(e & 15));
 		}
-		co[0] = (int16_t)((cur->ah ? bits(1) : last_dc[i]) * j.q[p->tq][0] * (1 << cur->al));
+		co[0] = (int16_t)((uint32_t)((cur->ah ? bits(1) : last_dc[i]) * j.q[p->tq][0]) << cur->al);
 	}
 	if (cur->se) {
 		uint32_t *to = KNOWN && known ? known + x * 4 : 0;
@@ -426,6 +428,18 @@ ALSO(JPEG) static void begin_unit(void)
 	col = cols = 0;
 }
 
+/* The next line of blocks: of this colour, or the first one of the next colour, or of the next row. 0 = the unit has no more */
+ALSO(JPEG) static int next_line(void)
+{
+	if (group <= j.ncomp && ++line < (group ? j.comp[group - 1].v : 1))
+		return 1;
+	line = 0;
+	if (++group <= j.ncomp)
+		return 1;
+	group = 0;
+	return ++row < j.rows && (uint32_t)row * j.high < unit_end;
+}
+
 /* The next scan for this unit, at the place where it goes on: 0 = there is none, -1 = it cannot be read. */
 ALSO(JPEG) static int advance(void)
 {
@@ -433,14 +447,8 @@ ALSO(JPEG) static int advance(void)
 	do {
 		if (++turn >= j.nscan) {
 			turn = 0;
-			if (group > j.ncomp || ++line >= (group ? j.comp[group - 1].v : 1)) {
-				line = 0;
-				if (++group > j.ncomp) {
-					group = 0;
-					if (++row >= j.rows || (uint32_t)row * j.high >= unit_end)
-						return 0;
-				}
-			}
+			if (!next_line())
+				return 0;
 			if (group && remembers(&j.comp[group - 1])) {
 				memset(heap, 0, KNOWN);
 				here = -1;
@@ -486,14 +494,14 @@ ALSO(JPEG) static void row_end(void)
 
 ALSO(JPEG) static void restart(void)
 {
-	for (int i = 0; !mark && i < 200; i++) { /* the rest of this part is of no use */
+	for (int i = 0; !marker && i < 200; i++) { /* the rest of this part is of no use */
 		bit = (uint32_t)in_n * 8;
 		fill();
 	}
 	dry = 1;
-	if ((mark & 0xf8) != 0xd0)
+	if ((marker & 0xf8) != 0xd0)
 		return;
-	in_n = bit = was_ff = mark = dry = 0;
+	in_n = bit = was_ff = marker = dry = 0;
 	eobrun = 0;
 	memset(last_dc, 0, sizeof(last_dc));
 	fill();
@@ -517,7 +525,7 @@ PART(JPEG) static int jpeg_work(uint32_t t0)
 		int v = group ? j.comp[group - 1].v : 1, n = (row * v + line) * cols + col;
 		if (cur->dri && n && !(n % cur->dri))
 			restart();
-		if (dry && (!cur->dri || (mark && (mark & 0xf8) != 0xd0))) { /* nothing is known up to the end: it stays black */
+		if (dry && (!cur->dri || (marker && (marker & 0xf8) != 0xd0))) { /* nothing is known up to the end: it stays black */
 			col = cols;
 			continue;
 		}

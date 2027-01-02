@@ -179,10 +179,10 @@ def menu():
     run(c, "wait:3500,play,wait:1500,expect:notext=One,wait:2400,expect:text=Two$,"
            f"{last}expect:text=Lyrics$,play,wait:300,expect:text=Off$,back,wait:300,expect:text=1$,expect:notext=Two,wait:3000,expect:notext=Three,"
            f"next,wait:5000,expect:notext=Two,{last}play,wait:200,expect:text=On$,back,wait:300,expect:text=Two$,"
-           "next,wait:300,forget,wait:4700,expect:notext=Two,m,wait:300,m,wait:300,expect:notext=Lyrics,expect:text=Show in folder$,expect:text=Delete song$,expect:text=Favorite$,gaps:0", **env)
+           "next,wait:300,forget,wait:4700,expect:notext=Two,m,wait:300,m,wait:300,expect:notext=Lyrics,expect:text=Show in folder$,expect:text=Delete song$,expect:text=Use as alarm$,gaps:0", **env)
     # the third has none: with the menu open the rows close up, and the chosen one stays the chosen one
     c, env = playing("menu2", lines, 9)
-    run(c, "wait:3500,play,wait:300,next,wait:300,m,wait:300,m,wait:300,expect:sel=7,wait:10000,expect:screen=8,expect:sel=6,play,wait:300,expect:text=Are you sure?$,back,wait:9000,expect:screen=8,expect:sel=7,gaps:0", **{**env, "REDRAW": 1})
+    run(c, "wait:3500,play,wait:300,next,wait:300,m,wait:300,m,wait:300,expect:sel=10,wait:10000,expect:screen=8,expect:sel=9,play,wait:300,expect:text=Are you sure?$,back,wait:9000,expect:screen=8,expect:sel=10,gaps:0", **{**env, "REDRAW": 1})
 
 
 def paused():
@@ -191,6 +191,14 @@ def paused():
     c, env = playing("paused", lines, 30)
     out = run(c, "wait:3500,play,wait:5500,play,wait:300,texts,wait:20000,m,wait:300,back,wait:300,expect:text=A line that,play,wait:300,expect:text=A line that,wait:5000,expect:text=Next$,gaps:0", **{**env, "REDRAW": 1})
     assert "A line that" in out, out
+
+
+def after_power():
+    """the Power page over a song that plays, and over one that is paused: afterwards its lyrics go on, and its menu is as it was"""
+    c, env = playing("power", ["[00:01]One", "[00:08]Two", "[00:20]Three"], 40)
+    power = "ladder:560,wait:2300,ladder:837,wait:400,expect:text=Power off$,back,wait:700,"
+    run(c, f"wait:3500,play,wait:3000,{power}wait:3500,expect:text=Two$,play,wait:400,{power}m,wait:300,m,wait:300,expect:text=Lyrics$,expect:on=Delete song$,"
+           f"{power}expect:on=Delete song$,expect:text=Lyrics$,back,wait:300,play,wait:13000,expect:text=Three$,gaps:0", **{**env, "REDRAW": 1})
 
 
 def errors(on_card):
@@ -246,7 +254,8 @@ def pictures():
 
 
 tests = [(reading, s) for s in range(SEED * 100, SEED * 100 + 4)] + [(damaged, s) for s in range(SEED * 100, SEED * 100 + 2)]
-tests += [(moments, 1, "mp3"), (moments, 0, "mp3"), (moments, 1, "flac"), (winding, 1), (winding, 0), (menu,), (paused,), (errors, 1), (resumed, 1), (resumed, 0), (searched, 0), (searched, 1)]
+tests += [(moments, 1, "mp3"), (moments, 0, "mp3"), (moments, 1, "flac"), (winding, 1), (winding, 0), (menu,), (paused,), (after_power,)]
+tests += [(errors, 1), (resumed, 1), (resumed, 0), (searched, 0), (searched, 1)]
 tests += [(large, k, s) for k in ("mp3", "flac") for s in ("", "card", "drawing")] + [(pictures,)]
 
 if __name__ == "__main__":

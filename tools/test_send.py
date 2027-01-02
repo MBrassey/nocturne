@@ -33,11 +33,15 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "sim")]
 import ape  # noqa: E402
 import fat  # noqa: E402
+import levels  # noqa: E402
 import photo  # noqa: E402
+import stock  # noqa: E402
 import storage  # noqa: E402
+import things  # noqa: E402
 import video  # noqa: E402
 import videos_test as sim  # noqa: E402
 from rows import ENTRY  # noqa: E402
+from tagged import id3v2  # noqa: E402
 from usb import Problem  # noqa: E402
 
 SEED, JOBS = int(os.environ.get("SEED", 1)), min(8, int(os.environ.get("JOBS", 4)))
@@ -125,9 +129,10 @@ def in_row(seen, least):
 
 
 def all_played(d, root, want, secs, rate=RATE):
-    """Did the player show and play these colours, one after the other, each for so many seconds? Returns what is wrong."""
+    """Did the player show and play these colours, one after the other, each for so many seconds? The next one begins five seconds
+    after the last. Returns what is wrong."""
     wrong = []
-    for where, r, said, pictures, tones in played(d, root, len(want) * (secs + 1.5) + 2):
+    for where, r, said, pictures, tones in played(d, root, len(want) * (secs + 7)):
         if r:
             wrong.append(f"{where}: {said}")
         if tones and tones[0][0] != want[0] and tones[0][1] < 1:
@@ -155,9 +160,9 @@ usb.plugged = lambda: None
 """
 
 
-def add(d, *args, before="", **env):
+def add(d, *args, before="", command="add", **env):
     """tools/send.py with a cache in d; before: what happens before it starts"""
-    return subprocess.Popen([sys.executable, "-c", f"import sys; sys.path.insert(0, {str(HERE)!r}); import send, storage, video\n{alone(d)}\n{before}\nsend.main()", *map(str, args)],
+    return subprocess.Popen([sys.executable, "-c", f"import sys; sys.path.insert(0, {str(HERE)!r}); import send, storage, video\n{alone(d)}\n{before}\nsend.main(command=send.{command})", *map(str, args)],
                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
                             env={**os.environ, "XDG_CACHE_HOME": str(d / "cache"), **env}, start_new_session=True,
                             preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))  # a shell takes it away from what it starts in the background
@@ -173,8 +178,14 @@ def tree(root):
     return sorted(str(f.relative_to(root)) for f in root.rglob("*") if f.is_file())
 
 
-def cached(d):
-    return [f for f in tree(d / "cache") if not f.endswith(("/lock", "/books", "/playlist"))]
+def kept(d, half=False):
+    """The files that were converted and stay for the next player; or the folders there that are half finished or damaged"""
+    those = [f for f in (d / "cache/nocturne/add").iterdir() if stock.NAME.fullmatch(f.name)]
+    return [f.name for f in those if not things.whole(f)] if half else sorted(x.name for f in those for x in f.iterdir() if x.name != "list")
+
+
+def half(d):
+    return kept(d, half=True)
 
 
 def summed(files):
@@ -216,8 +227,8 @@ def kinds(d, which):
     (d / "to").mkdir()
     said, code = added(d, *files, "--to", d / "to")
     want = sorted(f"Videos/{Path(n).stem}{'.amv' if n.endswith('.amv') else '.avi'}" for n in names)
-    if code or tree(d / "to") != want or f"{len(files)} films are in" not in said or cached(d) or summed(files) != before:
-        return False, f"{code}: {said}\n{tree(d / 'to')}, left: {cached(d)}"
+    if code or tree(d / "to") != want or f"{len(files)} films are in" not in said or half(d) or summed(files) != before:
+        return False, f"{code}: {said}\n{tree(d / 'to')}, left: {half(d)}"
     if not all(video.ready(d / "to" / f) for f in want):
         return False, "not ready: " + str([f for f in want if not video.ready(d / "to" / f)])
     there = summed(d / "to" / f for f in want)
@@ -254,12 +265,12 @@ send.Work.do = do"""
     first = [n for n in tree(d / "to") if not Path(n).name.startswith(".")]
     if code != 9 or first != ["Videos/long part 1.avi"] or "It becomes" not in said:
         return False, f"broken off: {code}, {first}, {said}"
-    before, made = summed([d / "to" / first[0]]), summed(d / "cache" / n for n in cached(d) if n.endswith(".avi"))
+    before, made = summed([d / "to" / first[0]]), kept(d)
     said, code = added(d, f, "--to", d / "to", before=small + "\ndef never(*a): raise SystemExit('converted twice')\nvideo.make = never")
     there = tree(d / "to")
     n = len(there)
-    if code or n < 3 or there != [f"Videos/long part {i + 1}.avi" for i in range(n)] or summed([d / "to" / first[0]]) != before or len(made) != n or cached(d):
-        return False, f"gone on: {code}, {there}, {cached(d)}, {said}"
+    if code or n < 3 or there != [f"Videos/long part {i + 1}.avi" for i in range(n)] or summed([d / "to" / first[0]]) != before or len(made) != n or half(d):
+        return False, f"gone on: {code}, {there}, {half(d)}, {said}"
     marks = [video.mark_of((d / "to" / x).read_bytes()[:video.HEAD])[1:] for x in there]
     pictures = [sum(x[0] == b"00dc" for x in chunks(d / "to" / x)) for x in there]
     if marks != [(i + 1, i + 1 == n) for i in range(n)] or sum(pictures) != sum(x[0] == b"00dc" for x in chunks(one[0])) or max(pictures) > 1.5 * min(pictures):
@@ -378,8 +389,8 @@ def songs(d, which):
     before = summed(files)
     said, code = added(d, album, "--to", d / "to")
     want = [f"Music/Evenings/{Path(n).stem}{which[n[3:]][1]}" for n in names]
-    if code or tree(d / "to") != sorted(want) or f"{len(names)} songs -> Music/Evenings" not in said or f"{len(names)} songs are in" not in said or cached(d) or summed(files) != before:
-        return False, f"{code}: {said}\n{tree(d / 'to')}, left: {cached(d)}"
+    if code or tree(d / "to") != sorted(want) or f"{len(names)} songs -> Music/Evenings" not in said or f"{len(names)} songs are in" not in said or half(d) or summed(files) != before:
+        return False, f"{code}: {said}\n{tree(d / 'to')}, left: {half(d)}"
     same = [(f.name, which[f.name[3:]][3]) for f, to in zip(files, want) if (f.read_bytes() == (d / "to" / to).read_bytes()) != which[f.name[3:]][3]]
     lost = [to for i, to in enumerate(want) if not which[names[i][3:]][3] and to[-5:] != ".aac" and f"Title {i}" not in str(json_of(d / "to" / to)) and names[i][3:] not in ("phone.amr", "disc.ac3", "cinema.dts", "studio.dsf")]  # these have no place for it
     covers = [to for i, to in enumerate(want) if names[i].endswith((".mp3", "lossless.m4a")) and "attached_pic': 1" not in str(json_of(d / "to" / to))]
@@ -528,8 +539,8 @@ def photos(d):
     (d / "to").mkdir()
     said, code = added(d, d / "from/Trip", "--to", d / "to")
     want = {f"Photos/Trip/{f.stem}{'.gif' if f.name == 'moves.gif' else '.jpg'}": f.name for f in files}
-    if code or tree(d / "to") != sorted(want) or f"{len(files)} photos -> Photos/Trip" not in said or cached(d):
-        return False, f"{code}: {said}\n{sorted(set(want) ^ set(tree(d / 'to')))}, left: {cached(d)}"
+    if code or tree(d / "to") != sorted(want) or f"{len(files)} photos -> Photos/Trip" not in said or half(d):
+        return False, f"{code}: {said}\n{sorted(set(want) ^ set(tree(d / 'to')))}, left: {half(d)}"
     order = {**dict.fromkeys(["turned.heic", *SMALL], [2, 0, 3, 1]), "mirror.heic": [1, 0, 3, 2]}
     for to, name in want.items():
         im = Image.open(d / "to" / to)
@@ -538,7 +549,7 @@ def photos(d):
             good = long == 240 and im.n_frames == 4 and photo.mark_of(b[:1024])
         else:
             inner = e.get_ifd(0x8769)
-            taken = "2021:07:12 15:30:00" if name.startswith(("held", "DSC")) or name in ("web.webp", "camera.dng") else "2020:09:13"
+            taken = "2021:07:12 15:30:00" if name.startswith(("held", "DSC")) or name in ("web.webp", "camera.dng") else "    :  :"  # not the date of the file: that only says when it came here
             at = b.index(b"\xff\xd8\xff", 2)
             (d / "tiny.jpg").write_bytes(b[at:at + 9000])
             tiny = Image.open(d / "tiny.jpg")
@@ -558,7 +569,7 @@ def photos(d):
     show = "wait:3500,next,next,next,play,wait:300," + "next,wait:120," * ENTRY["photos"] + "play,wait:900,play,wait:6500,"  # the only folder is open at once
     sorted_ = sorted(want, key=lambda x: [int(p) if p.isdigit() else p for p in re.split(r"(\d+)", x.lower())])
     for where, img, env in players(d, d / "to"):
-        steps = ["expect:text=12 Jul 2021$," * ("DSC" in to) + f"shot:{d}/{i:02}.ppm," for i, to in enumerate(sorted_)]  # where the name says nothing, the player shows the day
+        steps = ["expect:text=Jul 12," * ("DSC" in to) + f"shot:{d}/{i:02}.ppm," for i, to in enumerate(sorted_)]  # where the name says nothing, the player shows the day
         r, said = sim.run(img, show + "next,wait:6500,".join(steps) + "wait:10", **env)
         if r:
             wrong.append(f"{where}: {said}")
@@ -592,8 +603,10 @@ def make_books(d):
         z.writestr("mimetype", "application/epub+zip")
         z.writestr("META-INF/container.xml", "<container><rootfiles><rootfile full-path='a.opf' media-type='application/oebps-package+xml'/></rootfiles></container>")
         z.writestr("a.opf", "<package xmlns:dc='http://purl.org/dc/elements/1.1/'><metadata><dc:title>The Epub</dc:title><dc:creator>Ann Author</dc:creator></metadata><manifest><item id='a' href='a.xhtml' "
-                   "media-type='application/xhtml+xml'/></manifest><spine><itemref idref='a'/></spine></package>")
+                   "media-type='application/xhtml+xml'/><item id='c' href='c.jpg' media-type='image/jpeg' properties='cover-image'/></manifest><spine><itemref idref='a'/></spine></package>")
         z.writestr("a.xhtml", page.format("The Epub", "The Epub"))
+        with z.open("c.jpg", "w") as f:
+            corners(300, 400).save(f, "jpeg", quality=95)
     with zipfile.ZipFile(d / "packed.fb2.zip", "w") as z:
         z.writestr("b.fb2", (d / "russian.fb2").read_bytes().replace("Лампа".encode("cp1251"), "Дождь".encode("cp1251")))
     if shutil.which("pdftotext"):
@@ -604,31 +617,51 @@ def make_books(d):
     return ["The Web - Ann Author", "Wrapped - Ann Author", "Лампа - Ann Author", "The Epub - Ann Author", "Дождь - Ann Author"] + ["The Print - Ann Author"] * (d / "print.pdf").exists()
 
 
+COVERED = "The Epub - Ann Author"  # the one among them that has a picture on its cover: that lies beside its text
+
+
+def on_cover(b):
+    """The colors in the corners of a cover as the player has it (os/src/blocks.h): one of the two colors of a block there"""
+    across, down = 32, (len(b) - 16) // 320
+    colors = [struct.unpack_from("<H", b, ((down * (1 + 2 * (i // 2)) // 4) * across + across * (1 + 2 * (i % 2)) // 4) * 10)[0] for i in range(4)]
+    return [min(range(4), key=lambda k: sum(abs(a - b) for a, b in zip(CORNERS[k], (c >> 11 << 3, (c >> 5 & 63) << 2, (c & 31) << 3)))) for c in colors]
+
+
 def books(d):
-    """Every kind arrives as a text with its title, and the player opens each; the same book is not converted twice"""
-    want = sorted(f"Books/Shelf/{x}.txt" for x in make_books(d / "from/Shelf"))
+    """Every kind arrives as a text with its title, and the player opens each; the same book is not converted twice. And a cover arrives, also of a book that is
+    there without one"""
+    want = sorted([f"Books/Shelf/{x}.txt" for x in make_books(d / "from/Shelf")] + [f"Books/Shelf/{COVERED}.cvr"])
+    texts = [x for x in want if x.endswith("txt")]
     (d / "to").mkdir()
     (d / "from/Shelf/kindle.azw3").write_bytes(b"x" * 60 + b"BOOKMOBI" + bytes(100))
     said, code = added(d, d / "from/Shelf", "--to", d / "to")
-    if code != 1 or tree(d / "to") != want or "Not added: kindle.azw3: Kindle books can't be read here" not in said or f"{len(want)} books are in" not in said or cached(d):
+    if code != 1 or tree(d / "to") != want or "Not added: kindle.azw3: Kindle books can't be read here" not in said or f"{len(texts)} books are in" not in said or half(d):
         return False, f"{code}: {said}\n{tree(d / 'to')}, {want}"
     (d / "from/Shelf/kindle.azw3").unlink()
     never = "import things\ndef never(*a): raise SystemExit('converted twice')\nthings.Book.make = never"
     said, code = added(d, d / "from/Shelf", "--to", d / "to", before=never)
-    if code or tree(d / "to") != want or f"{len(want)} books are there already: Books/Shelf" not in said:
+    if code or tree(d / "to") != want or f"{len(texts)} books are there already: Books/Shelf" not in said:
         return False, f"again: {code}: {said}"
-    (d / "cache/nocturne/add/books").unlink()
+    beside = d / f"to/Books/Shelf/{COVERED}.cvr"
+    if on_cover(cover := beside.read_bytes()) != [0, 1, 2, 3]:
+        return False, f"the cover has {on_cover(cover)} in its corners"
+    beside.unlink()  # as if somebody had ended it between the two
+    said, code = added(d, d / "from/Shelf", "--to", d / "to")
+    if code or tree(d / "to") != want or f"{len(texts) - 1} books are there already: Books/Shelf" not in said or beside.read_bytes() != cover or half(d):
+        return False, f"without its cover: {code}: {tree(d / 'to')}: {said}"
+    beside.unlink()
+    (d / "cache/nocturne/add" / things.KNOWN_BOOKS).unlink()
     said, code = added(d, d / "from/Shelf", "--to", d / "to")  # on another computer it has to be converted, and is found to be the same
-    if code or tree(d / "to") != want or said.count("It was there already.") != len(want):
+    if code or tree(d / "to") != want or said.count("It was there already.") != len(texts) - 1 or beside.read_bytes() != cover:
         return False, f"without its notes: {code}: {tree(d / 'to')}: {said}"
     show = "wait:3500,next,next,next,play,wait:300," + "next,wait:120," * ENTRY["books"] + "play,wait:900,"
     wrong = []
     for where, img, env in players(d, d / "to"):
-        for i, to in enumerate(want):  # in the list of chapters an invisible sign stands before each
-            r, said = sim.run(img, show + "down,wait:200," * i + "play,wait:2500,expect:screen=12,next,wait:900,play,wait:300,down,wait:200,expect:text=Chapters$,play,wait:2500,"
+        for i, to in enumerate(texts):  # the shelf begins with the one that was read last; in the list of chapters an invisible sign stands before each
+            r, said = sim.run(img, show + "down,wait:200," * (i > 0) + "play,wait:2500,expect:screen=12,next,wait:900,play,wait:300,down,wait:200,expect:text=Chapters$,play,wait:2500,"
                               + f"expect:text=\u034f{Path(to).stem.split(' - ')[0]}$,expect:text=\u034fChapter 3$", **env)
             wrong += [f"{where}, book {i}: {said}"] if r else []
-    return not wrong, f"{len(want)} kinds" + "".join(f"\n  {w}" for w in wrong)
+    return not wrong, f"{len(texts)} kinds" + "".join(f"\n  {w}" for w in wrong)
 
 
 SLOW = """
@@ -641,17 +674,10 @@ def write(self, f, data):
 storage.Storage.write = write"""
 TELLS = """
 import things
-def noted(make):
-    def made(self, *a):
-        self.new = True
-        return make(self, *a)
-    return made
-for kind in things.Film, things.Song, things.Photo, things.Cover, things.Book:
-    kind.make = noted(kind.make)
 convert = things.Thing.convert
 def told(self, *a):
     convert(self, *a)
-    if vars(self).pop("new", None):
+    if self.made:
         print(f"converted {self.path.name}.", flush=True)
 things.Thing.convert = told
 print("begun", flush=True)"""
@@ -671,7 +697,7 @@ def stopped(d, seed, how):
     shelf = [x for x in make_books(base / "Shelf") if not x.startswith(("The Web", "Wrapped"))]  # texts and pages stay out of this mixture
     (base / "all.m3u").write_text("Songs/c.opus\nSongs/d.m4a\nSongs/e.mp3\n")
     want = sorted(["Videos/from/Films/a.avi", "Videos/from/Films/b.avi", "Music/from/Songs/c.mp3", "Music/from/Songs/d.flac", "Music/from/Songs/e.mp3", "Music/from/Songs/cover.jpg", "Music/from/all.m3u8",
-                   *(f"Photos/from/Trip/{x}.jpg" for x in "fgh"), *(f"Books/from/Shelf/{x}.txt" for x in shelf)])
+                   *(f"Photos/from/Trip/{x}.jpg" for x in "fgh"), *(f"Books/from/Shelf/{x}.txt" for x in shelf), f"Books/from/Shelf/{COVERED}.cvr"])
     (d / "to").mkdir()
     said, runs, seen = "", 0, {}
     while True:
@@ -714,8 +740,8 @@ def stopped(d, seed, how):
             Image.open(d / "to" / f).load()
         elif f.startswith("Music") and not f.endswith("m3u8"):
             sim.ffmpeg("-xerror", "-i", d / "to" / f, "-f", "null", "-")
-    ok = runs > 1 and not spoilt and not cached(d) and not twice and said.count("converted") == 8 + len(shelf)
-    return ok, f"{runs} runs" + ("" if ok else f", twice: {twice}, spoilt: {spoilt}, {said.count('converted')} converted, {sorted(set(tree(d / 'to')) ^ set(want))}, {cached(d)}, {said[-600:]}")
+    ok = runs > 1 and not spoilt and not half(d) and not twice and said.count("converted") == 8 + len(shelf)
+    return ok, f"{runs} runs" + ("" if ok else f", twice: {twice}, spoilt: {spoilt}, {said.count('converted')} converted, {sorted(set(tree(d / 'to')) ^ set(want))}, {half(d)}, {said[-600:]}")
 
 
 def at_once(d):
@@ -747,9 +773,10 @@ def folders(d):
     there, top = tree(d / "to"), "VIDEOS/trip_ 2026_"
     two = [f"{top}/Day 1 (2)/{x}.avi" for x in (("Beach", "beach (2)") if f"{top}/Day 1 (2)/Beach.avi" in there else ("beach", "Beach (2)"))]  # whichever was ready first
     want = sorted(["VIDEOS/a.avi", f"{top}/Day 1", *two, f"{top}/Day 10/x.avi", f"{top}/Day 2/con_.avi", f"{top}/Day 2/Film.avi",
-                   f"{top}/Day 2/\u00fcber.avi", f"{top}/1/2/3/4/5/6/7/deep.avi"])
+                   f"{top}/Day 2/\u00fcber.avi", f"{top}/2/3/4/5/6/7/8/9/10/deep.avi"])  # the first one and the last nine
     odd = [f for f in there if f not in want]
-    ok = not code and [f for f in want if f not in there] == [] and len(odd) == 1 and re.fullmatch(f"{top}/ä+/ä+[.]avi", odd[0]) and len(odd[0].encode()) < 290 and "3 other files" in said
+    ok = not code and [f for f in want if f not in there] == [] and len(odd) == 1 and re.fullmatch(f"{top}/ä+[.][.]ä+/ä+[.][.]ä+[.]avi", odd[0]) and len(odd[0].encode()) < 290 and re.search(
+        "1 text +left out, added only if you name it: readme.txt\n +2 other files +left out, nothing for the player: film.nfo, film.srt\n +2 hidden items +left out: .hidden.mp4, Thumbs.db\n", said)
     return bool(ok), f"{len(there)} files" + ("" if ok else f": missing {[f for f in want if f not in there]}, more {odd}, {code}: {said}")
 
 
@@ -783,10 +810,10 @@ def wrong(d):
     fine, there = (good, d / "song.mp3", d / "photo.jpg", d / "tale.txt"), ["Books/tale.txt", "Music/Songs/song.mp3", "Photos/photo.jpg", "Videos/good.avi"]
     said, code = added(d, *(w / n for n in want), *fine, "--to", d / "to")
     bad = [n for n, text in want.items() if not re.search(f"Not added: .*{re.escape(n)}.*{text}|Not added: {text}.*{re.escape(n)}", said)]
-    if code != 1 or bad or tree(d / "to") != there or f"{len(want)} files were not added" not in said or "1 film, 1 song, 1 photo and 1 book are in" not in said:
+    if code != 1 or bad or tree(d / "to") != there or not re.search(f"\n +{len(want)} files +not added:\n.*\n +and {len(want) - 10} more, each with its reason above\n", said, re.S) or "1 film, 1 song, 1 photo and 1 book are in" not in said:
         return False, f"{code}, not said: {bad}, {tree(d / 'to')}: {said}"
     said, code = added(d, w, "--to", d / "to")  # of a folder only those are told one by one that claim to be something
-    if code != 1 or said.count("Not added:") != 10 or "3 other files" not in said or tree(d / "to") != there:
+    if code != 1 or said.count("Not added:") != 10 or not re.search("1 archive +left out, unpack it first: songs.zip\n +2 other files +left out, nothing for the player: letter.nfo, script.avs\n", said) or tree(d / "to") != there:
         return False, f"the folder: {code}: {said}"
     (d / "nothing").mkdir()
     said, code = added(d, d / "nothing", "--to", d / "to")
@@ -800,6 +827,13 @@ def wrong(d):
     if code or tree(d / "to") != there:
         return False, f"what needs no ffmpeg: {code}: {said}"
     return True, f"{len(want) + 3} reasons"
+
+
+LEFT_OUT = """ +1 film +left out, added only if you name it: IMG_1.MOV
+ +4 pictures +left out, added only if you name them: .*
+ +4 texts +left out, added only if you name them: .*
+ +1 other file +left out, nothing for the player: album.cue
+"""
 
 
 def belongs(d):
@@ -843,11 +877,11 @@ def belongs(d):
     (d / "to").mkdir()
     everything = base, base / "Download/four.mp3", d / "from/alone.flac", d / "from/nameless.mp3", d / "from/all.pls"
     said, code = added(d, *everything, "--to", d / "to")
-    want = sorted("Books/Mixed/Reading/The Epub - Ann Author.txt|Music/Blue_ Hour/alone.flac|Music/Blue_ Hour/alone.lrc|Music/Mixed/Clip.m4a|Music/Mixed/Download/four.mp3|Music/Mixed/Evenings_ 1/01 one.lrc|"
+    want = sorted("Books/Mixed/Reading/The Epub - Ann Author.cvr|Books/Mixed/Reading/The Epub - Ann Author.txt|Music/Blue_ Hour/alone.flac|Music/Blue_ Hour/alone.lrc|Music/Mixed/Clip.m4a|Music/Mixed/Download/four.mp3|Music/Mixed/Evenings_ 1/01 one.lrc|"
                   "Music/Mixed/Evenings_ 1/01 one.mp3|Music/Mixed/Evenings_ 1/02 two.mp3|Music/Mixed/Evenings_ 1/cover.jpg|Music/Mixed/Evenings_ 2/one.mp3|Music/Mixed/Evenings_ 2/cover.jpg|Music/Mixed/Loose/cover.jpg|Music/Mixed/Loose/three.mp3|Music/Mixed/party.m3u8|"
                   "Music/Songs/nameless.mp3|Music/The Lamps/listed.mp3|Music/all.m3u8|Photos/Mixed/Download/a.jpg|Photos/Mixed/Download/b.jpg|Photos/Mixed/Download/c.jpg|Photos/Mixed/Trip/IMG_1.jpg|"
                   "Photos/Mixed/Trip/IMG_2.jpg|Photos/Mixed/Trip/a.jpg|Videos/Mixed/Trip/film.avi".split("|"))
-    if code or tree(d / "to") != want or "10 other files in the folders will stay out" not in said or "3 of its songs are not on this computer" not in said or "1 film, 9 songs, 6 photos and 1 book are in" not in said \
+    if code or tree(d / "to") != want or not re.search(LEFT_OUT, said) or "3 songs of the playlists are not on this computer" not in said or "1 film, 9 songs, 6 photos and 1 book are in" not in said \
             or "again.jpg is the same photo as a.jpg" not in said or "twin.opus is the same song as one.opus" not in said:
         return False, f"{code}: missing {sorted(set(want) - set(tree(d / 'to')))}, more {sorted(set(tree(d / 'to')) - set(want))}: {said}"
     there = summed(d / "to" / f for f in want)
@@ -870,6 +904,202 @@ def belongs(d):
     return not wrong and not small, f"{len(want)} files" + "".join(f"\n  {w}" for w in wrong + small)
 
 
+PROBES = """
+run = video.run
+def asks(*a, **k):
+    if a[0] == "ffprobe":
+        print("ffprobe:", str(a[-1]).split("/")[-1], flush=True)
+    return run(*a, **k)
+video.run = asks"""  # says what ffprobe gets asked about: that takes the time when there are thousands of files
+
+
+def old_computer(d):
+    """One folder with all that was on a computer: each thing gets where it belongs, the table at the end has a line for each kind, with the reason for what is not
+    there, and the second time there is nothing to do"""
+    base, text = d / "from/Old PC", STORY.encode() * 9
+    sim.ffmpeg("-f", "lavfi", "-i", "sine=500:d=1", "-c:a", "libmp3lame", d / "a.mp3")
+    song = (d / "a.mp3").read_bytes()
+    songs = {f"Musik/{x}": x for x in ("Drift/01 Song.mp3", "Live/01 Song.mp3", "\u6226\u5834/\u5922.mp3", "\u0423\u0442\u0435\u043a\u0430\u0439.mp3", "\u0641\u064a\u0631\u0648\u0632/\u0646\u0633\u0645.mp3")}
+    for album in "Paper Boats/01 Intro.mp3", "Lanterns/01 Intro.mp3":
+        songs[f"Documents and Settings/Me/My Documents/My Music/iTunes/iTunes Music/Mira Fallow/{album}"] = f"Mira Fallow/{album}"
+        songs[f"Saved/2009/Disk D/From Anna/Old things/Sounds/Mira Fallow/Live/{album}"] = f"Saved/2009/Disk D/From Anna/Old things/Sounds/Mira Fallow/Live/{album}"  # ten folders
+    for i, name in enumerate(songs):
+        (base / name).parent.mkdir(parents=True, exist_ok=True)
+        (base / name).write_bytes(song + bytes([i]))
+    sim.ffmpeg("-i", d / "a.mp3", base / "Musik/Live/02 New.aiff")
+    for i, name in enumerate(("Musik/Drift/cover.jpg", "Musik/Drift/back.jpg", "Pictures/Iceland/1.jpg", "Pictures/Windows/2.jpg", "Phone/Android/media/3.jpg")):
+        (base / name).parent.mkdir(parents=True, exist_ok=True)
+        corners(640, 400 + i).save(base / name)
+    film(base / "Videos/Birthday.mp4", 1, secs=1, size="64x36")
+    make_books(d / "shelf")
+    shutil.copytree(d / "shelf", base / "Documents", ignore=lambda _, names: [x for x in names if x not in ("real.epub", "Wrapped.txt")])
+    for name, data in {"Musik/all.m3u": b"Drift/01 Song.mp3\nLive/02 New.aiff\n", "Musik/Drift/rip.log": text, "Documents/sums.xlsx": b"PK\3\4" + bytes(300), "Programs/setup.exe": b"MZ" + bytes(5000),
+                       "songs.zip": b"PK\3\4" + bytes(300), "empty.mp3": b"", ".hidden/secret.mp3": song, "Musik/._01 Song.mp3": bytes(4096), "Pictures/Thumbs.db": bytes(99),
+                       "Musik/.DS_Store": bytes(99), "Pictures/.DS_Store": bytes(99), "Windows/System32/oobe/start.mp3": song + b"start", "Program Files/Game/click.mp3": song + b"click",
+                       "Me/AppData/Local/ring.mp3": song + b"ring", "Programme/Internet Explorer/ding.mp3": song + b"ding",
+                       "Programme/Windows NT/log": b"", "RECYCLER/S-1/Dc1.mp3": song + b"gone", "Player.app/Contents/end.mp3": song + b"end",
+                       "Phone/Android/data/.nomedia": b"", "Phone/Android/data/game/win.mp3": song + b"win"}.items():
+        (base / name).parent.mkdir(parents=True, exist_ok=True)
+        (base / name).write_bytes(data)
+    (d / "to").mkdir()
+    want = sorted([*(f"Music/Old PC/{x}" for x in songs.values()), "Music/Old PC/Live/02 New.flac", "Music/Old PC/Drift/cover.jpg", "Music/Old PC/all.m3u8", "Videos/Old PC/Birthday.avi",
+                   "Photos/Old PC/Iceland/1.jpg", "Photos/Old PC/Windows/2.jpg", "Photos/Old PC/Phone/Android/media/3.jpg", "Books/Old PC/The Epub - Ann Author.txt", "Books/Old PC/The Epub - Ann Author.cvr"])
+    rows = "1 film", "10 songs", "3 photos", "1 book", "1 cover", "1 playlist"
+    others = ("1 file not added:", "empty.mp3 is empty.", "1 archive left out, unpack it first: songs.zip", "1 picture left out, added only if you name it: back.jpg",
+              "1 text left out, added only if you name it: Wrapped.txt", "3 other files left out, nothing for the player: rip.log, setup.exe, sums.xlsx",
+              "7 hidden items left out: ._01 Song.mp3, .DS_Store, .hidden, ...", "5 system folders left out: AppData, Player.app, Program Files, ...")
+    for what, arrows in ("added", True), ("there already", False):
+        said, code = added(d, base, "--to", d / "to", before=PROBES)
+        lines = [" ".join(line.split()) for line in said.splitlines() if not line.startswith("ffprobe: ")]
+        probed = re.findall("^ffprobe: (.*)", said, re.M)
+        ends = [*(f"{x} {what}" for x in rows), *others, f"1 film, 10 songs, 3 photos and 1 book are in {d / 'to'}."]
+        if code != 1 or tree(d / "to") != want or ("->" in said) != arrows or lines[-len(ends):] != ends:
+            return False, f"{what}: {code}, missing {sorted(set(want) - set(tree(d / 'to')))}, more {sorted(set(tree(d / 'to')) - set(want))}: {said}"
+        if {"rip.log", "setup.exe", "all.m3u"} & set(probed) or not {"02 New.aiff", "Birthday.mp4"} <= set(probed):
+            return False, f"ffprobe was asked about {probed}"
+    (d / "named").mkdir()
+    said, code = added(d, base / "Program Files", "--to", d / "named")
+    if code or tree(d / "named") != ["Music/Program Files/Game/click.mp3"]:
+        return False, f"programs that somebody has named: {code}, {tree(d / 'named')}: {said}"
+    return True, f"{len(want)} files, and {len(others) - 1} lines about what is not there"
+
+
+def other_systems(d):
+    """What Windows, macOS and iTunes have put their folders into is left out, down to the first one that somebody has named: else an album of an old computer would be the
+    ninth folder in the others. A name of somebody's own stays, and then "Music" below it, too. If two users have the same album, each song is there once, and one with the
+    same name and other sounds gets a number. The second time there is nothing to do"""
+    base, xp, itunes, mac = d / "from", "XP/Dokumente und Einstellungen", "iTunes/iTunes Music/Mira Fallow", "Mac/Users/ben/Music"
+    sim.ffmpeg("-f", "lavfi", "-i", "sine=500:d=1", "-c:a", "libmp3lame", "-metadata", "album=Evenings", d / "a.mp3")
+    song = (d / "a.mp3").read_bytes()
+    songs = {  # what is in each, and where it gets to
+        f"{xp}/Maria/Eigene Dateien/Eigene Musik/{itunes}/Lanterns/01 Intro.mp3": (1, "XP/Mira Fallow/Lanterns/01 Intro.mp3"),
+        f"{xp}/Maria/Eigene Dateien/Eigene Musik/{itunes}/Lanterns/02 Rain.mp3": (2, "XP/Mira Fallow/Lanterns/02 Rain.mp3"),
+        f"{xp}/Paul/Eigene Dateien/Eigene Musik/mira fallow/Lanterns/01 Intro.mp3": (1, None),
+        f"{xp}/Paul/Eigene Dateien/Eigene Musik/mira fallow/Lanterns/02 Rain.mp3": (3, "XP/Mira Fallow/Lanterns/02 Rain (2).mp3"),
+        f"{xp}/Paul/Eigene Dateien/Eigene Musik/Loose.mp3": (4, "XP/Loose.mp3"),
+        "Windows 11/Users/Anna/OneDrive/Musik/Drift/Song.mp3": (5, "Windows 11/Drift/Song.mp3"),
+        "Windows 11/Users/Anna/Downloads/Mix/Song.mp3": (6, "Windows 11/Downloads/Mix/Song.mp3"),
+        "Windows 11/Users/Public/Music/Party/Song.mp3": (7, "Windows 11/Party/Song.mp3"),
+        f"{mac}/Music/Media.localized/Music/Drift/Live/Song.mp3": (8, "Mac/Drift/Live/Song.mp3"),
+        f"{mac}/iTunes/iTunes Media/Music/Compilations/Summer/Song.mp3": (9, "Mac/Compilations/Summer/Song.mp3"),
+        "Stick/Music/Drift/Song.mp3": (10, "Stick/Drift/Song.mp3"),
+        "Stick/My stuff/Music/Kids/Song.mp3": (11, "Stick/My stuff/Music/Kids/Song.mp3"),
+        "Stick/Old laptop/Users/Anna/Music/iTunes/iTunes Media/Music/Drift/Song.mp3": (14, "Stick/Old laptop/Drift/Song.mp3"),
+        "Stick/Kids/Videos/Music/Song.mp3": (15, "Stick/Kids/Videos/Music/Song.mp3"),  # named by somebody, each of them
+        "Stick/Mixes/Music/Downloads/Song.mp3": (16, "Stick/Mixes/Music/Downloads/Song.mp3"),
+        "\u041b\u044e\u0434\u0430/\u041c\u043e\u0438 \u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/\u041c\u043e\u044f \u043c\u0443\u0437\u044b\u043a\u0430/\u041a\u0438\u043d\u043e/Song.mp3": (12, "\u041b\u044e\u0434\u0430/\u041a\u0438\u043d\u043e/Song.mp3"),
+        "Rui/Mu\u0301sica/Fado/Song.mp3": (13, "Rui/Fado/Song.mp3")}  # with the accent apart, as macOS writes it
+    beside = {f"{xp}/Maria/Eigene Dateien/Eigene Musik/Mix.m3u": f"{itunes}/Lanterns/01 Intro.mp3\n".encode(), f"{xp}/Paul/Eigene Dateien/Eigene Musik/Mix.m3u": b"mira fallow/Lanterns/01 Intro.mp3\n",
+              f"{xp}/Paul/Eigene Dateien/Eigene Musik/mira fallow/Lanterns/01 Intro.lrc": b"[00:00.10]Rain\n"}
+    for name, data in {**{name: song + bytes([n]) for name, (n, _) in songs.items()}, **beside}.items():
+        (base / name).parent.mkdir(parents=True, exist_ok=True)
+        (base / name).write_bytes(data)
+    for i, name in enumerate((f"Maria/Eigene Dateien/Eigene Musik/{itunes}/Lanterns/cover.jpg", "Paul/Eigene Dateien/Eigene Musik/mira fallow/Lanterns/cover.jpg", "Maria/Eigene Dateien/Eigene Bilder/Iceland/1.jpg")):
+        (base / xp / name).parent.mkdir(parents=True, exist_ok=True)
+        corners(640, 400 + i).save(base / xp / name)
+    want = {f"Music/{to}": song + bytes([n]) for n, to in songs.values() if to}
+    names = sorted([*want, "Music/XP/Mix.m3u8", "Music/XP/Mira Fallow/Lanterns/01 Intro.lrc", "Music/XP/Mira Fallow/Lanterns/cover.jpg", "Photos/XP/Iceland/1.jpg"])
+    (d / "to").mkdir()
+    for what in "added", "there already":
+        said, code = added(d, *sorted(base.iterdir()), "--to", d / "to")
+        if code or tree(d / "to") != names or any((d / "to" / f).read_bytes() != data for f, data in want.items()) or ("->" in said) != (what == "added") or f" {len(want)} songs            {what}\n" not in said:
+            return False, f"{what}: {code}, missing {sorted(set(names) - set(tree(d / 'to')))}, more {sorted(set(tree(d / 'to')) - set(names))}: {said}"
+    for given, there in ((f"{xp}/Paul/Eigene Dateien/Eigene Musik", ["Evenings/Loose.mp3", "Mix.m3u8", *(f"mira fallow/Lanterns/{x}" for x in ("01 Intro.lrc", "01 Intro.mp3", "02 Rain.mp3", "cover.jpg"))]),
+                         ("Windows 11/Users", ["Downloads/Mix/Song.mp3", "Drift/Song.mp3", "Party/Song.mp3"]), ("Stick/My stuff", ["My stuff/Kids/Song.mp3"]),
+                         ("Stick/Kids", ["Kids/Song.mp3"])):  # one of these itself, or right above them
+        shutil.rmtree(d / "to")
+        (d / "to").mkdir()
+        said, code = added(d, base / given, "--to", d / "to")
+        if code or tree(d / "to") != sorted(f"Music/{x}" for x in there):
+            return False, f"{given}: {code}, {tree(d / 'to')}: {said}"
+    number = [levels.own_name(Path(x)) for x in ("/run/media/me/3A5C-1F2B", "/media/me/01D5A3B4C5D6E7F8", "/home/me/ABBA-1976", "/run/media/me/KINGSTON")]  # a stick without a name
+    inside = ["/".join(levels.named(("", *x.split("/")))) for x in ("Music/Drift", "My stuff/Music/Kids", "Users/Anna/Music/Drift/Live", "Users/Anna", "Users")]
+    return [*number, *inside] == ["", "", "ABBA-1976", "KINGSTON", "Drift", "My stuff/Music/Kids", "Drift/Live", "", ""], f"{len(names)} files, {number}, {inside}"
+
+
+def moved(d):
+    """Somebody has tidied up on the player: an album and photos lie in other folders there. The same line finds them, and what is new goes to the rest of them. Another album
+    whose folder has the same name stays apart, even if one song is the same in both, or if that is the only one there"""
+    base, to = d / "from/Old PC", d / "to"
+    album, photos = base / "Mira Fallow/Lanterns", base / "Iceland"
+    for folder in album, photos, base / "Drift/Lanterns", to:
+        folder.mkdir(parents=True)
+    sim.ffmpeg("-f", "lavfi", "-i", "sine=500:d=1", "-c:a", "libmp3lame", d / "a.mp3")
+    sim.ffmpeg("-f", "lavfi", "-i", "sine=600:d=1", album / "3.aiff")
+    song = (d / "a.mp3").read_bytes()
+    for name, n in ("Mira Fallow/Lanterns/1", 1), ("Mira Fallow/Lanterns/2", 2), ("Drift/Lanterns/1", 1), ("Drift/Lanterns/2", 4), ("Drift/Lanterns/3", 5):
+        (base / f"{name}.mp3").write_bytes(song + bytes([n]))
+    (album / "1.lrc").write_text("[00:00.10]Rain\n")
+    corners(640, 400).save(album / "cover.jpg")
+    corners(900, 700).save(photos / "1.png")
+    shutil.move(base / "Drift", d / "later")
+
+    def once(what, more):
+        want = sorted([*tree(to), *more])
+        said, code = added(d, base, "--to", to, before="send.Screen.due = lambda self: True")
+        good = not code and tree(to) == want and ("->" in said) == bool(more) and "Looking for folders that were moved: 1 of " in said
+        return None if good else f"{what}: {code}, {tree(to)}: {said}"
+    there = [f"Music/Old PC/Mira Fallow/Lanterns/{x}" for x in ("1.lrc", "1.mp3", "2.mp3", "3.flac", "cover.jpg")]
+    wrong = once("new", [*there, "Photos/Old PC/Iceland/1.jpg"])
+    for folder, place in ("Music/Old PC/Mira Fallow/Lanterns", "Music/Kids/Lanterns"), ("Photos/Old PC/Iceland", "Photos/2019/Iceland"):
+        (to / place).parent.mkdir()
+        (to / folder).rename(to / place)
+        shutil.rmtree(to / folder.split("/")[0] / "Old PC")
+    wrong = wrong or once("moved", [])
+    (album / "4.mp3").write_bytes(song + b"6")
+    wrong = wrong or once("one more song", ["Music/Kids/Lanterns/4.mp3"])
+    shutil.move(d / "later", base / "Drift")
+    wrong = wrong or once("another album", [f"Music/Old PC/Drift/Lanterns/{n}.mp3" for n in (1, 2, 3)])
+    shutil.copytree(base / "Drift/Lanterns", base / "Drift/Best of")
+    (to / "Music/Kids/Best of").mkdir()
+    (to / "Music/Kids/Best of/1.mp3").write_bytes(song + b"\1")
+    wrong = wrong or once("only its first song is there", [f"Music/Old PC/Drift/Best of/{n}.mp3" for n in (1, 2, 3)]) or once("again", [])
+    return not wrong, wrong or f"{len(tree(to))} files"
+
+
+def next_player(d):
+    """What was converted for one player serves the next ones, and is the same there. It is made anew if it is damaged or comes from another version of Nocturne, and it
+    goes if there is no room for it, after a month, and when somebody says so"""
+    base = d / "from/Trip"
+    film(base / "a.mp4", 1, secs=2)
+    sim.ffmpeg("-f", "lavfi", "-i", "sine=500:d=1", base / "b.aiff")
+    corners(900, 700).save(base / "c.png")
+    make_books(d / "shelf")
+    shutil.copy(d / "shelf/real.epub", d / "from/d.epub")
+    wrong, first, ready = [], None, lambda: [f for f in (d / "cache/nocturne/add").iterdir() if stock.NAME.fullmatch(f.name)]
+
+    def go(what, made, before="", stay=4):
+        nonlocal first
+        shutil.rmtree(d / "to", ignore_errors=True)
+        (d / "to").mkdir()
+        said, code = added(d, base, d / "from/d.epub", "--to", d / "to", before=TELLS + "\n" + before)
+        now = {f: (d / "to" / f).read_bytes() for f in tree(d / "to")}
+        first = first or now
+        if code or said.count("converted ") != made or now != first or len(ready()) != stay or half(d):
+            wrong.append(f"{what}: {code}, {len(ready())} stay, {sorted(now)}: {said}")
+    go("the first player", 4)
+    go("the second one", 0)
+    go("the third one", 0)
+    f = next(x for x in (d / "cache").rglob("a.avi"))
+    f.write_bytes(f.read_bytes()[:-9])
+    go("one is damaged", 1)
+    go("another version", 4, "things.VERSION = '99'", 8)
+    for f in ready():
+        os.utime(f, (time.time() - stock.KEEP - 99,) * 2)
+    go("after a month", 0)
+    go("no room for so much", 0, "import stock\nstock.MOST = 0")
+    for f in ready():
+        shutil.rmtree(f)
+    go("no room at all", 4, "import stock\nstock.MOST = 0", 0)
+    go("no room for the film", 4, "import shutil, stock\nfrom types import SimpleNamespace as S\nstock.shutil = S(rmtree=shutil.rmtree, disk_usage=lambda path: S(free=4e5))", 3)
+    go("once more", 1)
+    for says in "of converted files are deleted. Your own files are as they were.\n", "There is nothing to delete.\n":
+        said, code = added(d, command="clean")
+        if code or not said.endswith(says) or ready() or not (d / "cache/nocturne/add" / things.KNOWN_BOOKS).exists():
+            wrong.append(f"clean: {code}, {said}")
+    return not wrong, "10 times" + "".join(f"\n  {w}" for w in wrong)
+
+
 def thousands(d, n=4000):
     """Thousands of files take no longer for each than a few do, even if they are as long as each other and differ only in a number"""
     base = d / "from/Music"
@@ -881,13 +1111,53 @@ def thousands(d, n=4000):
         f.write_bytes(song + b"%06d" % i)
     (d / "to").mkdir()
     took = []
-    for says in f"{n // 2} songs -> Music/All", f"{n // 2} songs are there already: Music/All":
+    for says in f"{n // 2:,} songs -> Music/All", f"{n:,} songs are there already: Music\n":
         begun = sum(resource.getrusage(resource.RUSAGE_CHILDREN)[:2])  # of the processor: how long it takes depends on what else the computer does
         said, code = added(d, base, "--to", d / "to")
         took.append(sum(resource.getrusage(resource.RUSAGE_CHILDREN)[:2]) - begun)
-        if code or tree(d / "to") != [f"Music/{f}" for f in tree(base)] or says not in said or f"{n} songs are in" not in said or len(said.splitlines()) > 620:
-            return False, f"{code}: {len(tree(d / 'to'))} files, {said[-600:]}"
+        lines = len([line for line in said.splitlines() if not re.match(r"Looking |\d+%", line)])  # how far it is, it says the more often the longer it takes
+        if code or tree(d / "to") != [f"Music/{f}" for f in tree(base)] or says not in said or f"{n:,} songs are in" not in said or lines > 604:
+            return False, f"{code}: {len(tree(d / 'to'))} files, {lines} lines, {said[-600:]}"
     return max(took) < 60, f"{n} files: {took[0]:.0f} s of the processor, and again: {took[1]:.0f} s"
+
+
+def for_find_music(d, n=2100):
+    """Thousands of songs on a card of a player: the lists that its Find music needs are made here, by a command of their own and whenever songs are added.
+    Not in a folder that is none, and not for a few songs"""
+    card, few, folder, ours = d / "to", d / "few", d / "folder", ["A02OS.LS1", "A02OS.SNG", "A02OS.WK1"]
+    for i in range(n):
+        f = card / f"Music/Artist {i % 60}/Album {i % 400}/{i}.mp3"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(id3v2(dict(title=f"Song {i}", artist=f"Artist {i % 60}", album=f"Album {i % 400}"), sound=bytes(99)))
+    for where in card, few:
+        where.mkdir(exist_ok=True)
+        (where / "a02os.cfg").touch()
+    folder.mkdir()
+    sim.ffmpeg("-f", "lavfi", "-i", "sine=500:d=1", "-metadata", "title=Another one", d / "another.mp3")
+
+    def go(*args, says, there=ours, root=card, command="make_lists"):
+        said, code = added(d, *args, command=command)
+        are = sorted(f.name for f in root.iterdir() if f.name.startswith("A02OS."))
+        if code or says not in said or are != there:
+            wrong.append(f"{command} {args}: {code}, {said}, {are}")
+        return {f: (root / f).read_bytes() for f in are}
+    wrong = []
+    first = go(card, says=f"{n:,} songs. The lists for Find music are on the card.")
+    if go(card, says="The lists for Find music are right already.") != first:
+        wrong.append("the second time it has written others")
+    more = go(d / "another.mp3", "--to", card, says="1 song is in", command="add")
+    if b"Another one" not in more["A02OS.SNG"] or b"Another one" in first["A02OS.SNG"]:
+        wrong.append("the new song is not in the lists")
+    next((card / "Music").rglob("another.mp3")).unlink()
+    if go(card, says=f"{n:,} songs. The lists for Find music are on the card.") != first:
+        wrong.append("without that song they are not as they were")
+    for root, says in (few, "1 song is in"), (folder, "1 song is in"):
+        go(d / "another.mp3", "--to", root, says=says, there=[], root=root, command="add")
+    go(few, says="1 song. The player knows so few in a moment", there=[], root=few)
+    said, code = added(d, command="make_lists")
+    if not code or "There is no memory card of a player in this computer" not in said:
+        wrong.append(f"without a card: {code}, {said}")
+    return not wrong, f"{n} songs" + "".join(f"\n  {w}" for w in wrong)
 
 
 def numbers(d, n=80):
@@ -924,11 +1194,17 @@ def where(d):
     said, code = added(d, f, "--to", d / "none")
     if code != 1 or "There is no folder" not in said:
         return False, f"no such folder: {code}: {said}"
+    film(d / "from/b.mp4", 2, secs=1, size="64x36")
+    (d / "from/a secret").mkdir(mode=0)
+    said, code = added(d, d / "from", "--to", d / "card")
+    (d / "from/a secret").chmod(0o755)
+    if os.getuid() and (code != 1 or "from/a secret can't be read: Permission denied." not in said) or not (d / "card/Videos/from/b.avi").exists():
+        return False, f"a folder in it that is locked: {code}: {said}"
     (d / "shut").mkdir(mode=0o555)
     said, code = added(d, f, "--to", d / "shut")
     if os.getuid() and (code != 1 or "does not let you write" not in said):
         return False, f"not to be written: {code}: {said}"
-    return True, "7 places"
+    return True, "8 places"
 
 
 UDISKSCTL = """#!/bin/sh
@@ -937,6 +1213,10 @@ cd "$COMPUTER" && echo "$1 $4" >> asked
 case $1 in
 mount)
 	[ ! -e locked ] || { echo "Error mounting $4: Not authorized to perform operation"; exit 1; }
+	if [ -e late ]; then # it has not read the table of partitions yet
+		rm late; mkdir sys/class/block/sdy/sdy1; echo 1 > sys/class/block/sdy/sdy1/partition
+		echo "Object /org/freedesktop/UDisks2/block_devices/$(basename $4) is not a mountable filesystem."; exit 1
+	fi
 	echo "$4 $PWD/media/$(basename $4)\\\\040A vfat ${OPTIONS-rw},nosuid,nodev 0 0" >> mounts ;;
 unmount)
 	[ ! -s busy ] || { sed -i 1d busy; echo "Error unmounting $4: target is busy"; exit 1; }
@@ -970,6 +1250,7 @@ def computer(d, version, storage=1, card=1):
 
 NOCTURNE = """
 usb.plugged = lambda: usb.RUNNING
+usb.version = lambda: "1.0.0"
 @contextlib.contextmanager
 def drives():
     print("drives on", flush=True)
@@ -984,7 +1265,7 @@ def to_player(d):
     """Without --to: the player with its original system, a Nocturne that shows its drives, a card in this computer; and always unmounted"""
     f, own, card, stick = film(d / "a.mp4", 1, secs=1, size="64x36"), d / "media/sdx1 A", d / "media/sdy A", d / "media/stick"
     stick.mkdir(parents=True)
-    wrong, back = [], "Switch it off and on, and Nocturne is back."
+    wrong, back = [], "To get back to Nocturne, switch it off and on."
     asked = lambda: (d / "asked").read_text().split("\n")[:-1] if (d / "asked").exists() else []
 
     def check(what, options, at, says, code=0, asks=None, **more):
@@ -1001,8 +1282,8 @@ def to_player(d):
 
     env = computer(d, "0100")
     x, y = ["mount /dev/sdx1", "unmount /dev/sdx1"], ["mount /dev/sdy", "unmount /dev/sdy"]
-    check("original", (), own, f"1 film is on the player. You can unplug it. {back}", asks=[x[0], *y, x[1]], **env)
-    check("original, --card", ("--card",), card, f"1 film is on the card in the player. You can unplug the player. {back}", asks=y, **env)
+    check("original", (), own, f"1 film is on the player.\nYou can unplug it. {back}", asks=[x[0], *y, x[1]], **env)
+    check("original, --card", ("--card",), card, f"1 film is on the card in the player.\nYou can unplug the player. {back}", asks=y, **env)
     check("original, --player", ("--player",), own, " KB, for the player. That may take 1 s.", asks=x, **env)
     with open(d / "mounts", "a") as m:
         m.write(f"/dev/sdx1 {str(own).replace(' ', chr(92) + '040')} vfat rw 0 0\n")
@@ -1010,7 +1291,7 @@ def to_player(d):
     (d / "busy").write_text("1\n2\n")
     check("in use for a moment", (), own, "You can unplug it.", asks=[x[0], *y, y[1], y[1], x[1]], **env)
     (d / "locked").touch()
-    check("not allowed", (), None, "Problem: This computer does not open the player (Error mounting /dev/sdx1: Not authorized to perform operation). Open it in the file window", 1, x[:1] * 3 + y[:1] * 3, **env)
+    check("not allowed", (), None, "Problem: This computer does not open the player (Error mounting /dev/sdx1: Not authorized to perform operation). Open it in the file window", 1, x[:1] * 5 + y[:1] * 5, **env)
     (d / "locked").unlink()
     check("can't be changed", (), None, "Problem: This computer can only read the player, not write to it.", 1, x + y, OPTIONS="ro", **env)
     env = computer(d, "0100", card=0)
@@ -1020,22 +1301,35 @@ def to_player(d):
     check("no drives", (), None, "This computer does not find the player's drives.", 1, [], **env)
 
     env = computer(d, "0913")
-    check("Nocturne", (), own, "drives off, 2 mounted\n1 film is on the player. You can unplug the player.", asks=[x[0], *y, x[1]], before=NOCTURNE.format(own=True, card=1), **env)
-    check("Nocturne, only the card can be written", (), card, "drives off, 2 mounted\n1 film is on the card in the player. You can unplug the player.", asks=y, before=NOCTURNE.format(own=False, card=1), **env)
-    check("Nocturne, no card", (), None, "Nocturne cannot write to the player's built-in storage over the cable yet. These ways work:", 1, [], before=NOCTURNE.format(own=False, card=0), **env)
-    check("Nocturne, --player", ("--player",), None, "Original system", 1, [], before=NOCTURNE.format(own=False, card=1), **env)
+    check("Nocturne", (), own, "drives off, 2 mounted\n1 film is on the player.\nYou can unplug the player.", asks=[x[0], *y, x[1]], before=NOCTURNE.format(own=True, card=1), **env)
+    check("Nocturne, only the card can be written", (), card, "drives off, 2 mounted\n1 film is on the card in the player.\nYou can unplug the player.", asks=y, before=NOCTURNE.format(own=False, card=1), **env)
+    none = NOCTURNE.format(own=False, card=0)
+    check("Nocturne, no card", (), None, "own storage takes no files at the moment, and there is no memory card in it. This helps:\n  - Put a memory card", 1, [], before=none, **env)
+    check("  what else helps", (), None, "Other systems, Original system there", 1, [], before=none, **env)
+    check("  and the last", (), None, "  - Or switch the player off and on, and run", 1, [], before=none, **env)
+    check("a Nocturne that does not write there", (), None, "Nocturne 0.9.84 does not write into the player's own storage yet, and there is no memory card in it. This helps:", 1, [],
+          before=none + "\nusb.version = lambda: '0.9.84'", **env)
+    check("Nocturne, --player", ("--player",), None, "This helps:\n  - Leave out --player", 1, [], before=NOCTURNE.format(own=False, card=1), **env)
     check("Nocturne, --card without one", ("--card",), None, "There is no memory card in the player, or it is locked.", 1, [], before=NOCTURNE.format(own=False, card=0), **env)
     check("not now", (), None, "Problem: An alarm rings", 1, [], before=NOCTURNE.format(own=True, card=1) + "\ndef drives(): raise usb.Problem('An alarm rings on the player.')\nusb.drives = drives", **env)
     check("recovery", (), None, "The player is in USB recovery.", 1, [], before="usb.plugged = lambda: usb.RECOVERY", **env)
+
+    late = d / "media/sdy1 A"
+    late.mkdir()
+    (d / "late").touch()
+    said, r = added(d, f, "--card", before=NOCTURNE.format(own=False, card=1), **env)
+    if r or tree(late) != ["Videos/a.avi"] or tree(card) or asked() != ["mount /dev/sdy", "mount /dev/sdy1", "unmount /dev/sdy1"]:
+        wrong.append(("a card whose partition comes a moment later", r, tree(late), tree(card), asked(), said))
+    (d / "asked").unlink(missing_ok=True)
 
     shutil.rmtree(d / "sys")
     check("nothing", (), None, "Problem: There is no player at this computer.", 1, [], **env)
     check("nothing to ask with", (), None, "Problem: Something is missing", 1, [], before="def plugged(): raise usb.Problem('Something is missing')\nusb.plugged = plugged", **env)
     (stick / "A02OS.CFG").write_text("x")
     said, r = added(d, f, "--card", **env)
-    if r or tree(stick) != ["A02OS.CFG", "Videos/a.avi"] or "1 film is on the card stick. You can take it out." not in said or asked() != ["unmount /dev/stick"]:
+    if r or tree(stick) != ["A02OS.CFG", "Videos/a.avi"] or "1 film is on the card stick.\nYou can take it out and put it into the player.\n" not in said or asked() != ["unmount /dev/stick"]:
         wrong.append(("card in this computer", r, tree(stick), asked(), said))
-    return not wrong, f"{20 - len(wrong)} ways" + "".join(f"\n  {w}" for w in wrong)
+    return not wrong, f"{24 - len(wrong)} ways" + "".join(f"\n  {w}" for w in wrong)
 
 
 def chosen(d):
@@ -1060,6 +1354,57 @@ def chosen(d):
         if len(there) != n:
             wrong.append((options, there))
     return not wrong, f"{n} films" + (f", {wrong}" if wrong else "")
+
+
+def said_at(t, words):
+    h, m, s = int(t // 3600), int(t // 60 % 60), t % 60
+    return f"{h:02}:{m:02}:{s:06.3f}".replace(".", ",") + f" --> {h:02}:{m:02}:{s + .9:06.3f}".replace(".", ",") + f"\n{words}\n\n"
+
+
+def lines_seen(f, stream=0):
+    """In which halves of a red film there is something white, at each half second: 1 = above, 2 = below"""
+    w, h = video.look(f)["size"] if not stream else (160, 90)
+    b = sim.ffmpeg("-i", f, "-map", f"0:v:{stream}", "-vf", "fps=2", "-f", "rawvideo", "-pix_fmt", "rgb24", "-")
+    white = lambda part: sum(g > 150 for g in part[1::3]) > 20
+    return [white(b[i:i + w * h * 3 // 2]) + 2 * white(b[i + w * h * 3 // 2:i + w * h * 3]) for i in range(0, len(b), w * h * 3)]
+
+
+def subtitles(d):
+    """A file beside a film gets into its picture, however it is written; those in it only if they are wanted, and that is told. Single sentences in another language always"""
+    here, wrong = d / "Films", []
+    here.mkdir()
+    (d / "to").mkdir()
+    red = ("-f", "lavfi", "-i", "color=red:s=320x180:d=4:r=10", "-f", "lavfi", "-i", "sine=500:d=4")
+    sim.ffmpeg(*red, "-c:v", "libx264", "-c:a", "aac", "-metadata:s:a:0", "language=eng", here / "It's [one], 1;2.mkv")
+    (here / "It's [one], 1;2.en.srt").write_bytes("1\n{}2\n{}".format(said_at(0, "Für über 100 € wäre das\nnatürlich zu schön"), said_at(2, "{\\an8}<font color=red>- Oben &amp; rot</font>\n- <i>Yes</i>")).encode("cp1252"))
+    for name, t in ("de", 0), ("en", 1), ("forced", 3):
+        (d / f"{name}.srt").write_text("1\n" + said_at(t, f"This is {name}"), "utf-8")
+    sim.ffmpeg(*red, *(x for name in ("de", "en", "forced") for x in ("-i", d / f"{name}.srt")), *(x for i in range(5) for x in ("-map", i)), "-c:v", "libx264", "-c:a", "aac", "-c:s", "srt", "-metadata:s:a:0", "language=eng",
+               "-metadata:s:s:0", "language=ger", "-metadata:s:s:1", "language=eng", "-metadata:s:s:2", "language=eng", "-disposition:s:2", "forced", here / "Two.mkv")
+    first, tell = "Videos/Films/It's [one], 1;2.avi", "Two.mkv has English and German subtitles: --subtitles en adds them to the picture."
+    said, code = added(d, here, "--to", d / "to", LANG="en_US.UTF-8")
+    if code or tree(d / "to") != [first, "Videos/Films/Two.avi"] or tell not in said or "stay out" in said or "[one], 1;2.mkv has" in said:
+        wrong.append((code, tree(d / "to"), said))
+    for name, seen in ((first, [2, 2, 0, 0, 1, 1, 0, 0]), ("Videos/Films/Two.avi", [0] * 6 + [2, 2])):
+        there = [lines_seen(d / "to" / name, i) for i in (0, 1)]
+        wrong += [(name, there)] if [x[:8] for x in there] != [seen] * 2 else []
+    for n, (options, seen, words) in enumerate(((("de",), [2, 2] + [0] * 6, ""), (("1",), None, "is there already"), (("eng",), [0, 0, 2, 2] + [0] * 4, ""), (("no",), [0] * 8, ""), (("fr",), None, "Two.mkv has no subtitles fr. It has 1 (de), 2 (en)."))):
+        before = set(tree(d / "to"))
+        said, code = added(d, here / "Two.mkv", "--subtitles", *options, "--to", d / "to")
+        new = [f for f in tree(d / "to") if f not in before]
+        if len(new) != (seen is not None) or words not in said or bool(code) != (options == ("fr",)) or "--subtitles" in said or seen and lines_seen(d / "to" / new[0])[:8] != seen:
+            wrong.append((options, code, new, said, new and lines_seen(d / "to" / new[0])))
+    # the same again; then with other words; and with an ffmpeg that cannot draw them
+    said, code = added(d, here / "It's [one], 1;2.mkv", here / "It's [one], 1;2.en.srt", "--to", d / "to/Videos/Films")
+    wrong += [("again", said)] if code or "is there already" not in said or "Not added" in said else []
+    (here / "It's [one], 1;2.en.srt").write_text("1\n" + said_at(1, "Something else"), "utf-8")
+    for name, seen, before in ((first.replace(".avi", " (2).avi"), [0, 0, 2, 2] + [0] * 4, ""), (first.replace(".avi", " (3).avi"), [0] * 8, "ff = video.ff\nclass No: stdout = ''\nvideo.ff = lambda *a, **k: No if '-filters' in a else ff(*a, **k)")):
+        if before:
+            (here / "It's [one], 1;2.en.srt").write_text("1\n" + said_at(2, "Never seen"), "utf-8")
+        said, code = added(d, here / "It's [one], 1;2.mkv", "--to", d / "to/Videos/Films", before=before)
+        if code or not (d / "to" / name).exists() or lines_seen(d / "to" / name)[:8] != seen or ("can't draw text" in said) != bool(before):
+            wrong.append((name, tree(d / "to"), said))
+    return not wrong, "beside, inside, single sentences, wanted, none" + "".join(f"\n  {w}" for w in wrong)
 
 
 def in_terminal(d, *args, before="", during=lambda said, fd: None, **env):
@@ -1099,7 +1444,7 @@ def waits(d):
         return False, f"Ctrl+C: {code}: {said}"
     code, said = in_terminal(d, f, during=lambda said, fd: "Waiting." in said and (d / "later").exists() and (d / "later").rename(d / "sys"), **env)
     steps = "There is no player at this computer.\r\n  1. Connect it to this computer with its cable.\r\n  2. Switch it on.\r\nThen it goes on by itself."
-    if code or said.count(steps) != 1 or "1 film is on the player. You can unplug it." not in said or tree(own) != ["Videos/a.avi"]:
+    if code or said.count(steps) != 1 or "1 film is on the player." not in said or "You can unplug it." not in said or tree(own) != ["Videos/a.avi"]:
         return False, f"{code}: {said}"
     return True, "for the player"
 
@@ -1113,9 +1458,78 @@ def while_looking(d, n=400):
     for i in range(n):
         (d / f"from/{i}.opus").write_bytes(song + b"%d" % i)
     looks = "import things\nseen = things.seen\ndef told(f, *a):\n    print('looked', flush=True)\n    return seen(f, *a)\nthings.seen = told"
-    code, said = in_terminal(d, d / "from", "--to", d / "to", before=looks, during=lambda said, fd: said.count("looked") == 1 and "^C" not in said and os.write(fd, b"\x03"))
+    keys = [b"\x03"]  # once: what it prints may come in larger pieces than one line
+    code, said = in_terminal(d, d / "from", "--to", d / "to", before=looks, during=lambda said, fd: keys and "looked" in said and os.write(fd, keys.pop()))
     ok = code and "Stopped. The same command goes on where it was." in said and "Traceback" not in said and said.count("looked") < n / 2 and not tree(d / "to")
     return bool(ok), f"after {said.count('looked')} of {n} files" + ("" if ok else f": {code}, {said[-900:]}")
+
+
+TAKES = """
+import signal, sys, threading, time
+sys.path.insert(0, {here!r})
+import places, send
+exec(compile("def library(lock):\\n with lock: pass", "<frozen library>", "exec"))
+closed = 0
+for i in range(200):
+    lock, send.stop.at = threading.Lock(), None
+    signal.signal(signal.SIGPROF, send.stop)
+    signal.setitimer(signal.ITIMER_PROF, .001 + i * 1e-5)
+    try:
+        while True:
+            library(lock)
+    except KeyboardInterrupt:
+        closed += lock.locked()
+signal.setitimer(signal.ITIMER_REAL, .01)  # as stop() leaves it, if the drive is let go right after that
+end = "never"
+try:
+    with places.undisturbed():
+        end = "in between"
+        time.sleep(.1)
+        end = "afterwards"
+    time.sleep(.1)
+    end = "never"
+except KeyboardInterrupt:
+    pass
+print(closed, "closed for ever, ended", end)
+"""
+
+
+def in_a_lock(d):
+    """Ctrl+C at the worst moment, just when one of Python's locks has been taken or is about to be given back: it ends all the same, and no lock stays closed,
+    which others would wait for. And right before the drive is let go: that is done first"""
+    (d / "takes.py").write_text(TAKES.format(here=str(HERE)))
+    r = subprocess.run([sys.executable, d / "takes.py"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=300)
+    if r.stdout.strip() != "0 closed for ever, ended afterwards":
+        return False, r.stdout[-900:]
+    sim.ffmpeg("-f", "lavfi", "-i", "sine=500:d=1", "-c:a", "libopus", d / "a.opus")
+    song = (d / "a.opus").read_bytes()
+    (d / "from").mkdir()
+    for i in range(30):
+        (d / f"from/{i}.opus").write_bytes(song + b"%d" % i)
+    wrong = []
+    for i, (what, nth) in enumerate((what, nth) for what in ("enter", "exit") for nth in (2, 12, 25, 40, 80)):
+        (d / f"to{i}").mkdir()
+        there = f"""
+real_{what}, calls = Condition.__{what}__, []
+def {what}(self, *a):
+    of_all = get_ident() == main_thread().ident and not calls.append(0) and len(calls) == {nth}
+    if of_all and "{what}" == "exit":
+        signal.raise_signal(signal.SIGINT)
+    r = real_{what}(self, *a)
+    if of_all and "{what}" == "enter":
+        signal.raise_signal(signal.SIGINT)
+    return r
+Condition.__{what}__ = {what}
+"""
+        p = add(d, d / "from", "--to", d / f"to{i}", before=f"import signal, threading\nthreading.signal = signal\nexec(compile({there!r}, threading.__file__, 'exec'), threading.__dict__)")
+        try:
+            said = p.communicate(timeout=60)[0]
+        except subprocess.TimeoutExpired:
+            os.killpg(p.pid, signal.SIGKILL)
+            said = "it waits for ever: " + p.communicate()[0]
+        if p.returncode != 1 or "Stopped. The same command goes on where it was." not in said or "Traceback" in said:
+            wrong.append(f"{what} {nth}: {p.returncode}, {said[-600:]}")
+    return not wrong, "10 moments" + "".join("\n  " + w for w in wrong)
 
 
 def which_drive(d):
@@ -1126,10 +1540,10 @@ def which_drive(d):
     def go(*files, room, says, there, code=0):
         said, r = added(d, *files, before="storage.SPARE = send.SPARE = 0\nroom = %r\nstorage.Storage.room = lambda self: room['card' in self.name]" % (room,), **env)
         return "" if r == code and says in said and [tree(own), tree(card)] == there else f"{says}: {r}, {tree(own)}, {tree(card)}: {said}\n"
-    wrong = go(a, b, room=(10**6, 10**8), says="2 films are on the card in the player. You can unplug the player.", there=[[], ["Videos/a.avi", "Videos/b.avi"]])
+    wrong = go(a, b, room=(10**6, 10**8), says="2 films are on the card in the player.\nYou can unplug the player.", there=[[], ["Videos/a.avi", "Videos/b.avi"]])
     wrong = wrong or go(a, b, room=(10**8, 10**8), says="a.mp4 is there already: Videos/a.avi", there=[[], ["Videos/a.avi", "Videos/b.avi"]])
     (card / "Videos/b.avi").unlink(missing_ok=True)
-    wrong = wrong or go(a, b, room=(10**8, 10**8), says="1 film is on the player.\n1 film is on the card in the player. You can unplug the player. Switch", there=[["Videos/b.avi"], ["Videos/a.avi"]])
+    wrong = wrong or go(a, b, room=(10**8, 10**8), says="1 film is on the player.\n1 film is on the card in the player.\nYou can unplug the player. To get back", there=[["Videos/b.avi"], ["Videos/a.avi"]])
     for x in own, card:
         shutil.rmtree(x / "Videos", ignore_errors=True)
     wrong = wrong or go(a, b, room=(10**5, 10**6), says="Not added: a.mp4 needs about", there=[[], ["Videos/b.avi"]], code=1)
@@ -1160,10 +1574,10 @@ def told(self, f, data):
         write(self, f, data)
 storage.Storage.write = told"""
     said, code = added(d, files[0], files[1], "--to", d / "to", before=lies)
-    if code != 1 or tree(d / "to") != ["Videos/small.avi"] or "Not added: large.mp4: There is no more room for it" not in said or len(cached(d)) != 2:
-        return False, f"it lied: {code}: {tree(d / 'to')}, {cached(d)}, {said}"
+    if code != 1 or tree(d / "to") != ["Videos/small.avi"] or "Not added: large.mp4: There is no more room for it" not in said or "large.avi" not in kept(d):
+        return False, f"it lied: {code}: {tree(d / 'to')}, {kept(d)}, {said}"
     said, code = added(d, files[1], "--to", d / "to", before="def never(*a): raise SystemExit('converted twice')\nvideo.make = never")
-    return not code and tree(d / "to") == ["Videos/large.avi", "Videos/small.avi"] and not cached(d), f"{code}: {tree(d / 'to')}, {cached(d)}, {said}" if code else "said before and meanwhile"
+    return not code and tree(d / "to") == ["Videos/large.avi", "Videos/small.avi"] and not half(d), f"{code}: {tree(d / 'to')}, {half(d)}, {said}" if code else "said before and meanwhile"
 
 
 def pulled(d):
@@ -1184,7 +1598,7 @@ storage.Storage.write = pulled"""
     if code != 1 or said.count("This computer has lost") != 1 or "it goes on from there" not in said or not all(video.ready(d / "to" / f) for f in there):
         return False, f"{code}: {there}: {said}"
     said, code = added(d, *files, "--to", d / "to")
-    return not code and tree(d / "to") == ["Videos/a.avi", "Videos/b.avi"] and not cached(d), "it goes on" if not code else f"{code}: {tree(d / 'to')}: {said}"
+    return not code and tree(d / "to") == ["Videos/a.avi", "Videos/b.avi"] and not half(d), "it goes on" if not code else f"{code}: {tree(d / 'to')}: {said}"
 
 
 # ---- the storage alone ----
@@ -1390,11 +1804,15 @@ def names(d):
         to = s.put(source, Path("Videos"), name, "k-1", nobody)
         wrong += [(name, to.name)] if to.name != want or (root / to).read_bytes() != source.read_bytes() else []
     wrong += [f.name for f in (root / "Videos").iterdir() if f.name in ("FILM.AVI", "Film (2).avi", "late.avi") and f.read_text() != "old"]
-    for name, want in {"12:30 a?b": "12_30 a_b", "u\u0308": "\u00fc", " . .": "", "CON": "CON_", "con.x": "con_.x", "Console": "Console", "x" * 300: "x" * 110, "\u00e4" * 99: "\u00e4" * 55, "a. ": "a", "\udcff": "_", "a\x1b[31m": "a_[31m"}.items():
+    for name, want in {"12:30 a?b": "12_30 a_b", "u\u0308": "\u00fc", " . .": "", "CON": "CON_", "con.x": "con_.x", "Console": "Console", "x" * 300: "x" * 96 + ".." + "x" * 12, "\u00e4" * 99: "\u00e4" * 42 + ".." + "\u00e4" * 12, "a. ": "a", "\udcff": "_", "a\x1b[31m": "a_[31m"}.items():
         wrong += [(name, storage.legal(name))] if storage.legal(name) != want else []
-    deep = storage.legal_folders(["a" * 300, "b", "\u00e4" * 300] + ["c"] * 20)
-    if len(deep) != 8 or sum(len(x.encode()) + 1 for x in deep) > 150 or deep[1] != "b":
-        wrong.append(deep)
+    for folders, last in (["a" * 300, "b", "\u00e4" * 300], "b"), (["a" * 300, "b", "\u00e4" * 300, *map(str, range(20))], "19"), (["\u5922" * 300] * 30, None):
+        deep = storage.legal_folders(folders)
+        if len(deep) != min(len(folders), storage.LEVELS) or sum(len(x.encode()) + 1 for x in deep) > 150 or deep[0][0] != folders[0][0] or last and last not in deep[-2:]:
+            wrong.append(deep)
+    for long in "Symphonies Nos. 1-9 " * 9, "\u4ea4\u97ff\u66f2\u7b2c\u4e00\u756a " * 9, "\u0915\u093f\u0924\u093e\u092c " * 9, "\U0001f3b5" * 50:  # with the same beginning each stays different
+        for some in [storage.legal(f"{long}CD {i}") for i in (1, 2)], [storage.legal_folders(["Artist", f"{long}CD {i}", "Live"])[1] for i in (1, 2)]:
+            wrong += [some] if len(set(some)) != 2 or not all(x.endswith(f"CD {i}") and len(x.encode()) <= 110 for i, x in enumerate(some, 1)) else []
     return not wrong, f"wrong: {wrong}"
 
 
@@ -1460,13 +1878,17 @@ sys.path.insert(0, {str(HERE)!r})
 import nocturne, send
 def never(*a, **b): raise SystemExit("it went to the player")
 nocturne.Usb = nocturne.plugged = nocturne.allow = never
-send.main = lambda a: print("send", a)
+send.main = lambda a, command, get: print(command.__name__, a)
+sys.argv = ["nocturne", "clean"]
+nocturne.main()
 sys.argv = ["nocturne", "add", "a b.mp4", "--to", "x"]
 nocturne.main()
-sys.argv = ["nocturne", "help"]
+sys.argv = ["nocturne", "lists", "x"]
+nocturne.main()
+sys.argv = ["nocturne", "hello"]
 nocturne.main()"""
     r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env={**{k: v for k, v in os.environ.items() if k != "SUDO_USER"}, "NOCTURNE_HOME": str(d)})
-    return r.stdout == "send ['a b.mp4', '--to', 'x']\n" and "nocturne add FILE" in r.stderr, (r.stdout + r.stderr)[-300:].strip().split("\n")[0]
+    return r.stdout == "clean []\nadd ['a b.mp4', '--to', 'x']\nmake_lists ['x']\n" and "nocturne add FILE" in r.stderr, (r.stdout + r.stderr)[-300:].strip().split("\n")[0]
 
 
 CHECKS = {
@@ -1481,15 +1903,21 @@ CHECKS = {
     **{f"ended at any moment, {how.name}": (stopped, i, how) for i, how in enumerate((signal.SIGINT, signal.SIGTERM, signal.SIGKILL))},
     "folders": (folders,),
     "what belongs together": (belongs,),
+    "an old computer": (old_computer,),
+    "what other systems make": (other_systems,),
+    "moved on the player": (moved,),
+    "the next player": (next_player,),
     "thousands of files": (thousands,),
+    "lists for Find music": (for_find_music,),
     "names with numbers": (numbers,),
     "reasons": (wrong,),
     "where to": (where,),
     "to the player": (to_player,),
     "options": (chosen,),
+    "subtitles": (subtitles,),
     "in a window": (in_window,),
     "waiting": (waits,),
-    "ended while it looks": (while_looking,),
+    "ended while it looks": (while_looking,), "ended in the midst of a lock": (in_a_lock,),
     "storage or card": (which_drive,),
     "not enough room": (full,),
     "unplugged": (pulled,),

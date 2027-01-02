@@ -14,29 +14,26 @@ static inline char *append(char *s, const char *more)
 	return s;
 }
 
-static inline void count_text(char *s, uint32_t n)
-{
-	num_str(s, n);
-	append(s, n == 1 ? " file" : " files");
-}
+static inline void count_text(char *s, uint32_t n) { tr_num(s, n == 1 ? "_ file" : "_ files", n); }
 
 /* 1.4 GB, 59 GB, 820 MB */
 static inline void amount(char *s, uint64_t n)
 {
-	static const char unit[][4] = { " B", " KB", " MB", " GB", " TB" };
+	static const char unit[][6] = { "_ B", "_ KB", "_ MB", "_ GB", "_ TB" };
+	char b[12];
 	uint32_t u = 0, rest = 0;
 	for (; n >= 1000; u++) {
 		rest = (uint32_t)(n % 1000);
 		n /= 1000;
 	}
 	int fine = n < 10 && rest >= 50 && rest < 950; /* one figure behind the point says enough */
-	num_str(s, (uint32_t)n + (!fine && rest >= 500));
-	s += strlen(s);
+	num_str(b, (uint32_t)n + (!fine && rest >= 500));
 	if (fine) {
-		*s++ = '.';
-		*s++ = (char)('0' + (rest + 50) / 100);
+		b[1] = '.';
+		b[2] = (char)('0' + (rest + 50) / 100);
+		b[3] = 0;
 	}
-	strcpy(s, unit[u]);
+	tr_put(s, unit[u], b);
 }
 
 /* sine and cosine of a part of a full turn, 0 to 1 */
@@ -61,24 +58,16 @@ static inline void ring(int cx, int cy, int r, int w, int part, uint16_t none, u
 			continue;
 		for (int x = cx - r; x <= cx + r; x++) {
 			float dx = (float)(x - cx), dy = (float)(y - cy), off = g_root(dx * dx + dy * dy) - mid;
-			int k = (int)((thick + .5f - (off < 0 ? -off : off)) * 16), on;
+			int k = (int)((thick + .5f - (off < 0 ? -off : off)) * 16);
 			if (k <= 0 || x < g_x0 || x >= g_x1)
 				continue;
 			k = k > 16 ? 16 : k;
-			if (part >= 4096) {
-				on = 16;
-			} else if (part <= 0) {
-				on = 0;
-			} else {
-				float past = dx * ey - dy * ex; /* above 0: before the end, less than half a turn */
-				on = t <= .5f ? dx >= 0 && past >= 0 : dx >= 0 || past >= 0;
-				if (!on) { /* the round ends */
-					float d1 = dx * dx + (dy + mid) * (dy + mid), d2 = (dx - ex * mid) * (dx - ex * mid) + (dy - ey * mid) * (dy - ey * mid);
-					on = (int)((thick + .5f - g_root(d1 < d2 ? d1 : d2)) * 16);
-					on = on < 0 ? 0 : on > 16 ? 16 : on;
-				} else {
-					on = 16;
-				}
+			float past = dx * ey - dy * ex; /* above 0: before the end, less than half a turn */
+			int on = part >= 4096 || (part > 0 && (t <= .5f ? dx >= 0 && past >= 0 : dx >= 0 || past >= 0)) ? 16 : 0;
+			if (!on && part > 0) { /* the round ends */
+				float d1 = dx * dx + (dy + mid) * (dy + mid), d2 = (dx - ex * mid) * (dx - ex * mid) + (dy - ey * mid) * (dy - ey * mid);
+				on = (int)((thick + .5f - g_root(d1 < d2 ? d1 : d2)) * 16);
+				on = on < 0 ? 0 : on > 16 ? 16 : on;
 			}
 			uint16_t c = g_mix(none, g_mix(a, b, (y - cy + r) * 16 / (2 * r)), on);
 			p[x] = g_mix(p[x], c, k);
@@ -89,14 +78,13 @@ static inline void ring(int cx, int cy, int r, int w, int part, uint16_t none, u
 /* 37 */
 static inline void percent(char *s, int part)
 {
-	num_str(s, (uint32_t)(part * 100 + (part < 2048 ? 4095 : 0)) >> 12); /* never 0 with something in it, nor 100 with room */
-	append(s, "%");
+	tr_num(s, "_%", (uint32_t)(part * 100 + (part < 2048 ? 4095 : 0)) >> 12); /* never 0 with something in it, nor 100 with room */
 }
 
 /* How far it is */
 static inline void progress(int part)
 {
-	char s[8];
+	char s[TR_ROOM];
 	part = part > 4095 ? 4095 : part;
 	ring(63, 58, 33, 7, part, T->line, T->accent, T->glow);
 	percent(s, part);
@@ -117,20 +105,26 @@ static inline void outcome(int cy, int r, uint32_t since, int bad)
 		g_rrect(62 - all / 2 + i, cy - r / 16 + (i < down ? i : 2 * down - 1 - i), dot, dot, dot / 2, T->text);
 }
 
-static inline void centred(int y, const char *s, uint16_t c)
+/* "SD card: Music" */
+static inline void place_text(char *to, size_t room, const char *dir)
 {
-	int w = g_width(&f_body, s);
-	ui_text(&f_body, w > LCD_W - 12 ? 6 : (LCD_W - w) / 2, y, LCD_W - 12, s, c, 1);
+	const char *folder = strrchr(dir, '/') + 1;
+	strcpy(to, tr(store_of(dir) ? "Built-in" : "SD card"));
+	if (*folder)
+		strncpy(strchr(append(to, ": "), 0), folder, room - 32);
 }
 
+static inline int centred(int y, const char *s, uint16_t c) { return ui_middle(y, &f_body, s, c, 1); }
+
 /* Small signs that the system's pictures do not have: rectangles of 12 by 12, the ones after a 99 in the colour behind */
-enum { SIGN_SONG, SIGN_PAGE, SIGN_COPY, SIGNS };
+enum { SIGN_SONG, SIGN_PAGE, SIGN_COPY, SIGN_NEW, OWN_ICONS };
 static inline void own_icon(int which, int x, int y, uint16_t c, uint16_t behind)
 {
 	static const uint8_t art[][5] = { /* x, y, wide, high, round */
 		{ 3, 0, 9, 3, 1 }, { 3, 1, 2, 9, 0 }, { 10, 1, 2, 7, 0 }, { 0, 8, 5, 4, 2 }, { 7, 6, 5, 4, 2 }, { 0 },
 		{ 1, 0, 10, 12, 2 }, { 99 }, { 3, 3, 6, 1, 0 }, { 3, 5, 6, 1, 0 }, { 3, 7, 4, 1, 0 }, { 0 },
-		{ 0, 0, 8, 9, 2 }, { 99 }, { 3, 2, 9, 10, 3 }, { 99 }, { 4, 3, 8, 9, 2 }, { 0 } };
+		{ 0, 0, 8, 9, 2 }, { 99 }, { 3, 2, 9, 10, 3 }, { 99 }, { 4, 3, 8, 9, 2 }, { 0 },
+		{ 5, 1, 2, 10, 1 }, { 1, 5, 10, 2, 1 }, { 0 } };
 	const uint8_t (*a)[5] = art;
 	for (; which; a++)
 		which -= !(*a)[2] && !(*a)[0];
@@ -145,25 +139,25 @@ static inline void own_icon(int which, int x, int y, uint16_t c, uint16_t behind
 	}
 }
 
-/* Text in the middle between x0 and x1, over as many lines as it takes, but at most n; what does not fit fades out: that may
- * happen to a name, but not to a sentence. Returns the y below. */
-#ifdef SIM
-void sim_must(int ok, const char *what);
-#endif
-static inline int lines(const struct font *f, int x0, int x1, int y, int n, const char *s, uint16_t c)
+/* Text in the middle, over as many lines as it takes, but at most n; what does not fit fades out: that may happen to a name (bold), but not
+ * to a sentence. Returns the y below. */
+static inline int lines(const struct font *f, int y, int n, const char *s, uint16_t c)
 {
+	int x0 = f == &f_body ? 4 : 6, x1 = LCD_W - x0;
+	FIT(f, s, (x1 - x0) * n);
+	s = tr(s);
 	while (*s && n--) {
-		char b[72];
+		char b[136];
 		int w = 0, i = 0, cut = 0;
-		while (s[i] && i < 64) {
+		while (s[i] && i < 128) {
 			int k = i;
 			do
 				b[k] = s[k];
-			while ((s[++k] & 0xc0) == 0x80 && k < 68);
+			while ((s[++k] & 0xc0) == 0x80 && k < 132);
 			b[k] = 0;
-			if (w > x1 - x0 || ((w = g_width(f, b)) > x1 - x0 && n))
+			if (s[i] != ' ' && (w > x1 - x0 || ((w = g_width(f, b)) > x1 - x0 && n))) /* one at the end of a line takes no room */
 				break;
-			if (strchr(" -_/", s[i]) || (uint8_t)s[i] >= 0xe3) /* Chinese, Japanese and Korean have no spaces */
+			if (ui_ends(s + k))
 				cut = k;
 			i = k;
 		}
@@ -172,7 +166,7 @@ static inline int lines(const struct font *f, int x0, int x1, int y, int n, cons
 		b[i && s[i - 1] == ' ' ? i - 1 : i] = 0;
 		w = g_width(f, b);
 #ifdef SIM
-		sim_must(f != &f_body || w <= x1 - x0, b);
+		sim_line(b, f != &f_body || w <= x1 - x0);
 #endif
 		ui_text(f, w > x1 - x0 ? x0 : (x0 + x1 - w) / 2, y, x1 - x0, b, c, 0);
 		y += f->height;
@@ -195,7 +189,7 @@ static inline void scene_answers(const char *const *s)
 		if (!g_hit(y, 21))
 			continue;
 		g_icon(i == (safe < 0 ? rows - 1 : safe) ? &s_back : &s_check, 11, y + 4, c);
-		ui_text(&f_body, 27, y + 2, 91, s[i], on ? T->sel_text : T->text, 0);
+		ui_text(&f_body, 27, y + 2, 94, s[i], on ? T->sel_text : T->text, 0); /* as in ui_row() */
 	}
 }
 
@@ -252,20 +246,21 @@ static inline void big_sign(int y, const struct icon *is)
 /* How many rows a name and the text below it take */
 static inline int height_of(const char *name, int most, const char *s)
 {
-	int y = lines(&f_bold, 6, LCD_W - 6, LCD_H, most, name, 0); /* below the display: nothing is drawn */
-	return lines(&f_body, 6, LCD_W - 6, y, 5, s, 0) - LCD_H;
+	int y = lines(&f_bold, LCD_H, most, name, 0); /* below the display: nothing is drawn */
+	return lines(&f_body, y, 5, s, 0) - LCD_H;
 }
 
 /* What it is about and what there is to say, in the middle between two rows, with the large sign if there is room for it */
 static inline void tell(int from, int to, const struct icon *is, const char *name, const char *s)
 {
 	int h = height_of(name, 1, s), sign = to - from - h >= 36;
+	FIT(&f_body, s, (LCD_W - 8) * ((to - from - f_bold.height) / f_body.height)); /* so many lines have room between the two */
 	int y = from + (to - from - h - (sign ? 34 : 0)) / 2;
 	if (sign) {
 		big_sign(y, is);
 		y += 34;
 	}
-	lines(&f_body, 6, LCD_W - 6, lines(&f_bold, 6, LCD_W - 6, y, 1, name, T->text), 5, s, T->text);
+	lines(&f_body, lines(&f_bold, y, 1, name, T->text), 5, s, T->text);
 }
 
 /* How it ended: the sign for that is as large as the words leave room for it. */
@@ -275,29 +270,20 @@ static inline void ended(int to, uint32_t since, int bad, const char *head, cons
 	r = r > 33 ? 33 : r;
 	int y = 21 + (to - 21 - h - 2 * r - 5) / 2;
 	outcome(y + r, r, since, bad);
-	lines(&f_body, 6, LCD_W - 6, lines(&f_bold, 6, LCD_W - 6, y + 2 * r + 5, 1, head, T->text), 5, s, T->text);
+	lines(&f_body, lines(&f_bold, y + 2 * r + 5, 1, head, T->text), 5, s, T->text);
 }
 
 /* What it is on the left, and how much, or which, on the right */
 static inline void fact(int y, const char *what, const char *s, uint16_t c)
 {
-	int x = 18 + g_width(&f_body, what), w = g_width(&f_body, s), most = LCD_W - 10 - x;
+	FIT_BOTH(&f_body, what, s, LCD_W - 23);
+	int x = 13 + g_width(&f_body, what), w = g_width(&f_body, s), most = LCD_W - 10 - x;
+	if (w > most) { /* a long name begins a little apart, and its end fades */
+		x += 5;
+		most -= 5;
+	}
 	g_text(&f_body, 10, y, what, T->dim);
 	ui_text(&f_body, w < most ? LCD_W - 10 - w : x, y, most, s, c, 0);
-}
-
-/* 1 Sep 2025. d: as FatFs has it */
-static inline char *date_text(char *s, uint32_t d)
-{
-	static const char month[][4] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
-	uint32_t m = (d >> 5 & 15) - 1;
-	s[0] = 0;
-	if (m < 12) {
-		num_str(s, d & 31);
-		append(append(append(s, " "), month[m]), " ");
-		num_str(s + strlen(s), 1980 + (d >> 9));
-	}
-	return s;
 }
 
 /* How long it will take, as soon as that can be told: not from the first bit alone. 0 = not yet */
@@ -307,8 +293,7 @@ static inline int time_left(char *s, uint32_t since, uint32_t done, uint32_t all
 	if (gone <= (done > all / 32 ? 3000 : 20000) || !done || done >= all)
 		return 0;
 	uint32_t left = (uint32_t)(gone / (float)done * (float)(all - done) / 1000) + 1;
-	num_str(s, left > 90 ? (left + 30) / 60 : (left + 9) / 10 * 10);
-	append(s, left > 90 ? " min left" : " s left");
+	tr_num(s, left > 90 ? "_ min left" : "_ s left", left > 90 ? (left + 30) / 60 : (left + 9) / 10 * 10);
 	return 1;
 }
 

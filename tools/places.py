@@ -17,16 +17,14 @@ from usb import Problem
 SYS, MOUNTS = Path("/sys"), Path("/proc/mounts")
 LABEL = "AGP-A02T"  # the name of the player's own drive, unless somebody has given it another one
 FAT = "vfat", "exfat", "msdos", "fuseblk", "texfat", ""  # what the storages of a player have; "" where the system does not tell
-SLOW, FAST = 2.4e6, 8e6  # bytes in a second, about: over the player's cable, and onto a card or a disk
+# Bytes in a second, about, with reading them back: over the cable of a player with its original system or into its own storage, onto the card in one with
+# Nocturne, and onto a card or a disk in this computer
+SLOW, CABLE, FAST = 2.4e6, 9e6, 8e6
 SIGNS = "a02os.cfg", "a02os.vid", "a02os.pic", "a02os.stp", "a02os.clk", "a02books"  # what a Nocturne leaves on its card
 OURS = "music", "videos", "photos", "books"
 WAIT = 15  # seconds until this computer has found a drive
 
-CAN_NOT = """Nocturne cannot write to the player's built-in storage over the cable yet. These ways work:
-  - Put a memory card into the player, and run the same command again: everything goes onto the card.
-  - Put the memory card into this computer, and run the same command with --card.
-  - Without a card: on the player choose Settings, System, Original system. Choose "Charge & transfer" there,
-    and run the same command again: everything goes onto the built-in storage."""
+WRITES = 1, 0  # from this version on Nocturne can write into the player's own storage
 NOWHERE = """There is no player at this computer. Connect it and switch it on, then run the same command again.
 Or name the folder where the player or its card appears, for example
   nocturne add film.mp4 --to /media/anna/AGP-A02T"""
@@ -43,14 +41,18 @@ def tell(*command):
 
 @contextmanager
 def undisturbed():
-    """Ctrl+C does nothing as long as the block lasts, also not to the programs that are run in it."""
+    """Ctrl+C does nothing as long as the block lasts, also not to the programs that are run in it. One from right before that waits for its end (stop() in send.py)"""
     names = [n for n in ("SIGINT", "SIGTERM", "SIGHUP") if hasattr(signal, n)]
+    timer = getattr(signal, "setitimer", lambda *_: (0, 0))  # not on Windows
+    waits, _ = timer(getattr(signal, "ITIMER_REAL", 0), 0)
     before = [signal.signal(getattr(signal, n), signal.SIG_IGN) for n in names]
     try:
         yield
     finally:
         for n, what in zip(names, before):
             signal.signal(getattr(signal, n), what)
+        if waits:
+            timer(signal.ITIMER_REAL, waits)
 
 
 # ---------- what this computer has ----------
@@ -68,14 +70,15 @@ def mounts():
     return found
 
 
-def inside(b):
+def inside(device):
     """What to mount of a drive: its first partition, or if there is none, all of it"""
-    return "/dev/" + sorted([p.parent.name for p in b.glob("*/partition")] or [b.name])[0]
+    b = SYS / "class/block" / Path(device).name
+    return str(Path(device).parent / sorted([p.parent.name for p in b.glob("*/partition")] or [b.name])[0])
 
 
 def originals():
-    """The drives that a player shows with its original system: {"storage" or "card": what to mount}. None if there is no such player, {} as
-    long as this computer is still looking at them."""
+    """The drives that a player shows with its original system: {"storage" or "card": device}. None if there is no such player, {} as long as this
+    computer is still looking at them."""
     if not sys.platform.startswith("linux"):
         return {"storage": device for device, (at, _, _) in mounts().items() if plain(at.name) == plain(LABEL)} or None
     seen = None
@@ -87,7 +90,7 @@ def originals():
             seen = seen or {}
             for b in d.glob("*/host*/target*/*/block/*"):
                 if int((b / "size").read_text()):  # the place for a card has none without one
-                    seen["card" if int(b.parent.parent.name.rsplit(":", 1)[1]) else "storage"] = inside(b)
+                    seen["card" if int(b.parent.parent.name.rsplit(":", 1)[1]) else "storage"] = f"/dev/{b.name}"
         except (OSError, ValueError):  # it has just gone
             pass
     return seen
@@ -110,14 +113,16 @@ def cards():
 @contextmanager
 def mounted(device, name):
     """Where the drive is, as long as the block lasts, and a list that says afterwards whether this computer has let go of it."""
-    at, said = mounts().get(device), ""
-    for _ in range(3):
+    drive, said = device, ""
+    for rest in (.5, .5, 1, 2, 0):
+        device = inside(drive)  # once more each time: a drive is there up to a second before its partitions are
+        at = mounts().get(device)
+        if not at:
+            _, said = tell("udisksctl", "mount", "--no-user-interaction", "-b", device)
+            at = mounts().get(device)  # it may also be there because the file window was faster
         if at:
             break
-        _, said = tell("udisksctl", "mount", "--no-user-interaction", "-b", device)
-        at = mounts().get(device)  # it may also be there because the file window was faster
-        if not at:
-            time.sleep(1)
+        time.sleep(rest)
     if not at:
         said = said if shutil.which("udisksctl") else "it has no program udisksctl"
         raise Problem(f"This computer does not open {name}{f' ({said})' if said else ''}. Open it in the file window, then run the same command again.")
@@ -151,8 +156,9 @@ class Nobody(Problem):
 class Place:
     """A storage, and what is said about it: what it is called, and what to do with it afterwards"""
 
-    def __init__(self, root, name, speed, on="on", top=None, after=""):
+    def __init__(self, root, name, speed, on="on", top=None, after="", card=False):
         self.storage, self.name, self.speed, self.on, self.top, self.after = Storage(root, name), name, speed, f"{on} {name}", top, after
+        self.card = card  # it is one of a player, and in this computer
         self.held = False  # is it still in use at the end?
 
 
@@ -161,7 +167,7 @@ def on_drive(device, name, speed, after):
     place, free = None, []
     try:
         with mounted(device, name) as (root, free):
-            place = Place(root, name, speed)
+            place = Place(root, name, speed, card=speed == FAST)
             yield place
     finally:  # after Ctrl+C this is worth knowing, too
         if place:
@@ -194,6 +200,20 @@ def player(which=None, wait=None):
         yield spots
 
 
+def takes_nothing(card):
+    """Why files cannot go into the own storage of the player that runs Nocturne, and everything that helps. card: there is one in the player"""
+    version = usb.version()
+    never = tuple(int(n) for n in version.split(".")[:2] if n.isdigit()) < WRITES
+    why = f"Nocturne {version} does not write into the player's own storage yet" if never else "The player's own storage takes no files at the moment"
+    original = "Settings, System, Original system" if never else "Settings, System, Other systems, Original system"
+    ways = ["Leave out --player: then everything goes onto the memory card in the player." if card else
+            "Put a memory card (microSD) into the player, and run the same command again: everything goes onto the card.",
+            f"Or use the original system, which is still on the player and takes files into its own storage. Choose {original} there, and if it asks what the "
+            "cable is for, Charge & transfer. Then run the same command again. Afterwards switch the player off and on: Nocturne is back, and has everything."]
+    ways += [] if never else ["Or switch the player off and on, and run the same command again: it puts its storage in order when it starts."]
+    return Problem("\n  - ".join([why + ("" if card else ", and there is no memory card in it") + ". This helps:", *ways]))
+
+
 def those_here(which, stack):
     """What on_drive() needs for each of the drives. What has to stay open for them goes onto the stack."""
     there, end = originals(), time.time() + WAIT
@@ -202,7 +222,7 @@ def those_here(which, stack):
         there = originals()
     names = {"storage": ("the player", "it"), "card": ("the card in the player", "the player")}
     if there is not None:
-        found = [(there[kind], name, SLOW, f"You can unplug {unplug}. Switch it off and on, and Nocturne is back.") for kind, (name, unplug) in names.items() if kind in there and which in (None, kind)]
+        found = [(there[kind], name, SLOW, f"You can unplug {unplug}. To get back to Nocturne, switch it off and on.") for kind, (name, unplug) in names.items() if kind in there and which in (None, kind)]
         if found or which != "card":
             if not found:
                 raise Problem("This computer does not find the player's drives. Unplug the player, plug it in again, and run the same command.")
@@ -217,17 +237,33 @@ def those_here(which, stack):
     if state == usb.RUNNING and not (which and here):
         if not sys.platform.startswith("linux"):
             raise Problem('Choose "Copy files" on the player. When its drive appears on this computer, run the same command again with --to and the folder of the drive.')
-        found = {d.name: inside(SYS / "class/block" / Path(d.device).name) for d in stack.enter_context(usb.drives()) if d.writable}
-        found = [(found[kind], name, SLOW, "You can unplug the player.") for kind, (name, _) in names.items() if kind in found and which in (None, kind)]
+        has = {d.name: d for d in stack.enter_context(usb.drives())}
+        found = [(has[kind].device, name, CABLE if kind == "card" else SLOW, "You can unplug the player.") for kind, (name, _) in names.items()
+                 if kind in has and has[kind].writable and which in (None, kind)]
         if not found:
-            raise Problem("There is no memory card in the player, or it is locked." if which == "card" else CAN_NOT)
+            raise Problem("There is no memory card in the player, or it is locked.") if which == "card" else takes_nothing("card" in has and has["card"].writable)
         return found
     if not here:
         raise why if which != "card" else Nobody("There is no memory card of a player in this computer. Name its folder instead, for example\n  nocturne add film.mp4 --to /media/anna/CARD",
                                                  "Put the card into this computer, or into the player.", "If it is in the player, connect that with its cable, and switch it on.")
+    return [only(here, "Say which one is meant with --to and its folder.")]
+
+
+def only(here, how):
+    """What on_drive() needs for the card in this computer. how: what to do if there are several of them"""
     if len(here) > 1:
-        raise Problem("There are several cards of a player: " + ", ".join(str(mounts()[d][0]) for d in here) + ". Say which one is meant with --to and its folder.")
-    return [(here[0], f"the card {mounts()[here[0]][0].name}", FAST, "You can take it out.")]
+        raise Problem("There are several cards of a player: " + ", ".join(str(mounts()[d][0]) for d in here) + f". {how}")
+    return here[0], f"the card {mounts()[here[0]][0].name}", FAST, "You can take it out and put it into the player."
+
+
+@contextmanager
+def card():
+    """A card of a player that is in this computer, as the only Place"""
+    here = cards()
+    if not here:
+        raise Problem("There is no memory card of a player in this computer. Put it in, or name its folder, for example\n  nocturne lists /media/anna/CARD")
+    with on_drive(*only(here, "Name the folder of the one that is meant.")) as place:
+        yield [place]
 
 
 @contextmanager
@@ -245,4 +281,5 @@ def folder(name):
     within = not os.path.ismount(top)  # a drive may have any name
     root = top.parent if within else path
     drive = any(kind in FAT[:-1] and at != Path("/") and (at == root or at in root.parents) for at, kind, _ in mounts().values())
-    yield [Place(root, str(root), FAST, "in", path.relative_to(root) if within else None, "Eject the drive before you unplug it." if drive else "")]
+    yield [Place(root, str(root), FAST, "in", path.relative_to(root) if within else None, "Eject the drive before you unplug it." if drive else "",
+                 drive or any(plain(n) in SIGNS for n in os.listdir(root)))]

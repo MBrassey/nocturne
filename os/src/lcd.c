@@ -44,7 +44,7 @@ static void lcd_data8(const uint8_t *p, int n)
 	let_out(ALL);
 }
 
-static void lcd_pins(void)
+AT_START static void lcd_pins(void)
 {
 	static const uint8_t bus[] START_TABLE = { 0, 1, 2, 3, 4, 5, 6, 7, PIN_LCD_RS, PIN_LCD_RD, PIN_LCD_WR };
 	for (unsigned i = 0; i < sizeof(bus); i++)
@@ -118,8 +118,6 @@ uint32_t px(uint16_t c)
 	return ((uint32_t)(c >> 11) << 19) | ((uint32_t)((c >> 5) & 0x3f) << 10) | ((uint32_t)(c & 0x1f) << 3);
 }
 
-#define DMA_DONE  REG(0xc0070000)       /* bits 1 and 17 for the channel; written back, they are cleared */
-#define DMA1(o)   REG(0xc0070200 + (o)) /* channel 1, the display's in the original system, too */
 #define LCDC_DONE REG(0xc01a0024)       /* bit 31: the last pixel is out; written back, it is cleared */
 
 /* The processor is too fast for the FIFO, which nothing holds back: the crystal's clock, as in the original's own code for this, and
@@ -156,20 +154,20 @@ void lcd_blit(int x, int y, int w, int h, const uint16_t *p)
 	}
 	LCDC_CTL = (LCDC_CTL & 0xefe3f8bfu) | 0x08200081; /* 16 bits a pixel, from the DMA */
 	LCDC_DONE |= 1u << 31;
-	DMA_DONE = 0x20002;
-	DMA1(0x00) = 0x9600; /* from the memory to the display's FIFO */
-	DMA1(0x08) = at;
-	DMA1(0x10) = 0xc01a0014;
-	DMA1(0x18) = (uint32_t)(w * h * 2);
-	DMA1(0x04) |= 1;
+	CHANNELS_DONE = 0x10001u << DMA_DISPLAY;
+	DMA_WORD(DMA_DISPLAY, CH_KIND) = 0x9600; /* from the memory to the display's FIFO */
+	DMA_WORD(DMA_DISPLAY, CH_FROM) = at;
+	DMA_WORD(DMA_DISPLAY, CH_TO) = 0xc01a0014;
+	DMA_WORD(DMA_DISPLAY, CH_BYTES) = (uint32_t)(w * h * 2);
+	DMA_WORD(DMA_DISPLAY, CH_GO) |= 1;
 	LCDC_CTL |= 1u << 24;
 	uint32_t t = cycles(), late = 0;
-	while ((DMA1(0x04) & 1 || !(LCDC_DONE >> 31)) && late < 50 * CYCLES_PER_MS) {
+	while ((DMA_WORD(DMA_DISPLAY, CH_GO) & 1 || !(LCDC_DONE >> 31)) && late < 50 * CYCLES_PER_MS) {
 		late = cycles() - t; /* before the sound, which may take long itself: the next look counts */
 		wdt_feed();
 	}
 	LCDC_DONE |= 1u << 31;
-	DMA1(0x04) &= ~1u;
+	DMA_WORD(DMA_DISPLAY, CH_GO) &= ~1u;
 	if (late >= 50 * CYCLES_PER_MS) {
 		REC->by_hand = clock_ms() | 1;
 		RMU_CTL &= ~0x2000u; /* the controller afresh, and with its slow clock */
@@ -228,12 +226,35 @@ void backlight_on(uint8_t level)
 	PAD_CFG(PIN_BACKLIGHT) = (PAD_CFG(PIN_BACKLIGHT) & 0xffffff20u) | 0x10;
 }
 
+AT_START static void fast(void)
+{
+	cmd_slow = 0;
+	CMU_LCDCLK &= ~0x30fu; /* from 6 to 24 MHz, the crystal's own: two for each byte. The original has 30 */
+}
+
 AT_START void lcd_init(void)
 {
 	lcd_clocks();
 	lcd_reset();
 	lcd_pins();
 	lcd_init_panel();
-	cmd_slow = 0;
-	CMU_LCDCLK &= ~0x30fu; /* from 6 to 24 MHz, the crystal's own: two for each byte. The original has 30 */
+	fast();
 }
+
+/* The maker's program has set the panel up just as lcd_init() does, shown the startup picture and put the light on (docs/dev/start.md).
+ * Whoever goes on from there needs no reset: no black frame, no light that goes off and on again. */
+AT_START int lcd_lit(void)
+{
+	return (PAD_CFG(PIN_BACKLIGHT) & 0x1f) == 0x10 && PWM_DUTY & 0xffff && PWM_CTL & 0x10 && CMU_DEVCLKEN & 0x2000 && RMU_CTL & 0x2000;
+}
+
+AT_START void lcd_take(void)
+{
+	lcd_pins();
+	LCDC_REG08 = 0;
+	LCDC_REG0C = 0;
+	fast();
+}
+
+/* The light while it is on, without a wait; it does not go out in between. */
+AT_LIGHT void backlight_level(uint8_t level) { PWM_DUTY = (PWM_DUTY & 0xffff0000u) | level; }

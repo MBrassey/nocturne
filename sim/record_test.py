@@ -3,6 +3,7 @@
 import os, re, subprocess, sys, tempfile
 from pathlib import Path
 SIM = Path(__file__).resolve().parent / "sim"
+subprocess.run(["make", "-s", "-C", SIM.parent, "sim"], check=True)
 bad = 0
 with tempfile.TemporaryDirectory() as d:
     img, wav = f"{d}/c.img", f"{d}/a.wav"

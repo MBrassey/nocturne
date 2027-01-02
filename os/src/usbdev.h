@@ -23,7 +23,11 @@ extern struct usb_answer {
 	const uint8_t *at;
 	uint32_t left;  /* bytes that have not been sent yet, no more than the computer wants */
 	uint32_t later; /* a transfer of that program is under way: the computer's requests have to wait for a moment */
+	uint32_t freed; /* how often a packet of a request did not go through, so the DMA had to be stopped */
+	uint32_t doubt; /* when that was, or when the computer gave up on a request (cycles() | 1): what comes from it then may be something else */
+	uint32_t on;    /* the controller can be asked. While this is 0 nobody may touch its registers */
 } usb_answer;
+void usb_free(void);
 extern const uint8_t usb_said[]; /* begins with what the player is: 18 bytes */
 
 /* The four requests that only this player knows (tools/usb.py); a request's type, and its number in the second byte */

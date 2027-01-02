@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Cards that refuse to be written, are full, or hold odd names, in the simulator. card_test.py [exfat | fat32 | fat16]..."""
-import os, re, shutil, struct, subprocess, sys, tempfile
+import io, os, re, shutil, struct, subprocess, sys, tempfile, wave
+from array import array
 from pathlib import Path
-from rows import AT_RECORDER
-import mp4
+from rows import AT_RECORDER, ENTRY, IN_SONG
+import edges, mp4
 SIM = Path(__file__).resolve().parent / "sim"
+subprocess.run(["make", "-s", "-C", SIM.parent, "sim"], check=True)
 bad = 0
 
 
@@ -29,6 +31,24 @@ def card(fs, mb, *puts):
 def play(steps, **k):
     r = sh(SIM, img, steps, SONGS="1", **k)
     return r.stdout + r.stderr
+
+
+def numbered(first, secs):
+    """a song in which each sample says which one it is, so that none can be missing or come twice"""
+    f = io.BytesIO()
+    with wave.open(f, "wb") as w:
+        w.setparams((2, 2, 44100, 0, "NONE", ""))
+        w.writeframes(array("h", [x for n in range(first * 44100, (first + secs) * 44100) for x in (n % 4096 + 1, n // 4096)]).tobytes())
+    return f.getvalue()
+
+
+def whole(pcm, *songs):
+    """what is wrong with how these songs were heard one after the other, and how many seconds of them there were. Before the first one there is the player's own sound"""
+    b = Path(pcm).read_bytes()
+    try:
+        return "", len(b) / 4 / 44100 - edges.one_by_one(b, *(x[44:] for x in songs))[0] / 44100
+    except AssertionError as e:
+        return str(e), 0
 
 
 def settings():
@@ -73,9 +93,20 @@ with tempfile.TemporaryDirectory() as d:
             if first: play("wait:3500,down,wait:100,down,wait:100,next,wait:100,play,wait:100,down,play,wait:100,back,wait:500")
             o = play(PLAY + "readonly:1," + HOLD * 3 + "back,wait:300,back,wait:300,back,wait:300,m,wait:300,down,wait:300,expect:speaker,gaps:0,state")
             check(f"{fs}: read-only card, settings file {'there' if first else 'missing'}: the song plays on", "FAILED" not in o and o.count("song ") == 1 and "of 40 s" in o, o)
+        songs = numbered(0, 20), numbered(20, 60)  # and not a sample is lost, whatever is to be saved there, and from one song to the next
+        for name, song in zip(("one", "two"), songs):
+            Path(f"{d}/{name}.wav").write_bytes(song)
+        card(fs, 60, f"{d}/one.wav", "/Music/A/1.wav", f"{d}/two.wav", "/Music/A/2.wav")
+        favorite = "m,wait:300," + "down,wait:120," * IN_SONG["favourite"] + "play,wait:600,back,wait:400,"
+        laps = "next,wait:200," * 2 + "play,wait:300," + "m,wait:700," * 4 + "play,wait:900,"
+        clock = "back,wait:300," * 3 + "down,wait:150,down,wait:150,play,wait:300,expect:screen=11," + "next,wait:120," * ENTRY["clock"] + "play,wait:700,"
+        alarms = "back,wait:900,expect:screen=11," + "next,wait:120," * (ENTRY["alarms"] - ENTRY["clock"]) + "play,wait:700,expect:text=Alarms$," + "play,wait:900," * 2
+        o = play(PLAY + "readonly:1," + favorite * 2 + "play,wait:900,play,wait:900," + clock + laps + alarms + "back,wait:30000,expect:playing=1", PCM=f"{d}/pcm")
+        wrong, secs = whole(f"{d}/pcm", *songs)
+        check(f"{fs}: read-only card: every sample of two songs, one after the other", "FAILED" not in o and not wrong and secs > 45, f"{wrong}, {secs:.1f} s\n{o}")
         o = play(TORECORDER + "readonly:1,play,wait:500,play,wait:1000,expect:screen=4,back,wait:300,expect:screen=12,readonly:0,play,wait:3000,back,wait:500")
         ls = sh(SIM, img, "ls").stdout
-        check(f"{fs}: recording works again once the card can be written", re.search(r"/REC/MEMO0001.WAV 1?\d{5} ", ls), o + ls)
+        check(f"{fs}: recording works again once the card can be written", re.search(r"/REC/MEMO0001.MP3 1?\d{5} ", ls), o + ls)
         puts = []
         for i in range(1, 41):
             f = f"{d}/{i}.mp3"
@@ -99,7 +130,7 @@ with tempfile.TemporaryDirectory() as d:
             check(f"{fs}: the list is complete although transfer {n} failed", "FAILED" not in o, o)
         # full while recording, then full from the start: both say so
         card(fs, 60, wav, "/REC/MEMO0001.WAV", *[x for i in range(35) for x in (mp3, f"/Music/{i}.mp3")])
-        o = play(TORECORDER + "play,wait:500,play,wait:400000,expect:text=Card full$,voldn,back,wait:300,expect:screen=12,back,wait:300,expect:screen=11,"
+        o = play(TORECORDER + "play,wait:500,play,wait:600000,expect:text=Card full$,voldn,back,wait:300,expect:screen=12,back,wait:300,expect:screen=11,"
                  "play,wait:500,expect:text=The card is full$,play,wait:1000,expect:text=Delete some first$,expect:screen=12")
         ls = sh(SIM, img, "ls").stdout
         check(f"{fs}: a full card is called full", "FAILED" not in o and "done:" in o and ls.count("/REC/MEMO") == 2 and "error" not in ls, ls + o)
@@ -107,7 +138,7 @@ with tempfile.TemporaryDirectory() as d:
         card(fs, 60, wav, "/REC/memo0001.wav")
         o = play(TORECORDER + "play,wait:500,play,wait:3000,back,wait:500")
         ls = sh(SIM, img, "ls").stdout
-        check(f"{fs}: small letters do not block the recorder", re.search(r"/REC/MEMO0002.WAV 1?\d{5} ", ls), o + ls)
+        check(f"{fs}: small letters do not block the recorder", re.search(r"/REC/MEMO0002.MP3 1?\d{5} ", ls), o + ls)
         # out for a moment, and a computer has copied an album to it: nothing that was read before may be used, least of all written
         SAVE = "play,wait:300,play,wait:300,back,wait:300,"  # Settings, the first row, and out
         old = {f"/Music/Old/{i}.wav": wav for i in range(2)}
@@ -138,6 +169,14 @@ with tempfile.TemporaryDirectory() as d:
         o = play(f"wait:3500,play,wait:300,play,wait:2500,shot:{d}/1.ppm,play,wait:300,shot:{d}/2.ppm")
         rows = [Path(f"{d}/{i}.ppm").read_bytes()[-128 * 3 * 160:-128 * 3 * 143] for i in (1, 2)]
         check(f"{fs}: a folder too deep to open says so", rows[0] != rows[1], o)
+        # what takes a card into use comes from the player's own system. If that cannot be read the card is not to blame: nobody is told to
+        # format it, and it is there as soon as that can be read
+        card(fs, 60, mp3, "/Music/A/1.mp3")
+        again = "expect:notext=Bad card,expect:notext=Can't read card,wait:4000,set:NOPART=,until:text=Card ready$,"
+        o = play("wait:5000,expect:text=No card$,play,wait:900,back,wait:900," + again + PLAY.replace("wait:3500,", "") + "wait:900,expect:playing=1", NOPART="RARE")
+        check(f"{fs}: a part of the system cannot be read: the card is not called bad, and comes by itself", "FAILED" not in o and "done:" in o, o)
+        o = play(f"wait:3500,set:NOPART=RARE,cardout,wait:200,card:{img},until:text=Card removed$," + again + PLAY.replace("wait:3500,", "") + "wait:900,expect:playing=1")
+        check(f"{fs}: ..and neither is one that is put in then", "FAILED" not in o and "done:" in o, o)
         # the settings file deleted on a computer: what it held must not come back
         if fs != "exfat":
             SET, TO5 = "wait:3500,down,wait:100,down,wait:100,next,wait:100,next,wait:100,play,wait:300,", "down,wait:100," * 4 + "play,wait:300,back,wait:300"

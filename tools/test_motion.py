@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The step counter's code as the player runs it, in an emulator with a model of the motion sensor that listens to its two wires: how it
-wakes the sensor, what looking and counting cost, and how much stack they take; and the two minutes of raw motion that
-tools/player.py fetches. Needs the unicorn package and arm-none-eabi-nm."""
+wakes the sensor, what looking and counting cost, and how much stack they take; the two minutes of raw motion that tools/player.py
+fetches; and how long its pages take to draw. Needs the unicorn package and arm-none-eabi-nm."""
 import math
 import random
 import struct
@@ -14,7 +14,7 @@ from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_AR
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
-from emulator import watch
+from emulator import system, watch
 import player
 
 SYMBOLS = {n: int(a, 16) & (~1 if t in "tT" else ~0) for a, t, n in (line.split() for line in subprocess.check_output(
@@ -23,7 +23,7 @@ OUT, IN, SCL, SDA = 0xC01C0200, 0xC01C0230, 24, 25
 PADS = {0xC01C0004 + 4 * SCL: SCL, 0xC01C0004 + 4 * SDA: SDA}
 TIMER, DATE = 0xC0030168, 0xC0030010
 STACK, LOW, END = 0x117FF0, 0x116000, 0x13F000
-AWAKE, KEY_FWD = 1, 10
+AWAKE, KEY_NEXT, KEY_BACK, KEY_PLAY, KEY_FWD = 1, 1, 5, 6, 10
 THERE, TURN, DUE = 8, 10, 12  # where these are in struct pace (steps.h)
 
 
@@ -75,15 +75,15 @@ class Sensor:
 
 
 class System(player.Memory):
-    """The system in memory, with the step counter's program; and what tools/player.py needs of a player: memory, and calls."""
+    """The system in memory, with the step counter's program or another one; and what tools/player.py needs of a player: memory, and calls."""
 
-    def __init__(self, counts):
+    def __init__(self, counts, part="stepsapp", head="app_steps"):
         self.u = u = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
         u.ctl_set_cpu_model(UC_CPU_ARM_CORTEX_M4)
         for a, n in ((0x100000, 0x40000), (0x158000, 0x8000), (0x200000, 0x8000), (0x300000, 0x8000), (0xC0000000, 0x200000), (0xE0000000, 0x100000)):
             u.mem_map(a, n)
-        for a, name in ((0x120000, "a02os.bin"), (0x300000, "more.bin"), (0x200000, "side.bin"), (SYMBOLS["art_wall"], "parts/stepsapp.bin")):
-            u.mem_write(a, (ROOT / "os" / name).read_bytes())
+        system(u, ROOT / "os", SYMBOLS["__codec_start"])
+        u.mem_write(SYMBOLS["art_wall"], (ROOT / f"os/parts/{part}.bin").read_bytes())
         u.mem_write(0xE000ED88, struct.pack("<I", 0xF << 20))  # its unit for numbers with a point
         u.mem_write(DATE, struct.pack("<I", 26 << 16 | 12 << 8 | 30))
         self.sensor, self.cycles, self.weight, self.instead = Sensor(), 96000000, {}, {}
@@ -91,9 +91,10 @@ class System(player.Memory):
         watch(u, UC_HOOK_MEM_WRITE, self.wrote, 0xC0000000, 0xC01FFFFF)
         if counts:
             u.hook_add(UC_HOOK_CODE, self.step)
-        self.app = dict(zip(("open", "scene", "key", "tick", "close"), struct.unpack("<5I", u.mem_read(SYMBOLS["app_steps"] + 4, 20))))
+        self.app = dict(zip(("open", "scene", "key", "tick", "close"), struct.unpack("<5I", u.mem_read(SYMBOLS[head] + 4, 20))))
         for name in ("own_file", "player_fill", "app_draw", "app_awake"):
             self.put_instead(name, lambda: 0)
+        self.put_instead("load", self.load)
 
     def put_instead(self, name, does):
         """so that a part that is not of interest does this. Before anything runs: the emulator remembers what it has seen"""
@@ -101,6 +102,16 @@ class System(player.Memory):
             u.reg_write(UC_ARM_REG_R0, does() & 0xFFFFFFFF)
             u.reg_write(UC_ARM_REG_PC, u.reg_read(UC_ARM_REG_LR))
         self.u.hook_add(UC_HOOK_CODE, hook, begin=SYMBOLS[name], end=SYMBOLS[name])
+
+    def load(self):
+        """a part of the program comes into its place, where another one was"""
+        name, to = bytes(self.u.mem_read(self.u.reg_read(UC_ARM_REG_R0), 11)).decode(), self.u.reg_read(UC_ARM_REG_R1)
+        assert name[:7] == "NOCSTEP", name
+        b = (ROOT / f"os/parts/stepsapp{name[7]}.bin").read_bytes()
+        self.u.mem_write(to, b)
+        self.u.ctl_remove_cache(to, to + len(b))
+        self.weight = {}
+        return len(b)
 
     def reads(self, u, _kind, a, *_):
         if a == TIMER:
@@ -154,6 +165,62 @@ class System(player.Memory):
         return bytes(self.u.mem_read(at, size))
 
 
+def own_names(part):
+    """where this program has its variables: others have some of the same names"""
+    return {n: SYMBOLS["__lists_start"] + int(a, 16) for a, t, n in (line.split() for line in subprocess.check_output(
+        ["arm-none-eabi-nm", str(next((ROOT / "os/build").rglob(f"{part}.o")))], text=True).splitlines() if len(line.split()) == 3) if t in "bB"}
+
+
+def pages():
+    """How long the pages take: the ring is drawn 25 times a second beside the music, the rest when something changes"""
+    bad, s, rnd = 0, System(True), random.Random(4)
+    own = own_names("stepsapp")
+
+    def wires():
+        n = struct.unpack("<I", s.u.mem_read(s.u.reg_read(UC_ARM_REG_SP), 4))[0]
+        s.write(s.u.reg_read(UC_ARM_REG_R3), struct.pack("<3h", 300, 4000, 900) if n == 6 else b"\x13" * n)
+        return 1
+    s.put_instead("wires", wires)
+    for name in ("steps_late", "app_say", "wdt_feed", "lcd_blit"):
+        s.put_instead(name, lambda: 0)
+    s.write(SYMBOLS["T"], struct.pack("<I", SYMBOLS["themes"]))
+    s.write(SYMBOLS["steps"], bytes(64))
+    s.run(s.app["close"])
+    s.run(s.app["open"])
+    for i in range(32, 32 * 13):  # a year of days
+        s.write(own["year"] + i * 8, struct.pack("<II", rnd.randrange(2000, 12000) | 16 << 18 | 26 << 25, 5000))
+    today, goal = 26 << 16 | 12 << 8 | 30, 8000
+    moment = struct.unpack("<I", s.u.mem_read(own["moment"], 4))[0] + 5000
+    s.write(own["moment"], struct.pack("<I", moment))
+
+    def show(what, most, whole, y, h, steps=None):
+        nonlocal bad
+        if steps:
+            s.write(SYMBOLS["steps"], struct.pack("<5I", today, steps << 8, steps, 0, 0))
+            s.write(own["now"], struct.pack("<4I", today, steps << 8, steps, goal << 8))
+            s.write(own["shown"], struct.pack("<I", steps))
+            s.write(own["full"], struct.pack("<I", min(1024, steps * 1024 // goal)))
+        s.run("gfx_paint", s.app["scene"], y, h)  # the figures are made once
+        (_, part, a), (_, all_, b) = (s.run("gfx_paint", s.app["scene"], *box) for box in ((y, h), (0, 160)))
+        good = part < most * 96000 and all_ < whole * 96000 and max(a, b) < 1300
+        bad += not good
+        print("PASS" if good else "FAIL", f"{what}: {part / 96000:.1f} ms for what moves, {all_ / 96000:.1f} for all of it; stack: {max(a, b)} bytes")
+    show("today", 13, 25, 14, 100, 6845)
+    s.write(own["waves"], struct.pack("<4I", moment - 100, moment - 500, 0, 0))
+    show("today, and somebody walks", 13, 25, 14, 100)
+    show("today, and the goal is reached", 13, 25, 14, 100, 8845)
+    s.run(s.app["key"], KEY_PLAY)
+    show("the month", 22, 36, 60, 80)
+    s.run(s.app["key"], KEY_BACK)
+    s.run(s.app["key"], KEY_NEXT)
+    show("a walk", 15, 26, 19, 86)
+    s.run(s.app["key"], KEY_NEXT)
+    show("the goal", 9, 12, 15, 50)
+    s.write(own["edit"], b"\2")  # ASKED in stepsapp.c
+    show("the height, after the very first walk", 12, 20, 29, 46)
+    return bad
+
+
 def main():
     bad, rnd = 0, random.Random(5)
 
@@ -201,7 +268,6 @@ def main():
             felt.append(struct.unpack("<3h", data))
         return 1
     s.put_instead("wires", wires)
-    s.put_instead("steps_day", lambda: 0)
     s.put_instead("audio_pump", lambda: 0)
     s.put_instead("guard_look", lambda: 0)
     s.put_instead("wdt_poll", lambda: 0)
@@ -234,6 +300,7 @@ def main():
     check("  and when", all(abs((t - times[0]) - v[0]) < 2 for t, v in zip(times, got)))
     check(f"  {steps} steps were counted in them", steps == 37)
     check("then it goes to USB recovery by itself", left == [1])
+    bad += pages()
     print(bad, "failed")
     return bad != 0
 

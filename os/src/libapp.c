@@ -13,6 +13,7 @@
 #include "load.h"
 #include "bits.h"
 #include "lists.h"
+#include "style.h"
 
 /* The program is larger than its place in memory. Three parts of it take turns there, behind what is always needed: one that reads the tags
  * of a song (libtags.h), one for what happens only now and then: to begin, to play, and to write things down, and one for pages with more
@@ -26,6 +27,7 @@ int sim_part(void);
 #define PART(which) __attribute__((noinline))
 #define ALSO(which)
 #define WORDS(which)
+#define OUTSIDE(what)
 static int here(int which)
 {
 	sim_must(part_in == which + 1, "a part of the Library that is not there");
@@ -37,6 +39,8 @@ static void still_here(int *which) { here(*which); }
 #define PART(which) __attribute__((noinline, section(".libapp_" #which))) /* a function that others call, */
 #define ALSO(which) __attribute__((section(".libapp_" #which)))           /* one for the part itself, */
 #define WORDS(which) __attribute__((section(".libapp_" #which ".words"))) /* and what only the part reads */
+/* What all parts need, and for which there is no room beside them: it lies with the system, for good */
+#define OUTSIDE(what) __attribute__((noinline, section(".more." #what)))
 #define HERE(which) (void)0
 #endif
 
@@ -65,13 +69,16 @@ static struct {
 	uint8_t chapters;        /* rows of the first screen: 4, or with Genres 5 */
 	uint8_t works;           /* there is something left to do; 2 = as a storage or a song has changed, and with it what is on show */
 	uint8_t deep;            /* so many pages, this one included, are to come back when all songs are known again: leave() */
-	uint8_t above;           /* so many rows were to be seen above the light */
+	uint8_t above : 4;       /* so many rows were to be seen above the light */
+	uint8_t alone : 2;       /* it is not to call the one for large collections: hand_over(); 2 = whatever happens */
 	/* restart() clears what follows, up to view[] */
 	int left, next;          /* what is to be played (lists.h): so many songs are still missing in `queue`; the next one: `source` */
 	int due;                 /* from this line on something else is to be seen now */
 	uint32_t shown_t;        /* the list on show was brought up to date; in the future: it has to be complete first */
 	uint32_t collected;      /* libfile.h */
-	int known, over;         /* the tables are from the file; the walk through all folders is over: `now` */
+	uint16_t known;          /* the tables are from the file */
+	uint16_t most;           /* so many songs are looked at: hand_over() */
+	int over;                /* the walk through all folders is over: `now` */
 	int matched, behind;     /* what scan() and holder() have found */
 	uint32_t revision;
 	int last;                /* found by scan() */
@@ -122,9 +129,7 @@ static struct {
 	char title[NAME];        /* the last byte of these three is always 0 */
 } my;
 
-/* A part comes from the image, or the constants of the whole program, for which there is no room beside its code (link.ld). The storage gives
- * whole blocks of 512 bytes, more than there is room for, and does not reach the memory of variables. So they come by way of the first
- * 2 KB of strip (gfx.h), which are free while nothing is drawn. */
+/* A part comes from the image, or the constants of the whole program, for which there is no room beside its code (link.ld) */
 #define CONSTANTS ('W' - '0')
 static __attribute__((noipa)) int part(int which)
 {
@@ -141,13 +146,9 @@ static __attribute__((noipa)) int part(int which)
 	extern uint8_t libapp_part[], __libapp_part_most[], libapp_words[], __libapp_words_most[];
 	static char name[] = "NOCLIBA0APP";
 	name[7] = (char)('0' + which);
-	if (!load(name, strip, 2048))
+	int words = which == CONSTANTS;
+	if (!load_by_strip(name, words ? libapp_words : libapp_part, (uint32_t)(words ? __libapp_words_most : __libapp_part_most)))
 		return 0;
-	if (which == CONSTANTS)
-		memcpy(libapp_words, strip, (size_t)__libapp_words_most);
-	else
-		memcpy(libapp_part, strip, (size_t)__libapp_part_most);
-	__asm__ volatile("dsb\n isb"); /* it is code */
 #endif
 	player_fill();
 	part_in = (uint8_t)(which + 1);
@@ -181,6 +182,8 @@ static int early(void) { return clock_ms() - my.began < 30; }
 struct spot;
 static int noted(struct spot *s, uint32_t mark);
 static void note(void);
+static void index_at(uint32_t at);
+static const char unknown[] = "Unknown";
 #include "libfind.h"
 #include "libfile.h"
 
@@ -198,7 +201,7 @@ static void be_ready(void)
 		part(PAGE);
 }
 
-static void draw(int y)
+OUTSIDE(draw) static void draw(int y)
 {
 	flush(); /* the same memory */
 	be_ready();
@@ -343,14 +346,6 @@ static int settle(int t, int i)
 
 /* ---------- what is on show ---------- */
 
-/* rows of our own, and what they are for */
-static const struct own { const struct icon *icon; char label[12], says[24]; } ours[] = {
-	{ &s_person, "Artists", "Who sings or plays" }, { &s_disc, "Albums", "One album at a time" }, { &s_tag, "Genres", "By kind of music" },
-	{ &s_note, "Songs", "All songs from A to Z" }, { &s_find, "Search", "Find by a few letters" }, { 0, "Find music", "" },
-	{ &s_play, "Play all", "Only one song" }, { &s_shuffle, "Shuffle", "In any order" } };
-
-static __attribute__((noinline)) struct row *row(int i) { return &my.row[(uint32_t)i % LINES]; }
-
 /* Which entry of the table my.list is in row i; negative = one of our own rows, or one that is not in memory */
 static int at(int i)
 {
@@ -368,18 +363,6 @@ static void pin(int i)
 		return;
 	memcpy(v->pivot, place(my.list, i) + 2, letters_of(my.list));
 	v->number = number_at(my.list, i);
-}
-
-/* The row a list has to begin with, so that sel is in sight */
-static int first_row(int top, int sel, int total)
-{
-	if (top <= sel - LINES)
-		top = sel - LINES + 1;
-	if (top > sel)
-		top = sel;
-	if (top > total - LINES)
-		top = total - LINES;
-	return top < 0 ? 0 : top;
 }
 
 /* What plays is a list in a file, or in memory (lists.h). This writes some more of it: a path to a line, and no more at a time than a slow
@@ -421,7 +404,7 @@ PART(RARE) static void queue(void)
 	if (!my.left || (int)waiting.n > 2 * np_total) { /* the player finds what was written before this; not each time, as it takes as long as the rest */
 		f_sync(&my.queue);
 		np_total = (int)waiting.n;
-		app_draw(0, HDR_H);
+		app_counted();
 	}
 }
 
@@ -439,35 +422,6 @@ static void finish(void)
 	flush(); /* the same memory */
 	if (my.left && part(RARE))
 		hurry();
-}
-
-/* a letter of folded[] */
-static uint32_t far(uint32_t c) { return c < 0x5b ? c : c + 0x390 - 0x5b; }
-static const char *shown(uint32_t c)
-{
-	static char s[4];
-	s[put_utf8(s, 0, sizeof(s), far(c))] = 0;
-	return s;
-}
-
-static int may(uint32_t c) { return my.can[c / 8] >> c % 8 & 1; }
-
-/* the k-th letter that leads to something; 0 = there are not so many */
-static uint32_t nth(int k)
-{
-	for (uint32_t c = '0'; c < 0xfb; c++)
-		if (may(c) && !k--)
-			return c;
-	return 0;
-}
-
-/* how many come before this one */
-ALSO(PAGE) static int rank(uint32_t letter)
-{
-	int k = 0;
-	for (uint32_t c = '0'; c < letter; c++)
-		k += may(c);
-	return k;
 }
 
 /* LIST is made anew, around my.v->pivot, of what belongs to the list on show, and that is shown when it is complete. But what Search
@@ -514,6 +468,14 @@ static int group(int row)
 /* Rows of our own before the entries */
 static int own_rows(const struct view *v) { return v->kind == MAIN ? my.chapters : !ix.songs ? 0 : v->kind == TITLE ? 2 : v->mask ? 3 : 0; }
 
+#define INSIDE(v) (v)->mask /* a part of the collection is on show: an artist, an album */
+#define FINDING (!my.over && !my.known)
+#define FULL ix.full
+static inline const char *still(char *room) { return (void)room, "Still finding songs"; }
+#include "libpage.h"
+
+#define AT_MOST (uint16_t)(LARGE_FROM > MOST_SONGS ? MOST_SONGS : LARGE_FROM + 1) /* songs are looked at as long as the other program can take over */
+
 /* The page of the view that is asked for takes the place of the one on show: with its title, and still without rows. The title may be a name
  * of the song that it was opened from: it has just been read. */
 PART(PAGE) static void turn(void)
@@ -523,26 +485,137 @@ PART(PAGE) static void turn(void)
 	ui_scroll = my.glide = my.total = 0;
 	for (int i = 0; i < LINES; i++)
 		my.row[i] = (struct row){ .is = -1 };
-	strcpy(my.title, ours[v->kind].label);
+	strcpy(my.title, tr(ours[v->kind].label));
 	if (v->mask && *name(v->of >> 16))
-		strncpy(my.title, name(v->of >> 16), NAME - 1);
+		tell(my.title, v->of >> 16, NAME - 1);
 	int n = 0;
 	for (uint32_t i = 0; v->kind == FIND && i < my.ntyped; i++) {
 		n = put_utf8(my.title, n, NAME, far(my.typed[i]));
 		strcpy(my.title + n, "_");
 	}
+	if (v == my.view && !my.known && my.alone < 2) { /* nobody is in a list any more: now what is too much for this program can go to the other one */
+		if (!my.alone)
+			my.most = AT_MOST;
+		if (ix.full || ix.songs >= my.most)
+			my.over = 0; /* so that is found out once more: walked() */
+	}
 }
 
-/* For the last line: who made the song or album whose names have just been read. If the title line says that already, what else there is. */
-static const char *besides(int kind)
+/* Genres is a chapter if there is a choice. What comes behind it moves then */
+static void count_chapters(void)
 {
-	int n = tag.at[BAND] && (kind == TITLE) != tag.number[VARIOUS] ? BAND : ARTIST;
-	for (; kind & 1 && n != TITLE; n = n == BAND ? ARTIST : n + 1) { /* an artist and a genre have nothing beside them */
-		const char *s = name(n);
-		if (strcmp(s, my.title) && strcmp(s, name(kind)) && strcmp(s, "Unknown"))
-			return s;
+	int had = my.chapters;
+	my.chapters = 4 + (entries(GENRE) > 1);
+	if (my.view->sel >= GENRE && had)
+		my.view->sel += my.chapters - had;
+}
+
+/* A new list. What Search finds among the artists, albums and genres is there at once; the songs follow as they are passed */
+static void begin_anew(void)
+{
+	my.to = -1;
+	my.tried = 0;
+	collect();
+	memset(my.can, 0, sizeof(my.can));
+	for (int f = ARTIST; my.v->kind == FIND && f <= TITLE; f++)
+		for (int i = 0, of; i < entries(f); i++) {
+			memset(folded, 0, FOLDED);
+			memcpy(folded, place(f, i) + 2, letters_of(f));
+			if (match() && f < TITLE && early() && song_names(of = song_at(f, i), 0))
+				offer(f, 0, of);
+		}
+}
+
+/* Goes on with the list until it may be shown: 0 = there is no time for that now */
+static int is_collected(void)
+{
+	while ((int)(my.shown_t - clock_ms()) > 0) {
+		if (!pass_step())
+			my.shown_t = clock_ms();
+		else if (!early())
+			return 0;
 	}
-	return "";
+	return 1;
+}
+
+/* The chosen row, the first one in sight and how many there are, as the list is now; and how many of them are our own */
+struct lies { int sel, top, total, own; };
+static struct lies lies(const struct view *v)
+{
+	struct lies p = { .own = own_rows(v) };
+	my.base = p.own + ix.out[my.list][0];
+	p.total = my.base + entries(my.list) + ix.out[my.list][1];
+	p.sel = my.to >= 0 ? my.to : v->number < 0 ? v->sel : my.base + mine(my.list);
+	while (p.sel > 0 && p.sel >= p.total)
+		p.sel--;
+	p.top = first_row(my.jumped ? p.sel : my.works > 1 ? p.sel - my.above : my.to < 0 ? v->top + p.sel - v->sel : v->top, p.sel, p.total);
+	return p;
+}
+
+/* Are the entries there that are in sight then, and in their exact order? 0 = now something has changed: to be asked once more; -1 = no time for that */
+static int are_there(const struct view *v, struct lies p)
+{
+	int lacks = 0;
+	for (int i = p.top - 1; i < p.total && i < p.top + LINES; i++) /* the one before it has to be there as well: a letter may begin with this one */
+		if (at(i) < 0)
+			lacks |= i >= p.own;
+		else if (i >= p.top && v->kind != FIND && (int)(clock_ms() - my.shown_t) < EXACT && settle(my.list, at(i)))
+			return early() ? 0 : -1;
+	if (lacks > my.tried) {
+		my.tried = 1;
+		collect();
+		return 0;
+	}
+	my.tried = lacks;
+	return 1;
+}
+
+/* A row of our own: a chapter, or one in front of the entries */
+static void own_row(struct row *r, const struct view *v, int i)
+{
+	int n = v->kind == MAIN ? i + (i >= GENRE && my.chapters < 5) : i == 2 ? TITLE : ALL + i;
+	r->is = -2 - n;
+	r->icon = ours[n].icon;
+	strcpy(r->label, tr(ours[n].label));
+	alike(v->mask, v->of, 0);
+	r->count = n < TITLE ? entries(n) : n == TITLE ? my.matched : 0;
+}
+
+/* The row of entry e. 0 = there was no time to read its names: they come in the next turn. Until then it is no row, or a button would lead to what was in
+ * its place */
+static int entry_row(struct row *r, const struct view *v, int e, int own)
+{
+	int kind = v->kind == FIND ? *(place(LIST, e) + 2) : v->kind, what = (uint16_t)song_at(my.list, e) | kind << 16;
+	r->icon = v->kind == FIND || own == 3 ? ours[kind].icon : 0; /* where there are others, too */
+	if (r->is != what) {
+		if (!early()) {
+			*r = (struct row){ .is = -1 };
+			return 0;
+		}
+		song_names(what, 0);
+		tell(r->label, kind, NAME - 1);
+		strncpy(r->more, besides(kind), sizeof(r->more) - 1);
+		r->count = v->mask & bits(ALBUM) ? tag.number[0] : 0;
+		r->is = what;
+	}
+	if (kind < TITLE) {
+		alike(v->mask | bits(kind), what, 0);
+		r->count = my.matched;
+	}
+	return 1;
+}
+
+static int make_row(const struct view *v, int i, int own)
+{
+	struct row *r = row(i);
+	int e = at(i);
+	if (e >= 0)
+		return entry_row(r, v, e, own);
+	r->is = -1;
+	r->label[0] = 0;
+	if (i < own)
+		own_row(r, v, i);
+	return 1;
 }
 
 /* Brings what is on show up to date, or begins it anew. What there is no time for is left to the next tick(), and the old rows stay until
@@ -550,119 +623,46 @@ static const char *besides(int kind)
 static int refresh(int anew)
 {
 	struct view *v = my.v;
-	int t = v->kind, n, i, sel, top, total, lacks, extra;
+	struct lies p;
+	int ready = 0, whole = 1;
 	my.there = 0;
-	n = my.chapters;
-	my.chapters = 4 + (entries(GENRE) > 1);
-	if (my.view->sel >= GENRE && n) /* what comes behind it moves */
-		my.view->sel += my.chapters - n;
-	extra = own_rows(v);
-	if (anew) {
-		my.to = -1;
-		my.tried = 0;
-		collect();
-		memset(my.can, 0, sizeof(my.can));
-		for (int f = ARTIST; t == FIND && f <= TITLE; f++)
-			for (i = 0; i < entries(f); i++) {
-				memset(folded, 0, FOLDED);
-				memcpy(folded, place(f, i) + 2, letters_of(f));
-				if (match() && f < TITLE && early() && song_names(n = song_at(f, i), 0))
-					offer(f, 0, n);
-			}
-	}
+	count_chapters();
+	if (anew)
+		begin_anew();
 	if (!may(my.cur))
 		my.cur = nth(0);
-again:
-	while ((int)(my.shown_t - clock_ms()) > 0) {
-		if (!pass_step())
-			my.shown_t = clock_ms();
-		else if (!early())
+	while (!ready) {
+		if (!is_collected())
 			return 0;
+		ready = are_there(v, p = lies(v));
 	}
-	my.base = extra + ix.out[my.list][0];
-	total = my.base + entries(my.list) + ix.out[my.list][1];
-	sel = my.to >= 0 ? my.to : v->number < 0 ? v->sel : my.base + mine(my.list);
-	while (sel > 0 && sel >= total)
-		sel--;
-	top = first_row(my.jumped ? sel : my.works > 1 ? sel - my.above : my.to < 0 ? v->top + sel - v->sel : v->top, sel, total);
-	lacks = 0;
-	for (i = top - 1; i < total && i < top + LINES; i++) /* the one before it has to be there as well: a letter may begin with this one */
-		if (at(i) < 0) {
-			lacks |= i >= extra;
-		} else if (i >= top && t != FIND && (int)(clock_ms() - my.shown_t) < EXACT && settle(my.list, at(i))) {
-			if (!early())
-				return 0;
-			goto again;
-		}
-	if (lacks > my.tried) {
-		my.tried = 1;
-		collect();
-		goto again;
-	}
-	my.tried = lacks;
+	if (ready < 0 || (my.seen != v && !early()))
+		return 0;
 	if (my.seen != v) {
-		if (!early())
-			return 0;
 		if (v->mask)
 			song_names(v->of, 0);
 		if (!part(PAGE))
 			return 0;
 		turn();
-	} else if (sel != v->sel) {
-		my.glide = top == v->top ? (sel - v->sel) * 15 : 0;
+	} else if (p.sel != v->sel) {
+		my.glide = p.top == v->top ? (p.sel - v->sel) * 15 : 0;
 	}
-	my.total = total;
-	v->sel = sel;
-	v->top = top;
+	my.total = p.total;
+	v->sel = p.sel;
+	v->top = p.top;
 	if (my.works < 2 || my.to >= 0) /* else its place would be lost, as the list is still growing again */
-		pin(at(sel));
+		pin(at(p.sel));
 	my.to = -1;
-	lacks = 0;
-	for (i = top; i < total && i < top + LINES; i++) {
-		struct row *r = row(i);
-		int e = at(i);
-		if (e < 0) {
-			r->is = -1;
-			r->label[0] = 0;
-			if (i >= extra)
-				continue;
-			n = t == MAIN ? i + (i >= GENRE && my.chapters < 5) : i == 2 ? TITLE : ALL + i; /* Genres is there if there is a choice */
-			r->is = -2 - n;
-			r->icon = ours[n].icon;
-			strcpy(r->label, ours[n].label);
-			alike(v->mask, v->of, 0);
-			r->count = n < TITLE ? entries(n) : n == TITLE || n == ALL ? my.matched : 0;
-			continue;
-		}
-		int kind = t == FIND ? *(place(LIST, e) + 2) : t, what = (uint16_t)song_at(my.list, e) | kind << 16;
-		r->icon = t == FIND || extra == 3 ? ours[kind].icon : 0; /* where there are others, too */
-		if (r->is != what) {
-			if (!early()) { /* its names come in the next turn. Until then it is no row, or a button would lead to what was in its place */
-				*r = (struct row){ .is = -1 };
-				lacks = 1;
-				continue;
-			}
-			song_names(what, 0);
-			strncpy(r->label, name(kind), NAME - 1);
-			strncpy(r->more, besides(kind), sizeof(r->more) - 1);
-			r->count = v->mask & bits(ALBUM) ? tag.number[0] : 0;
-			r->is = what;
-		}
-		if (kind < TITLE) {
-			alike(v->mask | bits(kind), what, 0);
-			r->count = my.matched;
-		}
-	}
-	n = group(sel);
-	if (my.jumped && n > 3 && n < 0xfb)
-		app_jump(n < '0' ? "0-9" : shown((uint32_t)n));
+	for (int i = p.top; i < p.total && i < p.top + LINES; i++)
+		whole &= make_row(v, i, p.own);
+	int letter = group(p.sel);
+	if (my.jumped && letter > 3 && letter < 0xfb)
+		app_jump(letter < '0' ? "0-9" : shown((uint32_t)letter));
 	my.jumped = 0;
-	my.slow = 0;
-	if (lacks) { /* the page is not drawn before they are there, too */
+	my.slow = whole ? 0 : SLOW;
+	if (!whole) /* the page is not drawn before all rows are there */
 		my.glide = 0;
-		my.slow = SLOW;
-	}
-	return my.there = !lacks;
+	return my.there = whole;
 }
 
 /* Begins the view that is asked for. The page of the one before stays, with its light on a row, until all rows of this one are known. In
@@ -674,103 +674,6 @@ static void show_view(void)
 		turn();
 	refresh(1);
 	paint(0);
-}
-
-/* ---------- drawing ---------- */
-
-/* The letters to choose from: bold ones all over the page as long as nothing else is on it, then small ones above what was found. Returns
- * where they end. */
-#define COLS (my.ntyped ? 8 : 7)
-PART(PAGE) static int letters(void)
-{
-	int large = !my.ntyped, all = rank(0xfb), lines = (all + COLS - 1) / COLS, most = large ? 6 : 4, up = rank(my.cur) / COLS - most + 1;
-	HERE(PAGE);
-	lines = lines > most ? most : lines;
-	up = up < 0 ? 0 : up * COLS;
-	ui_runs = 0;
-	int wide = large ? 17 : 15, high = large ? 118 / (lines + !lines) : 17;
-	for (int shine = 2; shine >= 0; shine--) /* the light falls on others, but not on their letters */
-		for (int i = up; i < all && i < up + lines * COLS; i++) {
-			uint32_t c = nth(i);
-			int x = 4 + i % COLS * wide, y = ROW_Y0 + (i - up) / COLS * high + (large ? (high - 17) / 2 : 0), on = c == my.cur;
-			const struct font *f = large ? &f_bold : &f_body;
-			const char *s = shown(c);
-			if (!shine)
-				g_text(f, x + (wide - g_width(f, s)) / 2, y + large, s, on ? T->sel_text : T->text);
-			else if (on)
-				g_lit(x - 1 - large, y - large, wide + 2 + 2 * large, 17 + 4 * large, 11, T->sel, shine - 1);
-		}
-	return large ? LCD_H : ROW_Y0 + lines * high + 2;
-}
-
-/* The first page has more room if there is no choice of genres */
-PART(PAGE) static void explain(int own)
-{
-	static const char what[][44] WORDS(PAGE) = { "Who sings or plays, and all their albums", "One album at a time, in its own order", "",
-		"All songs from A to Z, whoever plays them", "Find a song or artist by a few letters" };
-	HERE(PAGE);
-	ui_lines(120, what[own], T->dim);
-}
-
-/* A record in the room between a list of a few rows and the last line, if there is one */
-PART(PAGE) static void record(int y, int end)
-{
-	/* from the edge inwards, in 96ths of it: how bright the grooves and the label are */
-	static const uint8_t ring[][2] WORDS(PAGE) = { { 0, 3 }, { 9, 5 }, { 10, 3 }, { 19, 5 }, { 20, 3 }, { 30, 16 }, { 45, 3 } };
-	int room = end - y, size = room > 99 ? 96 : room - 3;
-	HERE(PAGE);
-	for (uint32_t i = 0; i < sizeof(ring) / 2; i++) {
-		int in = ring[i][0] * size / 96, d = size - 2 * in;
-		g_lit((LCD_W - d) / 2, y + (room - size) / 2 + in, d, d, d, g_mix(T->bg, T->accent, ring[i][1]), 0);
-	}
-}
-
-#define LAST_Y KEY_Y
-static void scene(void)
-{
-	const struct view *v = my.seen;
-	const struct row *r = row(v->sel);
-	int y = ROW_Y0, lines = LINES, more = special() && part_in == PAGE + 1, own = -2 - r->is;
-	char b[20];
-	ui_status(my.title, v->kind == FIND ? T->text : T->dim);
-	if (v->sel < 0) {
-		y = more ? letters() : LCD_H;
-		lines = (LCD_H - y) / ROW_H;
-	} else if (my.total) {
-		ui_mark(y + (v->sel - v->top) * ROW_H - my.glide);
-	}
-	for (int i = v->top; i < my.total && i < v->top + lines; i++, y += ROW_H) {
-		const struct row *is = row(i);
-		b[0] = 0;
-		if (is->count && is->is != -2 - ALL)
-			num_str(b, (uint32_t)is->count);
-		ui_row(y, is->icon, is->label, b, i == v->sel);
-	}
-	my.runs = 0;
-	if (v->sel < 0 && my.total)
-		return;
-	if (more && v->kind == MAIN) {
-		explain(own);
-		return;
-	}
-	scroll_bar(v->top, LINES, my.total);
-	/* What is missing is said where one would look for it: at both ends. So is how to get through a long list. */
-	int end = v->sel <= own_rows(v) || v->sel == my.total - 1, far = end && my.total > 4 * LINES && !v->mask;
-	const char *info = my.slow >= SLOW || (!my.over && !my.known) ? "Still finding songs" : ix.full && end ? "Too many to show"
-		: v->sel < 0 ? my.ntyped ? 0 : "Type a few letters" : own < 0 ? far || !*r->more ? 0 : r->more
-		: own == TITLE && v->mask ? "Album by album" : ours[own].says;
-	if (own == ALL && info == ours[ALL].says && r->count > 1) {
-		strcpy(b, "All ");
-		num_str(b + 4, (uint32_t)r->count);
-		strcpy(b + strlen(b), " songs");
-		info = b;
-	}
-	if (more && v->sel >= 0)
-		record(y, info ? LAST_Y : LCD_H);
-	if (info)
-		my.runs = (uint8_t)ui_middle(LAST_Y, &f_body, info, T->dim, 1);
-	else if (far)
-		ui_button(12, KEY_Y, &k_next, "letter by letter");
 }
 
 /* ---------- keys ---------- */
@@ -895,30 +798,6 @@ static void go(int to)
 		my.glide = 0; /* or the light would have the rest of it where it is needed next: above the first row */
 	}
 	want(to);
-}
-
-/* A button while a letter is chosen: 1 = there is one more, or less, 0 = to what was found, -1 = it is about the letters on show */
-PART(PAGE) static int type(int k)
-{
-	int all = rank(0xfb), at = rank(my.cur), to = at + (k == KEY_NEXT ? 1 : k == KEY_PREV ? -1 : k == KEY_DOWN ? COLS : -COLS);
-	HERE(PAGE);
-	if (k == KEY_BACK) {
-		my.ntyped--;
-		return 1;
-	}
-	if (k == KEY_PLAY) {
-		if (my.ntyped < sizeof(my.typed) && my.cur)
-			my.typed[my.ntyped++] = (uint8_t)my.cur;
-		return 1;
-	}
-	if (k == KEY_DOWN && to >= all) {
-		if (at / COLS == (all - 1) / COLS) /* no gliding to the rows: it would begin in the title line, which is not drawn with them */
-			return my.v->sel = my.total ? 0 : -1;
-		to = all - 1; /* the last row is shorter */
-	}
-	if (nth(to))
-		my.cur = nth(to);
-	return -1;
 }
 
 /* Next and Previous: the row where another letter, kind or album begins. AT_PIVOT: it was put there, as it may not be in memory */
@@ -1087,8 +966,31 @@ ALSO(PAGE) static int come_back(void)
 	return n < 0 ? 0 : 2;
 }
 
-PART(RARE) static void forget(int anew)
+/* More songs than this program is good for, or more names than it has room for, belong to the one that has its tables on the card (bigapp.c). That
+ * one has files there. The first time this one begins, so that a few songs are there at once, and when it meets too many the other takes over, on
+ * the same row: walked(). */
+static const char notes_file[] = NOTES_FILE;
+PART(PAGE) static void hand_over(int full)
 {
+	HERE(PAGE);
+	if (!my.over && !can_write(CARD)) /* it has no files there, and could make none */
+		my.alone = 2;
+	if (HAS(CARD)) /* if it has just refused a write it is started anew by this: what FatFs still wants to write there would be in the way of the walk */
+		f_opendir(&walk.in, "/");
+	if (my.alone < 2 && (full | my.over | ix.full || (!my.alone && ix.songs > LARGE_FROM))) {
+		int i = my.view->sel;
+		app_page = (uint8_t)(i + (i > 1 && my.chapters < 5) + (my.v > my.view ? 8 : 0)); /* which of the five it is, and whether its list is on show */
+		app_next = NEXT_APPS(APP_LARGE, -1);
+		app_busy = APP_OVER;
+	}
+	my.most = my.known && ix.full ? (uint16_t)ix.songs : my.alone ? MOST_SONGS : AT_MOST;
+	my.revision = store_rev;
+}
+
+/* Returns what hand_over() has to know: if all is found out anew, whether there were too many songs or names */
+PART(RARE) static int forget(int anew)
+{
+	int had = anew && ix.full;
 	HERE(RARE);
 	if (!my.v) { /* it has just been opened */
 		my.v = my.view;
@@ -1100,9 +1002,11 @@ PART(RARE) static void forget(int anew)
 	}
 	leave(my.works > 1 && ix.stores == stores);
 	f_close(&my.index);
+	my.alone = !HAS(CARD) || app_page == PAGE_ALONE ? 2 : app_page == PAGE_FEW ? 1 : my.revision == store_rev ? my.alone : 0;
+	app_page = 0;
 	memset(&my.left, 0, (size_t)((char *)my.view - (char *)&my.left));
-	my.revision = store_rev;
-	if (restore() && !anew) {
+	my.over = !my.alone && f_open(&file, notes_file, FA_READ) == FR_OK; /* the other one has files: nothing is to be done here, and ours are not looked for */
+	if (!my.over && restore() && !anew) {
 		my.known = 1;
 	} else {
 		memset(&ix, 0, sizeof(ix));
@@ -1112,7 +1016,9 @@ PART(RARE) static void forget(int anew)
 			ix.size[t] = t < TITLE ? 2 + KEY + 1 : t <= LIST ? 2 + KEY : t < FOLDERS ? 2 : 1;
 	}
 	my.now.seen[FOLDER] = STORES;
+	my.most = MOST_SONGS;
 	walk.here = show.here = 0;
+	return had;
 }
 
 /* Everything from the start; with `anew` without regard to the tables in the file. A list of artists, albums, genres or songs stays
@@ -1122,9 +1028,10 @@ static int restart(int anew)
 	finish(); /* what was chosen before a card came or went */
 	if (!part(RARE))
 		return 0;
-	forget(anew);
+	int had = forget(anew);
 	if (!part(PAGE))
 		return 0;
+	hand_over(had);
 	turn();
 	show_view();
 	return 1;
@@ -1136,13 +1043,28 @@ static int open(void)
 		return 0;
 	int there = restart(0);
 	my.due = LCD_H; /* it is drawn now anyway */
-	return there;
+	return app_next ? -1 : there; /* the program for large collections is the right one */
 }
 
-/* The walk through all folders is over. 1 = the tables from the file are of other songs, 2 = another page is on show now */
+/* The walk through all folders is over. 1 = the tables from the file are of other songs, or this is a matter for the other program; 2 = another page
+ * is on show now; 3 = there are no songs */
 PART(PAGE) static int walked(void)
 {
 	HERE(PAGE);
+	if (my.now.seen[SONG] >= my.most && !my.alone)
+		ix.full = 1;
+	if (ix.full && my.alone < 2) {
+		if (my.v == my.view || !ix.songs) {
+			if (!my.alone) /* an empty file is the sign for the next time; if there is no room for it this program does what it can */
+				my.alone = f_open(&file, notes_file, FA_WRITE | FA_OPEN_ALWAYS) == FR_OK && f_close(&file) == FR_OK ? 1 : 2;
+			my.revision = store_rev; /* if the card refused that it was started anew: forget() */
+			return 1;
+		}
+		if (my.most < MOST_SONGS) { /* the other one has nothing to show for a while. So as long as somebody is in a list, that goes on growing: turn() */
+			my.most = MOST_SONGS;
+			return ix.full = 0;
+		}
+	}
 	my.over = my.changed = 1;
 	if (!my.known) {
 		my.unsaved = ix.songs > 0;
@@ -1152,6 +1074,7 @@ PART(PAGE) static int walked(void)
 	if (!ix.songs) { /* what to do then is said there */
 		app_next = NEXT_MUSIC;
 		app_busy = APP_OVER;
+		return 3;
 	}
 	int n = come_back();
 	my.deep = 0;
@@ -1176,7 +1099,7 @@ static int work(void)
 	}
 	int n = step();
 	if (n >= 0 && !my.known) {
-		names(&walk, 1);
+		learn(&walk, 0, 1);
 		add(n);
 		my.changed = 1;
 	}
@@ -1185,9 +1108,9 @@ static int work(void)
 	n = part(PAGE) ? walked() : 0;
 	if (n == 1)
 		return restart(1);
-	if (n)
+	if (n == 2)
 		show_view();
-	return !app_busy;
+	return n < 3;
 }
 
 static void tick(void)

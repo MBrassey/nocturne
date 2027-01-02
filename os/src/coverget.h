@@ -30,6 +30,7 @@ _Static_assert(sizeof(struct lent) <= sizeof(strip), "drawing buffer");
 #endif
 #define SCANS 6
 #include "jpeg.h"
+static ALWAYS int remembers(const struct comp *c) { return !c; } /* corrections of numbers need to know which are not 0: there is no room for that */
 #define ORIGIN art.is.base
 #define failed art.failed
 
@@ -149,10 +150,6 @@ static UINT get(uint32_t at, void *to, UINT n)
 	if (art.is.how == PLAIN) {
 		if (at >= art.is.size)
 			return 0;
-		if (at < art.is.skip) { /* nobody minds what is behind them */
-			memcpy(to, film_tables() + at, n);
-			return n;
-		}
 		return file_get(art.is.base + at, to, n < art.is.size - at ? n : art.is.size - at);
 	}
 	struct stop *mine = &art.stop[PLACE_OF(at)];

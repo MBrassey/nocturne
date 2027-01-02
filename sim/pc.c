@@ -134,7 +134,7 @@ static void wire(void)
 	static uint32_t ms;
 	uint8_t b[64];
 	int r, in = ask[0] & 0x80;
-	for (; ms != clock_ms(); ms++)
+	for (; (int32_t)(clock_ms() - ms) > 0; ms++) /* sim_settled() turns the clock back for a moment */
 		uh_frame();
 	if (alone())
 		return;

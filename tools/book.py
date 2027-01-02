@@ -12,6 +12,7 @@ The result is UTF-8 with one paragraph in a line. Headings are marked with #, as
 (docs/dev/books.md); footnotes follow the paragraph they belong to. A book that is locked by its shop stays closed.
 """
 import argparse
+import base64
 import errno
 import os
 import re
@@ -29,6 +30,7 @@ from html import unescape
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote
 
+import cover
 from usb import Problem, reason
 
 MOST = 256 << 20       # bytes of a book, unpacked: more is no book but a trap
@@ -36,6 +38,9 @@ MOST_FILES = 20000
 BR = "\u2028"          # a new line within a paragraph: verses, addresses
 HEADING = 99           # letters; the player takes no longer one for a heading..
 MOST_CHAPTERS = 500    # ..and has no more of them in its list
+SENTENCE = 24         # letters; a heading with more says something, even if nothing follows it
+TOLD = 40             # letters; a line with more is no title of a list
+MOTTO = 60            # letters; more than that, in a paragraph among links, are a text
 NOTE = 1000            # letters; a longer footnote stays where it was
 CHAPTER = 2000         # letters; sections that are shorter on average are not listed
 LINK = re.compile("\uf8fe(\\d+)\uf8ff")  # stands for a link that may lead to a footnote
@@ -46,8 +51,8 @@ SYMBOLS = {"\uf0b7": "•", "\uf0a7": "▪", "\uf0d8": "➢", "\uf0fc": "✓", "
 
 
 def letters(s):
-    """What counts when two titles are compared"""
-    return "".join(c for c in unicodedata.normalize("NFKD", s).casefold() if c.isalnum())
+    """What counts when two titles are compared: not the small number of a note"""
+    return "".join(c for c in unicodedata.normalize("NFKD", re.sub("[¹²³⁰⁴-⁹₀-₉]", "", s)).casefold() if c.isalnum())
 
 
 def person(s):
@@ -68,14 +73,14 @@ def legible(s):
 
 class Block:
     """A paragraph (p), a heading (h) or the name below one (n), a rule (r), or some empty space (g)"""
-    __slots__ = "kind", "text", "level", "listed", "linked", "ids", "notes"
+    __slots__ = "kind", "text", "level", "listed", "linked", "links_below", "entry", "ids", "notes"
 
     def __init__(self, kind, text="", level=0):
         self.kind, self.text, self.level = kind, text, level
-        self.listed, self.linked, self.ids, self.notes = 0, 0, (), ()
+        self.listed, self.linked, self.links_below, self.entry, self.ids, self.notes = 0, 0, False, False, (), ()
 
 
-NUMERAL = "[0-9]{1,4}|[IVXLCDM]{1,8}|[ivxlc]{1,8}"
+NUMERAL = "[0-9]{1,4}|(?-i:[IVXLCDM]{1,8}|[ivxlc]{1,8})"  # "Mill" is none
 PARTS = ("part|partie|parte|teil|theil|deel|del|część|část|часть|частина|μέρος|kısım|osa|rész|phần|book|livre|buch|libro|livro|liber|boek|bok|księga|kniha|книга|volume|band|tome|tomo|tom|том")
 CHAPTERS = ("chapter|chapitre|kapitel|kapitlet|kapittel|kapitulli|capítulo|capitulo|capítol|capitolo|capitolul|hoofdstuk|rozdział|kapitola|kapitula|poglavlje|глава|розділ|раздел|κεφάλαιο|bölüm|luku|fejezet|peatükk|"
             "nodaļa|skyrius|bab|chương|kabanata|act|akt|acte|acto|atto|canto|chant|gesang|letter|story|lesson")
@@ -116,6 +121,8 @@ class Text:
         self.prefix = ""       # what stands before the next paragraph: the point of a list
         self.ids, self.linked = [], 0
         self.at, self.span = {}, {}  # by id: the block, and all blocks of an element
+        self.last, self.late, self.behind = ("", 0), "", {}  # the last id, and how much was there before it. At the end of a paragraph: what comes behind it
+        self.spaces = 0        # so many rules and gaps were there, also those that stand beside another one
         self.links = []        # (target, label, how sure it is that it leads to a note: 2 = the book says so)
         self.notes = []        # of the paragraph being read
         self.title = self.author = ""
@@ -123,15 +130,21 @@ class Text:
         self.guess = 0         # what is a heading has to be guessed: 1 = by its words, 2 = also by how alone it stands
         self.usual = 0         # so many empty lines are between two paragraphs
         self.done = ""         # the finished text, if it has been one before
+        self.picture = lambda: b""  # gives the picture on its cover, as a file
+        self.sheet = False     # that is only its first page: if it is nearly white it is no cover
 
     def say(self, s):
         self.now.append(legible(s))
 
     def id(self, name):
         self.ids.append(name)
+        self.last = name, len(self.now)
 
     def block(self, kind, text="", level=0):
         b = Block(kind, text, level)
+        if self.late:
+            self.behind.setdefault(self.late, b)
+            self.late = ""
         if self.ids or self.linked or self.notes:
             for name in self.ids:
                 self.at.setdefault(name, b)
@@ -142,18 +155,26 @@ class Text:
 
     def gap(self):
         self.end()
+        self.spaces += 1
         if self.blocks and self.blocks[-1].kind not in "gr":
             self.blocks.append(Block("g"))
 
     def rule(self):
         self.end()
+        self.spaces += 1
         if self.blocks and self.blocks[-1].kind == "g":
             self.blocks.pop()
         if self.blocks and self.blocks[-1].kind != "r":
             self.blocks.append(Block("r"))
 
     def end(self):
-        """The paragraph is over"""
+        """The paragraph is over. In some books the name of a note stands at the end of the one before"""
+        (name, at), self.last = self.last, ("", 0)
+        late = name if not self.level and "".join(self.now[:at]).strip() and not "".join(self.now[at:]).strip() else ""
+        self.paragraph()
+        self.late = late or self.late
+
+    def paragraph(self):
         s, self.now = "".join(self.now), []
         if not s:
             return
@@ -174,9 +195,10 @@ class Text:
         if self.level:
             self.heading([x for x in lines if x])
             return
-        if self.prefix:
-            lines[0], self.prefix = self.prefix + lines[0], ""
-        if len(lines) > 3 and statistics.median(map(len, lines)) > 100:  # paragraphs after all
+        label, self.prefix = self.prefix, ""
+        entry = bool(label)
+        lines[0] = label + lines[0]
+        if len(lines) > 3 and sum(len(x) > 100 for x in lines) * 2 > len(lines):  # paragraphs after all
             lines = [x for line in lines for x in (line, "")]
         if len(lines) > 30 and (width := wrapped(lines)):
             for kind, x, _ in unwrapped(lines, width):
@@ -187,10 +209,11 @@ class Text:
             if x:
                 some.append(x)
             elif some:
-                s = BR.join(some)
-                if s.count("\xa0") > 4 + s.count(" ") // 4:  # a habit of some programs
+                s = BR.join(some)[len(label):]
+                if sum(x.lstrip("\xa0").count("\xa0") for x in s.split(BR)) > 4 + s.count(" ") // 4:  # a habit of some programs, but not before a line: that is how far it stands in
                     s = SPACES.sub(" ", s.replace("\xa0", " "))
-                self.block("r" if all(c in "*-–—_=~#.·•⁂ \xa0" + BR for c in s) and len(s) > 1 or s == "⁂" else "p", s)
+                s, label = label + s, ""
+                self.block("r" if all(c in "*-–—_=~#.·•⁂ \xa0" + BR for c in s) and len(s) > 1 or s == "⁂" else "p", s).entry = entry
                 some = []
 
     def heading(self, lines):
@@ -203,9 +226,10 @@ class Text:
             self.block("h", s, self.level)
 
     def row(self, cells):
-        """Lists of blocks, side by side in a table: one line if they are short"""
+        """Lists of blocks, side by side in a table: one line if they are short, and no table or list is in them"""
         cells = [c for c in cells if c]
-        if len(cells) > 1 and all(len(c) == 1 and c[0].kind == "p" for c in cells) and sum(len(c[0].text) for c in cells) < 400:
+        if (len(cells) > 1 and all(len(c) == 1 and c[0].kind == "p" and not c[0].entry for c in cells)
+                and sum(len(c[0].text) + 1 for c in cells) < 400 and sum(len(c[0].text.encode()) + 1 for c in cells) <= 768):
             first = cells[0][0]
             for c in cells[1:]:
                 first.text += " | " + c[0].text
@@ -308,9 +332,12 @@ class Reader:
         self.leave(name, a, state)
 
     def close(self, name):
-        if name in self.inline:  # what overlaps stays open
+        if name in self.inline:  # what overlaps stays open, but not what began in something that is not to be read
             for i in range(1, min(len(self.open), 60) + 1):
                 if self.open[-i][0] == name:
+                    while i > 1 and self.open[-i][2] == "quiet":
+                        self.pop()
+                        i -= 1
                     self.pop(-i)
                     return
         while self.open[-1][0] != name:
@@ -342,7 +369,7 @@ def words(s):
 
 
 SMALL = str.maketrans("0123456789+-=()ni", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱ"), str.maketrans("0123456789+-=()", "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎")
-LABEL = re.compile(r"[\[({]?\s*(\d{1,4}|[*†‡§¶]{1,4}|[a-zA-Z]|[ivxl]{1,6})\s*[\])}]?[.:]?")
+LABEL = re.compile(r"[\[({]?\s*(\d{1,4}(?::\d{1,3})?|[*†‡§¶]{1,4}|[a-zA-Z]|[ivxl]{1,6})\s*[\])}]?[.:]?")
 BACK = re.compile(r"[\s\ufe0e\ufe0f\[\](){}]*(?:[↩↑←⤴⏎⬆^]+|back|return|zurück|retour|назад)?[\s\ufe0e\ufe0f\[\](){}.]*", re.I)
 
 
@@ -352,7 +379,7 @@ class Html(Reader):
     inline = words("a abbr acronym b bdi bdo big cite code del dfn em font i ins kbd label mark q rp rt ruby s samp small span strike strong sub sup time tt u var")
     blocks = words("address article aside blockquote body caption center dd details dialog dir div dl dt fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 "
                    "header hgroup html legend li main menu ol p pre section summary table tbody td tfoot th thead tr ul")
-    silent = words("head script style svg object audio video canvas iframe noscript template select button textarea datalist map applet noembed noframes nav rp del")
+    silent = words("head script style svg audio video canvas iframe noscript template select button textarea datalist map applet noembed noframes nav rp del")
 
     def __init__(self, text, path=""):
         super().__init__(text)
@@ -408,9 +435,11 @@ class Html(Reader):
             t.say({"q": "“", "rt": "("}.get(name, ""))
             state = len(t.now)
         elif name == "tr":
+            if self.rows:  # a table in a cell
+                self.rows[-1].append((None, None))
             self.rows.append([])
         elif name in ("td", "th") and self.rows:
-            state = state, len(t.blocks)
+            state = state, len(t.blocks), t.spaces
         return state
 
     def point(self, a):
@@ -452,8 +481,8 @@ class Html(Reader):
         elif name == "a":
             self.link(a, state)
         elif name in ("td", "th") and self.rows and state:
-            state, first = state
-            self.rows[-1].append(t.blocks[first:])
+            state, first, spaces = state
+            self.rows[-1].append(t.blocks[first:] if spaces == t.spaces else (None, None))
         elif name == "tr" and self.rows:
             t.row(self.rows.pop())
         if name in self.blocks and isinstance(state, int) and 0 < len(t.blocks) - state < 12:
@@ -483,7 +512,7 @@ class Html(Reader):
         t = self.text
         s, t.now = "".join(t.now), []
         lines = s.expandtabs(4).split("\n")
-        if len(lines) > 40:  # a whole book
+        if len(lines) > 400 or len(lines) > 40 and wrapped(lines):  # a whole book
             _, _, blocks, t.usual = plain_text(s)
             for kind, x, n in blocks:
                 if kind == "p" and n > t.usual:
@@ -605,6 +634,7 @@ class Package(Reader):
         self.path = path
         self.items, self.spine, self.roots, self.locked = {}, [], [], []
         self.spine_toc, self.words, self.method, self.depth, self.toc, self.target = "", [], "", 0, 0, ""
+        self.cover = self.guide = ""  # the item with the picture on its cover, and the page with that
 
     def enter(self, name, a):
         name = name.split(":")[-1]
@@ -618,6 +648,10 @@ class Package(Reader):
             self.spine.append((get("idref"), get("linear").lower() != "no"))
         elif name == "spine":
             self.spine_toc = get("toc")
+        elif name == "meta" and get("name").lower() == "cover":
+            self.cover = get("content")
+        elif name == "reference" and get("type").lower() == "cover":
+            self.guide = there("href")
         elif name == "encryptionmethod":
             self.method = get("algorithm")
         elif name == "cipherreference":
@@ -662,6 +696,20 @@ class Package(Reader):
 FONTS = ("http://www.idpf.org/2008/embedding", "http://ns.adobe.com/pdf/enc#RC")  # only its fonts are disguised
 
 
+def cover_of(archive, papers, first):
+    """The picture on the cover, as the papers of the book say it, or as most books have it. first: its first page"""
+    drawn = {i: path for i, (path, kind, _) in papers.items.items() if kind.startswith("image/") and "svg" not in kind}
+    some = [path for i, (path, _, kinds) in papers.items.items() if "cover-image" in kinds and i in drawn]
+    some += [path for i, path in drawn.items() if papers.cover in (i, path)] if papers.cover else []
+    for page in papers.guide, first:
+        s = archive.text(page) if page and not some and page not in drawn.values() else ""
+        if len(re.sub(r"\s+", "", re.sub(r"(?s)<head\b.*?</head>|<[^>]*>", "", s))) < 200:  # and not a page with text, and a small picture in it
+            some += [inside(page, unquote(unescape(m))) for m in re.findall(r"""<(?:img|(?:\w+:)?image)\b[^>]*?(?:src|href)\s*=\s*["']([^"'#]+)""", s)[:1]]
+        some += [page] * (page in drawn.values())
+        some += [path for i, path in drawn.items() if re.search(r"(?i)cover|couverture|portada|copertina|omslag|okładka|обложка", i + path.rpartition("/")[2])] * (page != first)
+    return next(filter(None, map(archive.read, some)), b"")
+
+
 def epub(archive, text, progress):
     boxes = Package(Text(), "")
     boxes.read(archive.text("META-INF/container.xml"))
@@ -677,6 +725,7 @@ def epub(archive, text, progress):
     order = [p for p in dict.fromkeys(order) if archive.find(p)] or [p for p, kind, _ in papers.items.values() if "html" in kind and archive.find(p)]
     if any(p.casefold() in locked for p in [root, *order]):
         raise Problem("This book is locked by the shop it comes from (copy protection), so only its own programs can open it.\nMany shops and most libraries of free books have it without a lock.")
+    text.picture = lambda: cover_of(archive, papers, order[0] if order else "")
     nav = next((p for p, _, kinds in papers.items.values() if "nav" in kinds), None)
     text.contents = []
     if nav:
@@ -694,9 +743,16 @@ def epub(archive, text, progress):
         text.id(path + "#")
         first = len(text.blocks)
         Html(text, path).read(archive.text(path))
+        first = next((i + 1 for i in range(first, len(text.blocks)) if (m := its_license(text.blocks[i])) and m[1] == "START"), first)
         some = text.blocks[first:]
-        if sum(b.linked for b in some) * 10 > sum(len(b.text) for b in some) * 7:  # a list of contents
-            del text.blocks[first:]
+        if sum(b.linked for b in some) * 10 > sum(len(b.text) for b in some) * 7:  # a list of contents goes, but for what stands above it
+            above = next(i for i, b in enumerate(some) if b.linked)
+            if sum(len(b.text) for b in some[above:] if b.kind == "p" and len(b.text) > MOTTO and b.linked * 5 < len(b.text)) < 300:  # else all stays: there is a text in between
+                while above and not some[above - 1].text:
+                    above -= 1
+                del text.blocks[first + above:]
+                for b in text.blocks[-1:]:
+                    b.links_below = True
         text.ids = []
 
 
@@ -1252,12 +1308,15 @@ def first_word(s):
 
 
 def wrapped(lines):
-    """At which length somebody has broken the lines, or 0: most are so long that the next word had no room"""
-    full, many, last, lengths = [0] * 162, 0, "", Counter()
+    """At which length somebody has broken the lines, or 0: most are so long that the next word had no room. Where nearly all begin with a capital letter they
+    are verses. Of lines that somebody has broken one in ten does, in German four (study() in books.c counts the same)"""
+    full, many, last, lengths, verses = [0] * 162, 0, "", Counter(), 0
     for x in lines[:20000]:
-        if x and last and indent(x) <= indent(last):
+        if x.strip(EMPTY) and last and indent(x) <= indent(last):
             many += 1
             lengths[len(last)] += 1
+            first = re.match(r"[\W\d_]{0,3}([^\W\d_])(.?)", x.lstrip(EMPTY))
+            verses += bool(first) and first[1].isupper() and not first[2].isupper()  # else all letters may be capitals
             if len(last) < 160:
                 full[len(last)] += 1
                 full[min(len(last) + 1 + len(first_word(x)), 161)] -= 1
@@ -1269,7 +1328,7 @@ def wrapped(lines):
             best, width = now, i
     longer = sum(n for x, n in lengths.items() if x > width + 3)
     least = 20 if WIDE.search(last) else 30
-    return width if many >= 3 and width >= least and best * 5 >= many * 3 and longer * 10 < many else 0
+    return width if many >= 3 and width >= least and best * 5 >= many * 3 and longer * 10 < many and verses * 5 <= many * 4 else 0
 
 
 def unwrapped(lines, width):
@@ -1598,6 +1657,10 @@ def pdf(path, text, progress):
                 lines.append(x)
     if sum(len(x.text) for lines in pages for x in lines) < 20 * len(pages):
         raise Problem("This PDF has only pictures of its pages, but no text.")
+    if sum(len(x.text) for x in pages[0]) < 300:
+        text.sheet = True
+        text.picture = lambda: subprocess.run(["pdftoppm", "-singlefile", "-png", "-scale-to-x", "512", "-scale-to-y", "-1", os.path.abspath(path)],
+                                              stdin=subprocess.DEVNULL, capture_output=True, timeout=60).stdout
     progress(.7)
     text.guess = 1
     sizes = Counter()
@@ -1711,22 +1774,39 @@ def footnotes(t):
     each other, or the note begins with the same sign"""
     where = {id(b): i for i, b in enumerate(t.blocks)}
     here = [[int(n) for n in LINK.findall(b.text)] for b in t.blocks]
-    leads = [t.at.get(target) for target, _, _ in t.links]
-    leads = [b if b is not None and id(b) in where else None for b in leads]
     says, moved, shown = {}, set(), {}
 
+    def begins(label, b):
+        return label and re.match(rf"\W*{re.escape(label)}(?!\w)", LINK.sub(lambda m: t.links[int(m[1])][1], b.text))
+
+    def lead(target, label):
+        """To this block; or to the one behind it, if the name stands at its end, and that one begins with the sign of the note"""
+        b = t.behind.get(target)
+        b = b if b is not None and begins(label, b) else t.at.get(target)
+        return b if b is not None and id(b) in where else None
+    leads = [lead(target, label) for target, label, _ in t.links]
+
     def note_text(n, block):
-        """All blocks of the note, or none if it is too long"""
+        """All blocks of the note, or none if it is too long; and its text without its sign, which may be that of the page and its own: 3:1"""
         blocks = t.span.get(t.links[n][0]) or [block]
         blocks = [b for b in blocks if b.text]
         if any(b.kind == "h" and len(b.text) > 12 for b in blocks) or sum(len(b.text) for b in blocks) > NOTE:
             return None, ""
         label = re.escape(t.links[n][1])
-        s = " ".join(LINK.sub(lambda m: t.links[int(m[1])][1], b.text) for b in blocks if b.kind != "h")
-        return blocks, re.sub(rf"^[\s\[({{]*{label}(?!\w)[\s\])}}.:]*|[\[({{]\s*[\])}}]", "", s).strip(" \xa0" + BR)
+        s = " ".join(LINK.sub(lambda m: t.links[int(m[1])][1] + "\uf8ff", b.text) for b in blocks if b.kind != "h")
+        return blocks, re.sub(rf"^[\s\[({{]*(?:\d{{1,4}}:)?{label}(?!\w)[\s\])}}.:\uf8ff]*|[\[({{][\s\uf8ff]*[\])}}]", "", s).replace("\uf8ff", "").strip(" \xa0" + BR)
+
+    def is_first(n, block):
+        """Nothing but signs stands before this link"""
+        return not letters(LINK.sub(lambda m: t.links[int(m[1])][1], block.text[:block.text.index(f"\uf8fe{n}\uf8ff")]))
+
+    def is_note(n, block, to, back):
+        """In some books the notes stand before their text. Of two places that lead to each other the note is the one that begins with its link"""
+        sure, there = t.links[n][2], t.links[back[-1]][2] if back else 0
+        return sure < 3 == there or 0 < sure <= there and is_first(n, block) and not any(is_first(m, to) for m in back)
 
     for i, b in enumerate(t.blocks):
-        for n in here[i]:
+        for n in here[i] if id(b) not in moved else ():  # a note to a note stays where it is
             target, label, sure = t.links[n]
             to = leads[n]
             if n in says:
@@ -1735,17 +1815,17 @@ def footnotes(t):
                 says[n] = f"[{label}]" if sure > 1 else label
                 continue
             back = [m for m in here[where[id(to)]] if leads[m] is b] if to is not b else []
-            starts = re.match(rf"\W*{re.escape(label)}(?!\w)", LINK.sub(lambda m: t.links[int(m[1])][1], to.text)) if label else None
+            starts = begins(label, to)
             if not sure:  # back to the text
                 says[n] = ""
-            elif sure == 3 or where[id(to)] > i and (back or sure == 2 and to.kind != "h" or starts and to.kind == "p"):
+            elif not is_note(n, b, to, back) and (sure == 3 or where[id(to)] > i and (back or sure == 2 and to.kind != "h" or starts and to.kind == "p")):
                 says[n] = f"[{label}]"
-                for m in back:
-                    says.setdefault(m, "")
                 blocks, s = note_text(n, to)
                 if blocks and s and id(to) not in shown and to is not b and not any(id(x) in moved for x in blocks):
+                    for m in back:
+                        says.setdefault(m, "")
                     shown[id(to)] = n
-                    b.notes = [*b.notes, f"[{label}] {s}"]
+                    b.notes = [*b.notes, f"[{label}] {s}", *(x for y in blocks for x in y.notes)]
                     moved.update(id(x) for x in blocks)
             else:
                 says[n] = f"[{label}]" if sure > 1 else label
@@ -1788,7 +1868,7 @@ def by_contents(t):
     out = []
     for i, b in enumerate(t.blocks):
         for depth, title in before.get(i, ()):
-            new = Block("h", title[:2 * HEADING], 1)
+            new = Block("h", title, 1)
             new.listed = depth
             out.append(new)
         out.append(b)
@@ -1846,7 +1926,7 @@ def names(blocks):
     """A heading right below "CHAPTER I." is its name, unless there are more like it before the next chapter"""
     for i, b in enumerate(blocks[1:], 1):
         above = blocks[i - 1]
-        if b.kind != "h" or above.kind != "h" or not ENOUGH.fullmatch(above.text) or ENOUGH.fullmatch(b.text) or not (above.level <= b.level or above.listed and not b.listed):
+        if b.kind != "h" or above.kind != "h" or above.links_below or not ENOUGH.fullmatch(above.text) or ENOUGH.fullmatch(b.text) or not (above.level <= b.level or above.listed and not b.listed):
             continue
         after = next((c for c in blocks[i + 1:] if c.kind == "h" and c.level <= b.level), None)
         if not after or after.level < b.level or b.level == above.level and ENOUGH.fullmatch(after.text):
@@ -1870,7 +1950,7 @@ def without_contents(blocks):
         return any(letters(x) in titles or letters(re.sub(r"^\W*(?:\d{1,3}|[IVXLC]{1,8})\b\W*", "", x)) in titles for x in both)
 
     matches = lambda b: b.kind == "p" and len(b.text) < 5000 and (sum(map(entry, b.text.split(BR))) * 2 > b.text.count(BR) or b.linked * 5 > len(b.text) * 4)
-    out, run, away = [], [], False
+    out, run, away, told = [], [], False, False
 
     def end():
         nonlocal away
@@ -1879,7 +1959,7 @@ def without_contents(blocks):
             rest.insert(0, run.pop())
         lines = [x for b in run for x in b.text.split(BR) if x]
         found = sum(map(entry, lines))
-        if len(lines) < 3 or found * 4 < len(lines) * 3:
+        if len(lines) < 3 or found * 4 < len(lines) * 3 or told and not away and not all(b.linked * 5 > len(b.text) * 4 for b in run if matches(b)):
             out.extend(run)
         else:
             away = True
@@ -1899,20 +1979,38 @@ def without_contents(blocks):
                 if top is not None and all(not x.text or away and x.kind == "p" and len(x.text) < HEADING for x in out[top + 1:]):
                     del out[top:]
                 away = False
+            if b.text:
+                told = b.kind == "p" and len(b.text) > TOLD  # a list right below that belongs to it: "These are the kinds of indexes:"
             out.append(b)
     end()
     return out
 
 
+def without_name(blocks):
+    """A list of links was below these. What it was called goes, too, and short lines below that"""
+    for i in range(len(blocks) - 1, -1, -1):
+        b = blocks[i]
+        if CONTENTS.fullmatch(b.text.strip(" .:")):
+            del blocks[i:]
+            break
+        if b.text and (b.kind != "p" or len(b.text) >= HEADING):
+            break
+    for b in blocks[-1:]:
+        b.links_below = True
+
+
 def followed(blocks, rank):
-    """Without the headings that nothing follows: at the end, and above a greater one. Many in a row are a list of the chapters"""
+    """Without the headings that nothing follows: at the end, and above a greater one. But a long one within the book is a sentence, as
+    "This is the end of the first stage of Pip's expectations". Many in a row are a list of the chapters"""
     again = Counter(letters(b.text) for b in blocks if b.kind == "h")
-    out, run = [], []
+    out, run, begun = [], [], False
+    depth = lambda b: (rank(b)[0] > 0, rank(b)[1])  # "Exercises" comes again and again, but there is something below it
     for b in [*blocks, None]:
         if b and b.kind != "p":
             run.append(b)
             continue
         heads = [x for x in run if x.kind == "h"] if b else []
+        row = heads[:]
         again.subtract(letters(x.text) for x in heads)
         listed, below = [], {}  # those that come again, and not only as a smaller one in this row
         for i in range(len(heads) - 1, -1, -1):
@@ -1924,31 +2022,44 @@ def followed(blocks, rank):
             listed = len(heads) - 2, 0
         if listed:
             del heads[listed[-1]:listed[0] + 1]
-        good = {id(x) for x, y in zip(heads, [*heads[1:], None]) if not y or rank(y) >= rank(x)}
+        said = {id(x) for x in heads if begun and len(x.text) > SENTENCE}
+        begun |= bool(row)
+        good = {id(x) for x, y in zip(heads, [*heads[1:], None]) if not y or depth(y) >= depth(x)}
         keep = False
         for x in run:
             keep = id(x) in good if x.kind == "h" else keep
-            if keep or x.kind in "rg":
+            if not keep and id(x) in said:
+                x.kind = "p"
+            if keep or x.kind in "prg":
                 out.append(x)
         out += [b] if b else []
         run.clear()
     return out
 
 
-BY = words("by von par de di door av af przez autor author written writtenby автор")
+BY = words("by von par por de di door av af przez autor author written writtenby автор")
 WITHIN = words("von van der den de la le du di da del dos y e af av of")  # small words in names
 MINOR = WITHIN | words("a an and the in on at to for from with by or und im am zum zur dem des das die et les des en un une el los las il lo i o och og")
 # What stands before the first chapter and says nothing about the story: the edition, and who has typed the text
-EDITION = re.compile(r"(?:[\w.'’-]+ ){0,6}(?:edition|ausgabe|auflage|édition|edición|edizione|edição|uitgave|wydanie|upplaga|udgave|издание)(?:[ ,.:]+[\w.,-]+){0,3}\W*", re.I)
+EDITION = re.compile(r"\W*(?:[\w.'’-]+ ){0,3}(?:edition|ausgabe|auflage|édition|edición|edizione|edição|uitgave|wydanie|upplaga|udgave|издание)(?:[ ,.:]+[\w.,-]+){0,3}\W*", re.I)
 TYPED = re.compile(r"(?:(?:this|the) )?(?:e-?(?:text|book) )?(?:was )?(?:(?:e-?text )?prepared|produced|transcribed|scanned|typed|digiti[sz]ed)(?: \S+){0,4}? (?:by|from) .{3,300}", re.I)
+
+
+def only_by(lines):
+    """Nothing but "by" or "written by\""""
+    return bool(lines) and all(x[:1].isalnum() and all(letters(w) in BY for w in x.split()) for x in lines)
+
+
+def its_license(b):
+    """A line that says where the text of Project Gutenberg begins or ends"""
+    return GUTENBERG.fullmatch(b.text.replace(BR, " ")) if b.text[:3] == "***" else None
 
 
 def without_license(t):
     """The same pages are in front of and behind every book of Project Gutenberg"""
     marks = {}
     for i, b in enumerate(t.blocks):
-        m = GUTENBERG.fullmatch(b.text.replace(BR, " ")) if b.text[:3] == "***" else None
-        if m:
+        if m := its_license(b):
             marks.setdefault(m[1], i)
     first, last = marks.get("START", -1), marks.get("END", len(t.blocks))
     if 0 <= first < 60 and first < last:
@@ -1989,6 +2100,20 @@ def by_whom(t):
     return "", []
 
 
+def only_title(name, author):
+    """The name of a file often tells the author as well, and so do some titles: "Title - Author", "Author - Title", and his own names in any order. He stands below
+    the title already"""
+    names = lambda s: sorted(filter(None, map(letters, s.split())))
+    who = names(author)
+    for m in re.finditer(" - ", name):
+        before, behind = name[:m.start()], name[m.end():]
+        if who and who == names(behind):
+            return before
+        if who and who == names(before):
+            return behind
+    return name
+
+
 def assembled(t, name):
     """(title, author, the text for the player)"""
     if t.done:
@@ -1998,31 +2123,38 @@ def assembled(t, name):
     by_contents(t)
     by_words(t)
     whose, lines = by_whom(t)
-    title = in_calm(re.sub(r"[\s:*∗†‡§]+$", "", SPACES.sub(" ", legible(t.title or " ".join(lines)))).strip(" -–—,;")) or name
+    author = SPACES.sub(" ", legible(t.author)).strip(" ,;") or whose
+    title = re.sub(r"[\s:*∗†‡§]+$", "", SPACES.sub(" ", legible(t.title or " ".join(lines)))).strip(" -–—,;")
+    title = in_calm(only_title(title or name, author))
     first = letters(next((b.text for b in t.blocks if b.kind == "h" and b.level == 1), ""))
     title = next((x.strip() for x in re.split(r"\s[|·–—-]\s", title) if first and letters(x) == first), title)  # without the name of a site beside it
-    author = SPACES.sub(" ", legible(t.author)).strip(" ,;") or whose
     person = author.split()
     of_book = {letters(title), letters(title.split(":")[0]), letters(author), letters("".join(person[:1] + person[-1:]))} - {""}
-    of_book |= {x + letters(author) for x in BY} | (set() if t.title else set(map(letters, lines)))
     by_line = tuple(x + letters(author) for x in BY if author)
+    of_book |= {*by_line} | (set() if t.title else set(map(letters, lines)))
     idle = lambda s: letters(s) in of_book or letters(s).startswith(by_line) and len(letters(s)) < len(letters(author)) + 14 or EDITION.fullmatch(s)
     again = Counter(letters(b.text) for b in t.blocks if b.kind == "h")
     blocks, front = [], 0
     for i, b in enumerate(t.blocks):
+        if i and t.blocks[i - 1].links_below:
+            without_name(blocks)
         front += bool(b.text)
         if front < 12 and b.text and len(b.text) < 200:  # its own name, on the first pages..
             lines = [] if TYPED.fullmatch(b.text.replace(BR, " ")) else [x for x in b.text.split(BR) if not idle(x)]
             after = next((c for c in t.blocks[i + 1:] if c.text), None)
-            if letters(b.text) in of_book or letters("".join(lines)) in BY | {""} or (
-                    b.kind == "h" and len(letters(b.text)) > 5 and letters(b.text) in letters(title) and (front < 2 or after and after.kind == "h")):
-                continue
-            b.text = BR.join(lines)
+            by = b.kind == "p" and only_by(lines) and b.text.endswith(lines[-1])
+            if not by or after and idle(after.text.split(BR)[0]):  # "by" goes only with the name below it
+                if letters(b.text) in of_book or not letters("".join(lines)) or only_by(lines) or (
+                        b.kind == "h" and len(letters(b.text)) > 5 and letters(b.text) in letters(title) and (front < 2 or after and after.kind == "h")):
+                    continue
+                b.text = BR.join(lines)
         is_ = letters(b.text) if len(b.text) < 200 else ""
-        if b.kind == "h" and is_ in of_book and again[is_] > 2:  # ..or above each of them
-            continue
+        if b.kind == "h" and is_ in of_book and again[is_] > 2:  # ..or above each of them. But in a play it may be the name of who speaks
+            after = next((c for c in t.blocks[i + 1:] if c.text), None)
+            if not after or after.kind in "hn":
+                continue
         last = blocks[-1] if blocks else None
-        if b.kind in "hn" and last and last.kind in "hn" and letters(last.text) == is_:
+        if b.kind in "hn" and last and last.kind in "hn" and letters(last.text) == is_ and not last.links_below:
             last.listed = last.listed or b.listed
             continue
         blocks.append(b)
@@ -2044,9 +2176,9 @@ def assembled(t, name):
         else:
             signs[r] = "#" if count - many[r] < 2 else "##"
     gaps = sum(b.kind == "g" for b in blocks) * 3 > sum(b.kind == "p" for b in blocks)  # between all paragraphs: then they mean nothing
-    out = [f"# {shortened(title)}"]
-    if author:
-        out.append(f"#### {shortened(author)}")
+    out = []
+    for sign, s in ("#", title), ("####", author):
+        out += [f"{sign} {shortened(s)}"] * bool(s) + [s] * (len(s) > HEADING)
     for i, b in enumerate(blocks):
         s = b.text
         if b.kind in "hn":
@@ -2068,7 +2200,7 @@ def assembled(t, name):
 def shortened(s):
     if len(s) <= HEADING:
         return s
-    return s[:HEADING - 1].rsplit(" ", 1)[0].rstrip(" ,;:.-–—") + "…"
+    return s[:HEADING].rsplit(" ", 1)[0][:HEADING - 1].rstrip(" ,;:.-") + "…"
 
 
 # ---------- files ----------
@@ -2119,7 +2251,11 @@ def contents(b, end, text, progress, code):
         return rtf(b, text, progress)
     flat = head.replace(b"\0", b"").lower()
     if b"<fictionbook" in flat:
-        return Fb2(text).read(marked_up(b))
+        s = marked_up(b)
+        m = re.search(r"""(?s)<coverpage>.{,500}?href\s*=\s*["']#([^"']+)""", s[:100000])
+        m = m and re.search(rf"""<binary\b[^>]*\bid\s*=\s*["']{re.escape(m[1])}["'][^>]*>([^<]*)""", s)
+        text.picture = lambda: base64.b64decode(m[1] + "==") if m else b""
+        return Fb2(text).read(s)
     if end in (".html", ".htm", ".xhtml", ".xht", ".mhtml") or b"<html" in flat or b"<!doctype html" in flat:
         s = decoded(b, code) if code else marked_up(b)
         Head(text).read(s[:200000])
@@ -2153,6 +2289,22 @@ def file_name(title, author, taken):
     raise Problem("There are too many files of this name.")
 
 
+DAMAGED = (zipfile.BadZipFile, zlib.error, EOFError)  # the archive itself tells it
+STRANGE = (NotImplementedError, RuntimeError, ValueError, KeyError, IndexError, ArithmeticError)  # bad contents, or a mistake in here: nobody knows
+
+
+def with_cover(text, to):
+    """Puts the cover beside the finished text (cover.py). A book that has none, or one that nobody can read, is as good without it"""
+    beside = to.with_suffix(cover.ENDING)
+    try:
+        px = cover.pixels(text.picture())
+        if not text.sheet or sum(min(p) > 235 for p in px) < len(px) * .85:
+            beside.write_bytes(cover.beside(cover.blocks(px)))
+    except (Problem, OSError, subprocess.SubprocessError, *DAMAGED, *STRANGE) as e:
+        if isinstance(e, OSError) and e.errno == errno.ENOSPC:
+            beside.unlink(missing_ok=True)
+
+
 def convert(path, out_dir=None, progress=None, code=None):
     """Writes the book at `path` as a text into the folder `out_dir`, and returns the new file. progress: called with what is
     being done and how much of it is (0 to 1). Raises Problem with a sentence for the reader."""
@@ -2167,8 +2319,10 @@ def convert(path, out_dir=None, progress=None, code=None):
         read(path, text, lambda f: tell(f * .9), code)
         text.end()
         title, author, s = assembled(text, path.name[:-len(path.suffix) or None])
-    except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError, ValueError, KeyError, IndexError, ArithmeticError) as e:
+    except DAMAGED as e:
         raise Problem("This file is damaged.") from e
+    except STRANGE as e:
+        raise Problem("This file can't be read. If another program can open it, the fault is in Nocturne.") from e
     b = s.encode("utf-8", "ignore")
     out.mkdir(parents=True, exist_ok=True)
 
@@ -2189,6 +2343,7 @@ def convert(path, out_dir=None, progress=None, code=None):
             if isinstance(e, OSError) and e.errno == errno.ENOSPC:
                 raise Problem("There is no room for it. Delete something there first.") from e
             raise
+    with_cover(text, to)
     tell(1)
     return to
 

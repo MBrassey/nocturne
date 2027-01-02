@@ -1,5 +1,5 @@
 /* Photos: the options and the page about a photo that cannot be shown; and what is not in a hurry: the folder and which photos are in it, small
- * pictures of those beside the one on show, and the slideshow. */
+ * pictures of those beside the one on show. */
 
 /* ---------- the folder ---------- */
 
@@ -133,32 +133,56 @@ ALSO(MENU) static int next_place(void)
 	return 0;
 }
 
+/* The one that was on show last is chosen, if it is one of these. */
+ALSO(MENU) static void choose_last(void)
+{
+	int s = merged ? SOURCES : 1;
+	while (s-- && !same_name(merged ? source(PHOTOS, s) : cwd, file_dir))
+		;
+	if (s < 0) {
+		strcpy(file_dir, merged ? source(PHOTOS, 0) : cwd);
+		*file_name = 0;
+	}
+}
+
+/* All of them are to be looked at, from the first one on. */
+ALSO(MENU) static void look_begins(void)
+{
+	int on = 1;
+	clear_heap();
+	away = 1;
+	if (many && !nth)
+		choose_last();
+	if (!pass.on)
+		on = mix ? 2 : aim();
+	memset(&pass, 0, sizeof(pass));
+	pass.on = (uint8_t)on;
+	if (mix)
+		want = shuffled();
+	pass.place = -1;
+	if (!next_place())
+		memset(&folder, 0, sizeof(folder));
+}
+
+/* Number `want` is found: now those around it */
+ALSO(MENU) static void look_around(void)
+{
+	strcpy((char *)heap, fno.fname);
+	if (mix) {
+		strcpy(file_name, fno.fname);
+		if (merged)
+			strcpy(file_dir, dir_of((uint32_t)pass.place));
+		nth = mix = 0;
+	}
+	pass.on = 4;
+}
+
+/* Some entries further */
 ALSO(MENU) static void look_through(void)
 {
 	uint32_t t0 = cycles();
-	if (!pass.on || pass.on == 4) {
-		int on = 1;
-		clear_heap();
-		away = 1;
-		if (many && !nth) { /* the one that was on show last is chosen, if it is one of these */
-			int s = merged ? SOURCES : 1;
-			while (s-- && !same_name(merged ? source(PHOTOS, s) : cwd, file_dir))
-				;
-			if (s < 0) {
-				strcpy(file_dir, merged ? source(PHOTOS, 0) : cwd);
-				*file_name = 0;
-			}
-		}
-		if (!pass.on)
-			on = mix ? 2 : aim();
-		memset(&pass, 0, sizeof(pass));
-		pass.on = (uint8_t)on;
-		if (mix)
-			want = shuffled();
-		pass.place = -1;
-		if (!next_place())
-			memset(&folder, 0, sizeof(folder));
-	}
+	if (!pass.on || pass.on == 4)
+		look_begins();
 	do {
 		uint32_t at = folder.dptr;
 		if (!next_entry(&folder, PHOTOS)) {
@@ -174,18 +198,10 @@ ALSO(MENU) static void look_through(void)
 		if (fno.fattrib & AM_DIR)
 			continue;
 		if (pass.on == 2) {
-			if (pass.all++ == want) { /* and now those around it */
-				strcpy((char *)heap, fno.fname);
-				if (mix) {
-					strcpy(file_name, fno.fname);
-					if (merged)
-						strcpy(file_dir, dir_of((uint32_t)pass.place));
-					nth = mix = 0;
-				}
-				pass.on = 4;
-				return;
-			}
-			continue;
+			if (pass.all++ != want)
+				continue;
+			look_around();
+			return;
 		}
 		int c = name_cmp(fno.fname, (char *)heap);
 		slot = c ? slot : pass.all;
@@ -195,17 +211,19 @@ ALSO(MENU) static void look_through(void)
 	} while (cycles() - t0 < SLICE);
 }
 
-/* A card went in or out while the photos of all places are shown as one folder: which are there now? A photo is complete before that is asked.
- * (The part for the folder has no room for this.) */
-PART(MORE) static void count_again(void)
+/* A card went in or out while the photos of all places are shown as one folder: which are there now? A photo is complete before that is asked. */
+PART(MENU) static void count_again(void)
 {
-	HERE(MORE);
+	HERE(MENU);
+	seen = store_rev;
+	if (!merged)
+		return;
 	then = many ? LAY : it.anim && !why ? HEAD : DONE; /* a GIF needs the memory for names, and begins again */
 	come_back();
 	drop_all();
 	memset(noted, 0, sizeof(noted));
 	stage = FOLDER;
-	nth = pass.on = settled = 0;
+	nth = pass.on = settled = failed = 0;
 	laid = 0xffff;
 	it.w = many ? 0 : it.w;
 }
@@ -215,7 +233,7 @@ PART(MENU) static void first_pass(void)
 {
 	uint32_t t = clock_ms();
 	HERE(MENU);
-	nx = ny = 3;
+	nx = ny = walled = 3;
 	if (many) {
 		then = LAY;
 		bars = 0;
@@ -252,6 +270,11 @@ static ALWAYS void keep(int grid)
 ALSO(MENU) static void ahead(void)
 {
 	settled = 1;
+	if (walls == 1 && nearer && !why && view.w + view.h >= LCD_W + LCD_H) /* it still covers the display: a button may have changed that */
+		stage = SAVE;
+	else
+		by_hand &= 1;
+	walls = 0;
 	if (it.anim || photos < 2 || nearer)
 		return;
 	for (int i = 1; i < 4; i++) {
@@ -293,132 +316,75 @@ PART(MENU) static void later(void)
 		look_through();
 }
 
-/* ---------- the slideshow ---------- */
-
-ALSO(MENU) static uint32_t seconds(void)
-{
-	static const uint8_t secs[4] CONST(MENU) = { 5, 10, 30, 3 };
-	return secs[set.photos & 3];
-}
-
-/* The light goes down or comes up. */
-ALSO(MENU) static void fade(int from, int to)
-{
-	for (int d = from < to ? 1 : -1; from != to && passes(30, 0);)
-		backlight_on((uint8_t)(from += d));
-}
-
-PART(MENU) static void light_up(void) { fade(0, set.backlight); }
-
-/* On to the next photo, if there is one; it is made while the one before is still on the display. */
-ALSO(MENU) static void next_slide(uint32_t time)
-{
-	if (photos == 1 && !once) { /* the only one just stays */
-		slide_t = shown_t = clock_ms() + 1000;
-	} else if (!photos || (once && nth >= photos)) {
-		slides = 0;
-		news = 2;
-		bars = 1;
-		bars_t = clock_ms();
-	} else {
-		shown = 0;
-		slide_t = shown_t + time;
-		then = GO;
-		mix = set.photos & 4;
-		stage = mix ? FOLDER : GO;
-		pass.on = 0;
-		nth = mix ? nth : nth % photos + 1;
-	}
-}
-
-/* Something may be due: the photo on show is complete, or there is none, or it takes very long. 1 = the light is out, and the next one is to be
- * drawn. Otherwise slide_t is the time to ask again. */
-PART(MENU) static int slide(void)
-{
-	uint32_t time = seconds() * 1000, t = clock_ms();
-	HERE(MENU);
-	if (shown) {
-		uint32_t due = shown_t + (it.anim ? time : time - 3000);
-		if (bars && (int32_t)(bars_t + 2100 - due) > 0)
-			due = bars_t + 2100;
-		if ((int32_t)(t - due) < 0)
-			slide_t = due;
-		else if (!is_complete())
-			slide_t = t + 300;
-		else
-			next_slide(time);
-		skipped = 0;
-		return 0;
-	}
-	if (why && skipped < 200 && skipped < photos) {
-		skipped++;
-		next_slide(time);
-		return 0;
-	}
-	fade(set.backlight, 0);
-	return 1;
-}
-
-/* It cannot be shown. */
-PART(MENU) static void why_scene(void)
-{
-	static const char page[][2][18] CONST(MENU) = { { "Damaged photo", "Copy it once more" }, { "Rare kind of JPEG", "Save it once more" },
-		{ "Made for printing", "Save it as RGB" }, { "Rare kind of file", "Save it as JPEG" }, { "Can't read it", "Open it once more" } };
-	static const char of[] CONST(MENU) = " of ";
-	char b[NAME];
-	HERE(MENU);
-	pretty_name(b, sizeof(b), file_name);
-	ui_status(b, T->text);
-	g_icon(&i_photo, 48, 44, T->accent);
-	ui_center(80, &f_body, page[why - 1][0], T->text);
-	ui_center(96, &f_body, page[why - 1][1], T->dim);
-	num_str(b, (uint32_t)nth);
-	strcpy(b + strlen(b), of);
-	num_str(b + strlen(b), (uint32_t)photos);
-	if (photos > 0)
-		g_text(&f_body, 6, KEY_Y + 1, b, T->text);
-	ui_button(80, KEY_Y, slides ? &k_pause : &k_play, 0);
-	ui_button(106, KEY_Y, &k_menu, 0);
-}
-
 /* ---------- the options ---------- */
 
-enum { CLOSER, TURN, SLIDES, SECONDS, ORDER, DELETE, OPTIONS, SHOW = OPTIONS /* one of the grid */, ACTION = 2 };
+enum { CLOSER, TURN, SLIDES, SECONDS, ORDER, AS_WALL, DELETE, OPTIONS, SHOW = OPTIONS /* one of the grid */, ACTION = 2 };
 
-/* The last one is only there where something can be deleted. */
-ALSO(MENU) static int menu_rows(void)
+#define ROWS 6 /* so many are to be seen */
+static const char wall_is[] CONST(MENU) = WALL_FILE;
+
+/* The last two are only there if something can be written. A GIF is never the wallpaper, and neither is a photo that is more than a hundred times as long
+ * as wide: of its short side there would be less than a pixel (cover_all() in photo_light.h) */
+ALSO(MENU) static int for_home(void) { return it.w && it.w <= it.h * 100 && it.h <= it.w * 100 && !it.anim && !why && goes_to(wall_is); }
+ALSO(MENU) static int menu_rows(void) { return AS_WALL + for_home() + !!can_write(store_of(file_dir)); }
+ALSO(MENU) static int option(int row) { return row + (row >= AS_WALL && !for_home()); }
+
+/* Is it the wallpaper? */
+ALSO(MENU) static void look_at_wall(void)
 {
-	return can_write(store_of(file_dir)) ? OPTIONS : DELETE;
+	FIL f;
+	UINT n;
+	uint32_t id = 0;
+	const char *at = goes_to(wall_is);
+	if (at && f_open(&f, at, FA_READ) == FR_OK) {
+		if (f_lseek(&f, 6) != FR_OK || f_read(&f, &id, 4, &n) != FR_OK || n < 4)
+			id = 0;
+		f_close(&f);
+	}
+	walled = id == wall_of();
 }
 
 PART(MENU) static void menu_scene(void)
 {
-	static const char label[OPTIONS][12] CONST(MENU) = { "Zoom in", "Turn", "Slideshow", "Each photo", "Order", "Delete" };
+	static const char label[OPTIONS][12] CONST(MENU) = { "Zoom in", "Turn", "Slideshow", "Each photo", "Order", "Wallpaper", "Delete" };
 	static const char order[3][8] CONST(MENU) = { "Repeat", "Once", "Shuffle" };
-	static const struct icon *const sign[OPTIONS] CONST(MENU) = { &s_find, &s_repeat, &s_play, &s_clock, &s_order, &s_bin };
-	static const char unit_s[] CONST(MENU) = " s";
+	static const struct icon *const sign[OPTIONS] CONST(MENU) = { &s_find, &s_repeat, &s_play, &s_clock, &s_order, &s_theme, &s_bin };
+	static const char unit_s[] CONST(MENU) = "_ s", on[] CONST(MENU) = "On", not_saved[] CONST(MENU) = "Can't save";
 	char b[NAME];
-	int n = menu_rows();
+	int n = menu_rows(), from = chosen < ROWS ? 0 : chosen - ROWS + 1;
 	HERE(MENU);
+	if (walled > 2)
+		look_at_wall();
 	pretty_name(b, sizeof(b), file_name);
-	ui_status(b, T->dim);
-	ui_mark(ROW_Y0 + chosen * ROW_H);
-	for (int i = 0; i < n; i++) {
-		const struct icon *pic = sign[i];
+	ui_status(walled > 1 ? not_saved : b, walled > 1 ? T->rec : T->dim);
+	ui_mark(ROW_Y0 + (chosen - from) * ROW_H);
+	for (int i = from; i < n; i++) {
+		int o = option(i);
+		const struct icon *pic = sign[o];
 		const char *v = "";
-		if (i == SECONDS) {
-			num_str(b, seconds());
-			strcpy(b + strlen(b), unit_s);
+		if (o == SECONDS) {
+			tr_num(b, unit_s, seconds());
 			v = b;
-		} else if (i == ORDER) {
+		} else if (o == ORDER) {
 			v = order[set.photos & 4 ? 2 : once];
 			pic = set.photos & 4 ? &s_shuffle : pic;
+		} else if (o == AS_WALL && walled == 1) {
+			v = on;
 		}
-		ui_row(ROW_Y0 + i * ROW_H, pic, label[i], v, i == chosen);
+		ui_row(ROW_Y0 + (i - from) * ROW_H, pic, label[o], v, i == chosen);
 	}
+	scroll_bar(from, ROWS, n);
 }
 
 static const char cannot[] CONST(MENU) = "Can't delete it";
+
+/* The photo is there again: a button that is down has done its work, and whether this one is the wallpaper is asked anew the next time */
+ALSO(MENU) static void closed(void)
+{
+	menu = 0;
+	walled = 3;
+	keys_anew();
+}
 
 /* 0 = the program ends, more than 1 = ACTION + what is to be done: another part does it. DELETE: that did not work, cannot[] is to be said */
 PART(MENU) static int menu_key(int k)
@@ -426,11 +392,11 @@ PART(MENU) static int menu_key(int k)
 	int n = menu_rows(), d = k == KEY_DOWN ? 1 : k == KEY_MENU ? n - 1 : 0, what = 1;
 	HERE(MENU);
 	if (k == KEY_BACK || (k == KEY_PREV && chosen != SECONDS && chosen != ORDER)) {
-		menu = 0;
+		closed();
 	} else if (d) {
 		chosen = (uint8_t)((chosen + d) % n);
 	} else if (k == KEY_YES) {
-		menu = 0;
+		closed();
 		close();
 		if (f_unlink(path()) != FR_OK) {
 			open_file();
@@ -453,10 +419,17 @@ PART(MENU) static int menu_key(int k)
 		int o = next_value(set.photos & 4 ? 2 : once, 3);
 		set.photos = (uint8_t)((set.photos & 3) | (o == 2 ? 4 : 0));
 		once = o == 1;
-	} else if (chosen == DELETE) {
+	} else if (option(chosen) == DELETE) {
 		app_ask(&i_photo, 0, 0, 0);
+	} else if (chosen == AS_WALL) {
+		stage = FILL;
+		walls = walled == 1 ? 2 : 1;
+		by_hand |= 2;
+		if (walls == 1)
+			closed();
+		return 1;
 	} else {
-		menu = 0;
+		closed();
 		settings_save();
 		return ACTION + chosen;
 	}

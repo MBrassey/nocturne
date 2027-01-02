@@ -15,9 +15,12 @@ static EXTRA struct {
 	int lines;       /* without times: so many share the length of the song. 0 = they have some */
 	int now, n, timed;
 	const char *p;   /* what is looked at */
-	char text[256], path[520];
+	char text[256];
+	union { char path[520], lent[2][260]; };
 	FIL file;
 } l;
+
+char (*const lyrics_lent)[260] = l.lent;
 
 static int now(void)
 {

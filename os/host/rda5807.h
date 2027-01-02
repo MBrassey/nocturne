@@ -6,9 +6,9 @@
 #include <string.h>
 
 struct fm_station { int khz, strength; const char *name, *text; }; /* a name of 16: it changes between two */
-#define FM_TEXT "Always on, always there for you, all through the night until dawn"
+#define FM_TEXT "\xe1" "rhus now, always there for you, all through the night until dawn" /* \xe1: a letter with something above it */
 static const struct fm_station fm_home[] = {
-	{ 88300, 34, "MOON 88 ", "Jazz at night: Blue Hour Trio - Lantern" }, { 91500, 26, "", "" },
+	{ 88300, 34, "WAVE 88 ", "Jazz at night: Blue Hour Trio - Lantern" }, { 91500, 26, "", "" },
 	{ 101900, 52, "NIGHT FM", "Now: Zo\x82 Lune - Nuit claire" }, { 107100, 41, "  107.1 ", FM_TEXT }, { 0 } };
 static const struct fm_station fm_city[] = {
 	{ 87600, 44, "RADIO 1 ", "" }, { 88000, 61, "SUNRISE ", "Good morning" }, { 89200, 38, "KULTUR  ", FM_TEXT }, { 90100, 57, "NOW PLAYJAZZ FM ", "" },

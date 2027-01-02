@@ -2,12 +2,12 @@
 """The part of an installation that could leave a player without a way out: what it starts with, before any system. Nocturne's own
 program there is made up, as the maker's is (tools/test_flash.py).
 
-  test_startup.py [--seed N] [--rounds N] [--every N]
+  test_startup.py [--seed N] [--rounds N] [--every N] [--part 1/2 | 2/2]
 
 The made-up player takes the first copy if the sum of its program is right, else the second. If that is no boot program although its sum
 is right, it never starts again. At every write it insists that the other copy is complete, and that its program has started a system on
 this very player before. --rounds: so many have random trouble (60), besides those of FOUND. --every: besides all the writing, every Nth
-step of this part is cut (12)."""
+step of this part is cut (12). --part: only the first half of the tests, or only the second one."""
 import argparse
 import itertools
 import os
@@ -28,6 +28,7 @@ SPOILED = ERASED * bootlogo.SECS * 512
 # Random players that once ended in a wrong way: {seed: their numbers}. They have the same trouble as then as long as the installer
 # does the same steps, so nobody looks at their storage first, and each of these faults has a check of its own besides.
 FOUND = {157: (2, 7, 23, 36, 57), 174: (0,), 8: (6, 24, 45, 160, 176, 197, 349), 21: (40, 347), 22: (42,), 23: (163, 226)}
+LATELY = {52: (44,), 54: (17,), 55: (43,), 2: (12, 59), 104: (7,)}  # and those since then: with them it is looked at
 failed = 0
 
 
@@ -269,6 +270,20 @@ def versions(p):
     return [p.version_in(b) for b in p.areas]
 
 
+def noted(home):
+    """How many players this computer knows that work with the startup program that they came with"""
+    note = home / "player" / flash.ITS_OWN
+    return note.stat().st_size / 512 if note.exists() else 0
+
+
+def stays_its_own(p, home, main):
+    """It works with the startup program that it came with, and the next installation leaves that as it is"""
+    written = p.area_writes
+    r, lines = rehearse(p, home)
+    return r is None and right(p, main, 0) and p.area_writes == written and flash.CHECKING not in lines and lines.count(flash.ALONE) == 1 and \
+        lines.count(flash.ONCE_MORE) == 1 and noted(home) == 1
+
+
 def must_wait(p):
     """Nobody knows what is in the first copy, so the player must not restart. That is said, and nobody touches it."""
     return p.state == "loader" and p.holds(*flash.HELD)
@@ -317,6 +332,45 @@ def not_kept(stage, orig):
         check("  the computer stopped before it saw that in the second copy: the next run repairs it", r is None and "the right one" in " ".join(
               x for x in lines if "Program that starts it" in x) and r2 is None and right(p, new), (r, r2, versions(p)))
         own_program(1)
+    p, at = stage.scene(orig)[0], PLACES["the maker's program"]
+    known = bytes(p.area(min(p.areas)))
+    moved, other, torn = bytearray(known), bytearray(known), bootlogo.spoiled(known)
+    moved[at:at + 2], moved[at + 4:at + 6] = known[at + 4:at + 6], known[at:at + 2]
+    other[at:at + 2] = bytes(2)
+    moved, other, size, vague = bytes(moved), bootlogo.summed(other), bootlogo.starts(known), [(0, bootlogo.CHANGES)]
+    said = [(bootlogo.expected(both), bootlogo.unsure(both)) for both in (
+        [(known, []), (moved, [])], [(known, []), (other, [])], [(bootlogo.nocturnes(known), []), (other, [])], [(moved, []), (known, [])],
+        [(known, vague), (moved, [])], [(torn, []), (other, [])], [(other, []), (torn, vague)], [(other, []), (other, [])])]
+    check("two copies that are both complete, and not the same: the second one is only damaged if it has the same words in other places, or if Nocturne has written "
+          "the first one. Else nobody knows what the player is", bootlogo.fits(moved) and bootlogo.fits(other) and size and
+          said == [(size, False), (0, False), (size, False), (0, False), (0, True), (0, False), (0, False), (0, False)], said)
+    for unread, back in itertools.product((False, True), (False, True)):
+        p, home, own, new = stage.scene(orig, image.make(orig))
+        p.main[:] = p.second[:] = own if back else new
+        copy, p.changes_places = max(p.areas), at  # nothing says that Nocturne has written it: the first one has the picture that the player came with
+        p.store_area(copy, 0, b"".join(d for _, d in bootlogo.requests(p.area(copy))))
+        p.changes_places = 0
+        assert t.fits(p.area(copy)) and versions(p) == [0, None] and p.logos() == [LOGO] * 2
+        p.start()
+        before, p.unreadable = snapshot(p), [min(p.areas)] * unread
+        r, lines = rehearse(p, home, back)
+        fine = not unread or str(r).endswith(flash.PICTURE) and "could not be read" in str(r) and before == snapshot(p)
+        if unread:
+            p.unreadable = []
+            r, lines = rehearse(p, home, back)
+        check(f"words have changed places in the second copy, and the computer stopped before it saw that{', and now the first one cannot be read at first' * unread}"
+              f"{', and the player goes back to what it came with' * back}: it is written again",
+              fine and r is None and (right(p, own, logo=LOGO) if back else right(p, new)), (r, versions(p), p.state, lines[-4:]))
+    p, home, own, new = stage.scene(orig, image.make(orig))
+    p.main[:] = p.second[:] = new
+    p.areas[max(p.areas)] = [other.ljust(11 * 8192, b"\0")[i:i + 8192] for i in range(0, 11 * 8192, 8192)]
+    assert t.fits(p.area(max(p.areas))) and versions(p) == [0, None]
+    p.start()
+    before = snapshot(p)
+    r, lines = rehearse(p, home)
+    check("another program in the second copy: it is left alone, and the command says so", r is None and before[:3] == snapshot(p)[:3] and
+          "Its startup picture stays: the program that starts it is a different one." in lines, (r, versions(p), lines[-4:]))
+    own_program(1)
 
     p, home, own, new = stage.scene(orig)
     p.changes_places, store, begun = PLACES["the maker's program"], p.store_area, []
@@ -458,10 +512,11 @@ def not_kept(stage, orig):
     check("  not the old program either, while the player does not start with the new one: it is not restarted", stays(p, r) and versions(p) == [1, 0], r)
     p.keeps = None
     r, lines = rehearse(p, home)
-    p.play_held()
-    r2, lines2 = rehearse(p, home)
-    check("  after that it is tried once more, and then it stays as it was", (r, r2) == (None, None) and flash.CHECKING in lines and flash.ALONE in lines2 and
-          right(p, new, 0), (r, r2, versions(p)))
+    back = r is None and flash.ALONE in lines and flash.CHECKING not in lines and right(p, new, 0)
+    back &= stays_its_own(p, home, new)
+    r, lines = rehearse(p, home, once_more=True)
+    check("  after that it works with the old one, and only the person's word gets it the new one once more", back and r is None and flash.CHECKING in lines and
+          flash.ALONE not in lines and versions(p) == [1, 0], (back, r, versions(p)))
 
     # somebody restarts it all the same
     def reset(stop):
@@ -585,7 +640,11 @@ def being_tried(stage, orig):
                           (home / "player/not-seen").exists(), (r, lines[-2:], versions(p)))
                     p.play_held()
                     r, lines = rehearse(p, home)
-                check(f"  it gets back what it had ({had}, {how})", r is None and flash.ALONE in lines and right(p, new, 0) and not (home / "player/not-seen").exists(),
+                check(f"  it gets back what it had ({had}, {how})", r is None and flash.ALONE in lines and right(p, new, 0) and
+                      not (home / "player/not-seen").exists() and stays_its_own(p, home, new), (r, versions(p)))
+                p.dislikes = 0, ""
+                r, lines = rehearse(p, home, net=net)
+                check("  whoever names a program tries it there once more", r is None and flash.ALONE not in lines and tried(p, net) and not noted(home),
                       (r, versions(p)))
     p, home, own, new = stage.scene(orig)
     r, _ = rehearse(p, home, net="other")
@@ -593,6 +652,32 @@ def being_tried(stage, orig):
     bootlogo.patched = lambda d, _: d
     r, _ = rehearse(p, home, net="quiet")
     check("by its name, but it finds no place: nothing is written there", "finds no place" in str(r) and versions(p) == [0, 0] and not p.area_writes, r)
+    own_program(0)
+
+
+def broken_off(stage, orig):
+    """On a player that starts with a program of Nocturne's an installation breaks off while the system is written. The tables of its storage say then
+    that they are being changed. So the next run has the player start, which puts them in order. It comes back because its system is not whole, and that
+    says nothing against the program: it stays"""
+    for net, how, at in itertools.product((None, "quiet"), ("cable", "computer"), (1, 2, "the last")):
+        own_program(1, released=not net)
+        p, home, own, new = stage.scene(orig)
+        r, _ = rehearse(p, home, net=net)
+        assert r is None
+        p.main[:] = p.second[:] = flash.personal(older(orig), own)
+        p.start()
+        requests = (len(new) // 512 + 31) // 32
+        p.at_write, p.how, p.first_write, n = requests if at == "the last" else at, how, None, p.area_writes
+        first, _ = rehearse(p, home)
+        if how == "cable":
+            p.start()
+        began = p.state
+        r, lines = rehearse(p, home)
+        fine = tried(p, net) if net else right(p, new)
+        notes = [name for name in (flash.ITS_OWN, flash.NOT_SEEN) if (home / "player" / name).exists()]
+        check(f"{net or 'final'}: broken off by the {how} at request {at} to write the system. The next run finishes that, and what starts the player stays",
+              first is not None and r is None and p.main == new and fine and p.area_writes == n and flash.ALONE not in lines and not notes,
+              (first, began, r, versions(p), p.area_writes - n, notes, lines[-6:]))
     own_program(0)
 
 
@@ -705,6 +790,120 @@ def second_taken(stage, orig):
     r, lines = rehearse(p, home)
     check("the player starts with the second copy, as the first one is read wrong then: it gets the maker's program back", r is None and
           flash.ALONE in lines and right(p, new, 0) and p.state == "nocturne", (r, versions(p), p.ran, [x for x in lines if "start" in x][-4:]))
+    own_program(0)
+
+
+def out_of_order(stage, orig):
+    """The player does not start with Nocturne's program, and something in its storage was not saved to its end. So the driver that only reads
+    waits for ever, and a usual start does not get as far as putting that in order. Once every run ended there, before it wrote anything."""
+    for changing, ends, knows, cut in ((True, "dark", True, 0), (True, "recovery", True, 0), (False, "dark", True, 0), (False, "recovery", True, 0),
+                                       (True, "recovery", False, 0), (True, "recovery", True, 9), (True, "recovery", True, 60)):
+        own_program(1)
+        p, home, own, new = stage.scene(orig)
+        p.dislikes = 1, "dark"
+        r, lines = rehearse(p, home)
+        first = r is None and lines[-1] == flash.LATER and versions(p) == [1, 0]
+        p.dislikes = 1, ends
+        p.play_held()
+        p.storage.changing, p.storage.stands, p.storage.tables = changing, not changing, {}
+        starts, start, written = [], p.start, p.area_writes
+
+        def noted(mark=False, start=start, p=p, starts=starts, written=written):
+            if not mark and p.area_writes == written:
+                starts.append(p.now)
+            start(mark)
+        p.start = noted
+        p.cut, p.how = p.ops + cut if cut else None, "cable"
+        r, lines = rehearse(p, home if knows else stage.computer())
+        # The computer that knows of it puts the first copy right before any start. Another one sees the player come back from the start that puts the storage
+        # in order, which says nothing against the program. So it has to look at that as well, and it does so twice
+        said = [lines.count(x) for x in (flash.IN_ORDER, flash.IN_ORDER_HERE, flash.ALONE)]
+        check(f"the player {'stays dark' if ends == 'dark' else 'goes to USB recovery'} with the new program, and its storage "
+              f"{'was being changed' if changing else 'does not get ready'}{'' if knows else ', at another computer'}"
+              f"{', and the cable comes off for a moment while it is looked at' * bool(cut)}: one run puts both right",
+              first and r is None and (p.stuck, said, len(starts)) == ((0, [0, int(changing), 1], int(cut > 0)) if knows else (2, [1, 1, 1], 1 + 2)) and
+              p.storage.renewed == ["driver"] * changing and right(p, new, 0), (first, r, p.stuck, said, len(starts), p.storage.renewed, versions(p)))
+    # A computer that knows nothing of it can only find out by a start. From that one the player does not come back, and the next run knows
+    for changing in True, False:
+        own_program(1)
+        p, home, own, new = stage.scene(orig)
+        p.dislikes = 1, "dark"
+        rehearse(p, home)
+        p.play_held()
+        home = stage.computer()
+        p.storage.changing, p.storage.stands, p.storage.tables = changing, not changing, {}
+        r, lines = rehearse(p, home)
+        first = str(r).endswith(flash.NOT_BACK.format("run the same command again")) and p.state == "dark" and versions(p) == [1, 0] and flash.ALONE not in lines
+        p.play_held()
+        r2, lines = rehearse(p, home)
+        check(f"the player stays dark with the new program, its storage {'was being changed' if changing else 'does not get ready'}, and another computer has "
+              "to do with it: after one start of which it does not come back, the next run puts both right",
+              first and r2 is None and lines.count(flash.ALONE) == 1 and right(p, new, 0) and not (home / "player/not-seen").exists(), (r, r2, versions(p), lines))
+    for knows in True, False:
+        own_program(1)
+        p, home, own, new = stage.scene(orig)
+        p.dislikes = 1, "dark"
+        rehearse(p, home)
+        p.dislikes = 1, "recovery"
+        p.play_held()
+        p.storage.changing, p.storage.tables, before = True, {}, snapshot(p)[:3]
+        r, lines = rehearse(p, home if knows else stage.computer(), person=False, check=True)
+        check(f"  only looking at it{'' if knows else ', at another computer'}: it cannot be read, and nothing is written, not even by the maker's driver",
+              "did not answer in time" in str(r) and before == snapshot(p)[:3] and p.storage.changing and not p.storage.renewed and
+              flash.IN_ORDER_HERE not in lines, (r, p.storage.renewed, versions(p), lines))
+    own_program(0)
+
+
+def left_dark(stage, orig, seed, every):
+    """A player that stays dark with Nocturne's program, and a system that was not written to its end: that was possible as long as an
+    installation went on without knowing what the player starts with. Its own start cannot help it, neither with its storage nor with its system.
+    Now one run ends that, and wherever that run is cut, the next one does. There is one detour: if the computer has stopped, the next run
+    restarts the player, and it stays dark once more. Then the person knows what to do, and the run after that does it"""
+    rng = stage.rng
+
+    def state(back):
+        own_program(1)
+        p, home, own, new = stage.scene(orig)
+        p.dislikes = 1, "dark"
+        rehearse(p, home)
+        p.play_held()
+        p.main[:] = p.second[:] = flash.personal(older(orig), own)
+        way_back, flash.Job.way_back = flash.Job.way_back, lambda *a: None
+        p.at_write, p.how, p.first_write = 2, "computer", None
+        r, _ = rehearse(p, home)
+        flash.Job.way_back, p.cut = way_back, None
+        assert r == "computer stopped" and versions(p) == [1, 0] and not p.valid(p.main) and p.storage.changing and list((home / "player").glob("job*"))
+        p.start()
+        assert p.state == "dark"
+        p.play_held()
+        p.ops = 0
+        return p, home, own if back else new
+
+    def one(case):
+        back, cut, how = case
+        rng.seed(f"left dark {seed} {case}")
+        p, home, main = state(back)
+        p.cut, p.how, p.obeys, said, fine = cut, how, rng.random() < .8, [], True
+        while fine:
+            left = p.state == "loader"
+            r, lines = rehearse(p, home, back)
+            said.append("later" if r is None and lines[-1] == flash.LATER else r)
+            if not said[-1]:
+                break
+            fine = len(said) == 1 and cut is not None or left and r and "cannot start" in r and r.endswith(flash.DARK)
+            p.cut = None
+            if p.state == "loader" and not must_wait(p) and rng.random() < .5:
+                p.start()
+            if p.state == "dark":
+                p.play_held()
+        fine = fine and len(said) <= 3 and noted(home) == 1 and (right(p, main, logo=LOGO) if back else right(p, main, 0))
+        return (p.ops if cut is None else "") if fine else (case, said, versions(p), p.state, p.storage.changing)
+    lengths = [one((back, None, "cable")) for back in (False, True)]
+    calm = all(isinstance(n, int) for n in lengths)
+    cases = [(bool(i), k, how) for i, n in enumerate(lengths if calm else ()) for how in ("cable", "computer", "waits") for k in range(1 + seed % every, n + 1, every)]
+    bad = list(filter(None, t.spread(cases, one)))  # "": it went well
+    check(f"the player stays dark, and its system was not written to its end: one run puts that right, also back to the original system. Cut in {len(cases)} "
+          "places: the next one does it", calm and len(cases) > 99 and not bad, lengths if not calm else bad[:4])
     own_program(0)
 
 
@@ -845,7 +1044,14 @@ def not_back(stage, orig):
             before, p.unreadable = snapshot(p), list(p.areas)
             r, _ = rehearse(p, home)
             check("  this place cannot be read then: nothing is written, and the person is told the same", "could not be read" in str(r) and
-                  str(r).endswith(flash.DOUBT) and before[:3] == snapshot(p)[:3], r)
+                  str(r).endswith(flash.RESCUE) and before[:3] == snapshot(p)[:3], r)
+            p.play_held()
+            there, p.main[:] = bytes(p.main), flash.personal(older(orig), own)
+            before = snapshot(p)
+            r, _ = rehearse(p, home)
+            check("  also if another system is to be written: with that begun, the player could not start to finish it", "could not be read" in str(r) and
+                  str(r).endswith(flash.RESCUE) and before[:3] == snapshot(p)[:3] and not list((home / "player").glob("job*")), r)
+            p.main[:] = there
             p.play_held()
             p.unreadable = []
             r, lines = rehearse(p, home)
@@ -853,10 +1059,23 @@ def not_back(stage, orig):
         said, checks = (sum(x == what for x in sum(runs, [])) for what in (flash.ALONE, flash.CHECKING))
         check(f"  it gets back what it had ({how})", r is None and said == 1 and checks == (1 if how == "dark" else 2) and right(p, new, 0) and
               not (home / "player/not-seen").exists(), (r, said, checks, runs[-1][-6:]))
-        p.dislikes = 0, ""
+        check("  the next installation leaves it at that", stays_its_own(p, home, new), (versions(p), noted(home)))
         own_program(2)
-        r, _ = rehearse(p, home)
-        check("  a later version of it works", r is None and right(p, new), r)
+        (q, _, _, its_new), (other, _, _, third) = (stage.scene(orig, home=home) for _ in range(2))
+        r, _ = rehearse(q, home)
+        check("  so does one with a later version of it, and another player gets that at the same computer", stays_its_own(p, home, new) and r is None and
+              right(q, its_new), (r, versions(p), versions(q), noted(home)))
+        other.dislikes = 2, "recovery"
+        r, _ = rehearse(other, home)
+        check("  one more that does not start with it is noted, too", r is None and right(other, third, 0) and noted(home) == 2,
+              (r, versions(other), noted(home)))
+        p.dislikes = 0, ""
+        r, lines = rehearse(p, home, once_more=True)
+        check("  with the person's word it gets the later version, and that works", r is None and right(p, new) and flash.ALONE not in lines and
+              noted(home) == 1, (r, versions(p), noted(home)))
+        p.start()
+        r, lines = rehearse(p, home)
+        check("  from then on it is like any other", r is None and right(p, new) and flash.ALONE not in lines, (r, versions(p)))
         own_program(1)
     p, home, own, new = stage.scene(orig)
     p.dislikes = 1, "dark"
@@ -888,9 +1107,19 @@ def not_back(stage, orig):
     p.play_held()
     p.storage.fill(0, 2, 510)
     r, lines = rehearse(watched(p), home, person=False)
-    check("  its storage needs a repair: first it gets back what it can start with, and then it is refused", flash.ALONE in lines and
-          str(r).startswith(mend.DANGER) and str(r).endswith(flash.REPAIR) and p.story == [1, "nocturne"] and versions(p) == [0, 0] and p.main == new and
-          not (home / "player/not-seen").exists(), (r, p.story, versions(p)))
+    check("  its storage needs a repair: that is done without a start of the player, and then it gets back what it can start with", r is None and
+          flash.ALONE in lines and lines.count(mend.REPAIR) == 1 and p.storage.repaired == 1 and not p.storage.lost and p.story == [1, 2, "nocturne"] and
+          right(p, new, 0) and not (home / "player/not-seen").exists(), (r, p.story, versions(p), p.storage.repaired))
+    p, home, own, new = stage.scene(orig)
+    p.dislikes = 1, "dark"
+    rehearse(p, home)
+    p.play_held()
+    p.storage.fill(0, 2, 510)
+    p.storage.hopeless = True
+    r, lines = rehearse(watched(p), home, person=False)
+    check("  nothing helps: first it gets back what it can start with, whatever is lost, and then it is refused", flash.ALONE in lines and lines.count(flash.FIRST) == 1 and
+          str(r).startswith(mend.NO_HELP) and str(r).endswith(flash.REPAIR.format(flash.UPDATES)) and p.story == [1, "nocturne"] and versions(p) == [0, 0] and
+          p.main == new and not (home / "player/not-seen").exists(), (r, p.story, versions(p)))
     p, home, own, new = stage.scene(orig)
     rehearse(p, home)
     p.start()
@@ -905,11 +1134,14 @@ def not_back(stage, orig):
           "nocturne" not in p.story and str(r).endswith(flash.WAITS.format("install")), (r, before, p.story))
     p.unreadable, p.logo_fails = [], 0
     r, lines = rehearse(p, home, person=False)
-    again = r is None and lines[-1] == flash.LATER and versions(p) == [2, 1]
+    back = r is None and lines.count(flash.ALONE) == 1 and right(p, new, 0) and stays_its_own(p, home, new)
+    r, lines = rehearse(p, home, person=False, once_more=True)
+    check("  the next run finishes that, and only the person's word gets it the new program once more", back and r is None and flash.ALONE not in lines and
+          lines[-1] == flash.LATER and versions(p) == [2, 0], (back, r, versions(p), lines[-8:]))
     p.play_held()
-    r, lines = rehearse(p, home, person=False)
-    check("  the next run puts it right and tries the new program once more, and the one after that takes it out", again and r is None and
-          flash.ALONE in lines and right(p, new, 0), (again, r, versions(p), lines[-8:]))
+    r, lines = rehearse(p, home, person=False, once_more=True)
+    check("  which is good for one try: as it did not start, it works with its own again", r is None and lines.count(flash.ALONE) == 1 and right(p, new, 0) and
+          stays_its_own(p, home, new), (r, versions(p), noted(home)))
     own_program(1)
     p, home, own, new = stage.scene(orig)
     p.dislikes = 1, "dark"
@@ -932,7 +1164,29 @@ def not_back(stage, orig):
     p.play_held()
     p.logo_fails, p.dislikes = 0, (0, "")
     r, _ = rehearse(p, home)
-    check("  the next run puts it right", r is None and right(p, new), r)
+    back = r is None and right(p, new, 0) and stays_its_own(p, home, new)
+    r, _ = rehearse(p, home, once_more=True)
+    check("  the next run finishes that, and with the person's word Nocturne's program is tried again", back and r is None and right(p, new), (back, r))
+
+    def not_whole(system):
+        half = len(system) // 2
+        return system[:half] + ERASED * 512 + system[half + 512:]
+    wrong = []
+    for instead, end in ((lambda new, own: flash.personal(older(orig), own), flash.UNCHANGED),
+                         (lambda new, own: not_whole(new), flash.INCOMPLETE + ". Leave it connected and run the same command again.")):
+        p, home, own, new = stage.scene(orig)
+        p.dislikes = 1, "dark"
+        rehearse(p, home)
+        p.play_held()
+        p.main[:] = system = instead(bytes(p.main), own)
+        p.logo_fails = 1
+        r, _ = rehearse(p, home)
+        fine = "was not kept correctly" in str(r) and str(r).endswith(end) and p.main == system and not (home / "player/not-seen").exists()
+        p.logo_fails, p.dislikes = 0, (0, "")
+        p.start()
+        again, _ = rehearse(p, home)
+        wrong += [] if fine and again is None and right(p, new, 0) else [(r, again, versions(p))]
+    check("  another system is there, or one that is not complete: that is how the person is told it is, and nobody speaks of the new one", not wrong, wrong)
     own_program(0)
 
 
@@ -956,45 +1210,42 @@ def begun(stage, orig, start):
 
 class Run:
     """One run of the command, and what is odd about it. unsure: the computer has noted that it does not know whether the player starts"""
-    def __init__(self, p, home, back, net=None):
+    def __init__(self, p, home, back, net=None, once_more=False):
         note, waiting, self.net = home / "player/not-seen", p.state != "nocturne" or not p.shows, net
-        before, had = note.exists(), p.version_in(min(p.areas))
-        self.said, lines = rehearse(p, home, back, net=net)
+        before, (had, reserve), begun = note.exists(), versions(p), noted(home)
+        self.said, lines = rehearse(p, home, back, net=net, once_more=once_more)
         last = max((i for i, x in enumerate(lines) if x == flash.CHECKING), default=0)  # there may be an earlier one, with an older program
         self.unsure, seen, self.alone = note.exists(), flash.SEEN in lines[last:], flash.ALONE in lines
-        self.differs = "Its startup picture stays: the program that starts it is a different one." in lines
         self.away = self.said is None and lines[-1] == flash.LATER
         self.odd = []
         if self.unsure and seen:
             self.odd.append("it was seen, and still counts as not seen")
-        if self.alone and not (before and waiting) and (seen or lines.count(flash.CHECKING) < 2):
+        if self.alone and not (before and waiting or begun) and (seen or lines.count(flash.CHECKING) < 2):
             self.odd.append("it has to do without Nocturne's program, and nobody has tried twice")
         takes = p.version_in(min(p.areas))
-        if self.unsure and not waiting and had and had == takes and any(x.startswith("Step 1") for x in lines):
+        # if its first copy is broken, it gets what is in the second one: that has run on this player
+        if begun and takes and not had and takes != reserve and not (net or once_more):
+            self.odd.append("it has got Nocturne's program again, and nobody has asked for that")
+        read, written = (any(x.startswith(what) for x in lines) for what in ("Step 1", "Startup picture, copy 1"))
+        if self.unsure and not waiting and had and had == takes and read and not written:  # that it runs is noted before anything is read
             self.odd.append("it was running at first, and still counts as not seen")
         if not self.unsure and (self.away or takes and takes not in p.ran):
             self.odd.append("it may not start, and nobody knows")
         waits, broke_off = (x.format("restore" if back else "install") for x in (flash.WAITS, flash.BROKE_OFF))
-        words = (flash.DOUBT, flash.PICTURE, flash.RESCUE, flash.ONE_LEFT, flash.UNFINISHED, flash.UNCHANGED, flash.UNFIT, flash.AGAIN, waits,
+        words = (flash.DOUBT, flash.PICTURE, flash.RESCUE, flash.ONE_LEFT, flash.UNFINISHED, flash.UNCHANGED, flash.UNFIT, flash.AGAIN, flash.DARK, waits,
                  broke_off, "run the same command again.")
         if self.said not in (None, "computer stopped"):
             told, there = next((x for x in words if self.said.endswith(x)), None), p.now >= p.back  # else the cable is out: nobody can see that it waits
             assert told, f"nobody knows this end: {self.said}"
-            if told == flash.DOUBT and not self.unsure or told == flash.PICTURE and self.unsure or \
-                    (told == waits) != (must_wait(p) and there) or must_wait(p) and not there and told != broke_off:
+            # one that has restarted, and has gone to USB recovery by itself, looks the same from outside. It waits as well, and the next run finds that out
+            if told == flash.DOUBT and not self.unsure or told == flash.PICTURE and self.unsure or must_wait(p) and told != (waits if there else broke_off) or \
+                    told == waits and not (there and (must_wait(p) or p.state == "recovery")):
                 self.odd.append(f"the person is told the wrong thing: {told}")
 
     def finished(self, p, main, back):
         if self.net and not self.alone:
             p.start()
             return self.said is None and not self.away and p.main == p.second == main and tried(p, self.net)
-        if back and self.differs:  # words have changed places in its second copy, and the computer stopped before it saw that. As the first one
-            # has what the player came with, that looks like a player that nobody knows. It works, and nothing is written there any more, also if
-            # some of the first one's picture was lost before
-            p.start()
-            pic = p.logos()[0]
-            return self.said is None and p.main == p.second == main and (pic == LOGO or bootlogo.damaged(pic, LOGO)) and versions(p) == [0, None] and \
-                p.state == "normal"
         return self.said is None and not self.away and (right(p, main, logo=LOGO) if back else right(p, main, 0 if self.alone else None))
 
 
@@ -1073,10 +1324,10 @@ def at_random(stage, orig, steps, seed, players):
             p.how, p.obeys, p.loses = rng.choice(("cable", "computer")), rng.random() < .8, rng.randrange(2) if faulty else 0
             if p.changes_places or n > 1 and must_wait(p):  # with the cable off as well nobody could help
                 p.how = "computer"
-            second = max(p.areas)
-            if p.version_in(second) is None and t.fits(p.area(second)):
-                p.bad_reads = 0  # words have changed places there, and nobody saw it. A first copy that cannot be read as well would be too much
-            run = Run(p, home, back, net)
+            second = p.area(max(p.areas))
+            if p.version_in(max(p.areas)) is None and bootlogo.known(second):
+                p.bad_reads = 0  # words have changed places in Nocturne's part of it, and nobody saw that: only the first copy shows it, so that has to be read
+            run = Run(p, home, back, net, rng.random() < .2)
             odd += run.odd
             if p.never_starts or not p.boot_records or p.noise or run.said is None and not run.away:
                 break
@@ -1104,31 +1355,38 @@ def main():
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--rounds", type=int, default=60)
     ap.add_argument("--every", type=int, default=12)
+    ap.add_argument("--part", choices=("1/2", "2/2"))
     a = ap.parse_args()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit("stopped"))  # so that the folder is removed
     signal.signal(signal.SIGINT, signal.default_int_handler)  # a shell turns it off for what it starts in the background
-    rules()
     with tempfile.TemporaryDirectory() as tmp:
         rng = random.Random(a.seed)
         stage, orig, flash.RUNS = t.Stage(tmp, rng), t.made_up(rng), 1
         t.use(t.made_up_kit(rng, orig))
-        installations(stage, orig)
-        not_kept(stage, orig)
-        being_tried(stage, orig)
-        together(stage, orig)
-        cut_twice(stage, orig)
-        second_taken(stage, orig)
-        preflight(stage, orig)
-        not_back(stage, orig)
-        steps = calm(stage, orig)
-        interrupted(stage, orig, steps, a.seed, a.every)
-        at_random(stage, orig, steps, a.seed, range(a.rounds))
-        mend.check, t.Storage.change = lambda kit, session: session, lambda self, now: None  # they were found before the tables had a say
-        for seed, players in FOUND.items():
-            rng = random.Random(seed)
-            stage, orig = t.Stage(tmp, rng), t.made_up(rng)
-            t.use(t.made_up_kit(rng, orig))
-            at_random(stage, orig, calm(stage, orig), seed, players)
+        if a.part != "2/2":
+            rules()
+            installations(stage, orig)
+            not_kept(stage, orig)
+            being_tried(stage, orig)
+            broken_off(stage, orig)
+            together(stage, orig)
+            cut_twice(stage, orig)
+            second_taken(stage, orig)
+            out_of_order(stage, orig)
+            left_dark(stage, orig, a.seed, 8 * a.every)
+        if a.part != "1/2":
+            preflight(stage, orig)
+            not_back(stage, orig)
+            steps = calm(stage, orig)
+            interrupted(stage, orig, steps, a.seed, a.every)
+            at_random(stage, orig, steps, a.seed, range(a.rounds))
+            for found in LATELY, FOUND:
+                for seed, players in found.items():
+                    rng = random.Random(seed)
+                    stage, orig = t.Stage(tmp, rng), t.made_up(rng)
+                    t.use(t.made_up_kit(rng, orig))
+                    at_random(stage, orig, calm(stage, orig), seed, players)
+                mend.check, t.Storage.change = lambda kit, session, job: (session, None), lambda self, now: None  # the others are from before the tables had a say
     print(f"{failed} failed")
     sys.exit(failed > 0)
 

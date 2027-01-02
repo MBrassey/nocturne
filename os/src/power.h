@@ -12,10 +12,10 @@
 void power_recovery(void) __attribute__((noreturn));
 /* Restarts into whatever the player starts by itself. */
 void power_restart(void) __attribute__((noreturn));
-/* The same, with a note asking for the original system. */
-void power_reboot_stock(void) __attribute__((noreturn));
+/* The same, with a note asking for the original system (ORIGINAL), or else for the installed version instead of an update (update.h). how: as in crash.h */
+void power_into(int how) __attribute__((noreturn));
 void power_init(void); /* first thing at a start */
-int last_start(void);  /* 1 = two before it have failed. If this one does, too, the boot loader starts the original system */
+int last_start(void);  /* 1 = two of the installed version have failed before. If this one does, too, the original system may be next */
 void lasting(uint32_t addr, uint32_t v); /* writes to a register that stays powered while the player is off */
 void rtc_keep(void);   /* after writing to the clock's: they keep it from now on */
 /* Off. With the cable in: dark and charging, until the cable is out or Play starts the player again. */

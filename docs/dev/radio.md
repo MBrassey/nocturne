@@ -1,6 +1,6 @@
 # FM radio
 
-- [Search](#search) · [Names and texts](#names-and-texts) · [The list](#the-list) · [Recording](#recording) ·
+- [Search](#search) · [Names and texts](#names-and-texts) · [The list](#the-list) · [Its picture](#its-picture) · [Recording](#recording) ·
   [Memory and time](#memory-and-time) · [Tests](#tests) · [On a real player](#on-a-real-player)
 
 An RDA5807 on two wires, which it shares with the [motion sensor](steps.md#the-sensor). Its sound comes in through the sound input, whose
@@ -12,8 +12,9 @@ apart, and the processor only draws.
 | `radio.c` | the chip's registers, search, names and texts, the stations in memory |
 | `radio_hw.c` | what the chip is told and asked over the two wires (`wires.c`), and the way of the sound |
 | `tapes.c` | recordings, which go on when the program below is closed, and what they are called |
-| `radioapp.c` | the screens, and the list's file: a program (`app.h`), read when it is opened |
-| `air.h` | what the program has from `main.c` |
+| `radioapp.c` | the screens, and the list's file: a program (`app.h`), read when it is opened. What draws the screens are three parts of it that [take turns](#memory-and-time) |
+| `dial.c` | the picture on its own screen, which lies in the same part as that |
+| `air.h` | what the program has from the shell |
 | `os/host/rda5807.h` | a model of the chip, for the host tests and the simulator |
 
 The first three are one part of the system that is [read when it is needed](../DEVELOPING.md#parts-read-when-needed): `player_radio()` puts
@@ -69,23 +70,53 @@ old length back: otherwise a list deleted long ago, which lay in that place, cou
 It is saved at once after a choice; a name that was learned meanwhile after 30 seconds at the earliest, and only if the storage
 does not have to be put in order first (`nand_due()`). A file that could not be read is not written over.
 
+While something is recorded, the recording has the storage for itself: on a card that takes 30 ms for a sector the list needs 0.8
+seconds, and a button would have to wait for all of that. So a name that was learned waits until the recording has ended, and a choice
+until no button has been pressed for three seconds. When the screen is left, or the player goes off, both are saved at once. In the dark
+no program does anything: what is left then is saved after the next button. If the power goes before that, or the card is pulled out, the
+file is as it was, and the name is learned again later.
+
+## Its picture
+
+`dial.c` shows the band as a floor that runs into the depth, with a line for every half megahertz between the ends of the region. 11 pixels
+are a megahertz on the horizon, and 63 at the lower edge of the display. One stands in the middle of it, on a beam that is as bright as the
+station is strong. The stations of the list are posts on the horizon, in four heights as their strength. Between the words and the horizon are
+no more than 15 empty rows, as there are always two lines: a station that sends nothing has "Radio" and how well it is received.
+
+- **It moves with the hand:** `stand` is the place in the band that is shown, and runs after `radio_khz`: in 24 ms it takes three eighths of the
+  way that is left. A search looks at another channel every 40 ms, so the floor runs by evenly.
+- **It moves with the sound:** `hear()` makes the line on the horizon of the piece that is heard at this moment. The line begins where the sound
+  rises through zero, so a tone stands still, and it is as high for a soft station as for a loud one.
+- All of it is drawn from `stand`, `wave` and `shown` (the figures) alone. So a picture that is made in several strips fits together, the test `redraw` can compare
+  every pixel, and in a pause nothing has to be drawn at all.
+- 32 rows change with the sound, 4.1 ms of 24. While the floor runs it is 71 rows and 7.7 ms. The figures of the frequency take 11 ms, as each
+  pixel is measured from the strokes of the pen (`figures.h`). So during a search they show every other channel, 12 times a second, or the
+  search would take a fifth longer. The name and the text below them only come when it has found something.
+
 ## Recording
 
-`take()` runs wherever the player waits (`feed_also` in `feed.c`). It halves the rate of what has come into the ring, with the filter of
-`eq.c`, and puts it into 112 parts of 512 bytes. They lie in memory that only a song needs: the decoder's data, what is read ahead, and
-what the radio leaves of the decoder's place. `pump()` writes them, 8 KB at a time, whenever `player_fill()` is called (`fill_also` in
-`player.h`): from the main loop, and during any work. That bridges 0.6 seconds, more than a slow card needs for a write.
-[Without a card](recorder.md#into-the-players-own-storage), 16 KB of this memory are lent to the player's own storage, and 88 parts bridge
-0.47 seconds. The sound itself does not pass through the processor and is not touched.
+`take()` runs wherever the player waits (`feed_also` in `feed.c`). It gives what has come into the ring to [the encoder](mp3enc.md), 12 ms
+at a time and at most three of these at once, and puts what that makes into 31 parts of 1 KB. They lie in memory that only a song needs:
+what is read ahead, and what the encoder leaves of the decoder's data. The encoder itself lies behind the radio in the decoder's place.
+`pump()` writes the parts, 8 KB at a time, whenever `player_fill()` is called (`fill_also` in `player.h`): from the main loop, and during
+any work. With 192 kbit/s that bridges 1.3 seconds, more than a slow card needs for a write. The [quality](recorder.md#how-it-is-recorded)
+is that of the Recorder. A card that takes long for that gets 4 KB at a time, if they are quicker (`portion.h`), and as long as there is
+room, the main loop has a moment after each look at the buttons (`keys_t`) to draw what they ask for. With more than about 12 ms for each
+sector a card is too slow: the screen says so [as in the Recorder](recorder.md#from-the-microphone-to-the-file), at once and at the end.
+Also then, up to 30 ms for a sector, a button is answered within half a second. So is the one that ends the recording, with "Saving...";
+after that nothing else happens until all that waits is written, at most 80 sectors. A short press in that time is not lost (`glance.h`): it
+comes afterwards.
+[Without a card](recorder.md#into-the-players-own-storage), 16 KB of this memory are lent to the player's own storage, and 12 parts bridge
+half a second. The sound itself does not pass through the processor and is not touched.
 
-The file begins with a header of 16 KB, filled up with a `JUNK` chunk, so everything is written in whole sectors and pages. Until the end
-is known it says "as long as possible", and the length in the folder is saved every 5.5 seconds, in the player's own storage less and less
-often: that way a recording can be played after a power cut, too. It ends by itself just below 4 GB, after twelve hours.
+The file begins with [a header of 16 KB](mp3enc.md#a-file-of-the-player), so everything is written in whole sectors and pages. Until the end
+is known it does not say how long the recording is, and the length in the folder is saved every 5.5 seconds, in the player's own storage
+less and less often: that way a recording can be played after a power cut, too. It ends by itself just below 4 GB, after two days.
 
-While a card is started again after a bad contact, the recording waits for it: `card_in()` in `main.c` says so to the disk layer
+While a card is started again after a bad contact, the recording waits for it: `card_in()` says so to the disk layer
 before it begins.
 
-**The question before it ends:** `ask_tape()` in `main.c` returns 1 when it has put it on the screen. It stands at the beginning of
+**The question before it ends:** `ask_tape()` in `shell/question.c` returns 1 when it has put it on the screen. It stands at the beginning of
 `play_request()`, `play_from()` and `app_alone()`, and before Play on the radio's own screen: every button that takes the sound away from
 the radio leads through one of these. After a yes, Play is pressed once more (`key_inject`) in the row where it was asked, so nobody has to
 remember what was wanted. `app_alone()` returns 0 while it is asked; whoever has noted where to go afterwards (`app_next`, `app_row`)
@@ -97,12 +128,16 @@ sleep timer do not ask, because nobody looks at the display then.
 
 | | |
 |---|---|
-| Always in memory | 1,000 bytes of variables, 400 of them the stations; and what `main.c` has of it |
-| While the radio is on | 5,876 of 6,144 bytes in the decoder's place (`RADIO_PLACE`); the 14 KB behind that belong to recordings. Reading them takes about 3 ms |
-| The program | 10,396 of 10,752 bytes, 4,956 of 14,000 for variables |
+| Always in memory | 1,000 bytes of variables, 400 of them the stations; and what the shell has of it, but for what it only does while the radio is on |
+| While the radio is on | 7,128 of the 7,168 bytes in the decoder's place (`RADIO_PLACE`), 312 of them for what the shell only does then; the 13 KB behind that belong to the encoder while it records. Reading them takes about 3 ms |
+| The program | 6,136 of 6,144 bytes for what is there with every screen, all texts among it; 5,116 of 14,000 for variables. Behind that is one of three parts, of 4,608 bytes at the most: its own screen with the picture (4,132), the menu with all lists and how a recording begins (3,040), or the search and what the chip reports (2,052) |
 | Stack | 2.6 KB from `main()` on. While something is written into the player's own storage up to 20,500 of 24,576 bytes, 16,448 of them in `nand.c`; no decoder runs beside the radio |
-| Recording | 57 KB, all of it borrowed; 96 KB a second |
+| Recording | 60 KB, all of it borrowed; 16, 24 or 28 KB a second. The encoder takes [37 % of 144 MHz](mp3enc.md#room-and-time) |
 | A round through the band | in the model 13.5 s with 4 stations and 24 s with 23; the thorough one 17.5 s |
+
+`need()` reads the part for the screen that opens. So no part may call what leads to another screen: it would be gone when that is done. The
+search tells `tick()` instead that it is over, and `tools/test_parts.py` looks at all calls. A part that cannot be read ends the screens with
+"Can't open: try again", and the radio goes on.
 
 ## Tests
 
@@ -123,8 +158,8 @@ many parts of it wait to be put in order.
 
 What only a real antenna can tell, on the page **Signal**:
 
-- Without headphones the number should be 5 to 7. If it is higher, `SILENCE` in `radio.c` has to be, too: else searches are
-  right, but slow.
+- Without headphones the strength (`RADIO_STRENGTH`, from bit 9 on in the second register of `radio_chip`, below) should be 5 to 7. On the page
+  it is a curve, with 44 at the top. If it is higher, `SILENCE` in `radio.c` has to be, too: else searches are right, but slow.
 - Compare "Find stations" with another radio at the same place. Stations that are missing or do not exist, and their strengths,
   decide about the two thresholds in `put()` (8, and 6 in the thorough round).
 - The name of a good station after two to four seconds, and four of five groups or more without damage (`radio_got` and `radio_lost`,
@@ -132,5 +167,5 @@ What only a real antenna can tell, on the page **Signal**:
 - A recording of some minutes on the slowest card at hand, choosing a few favorites meanwhile: no gap, neither in the headphones nor in
   the file.
 
-`tools/player.py` shows the same from outside: `radio_chip` are the registers 10 and 11, `radio_got` and `radio_lost` the groups
-since the last change of station.
+`tools/player.py peek` shows the same from outside: `radio_raw 3` are the registers 10 to 15, the even ones in the lower half of each word,
+`radio_got` and `radio_lost` the groups since the last change of station.

@@ -1,6 +1,6 @@
 #!/bin/bash
 # The radio, on the model of its chip (os/host/rda5807.h): its screen, its keys, and what it has to share the player with.
-# Stations: 88.3 (MOON 88), 91.5, 101.9 (NIGHT FM), 107.1; ladder:700 = headphones in, their cable is the antenna.
+# Stations: 88.3 (WAVE 88), 91.5, 101.9 (NIGHT FM), 107.1; ladder:700 = headphones in, their cable is the antenna.
 # Its list and the search through the band are tried by stations_test.py, recordings by tape_test.py.
 cd "$(dirname "$0")" || exit 1
 . ./checks.sh
@@ -23,7 +23,7 @@ SONG="play,wait:300,play,wait:300,play,wait:400,expect:screen=100,"
 HOME="back,wait:300,expect:screen=0,"
 
 # A piece of the text that comes while the player draws is missed until it is sent again: with bad luck all of it takes 18 s.
-t "the first time it looks for a station" "ladder:700,${OPEN}wait:300,expect:text=Searching\$,expect:notext=Menu,wait:3700,expect:khz=88300,expect:text=Menu\$,wait:8000,forget,wait:12000,expect:notext=Menu,expect:text=MOON 88\$,expect:text=Jazz at night"
+t "the first time it looks for a station" "ladder:700,${OPEN}wait:300,expect:text=Searching\$,expect:notext=Menu,wait:3700,expect:khz=88300,expect:text=Menu\$,wait:8000,forget,wait:12000,expect:notext=Menu,expect:text=WAVE 88\$,expect:text=Jazz at night"
 t "next, next, previous" "${FIRST}next,wait:3000,expect:khz=91500,next,wait:6500,expect:khz=101900,prev,wait:6500,expect:khz=91500"
 t "one without a name says how it comes in" "${FIRST}next,wait:3500,expect:khz=91500,expect:text=Weak signal\$,expect:notext=91.5 MHz,prev,wait:6500,expect:khz=88300,prev,wait:9000,expect:khz=107100,wait:20000,forget,wait:1000,expect:text=Good signal\$,expect:notext=107.1 MHz"
 t "around the end of the scale" "${FIRST}prev,wait:9000,expect:khz=107100,next,wait:9000,expect:khz=88300"
@@ -31,7 +31,7 @@ t "held keys turn the dial" "${FIRST}fwd,wait:100,fwd,wait:100,fwd,wait:300,expe
 t "the dial turns while paused" "${FIRST}play,wait:300,fwd,wait:200,expect:khz=88400,fwd,wait:200,expect:khz=88500,expect:air=0,expect:quiet,play,wait:2500,expect:khz=88500,expect:wired,play,wait:200,fwd,wait:200,${HOME}play,wait:2500,expect:khz=88600"
 t "in the dark a key is heard first, then the light comes" "${FIRST}wait:33000,expect:dark,play,wait:900,expect:hush<40,expect:lit<180,expect:air=0,wait:33000,expect:dark,play,wait:900,expect:lit<180,wait:2500,expect:wired,expect:khz=88300"
 t "volume" "${FIRST}volup,wait:200,expect:text=13\$,voldn,wait:200,expect:text=12\$,expect:khz=88300"
-t "M is the menu, VOL the list" "${FIRST}m,wait:300,expect:screen=12,expect:text=Signal,back,wait:300,expect:screen=10,down,wait:300,expect:screen=12,expect:text=No stations yet\$,expect:text=The cable of your headphones is the antenna\$,expect:text=Find them all\$,back,wait:300,expect:screen=10,expect:khz=88300,expect:air=3"
+t "M is the menu, VOL the list" "${FIRST}m,wait:300,expect:screen=12,expect:text=Signal,back,wait:300,expect:screen=10,down,wait:300,expect:screen=12,expect:text=No stations yet\$,expect:notext=headphones,expect:text=Find them all\$,back,wait:300,expect:screen=10,expect:khz=88300,expect:air=3"
 NOVOL="wait:3500,${FIRST}m,wait:200,expect:text=13\$,down,wait:200,expect:text=12\$,expect:khz=88300,expect:screen=10,"
 WANT=done: check "without volume buttons they are those" NOVOL=1 "${NOVOL%,}"
 WANT=done: check "..but not while it is paused" NOVOL=1 "${NOVOL}play,wait:300,expect:text=Menu,m,wait:300,expect:text=Signal,back,wait:200,down,wait:300,expect:text=No stations yet,back,wait:200,play,wait:2500,m,wait:200,expect:text=13\$"
@@ -41,7 +41,7 @@ t "the first search, broken off: once more" "ladder:700,${OPEN}wait:900,expect:a
 t "next while it is paused" "${FIRST}play,wait:300,next,wait:4000,expect:khz=91500,expect:wired,play,wait:300,prev,wait:4000,expect:khz=88300,expect:air=3"
 t "next at once after the dial" "${FIRST}fwd,rwd,next,wait:4000,expect:khz=91500,fwd,wait:200,fwd,next,wait:7000,expect:khz=101900"
 t "back closes a paused one" "${FIRST}play,wait:300,$HOME""expect:sel=4,expect:text=Choose a song"
-t "it plays on under other screens" "${FIRST}wait:6000,$HOME""expect:sel=2,expect:air=3,expect:text=MOON 88\$,play,wait:300,expect:screen=10,$HOME""next,wait:200,next,wait:200,play,wait:300,expect:screen=10,$HOME""back,wait:300,expect:screen=10"
+t "it plays on under other screens" "${FIRST}wait:6000,$HOME""expect:sel=2,expect:air=3,expect:text=WAVE 88\$,play,wait:300,expect:screen=10,$HOME""next,wait:200,next,wait:200,play,wait:300,expect:screen=10,$HOME""back,wait:300,expect:screen=10"
 t "without headphones" "${OPEN}wait:12000,expect:air=3,expect:text=Plug in headphones\$,expect:text=as the antenna\$,expect:quiet,ladder:700,wait:4000,expect:khz=88300"
 t "on the speaker by hand" "${OPEN}wait:12000,expect:quiet,fwd,wait:1000,expect:khz=87600,expect:speaker"
 t "the amplifier rests while it is paused" "${OPEN}wait:12000,fwd,wait:1000,expect:speaker,expect:amp=1,play,wait:3000,expect:air=0,expect:amp=0,play,wait:2500,expect:amp=1,expect:speaker"
@@ -90,6 +90,15 @@ part "it cannot be read: songs play" NOPART=RADIO "${TILE}${NOT}$(n 4 prev)${TWO
 part "its screen cannot be read: songs play" $NOSCREEN "${TILE}${NOT}$(n 4 prev)${TWO}play,wait:3000,expect:screen=100,expect:wired,next,wait:3000,expect:wired,gaps:0"
 part "nothing has to be read twice while it is on" "" "${TILE}play,wait:6000,expect:air=3,set:NOPART=RADIO,${HOME}play,wait:500,expect:screen=10,expect:air=3,play,wait:300,expect:air=0,m,wait:300,back,wait:300,play,wait:3000,expect:air=3,next,wait:3500,expect:khz=91500"
 part "..and it plays on if its screen cannot be read" "" "${TILE}play,wait:6000,expect:air=3,${HOME}set:$NOSCREEN,play,wait:500,expect:screen=0,expect:text=Can't open: try again,expect:air=3,wait:3000,set:NOPROGRAM=,play,wait:500,expect:screen=10,expect:air=3,expect:khz=88300"
+# Its screens are three parts of a program. One that cannot be read ends them, the radio goes on, and they can be opened again.
+# 0-1: only the first one to be read from now on.
+GONE="expect:screen=0,expect:text=Can't open: try again,wait:5000,expect:air=3,play,wait:500,expect:screen=10,expect:khz=88300,m,wait:300,expect:screen=12,"
+part "a part of it cannot be read: its own screen" "" "${TILE}set:NOPART=0-1,play,wait:500,${GONE}expect:text=Signal"
+part "..the menu" "" "${TILE}play,wait:6000,set:NOPART=0-1,m,wait:300,${GONE}expect:text=Signal"
+part "..and its own screen when a recording begins" "" "${TILE}play,wait:6000,m,wait:300,down,wait:200,set:NOPART=0-1,play,wait:900,${GONE}expect:text=Stop\$"
+for nth in 2 3 4 5 6 7; do
+	part "..number $nth on a long way" "" "${TILE}play,wait:6000,set:NOPART=$nth-$nth,m,wait:300,play,wait:3000,back,wait:900,back,wait:600,m,wait:300,prev,wait:300,m,wait:300,m,wait:200,play,wait:900,back,wait:300,down,wait:200,down,wait:200,play,wait:4000,play,wait:900,back,wait:900,back,wait:900"
+done
 part "a song after it whose decoder cannot be read, and then it can" "" "${TILE}play,wait:6000,expect:air=3,set:NOPART=MP3,${HOME}$(n 2 prev)${TWO}play,wait:200,${UNREAD}set:NOPART=,play,wait:3000,expect:screen=100,expect:wired,back,wait:200,back,wait:200,back,wait:300,$(n 4 next)play,wait:6000,expect:air=3"
 WANT='POWER OFF' check "switched off with another decoder in its place" "" "wait:3500,ladder:700,${TILE}play,wait:6000,expect:air=3,${HOME}$(n 2 prev)${TWO}play,wait:3000,expect:wired,power,wait:300,play,wait:5000"
 # A song whose decoder cannot be read says so, and no other one is tried instead. But music that plays goes on with what it can.

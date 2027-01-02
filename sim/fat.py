@@ -234,7 +234,7 @@ class Volume:
                 elif e[0] == 0x85:
                     sets = [e]
                 continue
-            if e[0] == 0xE5 or e[11] & 0x0F != 0x0F and e[11] & VOL:
+            if e[0] == 0xE5 or e[11] & VOL and e[11] & 0x3F != 0x0F:  # a label; or 0xFF everywhere, and that is nothing at all
                 if long:
                     wrong.append(f"{path}/: part of a long name")
                 long = []

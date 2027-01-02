@@ -11,12 +11,14 @@ from html import unescape
 from pathlib import Path
 from urllib.parse import unquote
 
+import cover
 import photo
 import song
 import video
 from storage import legal, plain, sample_of
 from usb import Problem, how_to_install
 
+VERSION = Path(__file__).resolve().parent.parent.joinpath("VERSION").read_text().strip()
 PIXELS = 1.2e8          # that one processor converts in a second: a guess, until it has begun
 MORE = 1.1              # films with much movement become larger than expected
 WORDS = 128 << 10       # bytes: the player reads no longer lyrics
@@ -30,7 +32,9 @@ BOOKS = "epub fb2 docx odt rtf pdf doc mobi azw azw3 azw4 kfx prc lit djvu djv c
 PHOTOS = "jpg jpeg jpe jfif png webp heic heif avif tif tiff gif bmp jxl jp2 psd cr2 cr3 nef arw dng orf rw2 pef raf".split()
 MEANT = {*FILMS, *SOUNDS, *BOOKS, *PHOTOS}  # who has a file called so in a folder will miss it
 LISTS = "m3u m3u8 pls xspf wpl".split()
+PACKS = "zip rar 7z tar gz tgz bz2 xz".split()  # other files begin as these do, too
 ARCHIVES = b"PK\3\4", b"Rar!", b"7z\xbc\xaf", b"\x1f\x8b", b"BZh", b"\xfd7zXZ"
+PROGRAMS = b"MZ", b"\x7fELF", b"SQLite format 3\0", b"\xca\xfe\xba\xbe"  # and what belongs to them
 
 
 def fingerprint(path, *more, places=2, each=1 << 15):
@@ -54,6 +58,10 @@ class Missing(Problem):
     """A program that is needed for more than one file"""
 
 
+class Packed(Problem):
+    """An archive. Nobody knows what is in it"""
+
+
 class Thing:
     """One file that is to get onto the player, and what is made of it"""
     one, top, cost = "", "", 1  # what it is called, the folder of the player for it, and how many of the processors it keeps busy
@@ -67,8 +75,10 @@ class Thing:
         self.making = 0                 # seconds that this takes
         self.files, self.count = [path], 1
         self.twins = []                 # paths of others with the same in them that would get into the same folder
+        self.beside = []                # files that belong to it, and get into it
         self.there = {}                 # those that are on the player: {number: path}
         self.notes, self.problem, self.place = [], None, None  # .. and where that is
+        self.made = False               # has it been made in this run, and not in an earlier one?
         self.converted = self.copied = 0  # how much of it is done, from 0 to 1
 
     def make(self, folder, progress):
@@ -76,13 +86,14 @@ class Thing:
 
     def waits(self, cache):
         """The folder of the cache for what is made of it. The same photo in two folders has two of them, because both may be made and
-        copied at the same time."""
-        return cache / hashlib.blake2b(self.key + (b"" if self.anywhere else repr(self.folders).encode()), digest_size=16).hexdigest()
+        copied at the same time. And another version of Nocturne makes it anew: it may do that better."""
+        return cache / hashlib.blake2b(self.key + repr((VERSION, () if self.anywhere else self.folders)).encode(), digest_size=16).hexdigest()
 
     def convert(self, cache, progress):
-        """The same in its folder of the cache, or takes those that wait there since the last time"""
+        """The same in its folder of the cache, or takes those that are there since the last time"""
         place = self.waits(cache)
-        if not place.is_dir():
+        if not whole(place):
+            shutil.rmtree(place, ignore_errors=True)
             new = place.with_suffix(".part")
             shutil.rmtree(new, ignore_errors=True)
             new.mkdir()
@@ -93,6 +104,7 @@ class Thing:
                     os.utime(f, ns=(was.st_mtime_ns, was.st_mtime_ns))
                 (new / "list").write_text(json.dumps([notes, [[f.name, f.stat().st_size, summed(f)] for f in files]]), "utf-8")
                 new.rename(place)
+                self.made = True
             except BaseException:
                 shutil.rmtree(new, ignore_errors=True)
                 raise
@@ -114,8 +126,6 @@ class Thing:
         for i, f in enumerate(self.files):
             if i not in self.there:
                 self.there[i] = there.storage.put(f, there.folder(self.top, self.folders), self.called(i), self.part(i), lambda done: progress((i + done) / len(self.files)))
-        if self.key:
-            shutil.rmtree(self.waits(cache), ignore_errors=True)
 
     def part(self, i):
         """What stands in the name of a file on the player until it is whole"""
@@ -160,10 +170,12 @@ class Film(Thing):
         super().__init__(path, folders)
         self.film, self.how, size = film, how, film["size"]
         self.ending = ".avi"
-        if max(size) <= video.LONG and not sound and video.ready(path):
+        self.beside = [film["text"]["from"]] if film["text"] and isinstance(film["text"]["from"], Path) else []
+        if max(size) <= video.LONG and not sound and not film["text"] and video.ready(path):
             self.ending = ".amv" if video.head_of(path, 12)[8:] == b"AMV " else ".avi"
             return
-        self.key = fingerprint(path, how, film["sound"] and film["sound"]["index"], places=16, each=1 << 16)
+        text = [hashlib.blake2b(self.beside[0].read_bytes()).hexdigest() if self.beside else film["text"]["from"]] if film["text"] else []
+        self.key = fingerprint(path, how, film["sound"] and film["sound"]["index"], *text, places=16, each=1 << 16)
         self.size, self.count = int(video.room(film, how=how) * MORE), video.parts(film, video.fitting(film, how))
         self.making = 1 + film["seconds"] * (size[0] * size[1] * float(video.fraction(film["video"].get("avg_frame_rate")) or 25) / PIXELS / self.cost + 0.01)
 
@@ -264,9 +276,13 @@ class Cover(Thing):
         return next(({0: p} for name in COVERS for p in there.names.get((folder, name), []) if plain(p.stem) == name and p.suffix.lower() in (".bmp", ".jpg", ".jpeg", ".png")), {})
 
 
+KNOWN_BOOKS = "books2"  # in the cache. What was converted before books had covers stands in a list of another name: added again, those get theirs
+
+
 class Book(Thing):
+    """A text, and beside it the cover, if there is one (book.py)"""
     one, top = "book", "Books"
-    known = {}  # what became of the books that have been converted on this computer: {key: (length, name)}
+    known = {}  # what became of the books that have been converted on this computer: {key: (length of the text, number of files, name)}
 
     def __init__(self, path, folders):
         super().__init__(path, folders)
@@ -275,7 +291,7 @@ class Book(Thing):
 
     def make(self, folder, progress):
         r = video.run(sys.executable, Path(__file__).with_name("book.py"), self.path.resolve(), "-o", folder)
-        files = list(folder.glob("*.txt"))
+        files = [*folder.glob("*.txt"), *folder.glob("*" + cover.ENDING)]
         if r.returncode or not files:
             said = (r.stderr.strip().splitlines() or ["It can't be read."])[-1]
             raise Problem(f"{self.shown}: {said.split(f'{self.path.resolve()}: ', 1)[-1]}")
@@ -284,40 +300,54 @@ class Book(Thing):
     def convert(self, cache, progress):
         super().convert(cache, progress)
         self.name = legal(self.files[0].stem)
-        with open(cache / "books", "a", encoding="utf-8") as f:
-            f.write(f"{self.key.hex()} {self.size} {self.name}\n")
+        if self.key.hex() not in self.known:
+            with open(cache / KNOWN_BOOKS, "a", encoding="utf-8") as f:
+                f.write(f"{self.key.hex()} {self.files[0].stat().st_size} {self.count} {self.name}\n")
+
+    def to_make(self):  # it may have been ended between the text and its cover
+        return bool(self.key) and len(self.there) < self.count
+
+    def called(self, i):
+        return self.there[0].stem + cover.ENDING if i else super().called(i)
+
+    def with_cover(self, there, path):
+        """{number: path} of the text that is there, and of the cover if that is beside it"""
+        beside = path.with_suffix(cover.ENDING)
+        return {0: path, 1: beside} if plain(beside.name) in there.storage.listing(path.parent) else {0: path}
 
     def copy(self, there, cache, progress):
-        same = there.alike(there.folder(self.top, self.folders), self.size).get(sample_of(self.files[0]))
+        same = there.alike(there.folder(self.top, self.folders), self.files[0].stat().st_size).get(sample_of(self.files[0]))
         if same:
-            self.there = {0: same}
-            self.notes.append("It was there already.")
+            self.there = self.with_cover(there, same)
+            self.notes += ["It was there already."] * (len(self.there) == len(self.files))
         super().copy(there, cache, progress)
 
     def find(self, there):
-        size, name = self.known.get(self.key.hex(), (0, ""))
+        size, self.count, name = self.known.get(self.key.hex(), (0, 1, ""))
         self.size = size or self.size
-        return next(({0: p} for p in there.names.get((there.folder(self.top, self.folders), without_number(name)), []) if there.length[p] == size), {})
+        return next((self.with_cover(there, p) for p in there.names.get((there.folder(self.top, self.folders), without_number(name)), []) if there.length[p] == size), {})
 
 
 # ---------- what a file is ----------
 
-def seen(path, folders, asked_for, how=None, sound=None):
+def seen(path, folders, asked_for, how=None, sound=None, subtitles=None):
     """Looks at a file, and gives it back as what it is. Raises Problem if it is nothing for the player"""
     if path.is_dir() or not path.is_file():
         raise Problem(f"There is no file {path}.")
     b, end = video.head_of(path, 4096), path.suffix.lower()[1:]
     if not b:
         raise Problem(f"{path.name} is empty.")
-    lacks = not (shutil.which("ffmpeg") and shutil.which("ffprobe"))
+    lacks, named = not (shutil.which("ffmpeg") and shutil.which("ffprobe")), asked_for or end in MEANT
     if photo.kind_of(b) and not lacks:
         return Photo(path, folders)
     if is_book(path, b, end, asked_for):
         return Book(path, folders)
     if b.startswith(ARCHIVES) or b[257:262] == b"ustar":
-        raise Problem(f"{path.name} is an archive. Unpack it, and add the folder that comes out of it.")
+        raise (Packed if asked_for or end in PACKS else Problem)(f"{path.name} is an archive. Unpack it, and add the folder that comes out of it.")
     if song.at_sight(path):
         return Song(path, folders)
+    if not named and (lacks or is_text(b) or b.startswith(PROGRAMS)):  # nobody will miss it; and to ask ffprobe about thousands of them takes minutes
+        raise Problem(f"{path.name} is nothing for the player.")
     if lacks:
         raise Missing(how_to_install("ffmpeg"))
     try:
@@ -325,13 +355,17 @@ def seen(path, folders, asked_for, how=None, sound=None):
             found = song.asked(path)
             if any(s.get("codec_type") == "audio" and s.get("channels") for s in found[0]):
                 return Song(path, folders, found)
-        return Film(path, folders, video.look(path, sound), how, sound)
+        return Film(path, folders, video.look(path, sound, subtitles), how, sound)
     except video.NoFilm as e:
         if any(s.get("codec_type") == "audio" and s.get("channels") for s in e.found[0]):
             return Song(path, folders, e.found)
         if "its end is missing" in str(e):
             raise
         raise Problem(f"{path.name} is no film, song, photo or book, or it is damaged.")
+
+
+def is_text(b):
+    return b[:2] in (b"\xff\xfe", b"\xfe\xff") or not re.search(rb"[\0-\x08\x0e-\x19\x7f]", b)
 
 
 def is_book(path, b, end, asked_for):
@@ -347,8 +381,7 @@ def is_book(path, b, end, asked_for):
     flat = b.replace(b"\0", b"").lower()
     if end in BOOKS or b"%PDF-" in b[:1024] or b[60:68] in (b"BOOKMOBI", b"TEXtREAd") or b.lstrip()[:5] == b"{\\rtf" or b"<fictionbook" in flat:
         return True
-    text = b[:2] in (b"\xff\xfe", b"\xfe\xff") or not re.search(rb"[\0-\x08\x0e-\x19\x7f]", b)
-    return text and (end in TEXTS or end in PAGES or not end and asked_for)
+    return is_text(b) and (end in TEXTS or end in PAGES or not end and asked_for)
 
 
 # ---------- playlists ----------

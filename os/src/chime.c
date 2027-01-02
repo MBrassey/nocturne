@@ -26,9 +26,10 @@ static const uint8_t installed[] = {
 	81, HOLD, 81, HOLD, HOLD, 57, 64, 69, 72, 76, 81, 84, 88, HOLD, 93, HOLD, HOLD, 57, TO(69),
 	HOLD, HOLD, HOLD, HOLD, HOLD, HOLD, HOLD, HOLD, HOLD, HOLD, HOLD, HOLD, HOLD };
 static const uint8_t goal[] = { 69, 76, 81, HOLD, 88, HOLD, HOLD, HOLD, HOLD, HOLD };
+static const uint8_t falls[] = { 69, TO(57), HOLD, HOLD, HOLD, HOLD, HOLD, HOLD }; /* a drop. The one that rises is the end of `installed` */
 static const struct { const uint8_t *notes; uint32_t count; } tunes[] = {
 	{ start, sizeof(start) }, { recovery, sizeof(recovery) }, { installed, sizeof(installed) },
-	{ goal, sizeof(goal) }, { 0, CHIME_END } };
+	{ goal, sizeof(goal) }, { installed + 17, sizeof(falls) }, { falls, sizeof(falls) }, { 0, CHIME_END } };
 unsigned (*chime_own)(unsigned n);
 
 static float step, target, loud, level, low, band;
@@ -81,6 +82,7 @@ int chime_n = -1, chime_which;
 static int made; /* all of it */
 
 static int16_t *piece(int n) { return (int16_t *)(void *)(shared_buf + n % AUDIO_BUFS * FRAMES * 4); }
+_Static_assert(AUDIO_BUFS * FRAMES * 4 <= SHARED_BUF, "variables lie behind it: AFTER_PICTURE in hw.h");
 
 int chime_pump(void)
 {
@@ -107,7 +109,8 @@ void chime_start(int which)
 	synth_start();
 	chime_which = which;
 	guard_user_play();
-	audio_volume(in_limit(0xa8));
+	if (which < SND_IN || which == SND_OWN) /* for those two it is set already (shell/ripple.c) */
+		audio_volume(in_limit(0xa8));
 	chime_n = made = 0;
 	audio_start(RATE, 0);
 	chime_pump(); /* two pieces, and it begins */

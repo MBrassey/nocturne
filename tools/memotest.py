@@ -8,7 +8,7 @@ they were set? Needs numpy.
                                 comes from the microphone is counted, and how long writing takes. Then the player plays the memo, from mark
                                 to mark, it is copied to this computer and looked at, and the player deletes it again: this one only, all
                                 other recordings stay as they are
-  memotest.py check MEMO.WAV... looks at memos that are on this computer already, each with its .MRK beside it
+  memotest.py check MEMO.MP3... looks at memos that are on this computer already, each with its .MRK beside it
   memotest.py sound FILE.wav    makes five minutes of noise, to be played beside the player while it records. It is different at any
                                 moment, so in a memo that has heard it every missing piece shows, with its place and its length"""
 import contextlib
@@ -31,13 +31,15 @@ from livetest import check
 from usb import NoReply, Problem
 
 sys.path.insert(0, str(player.ROOT / "sim"))
+import recorded  # noqa: E402: an MP3 file, frame by frame
 from rows import MAIN, SEL, names  # noqa: E402: where the tiles are
 
 RATE, HEAD, PIECE = 24000, 16384, 1536  # samples a second; bytes; samples in a piece, 64 ms (os/src/recorder.h)
-SECONDS, ROOM = PIECE / RATE, 20  # ROOM: so many pieces can wait in the player
+SECONDS, WRITES = PIECE / RATE, 4 * PIECE  # WRITES: when so many bytes wait, the player writes them
 # Buttons, and seconds to wait. In the dark the first button only lights the display: so VOL (down), which does nothing here, comes before most of them.
 PLAN = "play 19.5 down 1 m 39.4 down 1 m 9 play 10 play 24.5 down 1 m 23.7 down 1 back"
-KEEP = player.HOME.parent / "player/memotest.WAV"  # the memo stays here, with its marks beside it
+KEEP = player.HOME.parent / "player/memotest.WAV"  # the memo stays here, or as .MP3, with its marks beside it
+LATE = 1057  # samples that encoder and decoder need before the first one is heard
 
 
 # ---------- a sound that is different at any moment ----------
@@ -82,6 +84,8 @@ def heard(x):
     x, sound, out, at = even(x.astype(np.float32)), noise(), [], None
     near, last = 3 * PIECE, -RATE  # what is missing is mostly one piece or two
     for i in range(0, len(x) - 2 * PIECE, PIECE):
+        if not out and i > 10 * RATE:  # it has to be there from the beginning, and each of these searches takes a second
+            break
         if at is not None:
             a = max(i + at - near, 0)
             k, clear = best(x[i:i + 2 * PIECE], sound[a:i + at + 2 * PIECE + near])
@@ -100,8 +104,8 @@ def heard(x):
 
 
 def jumps(places):
-    """[(second, milliseconds)]: from there on it is another moment of the noise, for good"""
-    out, now = [], [at for _, at in places[:5]]
+    """[(second, milliseconds)]: from there on it is another moment of the noise, for good; and the places without those that were found somewhere else by chance"""
+    out, now, sure = [], [at for _, at in places[:5]], []
     for k, (i, at) in enumerate(places):
         usual, then = float(np.median(now[-5:])), [a for _, a in places[k:k + 4]]
         if len(then) == 4 and all(abs(a - usual) > 10 for a in then) and max(then) - min(then) < 10:
@@ -109,7 +113,10 @@ def jumps(places):
             now = then
         elif abs(at - usual) <= 10:
             now.append(at)
-    return out
+        else:
+            continue
+        sure.append((i, at))
+    return out, sure
 
 
 # ---------- a memo ----------
@@ -118,19 +125,33 @@ def clock(s):
     return f"{int(s) // 60}:{s % 60:05.2f}"
 
 
+def coded(path, data):
+    """The samples of an MP3 file, and how many of its pieces of 64 ms are not silence that was put in for a pause"""
+    m = recorded.Mp3(data, path.parent, "nothing")
+    p = subprocess.run(["ffmpeg", "-v", "warning", "-flags2", "+skip_manual", "-i", path, "-f", "s16le", "-"], capture_output=True)
+    check("its header", m.says and m.hz == RATE and m.sides == 1, f"{m.frames} frames of 24 ms, {getattr(m, 'kbps', 0)} kbit/s, pauses of {m.still} frames, {m.left} bytes left over")
+    check("a decoder has nothing to say about it", not p.stderr, p.stderr.decode("utf-8", "replace")[:200].strip())
+    return np.frombuffer(p.stdout, "<i2")[LATE:], (m.frames - sum(m.still)) * recorded.FRAME / PIECE
+
+
 def look(path, marks=None, pieces=None):
     """marks: at which seconds they were set. pieces: how many came from the microphone. Returns whether all is as it should be"""
     data, before = path.read_bytes(), len(livetest.results)
     print(f"{path}: {len(data)} bytes")
-    if data[:4] != b"RIFF" or data[8:16] != b"WAVEfmt ":
+    mp3 = data[:3] == b"ID3"
+    if mp3:
+        x, n = coded(path, data)
+    elif data[:4] != b"RIFF" or data[8:16] != b"WAVEfmt ":
         return check("it is a memo", False, data[:16].hex())
-    kind = struct.unpack("<2H2I2H", data[20:36])
-    all_, sound = struct.unpack_from("<I", data, 4)[0], struct.unpack_from("<I", data, HEAD - 4)[0]
-    check("its header", kind == (1, 1, RATE, 2 * RATE, 2, 16) and (all_, sound) == (len(data) - 8, len(data) - HEAD) and data[HEAD - 8:HEAD - 4] == b"data", f"{kind}, {all_}, {sound}")
-    x = np.frombuffer(data[HEAD:len(data) - len(data) % 2], "<i2")
+    else:
+        kind = struct.unpack("<2H2I2H", data[20:36])
+        all_, sound = struct.unpack_from("<I", data, 4)[0], struct.unpack_from("<I", data, HEAD - 4)[0]
+        check("its header", kind == (1, 1, RATE, 2 * RATE, 2, 16) and (all_, sound) == (len(data) - 8, len(data) - HEAD) and data[HEAD - 8:HEAD - 4] == b"data", f"{kind}, {all_}, {sound}")
+        x = np.frombuffer(data[HEAD:len(data) - len(data) % 2], "<i2")
+        n = len(x) / PIECE
     secs = len(x) / RATE
-    n = len(x) / PIECE
-    check("its length", n == int(n) if pieces is None else 0 <= n - pieces < 8, f"{clock(secs)}, {n:g} pieces" + ("" if pieces is None else f"; {pieces} were heard shortly before the end"))
+    check("its length", mp3 or n == int(n) if pieces is None else 0 <= n - pieces < 8,
+          f"{clock(secs)}, {n:g} pieces" + ("" if pieces is None else f"; {pieces} were heard shortly before the end"))
     notes = path.with_suffix(".MRK")
     if notes.exists() or marks:
         text = notes.read_text() if notes.exists() else ""
@@ -144,18 +165,19 @@ def look(path, marks=None, pieces=None):
     parts = np.sqrt(np.mean(x[: len(x) // PIECE * PIECE].reshape(-1, PIECE).astype(np.float64) ** 2, axis=1))
     check("something is heard", loud.max() > 100 and np.mean(loud >= 32767) < 0.01,
           f"at most {loud.max() / 327.67:.0f} %, too loud {np.mean(loud >= 32767):.2%}, the quietest tenth {np.percentile(parts, 10):.0f} of 32767, on average {round(x.mean())}")
-    same = np.flatnonzero(np.diff(np.concatenate(([1], (np.diff(x) != 0).astype(np.int8), [1])).nonzero()[0]) >= 48)  # 2 ms
-    twice = [k for k in range(1, len(x) // PIECE) if (x[k * PIECE:(k + 1) * PIECE] == x[(k - 1) * PIECE:k * PIECE]).all()]
-    check("nothing is still for 2 ms, or there twice", not len(same) and not twice, f"{len(same)}, {len(twice)}")
+    if not mp3:  # there it would not show: a pause is still, and nothing comes out twice in the same way
+        same = np.flatnonzero(np.diff(np.concatenate(([1], (np.diff(x[LATE:]) != 0).astype(np.int8), [1])).nonzero()[0]) >= 48)  # 2 ms. The noise filter begins with silence
+        twice = [k for k in range(1, len(x) // PIECE) if (x[k * PIECE:(k + 1) * PIECE] == x[(k - 1) * PIECE:k * PIECE]).all()]
+        check("nothing is still for 2 ms, or there twice", not len(same) and not twice, f"{len(same)}, {len(twice)}")
     places = heard(x)
     if len(places) < len(x) // PIECE // 2:
         print(f"      The noise is not in it ({len(places)} of {int(n)} pieces): then only the count and the clock can tell whether something is missing.")
         return all(livetest.results[before:])
-    found = jumps(places)
+    found, sure = jumps(places)
     pauses, holes = [j for j in found if j[1] > 1500], [j for j in found if j[1] <= 1500]
     ends = [0, *(round(s * RATE) for s, _ in found), len(x)]
     a, b = max(zip(ends, ends[1:]), key=lambda e: e[1] - e[0])
-    line = np.array([p for p in places if a + PIECE < p[0] < b - PIECE])
+    line = np.array([p for p in sure if a + PIECE < p[0] < b - PIECE])
     slope = np.polyfit(*line.T, 1)[0] * 1e6 if len(line) > 50 else 0
     check("nothing is missing", not holes and abs(slope) < 300, f"the noise is clear in {len(places)} of {int(n)} pieces; " +
           ("; ".join(f"at {clock(s)} {ms:.0f} ms are missing" for s, ms in holes) or "no gaps") + "".join(f"; a pause of {ms / 1000:.2f} s at {clock(s)}" for s, ms in pauses) +
@@ -168,41 +190,54 @@ def look(path, marks=None, pieces=None):
 def variable(name, program="recorder"):
     """Where this program has it in the system built here. Others have some of the same name."""
     lines = subprocess.run(["arm-none-eabi-objdump", "-t", player.ROOT / "os/a02os.elf"], capture_output=True, text=True, check=True).stdout.splitlines()
-    return next(int(x.split()[0], 16) for x in lines if x.endswith(f"\t00000004 {name}") and x.split()[-3] in (f".{program}", f".{program}_vars"))
+    return next(int(at, 16) for at, _, kind, section, *_ in (x.split() for x in lines if x.endswith(f" {name}") and len(x.split()) == 6) if kind == "O" and section in (f".{program}", f".{program}_vars"))
 
 
 class Count:
     """How many pieces have come from the microphone, and when. A piece that nobody fetched in time would make the next ones late for good.
-    The player writes as soon as two of them wait. While it does, it may not answer: then it began when it was asked, not when it answered."""
+    The player's own clock says when: its answers over USB may take longer now and then. They become units, of 3 KB for WAV and of 1 KB for MP3,
+    and the player writes as soon as there are 6 KB of them. While it does, it may not answer: then it began when it was asked, not when it
+    answered."""
 
     def __init__(self, u):
-        self.u, self.came, self.took, self.most = u, [], [], 0  # took: ms for each time something was written. most: how many waited at a time
-        self.taken, self.written = variable("taken"), variable("written")
+        self.u, self.came, self.took, self.most = u, [], [], 0  # took: ms for each time something was written. most: how many units waited at a time
+        self.pieces, self.clock, self.taken, self.written, self.unit = (variable(name) for name in ("pieces", "came", "taken", "written", "unit"))
+
+    def one(self, at):
+        return self.u.words(at, 1)[0]
 
     def now(self):
-        return self.u.words(self.taken, 1)[0]
+        return self.one(self.pieces)
+
+    def room(self):
+        """seconds for which there is room, and how many of them were in use at most"""
+        rate = self.one(variable("rate"))
+        return [n * self.one(self.unit) / rate for n in (self.one(variable("parts")), self.most)]
 
     def watch(self, secs):
-        end, before, was, when, last = time.time() + secs, self.now(), self.u.words(self.written, 1)[0], {}, 0
+        end, before, enough = time.time() + secs, self.now(), WRITES // self.one(self.unit)
+        got, was, when, last, came = self.one(self.taken), self.one(self.written), {}, 0, 0  # when: this unit was there; came: the last piece
         while time.time() < end:
             asked = time.time()
             n, t = self.now(), time.time()
             if n == before + 1:
-                self.came.append((n, t))
-            when.update(dict.fromkeys(range(before + 1, n + 1), asked))
-            done, before = self.u.words(self.written, 1)[0], n
+                self.came.append((n, self.one(self.clock) / 1000))
+            came, before = came if n == before else asked, n
+            there = self.one(self.taken)
+            when.update(dict.fromkeys(range(got + 1, there + 1), asked))
+            done, got = self.one(self.written), there
             if done != was:
-                self.took.append((time.time() - max(when.get(was + 2, t), last)) * 1000)  # t: the second one came after that
+                self.took.append((time.time() - max(when.get(was + enough, t), last)) * 1000)  # t: the last one that was needed came after that
                 was, last = done, time.time()
-            self.most = max(self.most, n - done)
-            if n in when and n - done < 2:  # nothing is under way until the next one comes
-                time.sleep(max(0, min(end, when[n] + SECONDS * 0.8) - time.time()))
+            self.most = max(self.most, got - done)
+            if came and got - done < enough:  # nothing is under way until the next one comes
+                time.sleep(max(0, min(end, came + SECONDS * 0.8) - time.time()))
             else:
                 time.sleep(0.002)
 
     def late(self):
         """(piece, ms) for every second of it: by how much they came later than the clock would have it, compared with the first second. The
-        earliest of each second counts, as the others had to wait until the player had time to look."""
+        earliest of each second counts: the others had to wait until the player had time to look, or the next one was there already."""
         by_second = {}
         for n, t in self.came:
             by_second.setdefault(n * PIECE // RATE, []).append((t - n * SECONDS, n))
@@ -230,9 +265,9 @@ HEALTH = "stack never used", "gaps in the sound", "stalls", "errors of the card"
 
 
 def health(u):
-    """What the player notes about itself: struct record in os/src/crash.h, and struct tele in main.c"""
+    """What the player notes about itself: struct record in os/src/crash.h, and one variable of os/src/sd.c"""
     v = u.words(player.RECORD, 16)
-    return v[11], v[12], v[13], v[14], u.state()["sd_retries"], v[5] / 96000
+    return v[11], v[12], v[13], v[14], u.words(livetest.symbol("sd_retries"), 1)[0], v[5] / 96000
 
 
 def healthy(before, now):
@@ -294,7 +329,8 @@ def record(u, plan):
                 time.sleep(float(k))
             continue
         if k == "back":
-            pieces = parts[-1].now()
+            pieces, (room, most) = parts[-1].now(), parts[-1].room()
+        had = parts[-1].now() if parts else 0
         u.key(k)
         if k == "m":
             marks.append(before + time.time() - since)
@@ -302,9 +338,9 @@ def record(u, plan):
             before, runs = before + time.time() - since, False
         elif k == "play":  # at first it may have to put its storage in order, and begins then
             there, c = drivetest.until(lambda: u.state()["screen"] == 4, 30) is not None, Count(u)
-            since, runs, had = time.time(), True, c.now() if parts else 0
             if not there or drivetest.until(lambda: c.now() > had, 3) is None:
                 raise Problem("The player does not record. Open its Recorder by hand: the display says why.")
+            since, runs = time.time() - (c.now() - had) * SECONDS, True  # it has begun before this computer knew where to look
             if not parts:
                 number = u.words(variable("fnum"), 1)[0]
                 print(f"      Memo {number} begins")
@@ -316,8 +352,8 @@ def record(u, plan):
         check(f"part {i + 1}: every piece came from the microphone in time", late and abs(end) < 20,
               f"{len(c.came)} seen, the last ones {end:.1f} ms late" + (f", from {clock(first * SECONDS)} on" if first and end > 20 else ""))
         took = sorted(c.took) or [0]
-        print(f"      written {len(took)} times: mostly in {took[len(took) // 2]:.0f} ms, one time in a hundred it took {took[-1 - len(took) // 100]:.0f} or more, at most {took[-1]:.0f}; "
-              f"{c.most} of {ROOM} pieces waited at most")
+        print(f"      written {len(took)} times: mostly in {took[len(took) // 2]:.0f} ms, one time in a hundred it took {took[-1 - len(took) // 100]:.0f} or more, at most {took[-1]:.0f}")
+    print(f"      at the end up to {most:.2f} s of the sound waited to be written. There is room for {room:.2f}")
     check("it is in the list again", drivetest.until(lambda: u.state()["screen"] == 12, 5) is not None)
     return number, pieces, marks
 
@@ -381,7 +417,7 @@ def as_loud(was):
 def recordings(number=0):
     """All that lies in the folders for recordings, as {(drive, name): (bytes, time)}. The memo with this number is copied to this computer"""
     KEEP.parent.mkdir(parents=True, exist_ok=True)
-    for end in (".WAV", ".MRK") if number else ():  # of the last time: such marks would hide that there are none now
+    for end in (".WAV", ".MP3", ".MRK") if number else ():  # of the last time: such marks would hide that there are none now
         KEEP.with_suffix(end).unlink(missing_ok=True)
     there = {}
     with usb.drives() as found:
@@ -395,7 +431,7 @@ def recordings(number=0):
 
 
 def asked(u):
-    """What the question on the display is about: quest in os/src/main.c leads to a sign and then the name"""
+    """What the question on the display is about: quest in os/src/shell/question.c leads to a sign and then the name"""
     if u.state()["screen"] != 9:
         return None
     name = u.words(u.words(livetest.symbol("quest"), 2)[0], 2)[1]
@@ -403,13 +439,25 @@ def asked(u):
 
 
 def delete(u, number):
-    """Deletes this memo and nothing else: the answer is only yes if the question names it. The list opens with the one that was played last,
-    and the others are asked about from there on. The player may have to stop it first: it is done when the list has one less."""
+    """Deletes this memo and nothing else: the answer is only yes if the question names it, and nothing at all is asked if the player's list has
+    another one of that name by now, from whichever storage. The list opens with the one that was played last, and the others are asked about
+    from there on. The player may have to stop it first: it is done when the list has one less."""
     to_recorder(u)
-    count = variable("count", "memos")
+    count, at, menu = variable("count", "memos"), variable("at", "memos"), variable("menu", "memos")  # menu: which row of it lies in light, 0 = it is not there
     there = u.words(count, 1)[0]
+    alike = sum(what >> 17 == (1 << 14 | number) for what in u.words(variable("list", "memos"), 2 * there)[::2])  # as memos.c has them: a memo, its number, its storage
+    if alike != 1:
+        raise Problem(f"The player's list has {alike} recordings called Memo {number}, so nothing was deleted. Do that by hand, in the list of the Recorder.")
     for _ in range(12):
+        if u.words(at, 1)[0] == 0:  # the disc: there Next leads to how it is recorded, and that is nobody's business
+            press(u, "down")
         press(u, "next")
+        if u.words(menu, 1)[0] == 1:  # another voice; below it a new name, and then Delete
+            press(u, "down")
+            press(u, "down")
+            if u.words(menu, 1)[0] != 3:
+                raise Problem(f"The menu has gone. Memo {number} is still there; delete it by hand.")
+            press(u, "play")
         name = asked(u)
         if name == f"Memo {number}":
             press(u, "down")
@@ -444,10 +492,12 @@ def main(a):
         healthy(before, health(u))
     try:
         there = recordings(number)
-        mine = {k for k in there if k[1] in (f"MEMO{number:04}.WAV", f"MEMO{number:04}.MRK")}
-        if len({drive for drive, _ in mine}) != 1:  # on both: one of them was not there when the player looked for a free number
-            raise Problem(f"Memo {number} is {'on both of' if mine else 'not on'} the player's drives, so nothing was deleted. Do that by hand, in the list of the Recorder.")
-        look(KEEP, marks, pieces)
+        mine = {k for k in there if k[1] in [f"MEMO{number:04}.{end}" for end in ("WAV", "MP3", "MRK")]}
+        drives, sounds = {drive for drive, _ in mine}, [name for _, name in mine if not name.endswith(".MRK")]
+        if len(drives) != 1 or len(sounds) != 1:  # one of two is somebody else's: it was not there when the player looked for a free number
+            where = "not on" if not sounds else "on both of" if len(drives) > 1 else "twice on one of"
+            raise Problem(f"Memo {number} is {where} the player's drives, so nothing was deleted. Do that by hand, in the list of the Recorder.")
+        look(next(p for p in (KEEP, KEEP.with_suffix(".MP3")) if p.exists()), marks, pieces)
         with connected(20) as u:
             quietly(u, loud, lambda: delete(u, number))
         left = recordings()

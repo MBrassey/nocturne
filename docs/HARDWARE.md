@@ -48,10 +48,10 @@ The maker publishes no data sheet. So every line says where it comes from:
 | Errors | up to 40 wrong bits in a piece of data are corrected | measured |
 | Connection | 8 data lines, the same ones as the display's | measured |
 | microSD card | tried with 512 GB and exFAT. The way it is addressed allows for 2 TB | measured; limit by the SD standard |
-| Connection of the card | 4 data lines at 24 MHz: 12 MB a second at best | lines measured, speed original |
+| Connection of the card | 4 data lines. Under the original system at 24 MHz: 12 MB a second at best. Under Nocturne at 48 MHz if the card can do it: [up to 23 MB a second](dev/storage.md#the-card) were read and 22.5 written | measured; the original's speed from its program |
 | Speed of the built-in storage | reading a page of 16 KB takes 1.4 ms with the processor at 96 MHz, 1.8 at 144 and 1.3 at 192: 9 to 12 MB a second. Writing one takes 4.6 to 6.9 ms | measured |
-| Copying from a computer | 1 MB a second to the built-in storage, with the original system | measured once |
-| Copying to a computer | 2.4 MB a second, with Nocturne | measured |
+| Copying from a computer | 18 to 20 MB a second [to a card](dev/drives.md#on-a-real-player), with Nocturne. With the original system 1 MB a second to the built-in storage | measured |
+| Copying to a computer | 20 MB a second from a card, 6.9 from the built-in storage, with Nocturne | measured |
 
 ## Display
 
@@ -112,7 +112,7 @@ The maker publishes no data sheet. So every line says where it comes from:
 | Case | 90 × 39 × 8 mm, 30 g | maker |
 | Buttons | eight: M, VOL, Previous, Next, Back and Play, and − and + for the volume | measured |
 | How they are read | the first five share one line, so only one of them counts at a time. Play, − and + have lines of their own | measured |
-| Way out | Play held for 30 seconds restarts a dead player | measured |
+| Way out | Play held for 30 seconds restarts a dead player, but only without the cable: with it in, nothing happens | measured |
 | Other versions of the A02 | have no buttons for the volume, or a slide switch as well | original |
 | USB | 2.0 with 480 Mbit/s. The player is always the device, never the computer; whether the chip could do more is unknown | measured |
 | USB controller | by its registers a Faraday FOTG210 with a DMA channel for each FIFO; [what no description says](dev/usb.md#what-no-description-says) | public driver, traps measured |
@@ -180,7 +180,7 @@ All this was measured.
 
 `tools/player.py` reads and writes the memory of a player in USB recovery, and starts programs in it, without changing what is stored.
 While Nocturne runs, it reads memory and presses buttons: see [Developing](DEVELOPING.md#on-a-real-player). A mistake there ends with
-holding Play for 30 seconds.
+pulling the cable out and holding Play for 30 seconds.
 
 What Nocturne found out the hard way:
 
@@ -190,6 +190,8 @@ What Nocturne found out the hard way:
 - **Leave `0xc0020000` to `0xc002003c` alone.** These are fuses; what is burnt there stays. *(original)*
 - **Registers that stay powered while the player is off** (the power unit from `0xc0010020` on, the wake-up pin `0xc01c0304`, the clock
   from `0xc0030000` on) lose a write that comes within two processor steps after another one. *(measured)*
+- **USB recovery only sends memory.** Of any other address, such as that of a register, it drops the upper bits and sends what lies in the
+  main memory there, as if all were well. *(measured)*
 - **The first 8 KB at `0x100000`** belong to the ROM's USB recovery. Who keeps them free can jump there without a restart.
 - **DMA** sees the last two blocks of memory [at other addresses](#chip-and-memory). Nocturne uses it with the 224 KB at `0x100000` only.
 - **The display** takes pixels from DMA two at a time, and without any brake from the processor, which has to slow itself down for that.

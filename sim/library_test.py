@@ -11,15 +11,19 @@ import tempfile
 import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
-from itertools import combinations, groupby
+from itertools import combinations, count, groupby
 from pathlib import Path
 from threading import Lock
 
+import fat
 from fat import copy as onto_card
 from rows import ENTRY, IN_SONG
 from tagged import flac, id3v1, id3v2, m4a, ogg, wav, wma
 
 SIM = Path(__file__).resolve().parent / "sim"
+sys.path.insert(1, str(SIM.parent.parent / "tools"))
+from storage import LEVELS, legal, legal_folders  # noqa: E402
+subprocess.run(["make", "-s", "-C", SIM.parent, "sim"], check=True)
 T = tempfile.TemporaryDirectory()
 D = Path(T.name)
 SEED = int(os.environ.get("SEED", "1"))
@@ -29,6 +33,8 @@ FRAMES = (b"\xff\xfb\x90\x64" + bytes(413)) * 6
 SECOND = (b"\xff\xfb\x90\x64" + bytes(413)) * 39
 KINDS = "artists albums genres songs".split()
 LONG = "".join(chr(97 + i % 26) for i in range(200))
+LARGE = os.environ.get("LARGE") == "0"  # large_test.py: the program for collections that do not fit into memory, for these small ones as well
+SMALL = {} if LARGE else dict(LARGE=100000)  # and here the other one, with whatever number of songs
 
 # From Home: More, and there the Library
 OPEN = "next,wait:120," * 3 + "play,wait:300,expect:screen=11," + "next,wait:120," * ENTRY["library"] + "play,wait:300,expect:screen=12,"
@@ -36,6 +42,7 @@ READY = "wait:200," * 5
 DOWN, UP, PLAY, BACK, NEXT, PREV = (k + ",wait:250," for k in ("down", "m", "play", "back", "next", "prev"))
 ARTISTS, ALBUMS, GENRES, TITLES, SEARCH = (DOWN * i + PLAY for i in range(5))
 NO_GENRES = GENRES  # if there are not two of them, "Songs" is in this place
+LAST = UP + PLAY  # Search, also while it is not known yet whether there are genres
 DONE = "until:done,"
 WAKE = "voldn,volup,wait:600,"
 LEAVE = WAKE + "back,wait:300," * 5 + "wait:100"
@@ -88,7 +95,7 @@ class Songs:
         return {k: {(n[0] if isinstance(n, tuple) else n, *(n[1:] if isinstance(n, tuple) else ())): c for n, c in v.items()} for k, v in out.items()}
 
 
-WORDS = """Love Night Day Blue Fire Rain Heart Time Road Dream Light Dark Sun Moon River Ocean Mountain Sky Star Wind Summer Winter Dance Song Life World Girl Boy
+WORDS = """Love Night Day Blue Fire Rain Heart Time Road Dream Light Dark Sun Cloud River Ocean Mountain Sky Star Wind Summer Winter Dance Song Life World Girl Boy
 Baby Angel Devil Gold Silver Stone Glass City Street Train Car Home House Door Window Mirror Shadow Smoke Water Snow Flower Rose""".split()
 KINDS_OF_MUSIC = "Rock Pop Jazz Classical Electronic Metal Folk Country".split()
 
@@ -143,6 +150,8 @@ class Player:
     """A player: its own storage, and a card or none. way: "card" = the songs lie there, and its own storage cannot be used at all,
     as after a failure; "own" = no card; "both" = the songs are divided between them"""
 
+    later = count(2)
+
     def __init__(self, name, way, *songs, **k):
         self.name, self.way = name, way
         self.base = Path(tempfile.mkdtemp(dir=D)) / "p"
@@ -195,10 +204,13 @@ class Player:
         return None if p.returncode else p.stdout
 
     def put(self, path, data, store=None):
+        """a file, or another one in its place. Only the date tells the player that it is another one if its name and its size are the same, and a date has
+        steps of two seconds: so each one is later than all before it, however fast this computer is"""
         img = store or (self.own if self.own else self.card)
-        f = Path(f"{self.base}.put")
+        f, t = Path(f"{self.base}.put"), time.time() + 2 * next(self.later)
         f.write_bytes(data)
-        sh("mcopy", "-o", "-i", img, f, "::" + path)
+        os.utime(f, (t, t))
+        sh("mcopy", "-m", "-o", "-i", img, f, "::" + path)
 
     def queue(self):
         """what is to be played: paths of a list that a program has written"""
@@ -313,10 +325,10 @@ def albums(way):
 COSTS = dict(SECTOR=1000, NAND=1000, DRAW=1500, WRITE=300)  # microseconds
 
 
-def reading(p, steps=""):
+def reading(p, steps="", **k):
     """opens the Library, waits until all is done, and says how long it took: the first song, the last, all in order"""
-    p.on(OPEN + steps + "until:done," + WAKE + "back,wait:300", **COSTS)
-    return [int(x) / 1000 for x in re.search(r"READING: \D*(\d+)\D*(\d+)\D*(\d+)", p.out).groups()]
+    p.on(OPEN + steps + "until:done," + WAKE + "back,wait:300", **{**COSTS, **k})
+    return [int(x) / 1000 for x in re.findall(r"READING: \D*(\d+)\D*(\d+)\D*(\d+)", p.out)[-1]]
 
 
 def sizes(n, per, **k):
@@ -357,9 +369,9 @@ def pictures(way):
     return "{:.2f} s without, {:.2f} with".format(*took)
 
 
-@check()
+@check("own")
 def too_many(way):
-    """about a thousand artists and albums have room, and it says so when there are more; what is there is right"""
+    """about a thousand artists and albums have room without a card, and it says so when there are more; what is there is right"""
     s = Songs()
     for i in range(1100):
         s.add(f"{i // 50}/{i:04}.mp3", f"Title {i}", f"Artist {i}", f"Album {i}", "Pop")
@@ -379,9 +391,9 @@ def many_titles(way):
     s = many(3000, 12, 21)
     want = sorted(words(x[1]) for x in s.all.values())
     with Player("many titles", way, s) as p:
-        p.on(OPEN + DOWN + PLAY + DOWN * 2 + PLAY + DONE + LEAVE, LISTS=1, **COSTS)  # a list on show does not keep it from reading on
+        p.on(OPEN + DOWN + PLAY + DOWN * 2 + PLAY + DONE + LEAVE, LISTS=1, **COSTS, **SMALL)  # a list on show does not keep it from reading on
         assert p.said()[0] == 3000
-        p.on(OPEN + TITLES + DONE + WAKE + BACK * 2 + "wait:100", LISTS=1)
+        p.on(OPEN + TITLES + DONE + WAKE + BACK * 2 + "wait:100", LISTS=1, **SMALL)
         rows = [words(r[1]) for r in next(rows for name, _, rows in shown(p.out) if name == "Songs")[2:]]
         assert rows == want, (len(rows), next((i, *x) for i, x in enumerate(zip(rows, want)) if x[0] != x[1]))
 
@@ -395,20 +407,23 @@ def every_song(way):
         s.add(f"{i // 12}/{i}.mp3", f"{r.choice(WORDS)} {r.choice(WORDS)} {i}", f"Artist {i // 60}", f"{WORDS[i // 12 * 7 % len(WORDS)]} {i // 12}", "Pop" if i > 5 else "Rock", i % 12 + 1)
     names = [x[1] for x in sorted(s.all.values(), key=lambda x: words(x[1]))]
     letters = [next(n for n in names if n[0] == c) for c in sorted({n[0] for n in names})]
-    on = "wait:400,expect:on={}$,".format
+    on, costs = "wait:400,expect:on={}$,".format, {**COSTS, **SMALL}
     with Player("every song", way, s) as p:
-        ready = int(reading(p)[1] * 1000) + 1000
+        ready = int(reading(p, **SMALL)[1] * 1000) + 1000
         forget(p)
-        p.on(OPEN + TITLES + f"wait:{ready}," + WAKE + DOWN + "".join("down," + on(n) for n in names[:6]) + "back,wait:100", **COSTS)
+        if not LARGE:
+            p.on(OPEN + TITLES + f"wait:{ready}," + WAKE + DOWN + "".join("down," + on(n) for n in names[:6]) + "back,wait:100", **costs)
         there = "wait:100," + DONE + on("{}")
         p.on(OPEN + DONE + WAKE + TITLES + DOWN + "down," + on(names[0]) + "".join("next," + there.format(n) for n in letters[1:]) + "next," + there.format(names[-1])
-             + "".join("prev," + there.format(n) for n in letters[::-1]) + BACK + PLAY + UP + there.format(names[-1]) + "down," + on("Play all") + "wait:100", **COSTS)
-        p.on(OPEN + DONE + WAKE + TITLES + "ladder:400,wait:10000,ladder:837,wait:300," + DONE + "expect:on=nowhere", fails=True, **COSTS)
+             + "".join("prev," + there.format(n) for n in letters[::-1]) + BACK + PLAY + UP + there.format(names[-1]) + "down," + on("Play all") + "wait:100", **costs)
+        p.on(OPEN + DONE + WAKE + TITLES + "ladder:400,wait:10000,ladder:837,wait:300," + DONE + "expect:on=nowhere", fails=True, **costs)
         far = names.index(re.search(r"on is (.*?), FAILED", p.out)[1])
         assert far > 300, far
+        if LARGE:  # all of its pages are there at once
+            return f"a button held for 10 s leads to song {far}"
         # a page that takes long: the one before says so and stays whole until then, with the light on its row though Play came while it moved
-        p.on(OPEN + DONE + WAKE + GENRES + PLAY + DOWN + "down,wait:60,play,wait:900,expect:text=Still finding songs$,expect:text=Artist 0$,expect:notext=All," + DONE
-             + "expect:text=All 2394 songs$,wait:100", LISTS=1, REDRAW=1, SECTOR=5000, NAND=5000, DRAW=5000)
+        p.on(OPEN + DONE + WAKE + GENRES + PLAY + DOWN + "down,wait:60,play,wait:900,expect:text=Still finding songs$,expect:text=Artist 0$,expect:on=Songs$," + DONE
+             + "expect:text=Shuffle$,wait:100", LISTS=1, REDRAW=1, SECTOR=5000, NAND=5000, DRAW=5000, **SMALL)
         title, _, rows = shown(p.out)[-1]
         want = [x[1] for x in sorted((x for x in s.all.values() if x[4] == "Pop"), key=lambda x: (words(x[3]), x[5]))]
         assert title == "Pop" and [x[1] for x in rows[2:]] == want, (title, len(rows), next((i, *x) for i, x in enumerate(zip((x[1] for x in rows[2:]), want)) if x[0] != x[1]))
@@ -422,15 +437,15 @@ def no_detours(way):
     for folder, who, names in (("Animals", "Farm Friends", "Cow Dog Hen Pig"), ("Weather", "Cloud Nine", "Rain Snow"), ("Weather 2", "Cloud Nine", "Sun")):
         for n in names.split():
             s.add(f"{folder}/{who} - {n}.mp3")
-    def own(n): return [(-1, "Play all", n), (-1, "Shuffle", 0)]
+    own = [(-1, "Play all", 0), (-1, "Shuffle", 0)]
     with Player("no detours", way, s) as p:
         p.on(OPEN + DONE + PLAY + DONE + PLAY + DONE + BACK + DOWN + PLAY + DONE + "wait:100", LISTS=1)
         have = [(t, [x[:3] for x in rows]) for t, _, rows in shown(p.out)]
         assert have == [("Find music", [(-1, "Artists", 2), (-1, "Albums", 3), (-1, "Songs", 7), (-1, "Search", 0)]),
                         ("Artists", [(0, "Cloud Nine", 3), (0, "Farm Friends", 4)]),
-                        ("Cloud Nine", own(3) + [(-1, "Songs", 3), (1, "Weather", 2), (1, "Weather 2", 1)]),
+                        ("Cloud Nine", own + [(-1, "Songs", 3), (1, "Weather", 2), (1, "Weather 2", 1)]),
                         ("Artists", [(0, "Cloud Nine", 3), (0, "Farm Friends", 4)]),
-                        ("Farm Friends", own(4) + [(3, n, 0) for n in ("Cow", "Dog", "Hen", "Pig")])], have
+                        ("Farm Friends", own + [(3, n, 0) for n in ("Cow", "Dog", "Hen", "Pig")])], have
     s = Songs()
     for i in range(900):
         s.add(f"{i // 12}/{i}.mp3", f"Title {i}", "Somebody", f"Album {i // 12}", "Pop" if i // 12 != 9 else "Rock")  # the last folder by name
@@ -441,7 +456,8 @@ def no_detours(way):
 # ---------- what plays ----------
 
 def forget(p):
-    subprocess.run(["mdel", "-i", p.own or p.card, "::LIBRARY.IDX"], env=ENV, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for name in ("LIBRARY.IDX", *(f"A02OS.{x}" for x in "SNG WK1 WK2 LS1 LS2 LS3".split() if LARGE)):
+        subprocess.run(["mdel", "-i", p.own or p.card, "::" + name], env=ENV, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def played(out):
@@ -457,7 +473,7 @@ def listed(p, *songs):
     return [title[x.removeprefix("1:")] for x in q]
 
 
-def three_folders():
+def three_folders(large=LARGE):
     """songs, and all ways to a list of them: [(keys, their order, the first one)]"""
     s = Songs()
     for name, disc, track in (("c", 1, 1), ("b", 1, 2), ("d", 2, 1), ("a", 2, 10), ("e", 2, 9)):
@@ -468,12 +484,13 @@ def three_folders():
         s.add(f"z/{name}.mp3", title, "Gamma", "Aber", "Rock", sound=SECOND)
     beta, zeta, aber = ["Beta 1-1", "Beta 1-2", "Beta 2-1", "Beta 2-9", "Beta 2-10"], ["Zeta 1", "Zeta 2", "Zeta 3"], ["Aber", "aber 2", "Aber 10"]
     every = aber + sorted(beta, key=words) + zeta
+    rock = beta + aber if large else aber + beta  # there a genre has one artist after the other
     return s, [
         (ARTISTS + PLAY + PLAY, beta + zeta, 0),                          # Alpha: all
         (ARTISTS + PLAY + DOWN * 3 + PLAY + DOWN * 3 + PLAY, beta, 1),    # Alpha, Beta: its second song
         (ARTISTS + PLAY + DOWN * 2 + PLAY + DOWN * 7 + PLAY, beta + zeta, 5),  # Alpha, all songs: the first of Zeta
         (ALBUMS + DOWN * 2 + PLAY + DOWN * 4 + PLAY, zeta, 2),
-        (GENRES + DOWN + PLAY + PLAY, aber + beta, 0),                    # Rock
+        (GENRES + DOWN + PLAY + PLAY, rock, 0),                           # Rock
         (GENRES + DOWN + PLAY + DOWN * 4 + PLAY + PLAY, aber, 0),         # Rock, Gamma
         (TITLES + PLAY, every, 0),
         (TITLES + DOWN * 9 + PLAY, every[7:] + every[:7], 0)]
@@ -488,6 +505,21 @@ def what_plays(way):
             p.on(OPEN + DONE + steps + "wait:200,expect:screen=100," + DONE + "wait:4000,gaps:0", SONGS=1)
             assert listed(p, s) == want, (steps, listed(p, s), want)
             assert played(p.out) == want[first:][:len(played(p.out))] and len(played(p.out)) >= min(4, len(want) - first), (steps, played(p.out), want[first:])
+
+
+@check()
+def behind_the_song(way):
+    """whoever comes back from the song finds the list it is from, also if all of an artist or of a genre plays from the page with their albums, and goes on
+    from there"""
+    s, cases = three_folders()
+    with Player("behind", way, s) as p:
+        for steps, want, first in cases:
+            whole = steps.endswith(PLAY + PLAY)
+            on, after = "Play all" if whole else want[first], (want + ["Play all"])[1 if whole else first + 1]
+            p.on(OPEN + DONE + steps + "wait:200,expect:screen=100," + BACK + f"wait:600,expect:screen=12,expect:on={on}$," + DOWN * (3 if whole else 1) + f"wait:300,expect:on={after}$", LISTS=1)
+            have = [r[1] for r in shown(p.out)[-1][2] if r[0] == 3]
+            at = have.index(want[0]) if want[0] in have else 0
+            assert have[at:] + have[:at] == want, (steps, have, want)
 
 
 def on_both(s):
@@ -505,7 +537,7 @@ NOWHERE = {"card": dict(before="readonly:1,"), "own": dict(BUILTIN_WRITE="no"), 
 def nowhere_to_write(way):
     """nothing can be written, as in a player whose own storage can only be read, or on a card that is protected, and what was to play the
     last time still lies there: each list plays all the same, whole, in its order, wherever its songs are"""
-    s, cases = three_folders()
+    s, cases = three_folders(large=False)  # that one needs files
     old = b"/Music/x/a.mp3\n1:/Music/x/a.mp3\n"
     with Player("nowhere", way, *on_both(s) if way == "both" else [s]) as p:
         for img in {p.own, p.card} - {None, "none"}:
@@ -533,6 +565,21 @@ def numbers(way):
                 got = [tuple(map(int, re.findall(r"\|(\d+) / (\d+)\|", x)[-1])) for x in re.findall("^texts (.*)$", p.out, re.M)]
                 assert played(p.out) == [want[i] for i in at], (steps, played(p.out), want, first)
                 assert got == [(i + 1, n) for i in at], (steps, got, n)
+
+
+@check("card own both")
+def deepest(way):
+    """as many folders in each other as a computer makes when it adds songs, with names as long as it makes them (tools/storage.py): the list of these songs
+    plays, also where nothing can be written and each one is looked for when it is its turn"""
+    s, want = Songs(), [f"Title {n}" for n in range(1, LEVELS + 1)]
+    for n, title in enumerate(want, 1):
+        folders = legal_folders([f"{n}.{i} " + "folder " * 30 for i in range(n)])
+        s.add("/".join((*folders, legal("a long name " * 20 + title))) + ".mp3", title, "Somebody", "Album", "Pop", n, sound=SECOND)
+    assert max(path.count("/") for path in s.all) == LEVELS and max(map(len, s.all)) > 255, "they are not as deep and long as can be"
+    with Player("deepest", way, *on_both(s) if way == "both" else [s]) as p:
+        for where in {}, NOWHERE[way]:
+            p.on(OPEN + DONE + NO_GENRES + DONE + PLAY + "wait:200,expect:screen=100," + DONE + f"wait:{len(want) * 1500},expect:quiet,gaps:0", SONGS=1, **where)
+            assert played(p.out) == want, (where, played(p.out))
 
 
 @check("own both")
@@ -574,7 +621,7 @@ def one_long_list(way):
 def no_songs(way):
     """without a song it leads to Music, which says what to do then, but not before everything has been looked at; and nothing plays by itself"""
     to_music = OPEN.replace("expect:screen=12", "wait:900,expect:screen=1")
-    page = "expect:text=No music yet$,expect:text=Show me how$,"
+    page = "expect:text=No music yet$,expect:text=Copy files$,"
     with Player("no songs", way, Songs()) as p:
         p.on(to_music + page + "play,wait:900,expect:screen=12,expect:text=Copy files$,back,wait:900,expect:screen=1," + page + "back,wait:300,expect:screen=0", SONGS=1)
         assert not played(p.out), p.out
@@ -632,11 +679,11 @@ def second_thoughts(way):
     for i in range(3000):
         s.add(f"{i // 12}/{i}.mp3", f"{WORDS[i * 7 % len(WORDS)]} {i}", f"Artist {i // 60}", f"Album {i // 12}", "Pop" if i else "Rock", i % 12 + 1)
     with Player("second thoughts", way, s) as p:
-        reading(p)
+        reading(p, **SMALL)
         steps = OPEN + DONE + WAKE + GENRES + PLAY + "play,wait:300,back,wait:300,"
-        p.on(steps + DONE + "expect:screen=12,wait:100", SONGS=1, SECTOR=8000, NAND=8000)
+        p.on(steps + DONE + "expect:screen=12,wait:100", SONGS=1, SECTOR=8000, NAND=8000, **SMALL)
         assert not played(p.out) and "QUEUE" not in p.out, p.out[-500:]
-        p.on(steps + DOWN * 3 + PLAY + DONE + DOWN * 3 + PLAY + DONE + DOWN * 2 + PLAY + "wait:300,expect:screen=100," + DONE + "wait:100", SONGS=1, SECTOR=8000, NAND=8000)
+        p.on(steps + DOWN * 3 + PLAY + DONE + DOWN * 3 + PLAY + DONE + DOWN * 2 + PLAY + "wait:300,expect:screen=100," + DONE + "wait:100", SONGS=1, SECTOR=8000, NAND=8000, **SMALL)
         assert played(p.out) and p.out.count("QUEUE:") < 2 and len(p.queue()) < 100, p.out[-500:]
 
 
@@ -689,7 +736,7 @@ def lists(way):
         s.add(f"c/{i}.mp3", f"Guest {i}", f"Friend {i}", "Party", "Rock", i, make=lambda x: id3v2({**x, "band": "Various Artists"}))
         s.add(f"d/{i}.mp3", f"With {i}", f"Band and {i}", "Together", "Rock", i, band="Band", make=lambda x: id3v2({**x, "band": "Band"}))
     s.add("e/1.mp3", "Extra", "Alpha", "Extra", "Pop", 1)
-    def own(n): return [(-1, "Play all", n, ""), (-1, "Shuffle", 0, "")]
+    own = [(-1, "Play all", 0, ""), (-1, "Shuffle", 0, "")]
     far = Songs().add("x.mp3", "Zz" + LONG[:150], "Yy" + LONG[:100], "Zz" + LONG[:77], "Pop")
     with Player("long names", way, far) as p:
         p.on(OPEN + DONE + ALBUMS + DONE + PLAY + DONE + "wait:100", LISTS=1)
@@ -702,12 +749,12 @@ def lists(way):
         have = [(t, even(rows)) for t, letters, rows in shown(p.out)]
         want = [("Find music", [(-1, "Artists", 5, ""), (-1, "Albums", 5, ""), (-1, "Genres", 2, ""), (-1, "Songs", 11, ""), (-1, "Search", 0, "")]),
                 ("Artists", [(0, n, c, "") for n, c in (("Alpha", 4), ("Band", 2), ("Beta", 3), ("Friend 1", 1), ("Friend 2", 1))]),
-                ("Alpha", own(4) + [(-1, "Songs", 4, ""), (1, "Extra", 1, "Pop"), (1, "Same", 3, "Pop")]),
-                ("Same", own(3) + [(3, "Song 1", 1, "Alpha"), (3, "Song 2", 2, "Alpha"), (3, "Song 11", 11, "Alpha")]),
+                ("Alpha", own + [(-1, "Songs", 4, ""), (1, "Extra", 1, "Pop"), (1, "Same", 3, "Pop")]),
+                ("Same", own + [(3, "Song 1", 1, "Alpha"), (3, "Song 2", 2, "Alpha"), (3, "Song 11", 11, "Alpha")]),
                 ("Albums", [(1, "Extra", 1, "Alpha"), (1, "Party", 2, "Various Artists"), (1, "Same", 3, "Alpha"), (1, "Same", 3, "Beta"), (1, "Together", 2, "Band")]),
                 ("Genres", [(2, "Pop", 7, ""), (2, "Rock", 4, "")]),
-                ("Rock", own(4) + [(-1, "Songs", 4, ""), (0, "Band", 2, ""), (0, "Friend 1", 1, ""), (0, "Friend 2", 1, "")]),
-                ("Band", own(2) + [(3, "With 1", 1, "Band and 1"), (3, "With 2", 2, "Band and 2")])]  # the only album
+                ("Rock", own + [(-1, "Songs", 4, ""), (0, "Band", 2, ""), (0, "Friend 1", 1, ""), (0, "Friend 2", 1, "")]),
+                ("Band", own + [(3, "With 1", 1, "Band and 1"), (3, "With 2", 2, "Band and 2")])]  # the only album
         for w in want:  # in this order, and between them those that Back led to
             while have and have[0] != w:
                 last = have.pop(0)
@@ -716,17 +763,46 @@ def lists(way):
                 ("Song 11", "Alpha"), ("Song 11", "Beta"), ("With 1", "Band and 1"), ("With 2", "Band and 2")], have[-1]
 
 
+def tails(name):
+    """what Search compares with the letters that were typed: a name from each of its words on"""
+    n = re.sub("^THE ", "", name.upper())
+    return [re.sub(" ", "", n[m.start():]) for m in re.finditer(r"\w+", n)]
+
+
 def found(s, typed):
-    """what Search has to offer after these letters: the next ones, and the names, of which a word begins with them"""
+    """what Search has to offer after these letters: the next ones, and the names, of which a word begins with them. They are in the order of names; those of
+    a large collection come by the word that was found, as its table has it"""
     letters, rows = set(), []
     for kind, names in enumerate(s.names().values()):
-        for (name, *_), count in names.items():
-            n = re.sub("^THE ", "", name.upper())
-            tails = [re.sub(" ", "", n[m.start():]) for m in re.finditer(r"\w+", n)]
-            letters |= {t[len(typed)] for t in tails if t.startswith(typed) and t[len(typed):]}
-            if typed and any(t.startswith(typed) for t in tails):
-                rows += [(kind, name, 0)] * count if kind == 3 else [(kind, name, count)]
-    return sorted(letters), sorted(rows, key=lambda r: (r[0], words(r[1])))
+        for (name, *_), songs in names.items():
+            hits = [t for t in tails(name) if t.startswith(typed)]
+            letters |= {t[len(typed)] for t in hits if t[len(typed):]}
+            if typed and hits:
+                rows += [(kind, name, 0)] * songs if kind == 3 else [(kind, name, songs)]
+    return sorted(letters), sorted(rows, key=lambda r: (r[0], word_found(r[1], typed) if LARGE else words(r[1])))
+
+
+def typed_in(title):
+    """the letters in the title line of Search"""
+    return title[:-1] if title.endswith("_") else ""
+
+
+def word_found(name, typed):
+    """the first word that begins like this, and what follows it: as many letters as the tables of a large collection have of it (WORD in bigapp.c)"""
+    return next((t for t in tails(name) if t.startswith(typed)), "")[:11]
+
+
+def same_words(rows, typed):
+    """in a large collection names with the same letters from there on come in the order in which they were read"""
+    return [r for _, like in groupby(rows, lambda r: (r[0], word_found(r[1], typed))) for r in sorted(like)] if LARGE else rows
+
+
+def as_it_should(s, typed, letters, rows):
+    """do these letters and names stand there?"""
+    may, all_ = found(s, typed)
+    have, want = (same_words(x, typed) for x in ([r[:3] for r in rows], all_))
+    assert letters == may, (typed, letters, may)
+    assert have == want, (typed, len(have), len(want), "missing", [x for x in want if x not in have], "too many", [x for x in have if x not in want])
 
 
 def typing(s, letters):
@@ -742,7 +818,7 @@ def typing(s, letters):
 def letters_to_take(way):
     """there is always a letter that Play can take, at first and after each one, also where the letters of a name that are in memory end with the
     beginning of a number"""
-    for names in ["Summer 1969"], [f"{'ABCDEFGH'[:n]} 1969" for n in range(1, 9)]:
+    for names in ["Summer 1969"], [f"{'ABCDEFGH'[:n]} 1969" for n in range(1, 8 if LARGE else 9)]:
         s = Songs()
         for n in names:
             s.add(f"A/{n}.mp3")
@@ -784,17 +860,17 @@ def searching(way):
         r = random.Random(SEED)
         for early in (True, False, False):
             word = "".join(r.choice([x for x in s.all.values()])[r.randint(1, 4)].upper().removeprefix("THE ").split())[:r.randint(1, 5)]
-            p.on(OPEN + ("" if early else DONE) + SEARCH + DONE + typing(s, word) + PLAY + DONE + "wait:100", LISTS=1, **(COSTS if early else {}))
-            lists, at, want = shown(p.out), re.findall("^AT (.*)$", p.out, re.M), found(s, word)
-            title, letters, rows = lists.pop(-2 if want[0] else -1)
-            assert title == word + "_" and letters == want[0], (word, title, letters, want[0])
+            p.on(OPEN + ("" if early else DONE) + LAST + DONE + typing(s, word) + PLAY + DONE + "wait:100", LISTS=1, **(COSTS if early else {}))
+            lists, at = shown(p.out), re.findall("^AT (.*)$", p.out, re.M)
+            title, letters, rows = lists.pop(-2 if found(s, word)[0] else -1)
+            assert title == word + "_", (word, title)
+            as_it_should(s, word, letters, rows)
             assert not letters or (at[-2] in letters and lists[-1][0] == word + at[-2] + "_"), (word, at, lists[-1][0])  # Play takes the one that is highlighted
-            rows = [x[:3] for x in rows]
-            assert rows == want[1], (word, len(rows), len(want[1]), "missing", [x for x in want[1] if x not in rows], "too many", [x for x in rows if x not in want[1]])
-        p.on(OPEN + "wait:200," + SEARCH + "wait:300," + PLAY + "wait:300," + PLAY + DONE + "wait:100", LISTS=1, SECTOR=4000, NAND=4000)  # typed while there is little yet
+        # typed while there is little yet
+        p.on(OPEN + "wait:200," + LAST + "wait:300," + PLAY + "wait:300," + PLAY + DONE + "wait:100", LISTS=1, SECTOR=4000, NAND=4000)
         title, letters, rows = shown(p.out)[-1]
-        want = found(s, title[:-1])
-        assert len(title) == 3 and letters == want[0] and [x[:3] for x in rows] == want[1], (title, letters, want[0], len(rows), len(want[1]))
+        assert len(title) == (2 if LARGE else 3), title  # a large one has all letters at once, and behind the first, a 0 at the end of names, there is none
+        as_it_should(s, typed_in(title), letters, rows)
 
 
 def picture(p, name):
@@ -823,28 +899,29 @@ def light_below_the_title(way):
 
 @check("own")
 def what_a_row_is(way):
-    """the last line says what the chosen row leads to; with only four rows on the first page there is room to say more"""
+    """the last line names what the chosen row does not say itself: whose a song or an album is, and the order of an artist's songs. Nothing repeats a row"""
     s = Songs()
     who = "The Very Long Name of an Orchestra"
     for i in range(6):
         s.add(f"{i // 2}/{i}.mp3", f"Title {i}", "Alpha" if i < 4 else who, f"Album {i // 2}", "Pop", i)
     with Player("what a row is", way, s) as p:
-        p.on(OPEN + DONE + DOWN.join(["texts,"] * 4) + "wait:100")
-        have, want = re.findall("^texts .*", p.out, re.M), ("Who sings or plays, and all their albums", "One album at a time, in its own order", "All songs from A to Z, whoever plays them", "Find a song or artist by a few letters")
-        assert len(have) == 4 and all(b in a for a, b in zip(have, want)), have
-        p.on(OPEN + DONE + NO_GENRES + "expect:text=All 6 songs$," + DOWN + "expect:text=In any order$," + DOWN + "expect:text=Alpha$," + BACK * 2
+        p.on(OPEN + DONE + DOWN + UP + DOWN.join(["texts,"] * 4) + "wait:100")
+        have = re.findall("^texts .*", p.out, re.M)
+        assert len(have) == 4 and len(set(have)) == 1, have
+        p.on(OPEN + DONE + NO_GENRES + "expect:on=Play all$,expect:notext=songs," + DOWN + "expect:on=Shuffle$," + DOWN + "expect:text=Alpha$," + BACK * 2
              + "wait:100")
-        p.on(OPEN + DONE + PLAY * 2 + "expect:text=All 4 songs$," + DOWN * 2 + "expect:text=Album by album$," + DOWN + "expect:text=Album 0$,wait:100")
+        p.on(OPEN + DONE + PLAY * 2 + "expect:on=Play all$,expect:notext=songs," + DOWN * 2 + "expect:text=Album by album$," + DOWN + "expect:text=Album 0$,wait:100")
         shot = "wait:{},shot:" + f"{p.base}." + "{},"
-        p.on(OPEN + DONE + ALBUMS + shot.format(2500, "a") + shot.format(900, "b") + UP + shot.format(2500, "c") + shot.format(900, "d") + "wait:100")
+        p.on(OPEN + DONE + ALBUMS + shot.format(2500, "a") + shot.format(900, "b") + UP + shot.format(2500, "c") + shot.format(900, "d") + "wait:100", NOART=1)
         a, b, c, d = (picture(p, x)[141:158] for x in "abcd")
         assert a == b and c != d, "only a name that is too long runs"
         bright = [x for x in range(120) if any(sum(row[x]) > sum(row[2]) + 60 for row in a)]  # at 120 begins what tells the place in a long list
         assert abs(bright[0] + bright[-1] - 127) < 3, f"the line stands from {bright[0]} to {bright[-1]}, not in the middle"
     s.add("3/6.mp3", "Title 6", "Beta", "Album 3", "Rock", 1)
     with Player("what a row is, with genres", way, s) as p:
-        p.on(OPEN + DONE + DOWN.join(f"expect:text={t}$," for t in ("Who sings or plays", "One album at a time", "By kind of music", "All songs from A to Z", "Find by a few letters")) + "wait:100")
-        p.on(OPEN + DONE + GENRES + DOWN + PLAY + "expect:text=Only one song$,wait:100")
+        p.on(OPEN + DONE + DOWN + UP + DOWN.join(["texts,"] * 5) + "wait:100")
+        have = re.findall("^texts .*", p.out, re.M)
+        assert len(have) == 5 and len(set(have)) == 1, have
 
 
 @check()
@@ -867,17 +944,18 @@ def impatient(way):
 
 @check("own")
 def a_record(way):
-    """a record has the room that a few rows leave, down to the last line if there is one: with five rows there is none"""
+    """a record has the room that a few rows leave, down to the last line if the list has one, and as much of it whichever row is chosen: with five rows there is none"""
     s = Songs().add("A/1.mp3", "One", "Alpha", "Album", "Pop").add("B/2.mp3", "Two", "Beta", "Other", "Rock").add("B/3.mp3", "Three", "Beta", "Other", "Rock")
     with Player("a record", way, s) as p:
         shot = "wait:900,shot:" + f"{p.base}." + "{},"
-        p.on(OPEN + DONE + shot.format("five") + ARTISTS + shot.format("two") + PLAY + DONE + shot.format("three") + BACK + DOWN + PLAY + DONE + shot.format("four") + "wait:100", NOART=1)
+        p.on(OPEN + DONE + shot.format("five") + ARTISTS + shot.format("two") + PLAY + DONE + shot.format("three") + DOWN * 2 + "expect:on=One$," + shot.format("song") + BACK + DOWN + PLAY + DONE + shot.format("four") + "wait:100", NOART=1)
         # the last line does not say again what the title says: an artist's song has its album there
         p.on(OPEN + DONE + ARTISTS + PLAY + DONE + DOWN * 2 + "expect:on=One$,expect:text=Album$,wait:100")
         def wide(name, y):  # so many pixels are brighter than the ground beside them
             row = picture(p, name)[y]
             return sum(max(abs(a - b) for a, b in zip(x, row[2])) > 15 for x in row[3:124])
         have = [wide("five", 139), wide("two", 127), wide("three", 127), wide("four", 127)]
+        assert wide("song", 127) == have[2], "the record jumps with the chosen row"
         assert have[0] == 0 and have[1] > 80 > 45 > have[2] > 35 > 27 > have[3] > 20, have
 
 
@@ -921,11 +999,12 @@ def belongs(s, kind, of, title):
     album; if the title or the name itself says that already, the album or the genre"""
     def beside(name, x): return next((n for n in x[1:4] if n not in (title, name, "Unknown")), "")
     songs = [x[1:] for x in s.all.values() if all(x[2 + t] == name for t, name in of.items())]
-    own = [(-1, "Play all", len(songs), ""), (-1, "Shuffle", 0, "")]
+    own = [(-1, "Play all", 0, ""), (-1, "Shuffle", 0, "")]
     if kind == 4:
-        return [r + ("",) for r in found(s, title.replace("_", ""))[1]]
+        return found(s, typed_in(title))[1]
     if kind == 3:
-        order = (lambda x: (words(x[2]), x[4], words(x[0]))) if of else (lambda x: words(x[0]))
+        by_artist = LARGE and 2 in of  # a large collection has the songs of a genre one artist after the other
+        order = (lambda x: (by_artist and words(x[1]), words(x[2]), x[4], words(x[0]))) if of else (lambda x: words(x[0]))
         return own + [(3, x[0], x[4] if 1 in of else 0, beside(x[0], x)) for x in sorted(songs, key=order)]
     names = {}
     for x in songs:
@@ -956,8 +1035,8 @@ def anywhere(way):
                 kind, of = int(re.search("KIND (.*)", text)[1]), {int(t): name for t, name in re.findall(r"^OF (\d)\t(.*)$", text, re.M)}
                 if kind == 5:
                     continue
-                have, n = alike([r[:3] + ("",) for r in rows] if kind == 4 else rows), n + 1
-                wants = [alike(belongs(x, kind, of, title)) for x in left]
+                def ordered(rows, typed=typed_in(title)): return same_words([r[:3] for r in rows], typed) if kind == 4 else alike(rows)
+                have, n, wants = ordered(rows), n + 1, [ordered(belongs(x, kind, of, title)) for x in left]
                 assert have in wants, (f"seed {SEED * 1000 + i}", title, kind, of, len(have), len(wants[0]), gone, [x for x in zip(have, wants[0]) if x[0] != x[1]][:3])
     return f"{n} lists"
 
@@ -1179,6 +1258,33 @@ def storages(way):
                 assert p.said()[2] == (0 if again else len(s.all)), (k, p.said())
 
 
+@check("card both")
+def places_nobody_can_read(way):
+    """a song with such a place where it says what it is called, or three: they go by the names of their files. And two folders with one: what is behind it is
+    not to be had. All else is there as always, and the next time nobody looks at those songs again"""
+    s, r = many(300, 15, SEED + 8), random.Random(f"{SEED} {way}")
+    with Player("nobody can read", way, *on_both(s) if way == "both" else [s]) as p:
+        v = fat.Volume(fat.Sparse(p.card))
+        tree = [e for e in v.tree() if e.path.startswith("/Music/")]
+        songs = sorted((v.at(e.start), e.path) for e in tree if e.path.endswith(".mp3"))
+        folders, n = [v.at(c) for e in tree if e.attr & fat.DIR for c in v.chain(e.start)], r.choice((1, 3))
+        k = r.choice([k for k in range(len(songs) - 3) if not any(songs[k][0] < at < songs[k + n - 1][0] for at in folders)])  # else a folder is gone with them
+        holes = [(songs[k][0], (songs[k + n - 1][0] - songs[k][0]) // 512 + 1)]
+        for _, path in songs[k:k + n]:
+            s.add(path.removeprefix("/Music/"))
+        for folder in r.sample([e for e in tree if e.attr & fat.DIR], 2):
+            holes.append((v.at(folder.start) + 512, 1))
+            for e in tree:
+                size = 32 * (1 + (len(Path(e.path).name) + 12) // 13)  # of its name, and of what else the folder says about it
+                if e.parent[0] == folder.start and e.place + size > 512:
+                    del s.all[e.path.removeprefix("/Music/")]
+        for what in "first", "again":
+            p.on(OPEN + DONE + LEAVE, HOLE=" ".join(f"{(v.base + at) // 512}+{sectors}" for at, sectors in holes), **COSTS)
+            assert what == "first" or p.said()[2:4] == (0, True), p.said()
+            compare(p, s, what=what)
+    return f"{n} of them"
+
+
 def check_disk(img, what, cut=False):
     """clusters nobody owns are left when the power goes; nothing else may be wrong. cut: just now, so a file may have more of them than it needs"""
     if subprocess.run(["fsck.exfat", "-n", img], capture_output=True, env=ENV).returncode == 0: # it is one, and in order
@@ -1223,9 +1329,27 @@ def beside(kind, way, start="", **cost):
     s.all[f"000/1.{kind}"] = (sound(kind), "1", "Unknown", "000", "Unknown", 1)
     s.add("001/One.mp3")  # so everybody has made two albums, as ABOUT needs it
     with Player(f"beside {kind}", way, s) as p:
-        p.on(start + PLAYING + ABOUT + "gaps:0," + "back,wait:400," * 5 + "wait:100", **cost)  # left while it may still read
+        p.on(start + PLAYING + (DONE if LARGE else "") + ABOUT + "gaps:0," + "back,wait:400," * 5 + "wait:100", **cost)  # left while it may still read
         p.on(start + PLAYING + ABOUT + DONE + "gaps:0," + "back,wait:400," * 5 + "wait:100", **cost)
         compare(p, s)
+
+
+@check("card both")
+def beside_a_song_with_places_nobody_can_read(way):
+    """after each of them the card is started anew, and then no file is open any more, whose ever it is: so what was just read about another song may be nothing
+    at all. Both: the library's own file is in the player, and written meanwhile"""
+    s, r = Songs(), random.Random(f"{SEED} {way}")
+    for per in 2, 15:  # to find a folder takes as long as what is in a small one
+        s.all.update({f"{per:02}-{i // per:03} {path}": x for i, (path, x) in enumerate(many(150, per, SEED + per).all.items())})
+    s.add("000/1.mp3", make=lambda _: sound("mp3"))
+    with Player("breaks off", way, *([Songs(), s] if way == "both" else [s])) as p:
+        v = fat.Volume(fat.Sparse(p.card))
+        e = next(e for e in v.tree() if e.path == "/Music/000/1.mp3")
+        holes = range(r.randrange(60, 500), e.size // 512, r.randrange(20, 150))
+        p.on(PLAYING + DONE + LEAVE, HOLE=" ".join(f"{(v.base + v.at(e.start)) // 512 + at}+1" for at in holes), **{**COSTS, "SECTOR": 3000})
+        compare(p, s, what="first")
+        p.on(OPEN + DONE + LEAVE, **COSTS)
+        compare(p, s, what="again")
 
 
 def on_disk(p):
@@ -1363,11 +1487,12 @@ def short_turns(way):
             (d / folder).mkdir(parents=True)
             for i in range(2000):
                 (d / folder / f"IMG{i:05}.JPG").touch()
-    about = ARTISTS + PLAY + DOWN * 2 + PLAY + "away:150," + "down,wait:90," * 40 + "next,wait:200," * 4 + "away:150," + BACK * 3 + DOWN * 3 + PLAY + DOWN * 9 + BACK + UP * 3 + "expect:screen=12,away:150,"
+    away = f"away:{200 if LARGE else 150},"  # the files of the large one are opened again when there are new tables
+    about = ARTISTS + PLAY + DOWN * 2 + PLAY + away + "down,wait:90," * 40 + "next,wait:200," * 4 + away + BACK * 3 + DOWN * 3 + PLAY + DOWN * 9 + BACK + UP * 3 + "expect:screen=12," + away
     with Player("short turns", way, s, extra=pictures) as p:
-        p.on(PLAYING + "away:1000," + about + about + "gaps:0," + DONE + "gaps:0,away:150," + "back,wait:400," * 5 + "wait:100")
+        p.on(PLAYING + "away:1000," + about + about + "gaps:0," + DONE + "gaps:0," + away + "back,wait:400," * 5 + "wait:100")
         compare(p, s)
-        p.on(OPEN + DONE + TITLES + DOWN * 3 + PLAY + "wait:300,expect:screen=100,away:1000," + BACK * 2 + UP * 3 + about * 2 + DONE + "away:150,gaps:0,wait:100", SONGS=1, DRAW=4500)
+        p.on(OPEN + DONE + TITLES + DOWN * 3 + PLAY + "wait:300,expect:screen=100,away:1000," + BACK * 2 + UP * 3 + about * 2 + DONE + away + "gaps:0,wait:100", SONGS=1, DRAW=4500)
         assert len(played(p.out)) > 9, played(p.out)
 
 
@@ -1388,7 +1513,7 @@ def beside_the_radio(way):
     s = many(200, 10, 9).add("000/One.mp3")
     with Player("beside the radio", way, s) as p:
         p.on("ladder:700," + "next,wait:120," * 4 + "play,wait:300,expect:screen=10,wait:4000,expect:air=3,back,wait:400,next,wait:120,play,wait:400,expect:screen=11," + "next,wait:120," * ENTRY["library"]
-             + "play,wait:400,expect:screen=12," + ABOUT + "expect:air=3," + ABOUT + DONE + "expect:air=3," + PLAY + PLAY + PLAY + "wait:500,expect:screen=100,expect:air=0," + DONE + "wait:100", SONGS=1, NAND=1000)
+             + "play,wait:400,expect:screen=12," + DONE * LARGE + ABOUT + "expect:air=3," + ABOUT + DONE + "expect:air=3," + PLAY + PLAY + PLAY + "wait:500,expect:screen=100,expect:air=0," + DONE + "wait:100", SONGS=1, NAND=1000)
         assert played(p.out)
 
 
@@ -1453,7 +1578,7 @@ def lies(way):
     s, n = many(150, 10, 1), 0
     with Player("lies", way, s) as p:
         for i in range(30 if LONG_RUN else 4):
-            anything(p, 600, SEED * 1000 + i, CARD=0, KEYS="1,2,3,4,6,6,5,4,5", LIBSPOIL=i % 3 + 1)
+            anything(p, 600, SEED * 1000 + i, CARD=0, KEYS="1,2,3,4,6,6,5,4,5", LIBSPOIL=i % 3 + 1, WILD=1)  # such a name may be wider than its place
             n += sum(int(x) for x in re.findall(r"SPOILT: (\d+)", p.out))
     return f"{n} lies"
 

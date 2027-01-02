@@ -11,6 +11,7 @@
 #include <string.h>
 #include "hw.h"
 #include "keys.h"
+#include "nand.h"
 #include "power.h"
 #include "trial.h"
 #include "ui.h"
@@ -47,37 +48,112 @@ static const struct { uint32_t what; uint8_t at, n; } known[] = {
 uint8_t usb_wish;
 int (*usb_drive)(const uint32_t *ask);
 struct usb_answer usb_answer;
+enum { AWAY_MS = 300, ALONE_MS = 4000 };
 static struct {
 	uint32_t t;     /* of the last step; once it runs: when the cable was in */
 	uint32_t asked; /* since when there is a wish, in ms */
+	uint32_t heard; /* when there was a computer last: it had given the player a number. In ms */
 	uint8_t step;
+	uint8_t tries;  /* how often it has begun afresh since then */
 } u;
 
+/* As the original does it: first the player lets go of the line, as if the cable was pulled, and no transfer from memory goes on. The resets come
+ * when that is over. Then it stays away for long enough that every computer notices. If USB is off already nothing outside is called: another system may
+ * lie there (recovery.c). */
 void usb_off(void)
 {
-	RMU_CTL &= ~0x18000u;
+	if (usb_answer.on) {
+		uint32_t t = cycles();
+		wr(LINE, rd(LINE) | 1);
+		wr(DMA_ON, 0);
+		while (cycles() - t < CYCLES_PER_MS)
+			;
+		if (usb_powered())
+			u.t = t + AWAY_MS * CYCLES_PER_MS;
+	}
+	usb_answer.on = 0;
+	RMU_CTL &= ~0x8000u;
+	RMU_CTL &= ~0x10000u;
 	u.step = 0;
 	usb_answer.left = 0; /* nobody waits for the rest: sent without a request it would never go out */
 }
 
-int usb_host(void) { return USB_IS_ON && rd(ADDR) & 0x7f; }
+int usb_host(void) { return usb_answer.on && rd(ADDR) & 0x7f; }
 
-/* A packet between buf and the FIFO of the control pipe, which has room for one: so it is over at once. If the DMA hangs, only the
- * reset of the whole controller helps, and the computer finds the player anew. */
-static int move(uint32_t *buf, uint32_t how)
+/* Ends what waits for ever. The DMA can only be stopped as a whole, so everything else ends as well: a packet that usbdisk.c is just getting comes
+ * first, so that no sector is torn. */
+void usb_free(void)
 {
-	wr(DMA_DONE, 0x10001);
-	wr(DMA, how);
-	wr(DMA + 4, AT(0, buf, PACKET));
-	wr(DMA, how | 1);
-	for (uint32_t t = cycles(); !(rd(DMA_DONE) & 1);) {
-		if (how & 2 && rd(WHAT0) & 0x20) /* the computer has given up just now, and its next request lies there: this waits for ever */
-			return 0;
-		if (cycles() - t > CYCLES_PER_MS) {
-			usb_off();
-			return 0;
-		}
+	if (!usb_answer.on)
+		return;
+	for (uint32_t t = cycles(); rd(DMA + 24) >> 8 & 511 && cycles() - t < CYCLES_PER_MS / 20;)
+		;
+	wr(DMA_ON, 0);
+	wr(DMA_ON, 1);
+	usb_answer.doubt = cycles() | 1;
+}
+
+/* The eight bytes of a request. The processor reads them itself, through a port of the older form of this controller. The DMA would bring them, too.
+ * But if the computer gives up on a request just then, that can stand still for good, and then the player hears nothing any more; and one that
+ * nobody had waited for any longer came two milliseconds later, into what lay in that memory by then (both seen on a real player).
+ *
+ * The computer may also give up while they are read, or a moment before. Then its next request comes to the same place, and what has been read is
+ * the old one, or the new one already, or half of each: how much of it is left there tells. 0 = it is not there yet; the next look will see */
+static int fetch(uint32_t *ask)
+{
+	for (int times = 0; times < 9; times++) {
+		uint32_t n = rd(CX) >> 24 & 0x7f;
+		if (n != 8 && n != 4)
+			return !n && times;
+		wr(PORTS, rd(PORTS) | 0x10);
+		ask[0] = n == 4 ? ask[1] : rd(PORT);
+		ask[1] = rd(PORT);
+		wr(PORTS, rd(PORTS) & ~0x10u);
+		if (!(rd(WHAT0) & 0x21))
+			return 1;
+		wr(WHAT0, 0x20);
+		usb_answer.doubt = cycles() | 1;
+		for (uint32_t t = cycles(); !(rd(WHAT0) & 1) && cycles() - t < CYCLES_PER_MS / 40;) /* that comes first, then the request */
+			;
 	}
+	return 0;
+}
+
+/* The last word about a request. But if the computer has given up on it meanwhile, its next one lies there, and this would be for that one, which
+ * would count as done before anybody has read it. */
+static void say(uint32_t what)
+{
+	if (!(rd(WHAT0) & 0x21))
+		wr(CX, rd(CX) | what);
+}
+
+/* A packet of the answer goes into the FIFO of the control pipe, which has room for one: so it is over at once. But if the computer gives up on this
+ * request just now, its next one lies there, and this would wait for ever: the next look goes on with that one. If it hangs without such a sign,
+ * all that lies there is thrown away, and the computer hears a no; and if this does not help either, only the reset of the whole controller does,
+ * and the computer finds the player anew. */
+static int send(uint32_t *buf, uint32_t n)
+{
+	static uint8_t failed;
+	n = n << 8 | 2;
+	wr(DMA_DONE, 0x10001);
+	wr(DMA, n);
+	wr(DMA + 4, AT(0, buf, PACKET));
+	wr(DMA, n | 1);
+	for (uint32_t t = cycles(); !(rd(DMA_DONE) & 1);) {
+		int another = rd(WHAT0) & 0x21;
+		if (!another && cycles() - t < CYCLES_PER_MS)
+			continue;
+		usb_free();
+		usb_answer.freed++;
+		if (!another) {
+			say(CLEAR | REFUSE);
+			usb_answer.left = 0;
+			if (!(++failed & 3))
+				usb_off();
+		}
+		return 0;
+	}
+	failed = 0;
 	wr(DMA_DONE, 1);
 	return 1;
 }
@@ -143,12 +219,12 @@ static void answer(void)
 {
 	uint32_t buf[PACKET / 4], n = usb_answer.left < PACKET ? usb_answer.left : PACKET;
 	memcpy(buf, usb_answer.at, n);
-	if (n && !move(buf, n << 8 | 2))
+	if (n && !send(buf, n))
 		return;
 	usb_answer.at += n;
 	usb_answer.left -= n;
 	if (!usb_answer.left)
-		wr(CX, rd(CX) | DONE);
+		say(DONE);
 }
 
 /* The order is that of the boot ROM and of the original's own drive; each step gets ten milliseconds. */
@@ -181,13 +257,15 @@ static void step(void)
 		wr(OLD_DMA, rd(OLD_DMA) & 0x3ffffffe);
 		wr(DMA_ON, 1);
 		wr(LINE, rd(LINE) & ~1u); /* from here on a computer sees the player */
+		usb_answer.on = 1;
+		u.heard = clock_ms();
 	}
 }
 
 /* Once the player runs */
 static void look(void)
 {
-	uint32_t w, ask[2];
+	uint32_t w, ask[2] = { 0 };
 	if (rd(WHAT2) & 1) { /* the computer begins afresh */
 		wr(WHAT2, 7);
 		if (usb_drive)
@@ -195,43 +273,56 @@ static void look(void)
 		wr(ADDR, 0);
 		usb_answer.left = 0;
 	}
-	if (usb_answer.later)
-		return;
 	w = rd(WHAT0);
 	if (w & 0x20) { /* it has given up on the request before */
-		if (rd(DMA) & 1) { /* the answer to that still waits, and only this ends it. No other transfer is under way: pipes() in usbdisk.c */
-			wr(DMA_ON, 0);
-			wr(DMA_ON, 1);
-		}
 		wr(WHAT0, 0x20);
 		usb_answer.left = 0;
+		usb_answer.doubt = cycles() | 1;
 	}
+	if (usb_answer.later)
+		return;
 	if (w & 1) {
-		if (!move(ask, 8 << 8))
+		if (!fetch(ask))
 			return;
 		if (request(ask))
 			answer();
 		else
-			wr(CX, rd(CX) | REFUSE);
+			say(REFUSE);
 	} else if (usb_answer.left && rd(CX) & EMPTY) {
 		answer();
 	}
 }
 
+/* A computer gives the player its number within a second. If none does, it is a charger, or a computer that sleeps or has just been switched on. Or
+ * neither hears the other, though the cable is in: on a real player that stayed so for an hour and a half, until the cable was pulled. So then the player
+ * goes, comes back, and waits, each time twice as long, up to a minute. */
+static int nobody(int in)
+{
+	uint32_t now = clock_ms();
+	if (!in || rd(ADDR) & 0x7f) {
+		u.heard = now;
+		u.tries = 0;
+	}
+	if (now - u.heard < (uint32_t)ALONE_MS << u.tries)
+		return 0;
+	u.tries += u.tries < 4;
+	return 1;
+}
+
 void usb_poll(void)
 {
-	uint32_t now = cycles(), past = now - u.t;
-	int in = usb_powered();
-	if (in && usb_wish >= USB_ASKS && clock_ms() - u.asked > 30000)
+	uint32_t now = cycles();
+	int past = (int)(now - u.t), in = usb_powered();
+	if (in && usb_wish >= USB_ASKS && clock_ms() - u.asked > (trial_on && nand_writes ? 1800000u : 30000u)) /* a trial that writes does so for minutes, and then goes there by itself */
 		power_recovery(); /* whatever the player is caught in, and also if USB is off for a song (speed.c) */
 	if (u.step == 5) {
 		if (in)
 			u.t = now;
-		if (in || past < 100 * CYCLES_PER_MS)
+		if ((in || past < (int)(100 * CYCLES_PER_MS)) && !nobody(in))
 			look();
 		else
 			usb_off();
-	} else if (past >= 10 * CYCLES_PER_MS) {
+	} else if (past >= (int)(10 * CYCLES_PER_MS)) {
 		u.t = now;
 		if (speed_for_usb(in)) /* the clock stays from then on */
 			step();

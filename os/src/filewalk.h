@@ -15,7 +15,7 @@ static uint32_t at[LEVELS];  /* the place of the one it is about, in each */
 static uint16_t cut[LEVELS]; /* how much of `path` leads there */
 static char path[1024];      /* where that one goes, or is: a folder has less than 256 bytes, and the name of a file in it up to 765 */
 static int deep;
-static uint8_t begun;        /* 1 = the one chosen, 2 = its marks */
+static uint8_t begun;        /* 1 = the one chosen, 2 = what goes along with it */
 static FATFS *fs;            /* what is written to */
 static void music(void);         /* the song reads on: each has its own */
 static void whole_name(char *s); /* fno.fname has no room for more than 255 bytes. s: all of it */
@@ -50,10 +50,13 @@ static int walk(void)
 		r = f_opendir(&level[0], file_dir);
 		while (r == FR_OK && (r = f_readdir(&level[0], &fno)) == FR_OK && fno.fname[0] && f_place(&level[0]) != place)
 			music();
-		if (begun++) { /* `path` is that of the recording, whatever it is called there */
-			strcpy(strrchr(path, '.'), ".MRK");
+		if (begun++) { /* it is called like the one chosen, whatever that is called there, and has an ending of its own */
+			const char *end = strrchr(fno.fname, '.');
+			if (r != FR_OK || !end)
+				return WRONG;
+			strcpy(strrchr(path, '.'), end);
 			at[0] = place;
-			return r == FR_OK ? A_FILE : WRONG;
+			return A_FILE;
 		}
 		if (r == FR_OK && strcmp(fno.fname, file_name))
 			return WRONG;
@@ -109,14 +112,15 @@ static int there_is(void)
 	return r == FR_DENIED ? A_FILE : r != FR_OK ? 0 : f_size(&f) || !fno.fsize ? A_FILE : EMPTY; /* DENIED: read-only */
 }
 
-/* Is the song that is open, or is to go on, the one chosen or inside it? How much of its path that is, or 0 */
-static size_t chosen_song(void)
+/* Is the song that is open, or is to go on, the one chosen or inside it? Then what follows in its path, or 0. A list that it was played
+ * from may have other capitals. */
+static const char *chosen_song(void)
 {
 	static char other[520];
 	path_join(path, file_dir, file_name);
 	path_join(other, play_dir, play_name);
-	size_t n = strlen(path);
-	return play_name[0] && !memcmp(other, path, n) && (!other[n] || other[n] == '/') ? n : 0;
+	const char *rest = beyond(other, path);
+	return rest && play_name[0] && (!*rest || *rest == '/') ? rest : 0;
 }
 
 /* Does the music have to stop for it? One write to the player's own storage may take two seconds (1); and a song that is paused is

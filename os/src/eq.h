@@ -1,6 +1,6 @@
 #ifndef A02_EQ_H
 #define A02_EQ_H
-/* What is done to the sound of a song: its tone, and half the rate for those with a very high one */
+/* What is done to the sound of a song: its tone */
 #include <stdint.h>
 
 /* The numbers are what the settings remember. 0 = as they are, TONE_OWN = what set.bands says */
@@ -49,8 +49,6 @@ static inline float tone_power(const struct tone_shape *to, float x)
 /* Changes n samples of a song in place, the way set.tone says. s begins at a whole word and has room for an even number of them. */
 void tone(int16_t *s, int n, uint32_t channels, uint32_t hz);
 #define TONE_STACK 10600 /* bytes of it that this needs, with a reserve */
-/* Every second sample of n from s, without what is too high for that: how many. */
-int halve(int16_t *to, const int16_t *s, int n, uint32_t channels);
 void tone_reset(void); /* another song, or another place in it */
 uint32_t tone_rate(void); /* of the last sound; 0 = there was none yet */
 

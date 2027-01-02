@@ -105,7 +105,10 @@ static int stops(void) { disk.writes++; return power < 0 ? 0 : !power || !power-
 const char *own_file(const char *name) { static char path[40] = "1:"; strcpy(path + 2, name); return path + 2 * on_card; }
 FRESULT f_open(FIL *f, const TCHAR *path, BYTE mode)
 {
-	CHECK(!strcmp(path, on_card ? "/Radio.txt" : "1:/Radio.txt"), "%s", path);
+	if (strcmp(path, on_card ? "/Radio.txt" : "1:/Radio.txt")) { /* the other storage is only asked if there is no list where it belongs. It has none */
+		CHECK(!strcmp(path, on_card ? "1:/Radio.txt" : "/Radio.txt") && mode == FA_READ && (!disk.there || !disk.size), "%s", path);
+		return FR_NO_FILE;
+	}
 	if (!disk.there && !(mode & FA_OPEN_ALWAYS))
 		return FR_NO_FILE;
 	if (!disk.there && !stops())
@@ -297,7 +300,7 @@ static void bad_contact(void)
 
 int main(void)
 {
-	static const char good[] = "Radio stations. * = favorite\r\n* 101.9 ++++ NIGHT FM\r\n* 95.1 ++ Zo\xc3\xa9 \xc3\x9c" "ber\r\n88.3 +++ MOON 88\r\n91.5 ++\r\n107.1 + 107.1\r\n76.0\r\n";
+	static const char good[] = "Radio stations. * = favorite\r\n* 101.9 ++++ NIGHT FM\r\n* 95.1 ++ Zo\xc3\xa9 \xc3\x9c" "ber\r\n88.3 +++ WAVE 88\r\n91.5 ++\r\n107.1 + 107.1\r\n76.0\r\n";
 	one("as it is written", good, 6, 101900, 1, "NIGHT FM");
 	one("accents", good, 6, 95100, 1, "Zo\xc3\xa9 \xc3\x9c" "ber");
 	one("a name that is a number", good, 6, 107100, 0, "107.1");
@@ -311,7 +314,7 @@ int main(void)
 	one("letters that it does not have", "88.3 \xd0\x9c\xe6\x97\xa5\xf0\x9f\x98\x80 1\n", 1, 88300, 0, "??? 1");
 	one("half a letter", "88.3 A\xc3", 1, 88300, 0, "A?");
 	one("what is no station", "hello\n12.5 a\n108.1 b\n75.9 c\n4294967384.3 d\n-1\n. 5\n88.3.4 e\n", 1, 88300, 0, ".4 e");
-	one("twice, and what is known of it comes together", "88.3 ++\n* 88.3 Moon\n88.3 +++ Sun\n", 1, 88300, 1, "Moon");
+	one("twice, and what is known of it comes together", "88.3 ++\n* 88.3 Wave\n88.3 +++ Sun\n", 1, 88300, 1, "Wave");
 	{
 		static char many[60 * 40];
 		size_t n = 0;

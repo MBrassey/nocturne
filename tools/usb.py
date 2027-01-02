@@ -3,6 +3,7 @@ import contextlib
 import ctypes
 import ctypes.util
 import errno
+import shlex
 import shutil
 import struct
 import subprocess
@@ -14,7 +15,13 @@ from typing import NamedTuple, Optional
 VENDOR = 0x10D6
 NORMAL, RUNNING, RECOVERY = "normal", "running", "recovery"  # the original system's drive; Nocturne; USB recovery
 PRODUCTS = {NORMAL: 0x1101, RUNNING: 0x1101, RECOVERY: 0x10D6}  # mode_of() tells the first two apart
-NO_ACCESS = ("This computer does not let you use the player. Run 'nocturne setup', pull the cable out and plug it in again, "
+
+# The command as it works in every terminal, whether the shell looks for programs in that folder or not. Who builds Nocturne may not have it
+NOCTURNE = "~/.local/bin/nocturne"
+if not Path(NOCTURNE).expanduser().exists():
+    NOCTURNE = f"python3 {shlex.quote(str(Path(__file__).resolve().with_name('nocturne.py')))}"
+
+NO_ACCESS = (f"This computer does not let you use the player. Run '{NOCTURNE} setup', pull the cable out and plug it in again, "
              "then run the same command again.")
 # A few songs need the processor at a speed at which USB is off (os/src/speed.c). From here that looks the same as no player.
 NOBODY = ("No Nocturne is running on a player at this computer. If a song is playing, stop it, wait ten seconds, "
@@ -33,12 +40,24 @@ class Refused(Problem):
     pass
 
 
-INSTALL = (  # the program that installs, how it is called, and its names for what Nocturne needs
-    ("apt-get", "sudo apt-get install", {"libusb": "libusb-1.0-0", "compiler": "gcc libc6-dev", "rar": "libarchive-tools", "ffmpeg": "ffmpeg"}),
-    ("dnf", "sudo dnf install", {"libusb": "libusb1", "compiler": "gcc", "rar": "bsdtar", "ffmpeg": "ffmpeg-free"}),
-    ("pacman", "sudo pacman -S", {"libusb": "libusb", "compiler": "gcc", "rar": "libarchive", "ffmpeg": "ffmpeg"}),
-    ("zypper", "sudo zypper install", {"libusb": "libusb-1_0-0", "compiler": "gcc", "rar": "bsdtar", "ffmpeg": "ffmpeg"}),
+# The program that installs, what a person types for that, the same without a question, and its names for what Nocturne needs. None of them takes anything away
+APT = "apt-get -y --no-remove -o DPkg::Lock::Timeout=120 install {0}"
+INSTALL = (
+    ("apt-get", "sudo apt-get install", f"export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a; {APT} || {{{{ apt-get update; {APT}; }}}}",
+     {"libusb": "libusb-1.0-0", "compiler": "gcc libc6-dev", "rar": "libarchive-tools", "ffmpeg": "ffmpeg"}),
+    ("dnf", "sudo dnf install", "dnf -y install {0}", {"libusb": "libusb1", "compiler": "gcc", "rar": "bsdtar", "ffmpeg": "ffmpeg-free"}),
+    ("pacman", "sudo pacman -S", "pacman -S --needed --noconfirm {0}", {"libusb": "libusb", "compiler": "gcc", "rar": "libarchive", "ffmpeg": "ffmpeg"}),
+    ("zypper", "sudo zypper install", "zypper --non-interactive install {0}", {"libusb": "libusb-1_0-0", "compiler": "gcc", "rar": "bsdtar", "ffmpeg": "ffmpeg"}),
 )
+
+
+def installer(*what):
+    """How a computer with Linux gets these: the names of the programs there, and what the administrator has to run. Both are empty if that is not known"""
+    for tool, _, run, names in INSTALL:
+        if what and sys.platform.startswith("linux") and shutil.which(tool):
+            those = " ".join(names[w] for w in what)
+            return those, run.format(those)
+    return "", ""
 
 
 def how_to_install(*what):
@@ -47,7 +66,7 @@ def how_to_install(*what):
         how = [{"libusb": "brew install libusb     (brew comes from https://brew.sh)", "compiler": "xcode-select --install",
                 "rar": "brew install libarchive", "ffmpeg": "brew install ffmpeg     (brew comes from https://brew.sh)"}[w] for w in what]
     else:
-        how = next((f"{call} {' '.join(names[w] for w in what)}" for tool, call, names in INSTALL if shutil.which(tool)), None)
+        how = next((f"{call} {' '.join(names[w] for w in what)}" for tool, call, _, names in INSTALL if shutil.which(tool)), None)
         if not how:
             plain = {"libusb": "libusb 1.0", "compiler": "a C compiler (gcc)", "rar": "bsdtar or unrar", "ffmpeg": "ffmpeg (from https://ffmpeg.org)"}
             return f"Something is missing on this computer. Install {', '.join(plain[w] for w in what)}, then try again."
@@ -178,8 +197,12 @@ class Usb:
             self.l.libusb_free_config_descriptor(cfg)
         if self.ep_in is None or self.ep_out is None:
             raise Problem("The player did not answer as expected. Unplug it, plug it in and run the same command again.")
-        self.l.libusb_detach_kernel_driver(self.h, self.iface)
-        r = self.l.libusb_claim_interface(self.h, self.iface)
+        for _ in range(12):
+            self.l.libusb_detach_kernel_driver(self.h, self.iface)
+            r = self.l.libusb_claim_interface(self.h, self.iface)
+            if r != -6:
+                break
+            time.sleep(0.25)  # the computer's own driver may be taking the player in this very moment, and lets go of it the next time
         if r == -6:
             raise Problem("Another program is using the player. Close file windows and music programs that show it, then run the same command again.")
         if r == -3:  # expected on macOS while its own driver holds the player
@@ -280,7 +303,7 @@ class Running(Usb):
     """Nocturne while it runs. It can be looked into, its buttons can be pressed, and it can be sent to USB recovery, whatever it is
     doing (os/src/usbdev.h). open(RUNNING) comes first."""
     KEYS = "next prev m down back play power volup voldn fwd rwd hold long".split()  # KEY_* in os/src/keys.h, from 1 on
-    STATE, BEAT, WISH = 0x102000, 1, 19  # struct tele in os/src/main.c; how often it was renewed; what has become of recover()
+    STATE, BEAT, WISH = 0x102000, 1, 19  # struct tele in os/src/shell/shell.h; how often it was renewed; what has become of recover()
     SAID_NO, ASKED = 1, 8  # USB_* in os/src/usbdev.h, in the second byte of the wish
     EVENTS, EVENTS_MARK, ROWS = 0x12F000, 0x4E4F4345, 48  # struct room in os/src/usbdisk.c
     NOT_NOW = {2: "An alarm rings on the player. Switch it off there, then run the same command again.",
@@ -318,7 +341,7 @@ class Running(Usb):
 
     def troubles(self):
         """Since it shows its drives: how often its DMA had to be freed of an answer that nobody wanted any more, and how often it told the computer
-        to begin again, as it did not know any more what had arrived"""
+        to say something once more, as it came just when a program had given up on a request, and may have been something old"""
         mark, _, freed, refused = self.words(self.EVENTS, 4)
         return (freed, refused) if mark == self.EVENTS_MARK else (0, 0)
 
@@ -373,6 +396,14 @@ def version():
     return next((f"{d[13] >> 4}.{d[13] & 15}.{d[12]}" for mode, d, _ in Usb().each() if mode == RUNNING), "")
 
 
+def told(m):
+    """What the boot loader has told the system that it started: struct booted in os/src/update.h, with versions as text. None if it was
+    started otherwise. m: something with words(), as Running has it"""
+    at, other, *versions, asked, looked = m.words(0x137D80, 6)
+    installed, given_up = (f"{v >> 16}.{v >> 8 & 255}.{v & 255}" if v else "" for v in versions)
+    return (at, installed, given_up, asked, looked) if other == at ^ 0xFFFFFFFF else None
+
+
 def connected():
     """{its number: its mode} for every player"""
     u = Usb()
@@ -409,7 +440,7 @@ def eject():
         if any((p / "idVendor").exists() and (p / "idVendor").read_text().strip() == "10d6" for p in node.parents):
             if not shutil.which("udisksctl"):
                 raise Problem("Eject the player's drive in the file window first, but leave the cable connected. Then run the same command again.")
-            r = subprocess.run(["udisksctl", "unmount", "-b", dev], capture_output=True, text=True)
+            r = subprocess.run(["udisksctl", "unmount", "--no-user-interaction", "-b", dev], stdin=subprocess.DEVNULL, capture_output=True, text=True)
             if r.returncode:
                 raise Problem("The player's drive is in use. Close windows and copies that use it, then run the same command again.")
 
@@ -478,7 +509,7 @@ def show(on, secs=40):
                     if shut > 20:
                         raise Problem(NO_ACCESS)
             except Refused:
-                raise Problem("The Nocturne on the player is too old for this. Update it with 'nocturne install'.") from None
+                raise Problem(f"The Nocturne on the player is too old for this. Update it with '{NOCTURNE} install'.") from None
             except NoReply:  # it is on its way
                 u.close()
             time.sleep(0.2)

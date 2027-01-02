@@ -179,13 +179,21 @@ def says(d, bad):
     return None if n == 0 and vague(d, bad) else n
 
 
+def moved(d, other):
+    """The program in `d` is the one in `other`, only some of its words have changed places. The sum does not show that, so the player would take it.
+    Nobody makes such a program: it was not kept as it was written, and the computer stopped before it saw that"""
+    words = lambda d: sorted(struct.unpack_from(f"<{PROGRAM // 2}H", d))
+    return words(d) == words(other) or words(makers(d)) == words(makers(other))
+
+
 def expected(copies):
     """The same for a player, by both copies. 0: another program, or one that cannot be read, or they do not agree. If the first one has
-    Nocturne's picture, they did when that was written, so the second one is only damaged."""
-    said = {says(*g) for g in copies} - {None}
-    if len(said) == 2 and right(*copies[0]) and ours(shown(copies[0][0])):
-        return starts(copies[0][0])
-    return said.pop() if len(said) == 1 else 0
+    Nocturne's picture, they did when that was written, so the second one is only damaged. So it is if it is the first one, but for the places of
+    some words."""
+    (one, two), (first, second) = (says(*g) for g in copies), copies
+    if one == two or None in (one, two):
+        return one or two or 0
+    return one if right(*first) and (ours(shown(first[0])) or two == 0 and moved(second[0], first[0])) else 0
 
 
 def known(d):
@@ -199,8 +207,8 @@ def right(d, bad):
 
 def unsure(copies):
     """None of them can be used, as Boot.both() returns them, but that may be the fault of the reading. It is certain if there is another
-    program."""
-    return not any(right(*g) or says(*g) == 0 for g in copies) and any(vague(*g) for g in copies)
+    program in the first one. The second one alone does not say so: see moved()."""
+    return not any(right(*g) for g in copies) and says(*copies[0]) != 0 and any(vague(*g) for g in copies)
 
 
 def shown(d):

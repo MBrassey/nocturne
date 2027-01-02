@@ -42,8 +42,9 @@ subprocess.run(["make", "-s", "-C", HERE, "fuzz"], check=True)
 with tempfile.TemporaryDirectory() as d:
     d = Path(d)
     for name, (hz, how, t) in FILES.items():
+        how = how.split() + ["-fflags", "+bitexact"] * name.endswith((".ogg", ".oga"))  # else an Ogg file gets another number each time
         subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"aevalsrc=0.3*random(0)*lt(mod(t\\,1)\\,0.4)+0.3*sin(2765*t):d={t}:s={hz}",
-                        *how.split(), d / name], check=True)
+                        *how, d / name], check=True)
     r = random.Random(seed)
     for name, (n, channels, bits, how) in APES.items():
         x = [int((12000 * math.sin(i / 20) + r.uniform(-1, 1) * 19000 * (i % 3000 < 1000)) * 2 ** (bits - 16)) for i in range(n * channels)]

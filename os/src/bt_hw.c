@@ -1,11 +1,12 @@
 /* UART0 + power pin of the Bluetooth module (settings of the original system). */
 #include "bt.h"
+#include "player.h"
 #include "hw.h"
 #include "lcd.h"
 
-#define UART(o)   REG(0xc00e0000 + (o))  /* 0 control, 4 rx, 8 tx, c status, 10 divider */
-#define RXDMA(o)  REG(0xc0070900 + (o))
-#define TXDMA(o)  REG(0xc0070a00 + (o))
+#define UART_BASE 0xc00e0000
+#define UART(o)   REG(UART_BASE + (o))
+enum { UART_CTL = 0x00, UART_HEARD = 0x04, UART_TELL = 0x08, UART_STATE = 0x0c, UART_DIVIDER = 0x10 };
 #define PIN_BT_PWR 20
 #define PIN_BT_DATA 38 /* and 39 */
 #define PIN_BT_WAKE 31
@@ -22,17 +23,17 @@ void bt_hw_on(void)
 	PAD_CFG(PIN_BT_DATA) = 0x302a;
 	PAD_CFG(PIN_BT_DATA + 1) = 0x312a;
 	CMU_DEVCLKEN |= 1u << 21;
-	UART(0x10) = 0xd000d0; /* 24 MHz / 208 = 115200 */
-	UART(0x00) = 0xf5038a03;
-	UART(0x0c) |= 0x1f;
+	UART(UART_DIVIDER) = 0xd000d0; /* 24 MHz / 208 = 115200 */
+	UART(UART_CTL) = 0xf5038a03;
+	UART(UART_STATE) |= 0x1f;
 	/* receive into a ring for as long as the module is on (bit 18: restart by itself) */
-	RXDMA(4) &= ~1u;
-	RXDMA(0x00) = 0x240082;
-	RXDMA(0x08) = 0xc00e0004;
-	RXDMA(0x10) = (uint32_t)ring;
-	RXDMA(0x18) = RING;
+	DMA_WORD(DMA_BT_IN, CH_GO) &= ~1u;
+	DMA_WORD(DMA_BT_IN, CH_KIND) = 0x240082;
+	DMA_WORD(DMA_BT_IN, CH_FROM) = UART_BASE + UART_HEARD;
+	DMA_WORD(DMA_BT_IN, CH_TO) = (uint32_t)ring;
+	DMA_WORD(DMA_BT_IN, CH_BYTES) = RING;
 	tail = 0;
-	RXDMA(4) |= 1;
+	DMA_WORD(DMA_BT_IN, CH_GO) |= 1;
 	PAD_CFG(PIN_BT_WAKE) = (PAD_CFG(PIN_BT_WAKE) & ~0x80u) | 0x40;
 	GPIO_OUT(PIN_BT_WAKE) &= ~GPIO_BIT(PIN_BT_WAKE);
 	PAD_CFG(PIN_BT_PWR) |= 0x40;
@@ -41,13 +42,11 @@ void bt_hw_on(void)
 
 void bt_hw_off(void)
 {
-	for (int i = 0; i < 40; i++) { /* let the power-off command take effect */
-		uint32_t t = clock_ms();
-		while (clock_ms() == t)
-			;
+	for (uint32_t t = clock_ms(); clock_ms() - t <= 40;) { /* let the power-off command take effect */
 		wdt_feed();
+		player_fill();
 	}
-	RXDMA(4) &= ~1u;
+	DMA_WORD(DMA_BT_IN, CH_GO) &= ~1u;
 	GPIO_OUT(PIN_BT_PWR) &= ~GPIO_BIT(PIN_BT_PWR);
 	GPIO_OUT(PIN_BT_DATA) &= ~(3 * GPIO_BIT(PIN_BT_DATA)); /* low: they would feed the module */
 	for (int p = PIN_BT_DATA; p <= PIN_BT_DATA + 1; p++)
@@ -59,20 +58,20 @@ void bt_hw_tx(const uint8_t *p, int n)
 	uint32_t t = clock_ms();
 	for (int i = 0; i < n; i++)
 		txb[i] = p[i];
-	UART(0x0c) |= 8;
-	TXDMA(0x00) = 0x228200;
-	TXDMA(0x10) = 0xc00e0008;
-	TXDMA(0x08) = (uint32_t)txb;
-	TXDMA(0x18) = (uint32_t)n;
-	TXDMA(4) |= 1;
-	while (((TXDMA(4) & 1) || (UART(0x0c) & 0x200000)) && clock_ms() - t < 5)
+	UART(UART_STATE) |= 8;
+	DMA_WORD(DMA_BT_OUT, CH_KIND) = 0x228200;
+	DMA_WORD(DMA_BT_OUT, CH_TO) = UART_BASE + UART_TELL;
+	DMA_WORD(DMA_BT_OUT, CH_FROM) = (uint32_t)txb;
+	DMA_WORD(DMA_BT_OUT, CH_BYTES) = (uint32_t)n;
+	DMA_WORD(DMA_BT_OUT, CH_GO) |= 1;
+	while (((DMA_WORD(DMA_BT_OUT, CH_GO) & 1) || (UART(UART_STATE) & 0x200000)) && clock_ms() - t < 5)
 		;
-	UART(0x0c) |= 8;
+	UART(UART_STATE) |= 8;
 }
 
 static unsigned dma_head(void)
 {
-	unsigned left = RXDMA(0x1c);
+	unsigned left = DMA_WORD(DMA_BT_IN, CH_LEFT);
 	return (RING - (left > RING ? RING : left)) % RING;
 }
 
@@ -85,15 +84,15 @@ int bt_hw_rx(void)
 	if (irest < nrest)
 		return rest[irest++];
 	if (tail == dma_head()) {
-		if (UART(0x0c) & 0x20)
+		if (UART(UART_STATE) & 0x20)
 			return -1;
-		UART(0x00) &= ~(1u << 24);
+		UART(UART_CTL) &= ~(1u << 24);
 		irest = nrest = 0;
 		if (tail == dma_head()) /* else a burst slipped in: those bytes come first */
-			while (!(UART(0x0c) & 0x20) && nrest < sizeof(rest))
-				rest[nrest++] = (uint8_t)UART(0x04);
-		UART(0x0c) |= 0x14;
-		UART(0x00) |= 1u << 24;
+			while (!(UART(UART_STATE) & 0x20) && nrest < sizeof(rest))
+				rest[nrest++] = (uint8_t)UART(UART_HEARD);
+		UART(UART_STATE) |= 0x14;
+		UART(UART_CTL) |= 1u << 24;
 		if (nrest)
 			return rest[irest++];
 		if (tail == dma_head())

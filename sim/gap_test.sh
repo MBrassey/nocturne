@@ -48,22 +48,24 @@ rep() { for ((i = 0; i < $1; i++)); do printf '%s' "$2"; done; }
 w=wait:500,
 start="wait:3500,play,${w}m,${w}m,${w}play,${w}play,wait:3000,play,wait:300,play,wait:2000," # M: the bar at the end, then the last folder
 lists="back,${w}expect:screen=1,$(rep 200 down,wait:90,)$(rep 3 "back,${w}play,$w")back,$w$(rep 4 "m,$w")back,$w"
-screens="$(rep 7 "next,$w")next,${w}play,wait:2500,expect:screen=2,$(rep 2 "m,${w}expect:sel=0,play,wait:1000,expect:bt=0,play,wait:2500,")play,wait:4000,expect:bt=5,back,$w" # Bluetooth on, off, connected
+found="until:devices=1,$w" # the headphones: a player that has much to do sees them later
+screens="$(rep 7 "next,$w")next,${w}play,${found}expect:screen=2,$(rep 2 "m,${w}expect:sel=0,play,wait:1000,expect:bt=0,play,until:devices=0,$found")play,wait:4000,expect:bt=5,back,$w" # Bluetooth on, off, connected
 choose() { # every setting that asks and opens nothing, tile by tile
 	for t in 0 1 2 3 4; do
 		printf '%s' "expect:sel=$t,play,$w"
 		for r in "${ROWS[@]}"; do
 			[ "$(tile_of "$r")" = "$t" ] || continue
-			case $r in style | own | card | copy | reset | original | usb) ;; *) printf '%s' "play,$w" ;; esac
+			case $r in style | own | card | copy | language | about | reset | leave) ;; *) printf '%s' "play,$w" ;; esac
 			printf '%s' "down,$w"
 		done
 		printf '%s' "back,${w}next,$w"
 	done
 }
 setup="expect:screen=0,down,$(rep 3 "${w}next,")${w}play,${w}expect:screen=6,$(choose)$(to style)play,${w}expect:screen=5,$(rep 5 "down,${w}play,$w")back,${w}expect:screen=6,back,${w}prev,$w$(to reset)play,${w}down,${w}play,${w}expect:text=Settings are reset,back,${w}back,wait:1000,"
-# the song's options with "show in folder", fast scrolling, the recordings, the questions at the end of the settings
-own="wait:1000,m,${w}expect:screen=8,$(rep 6 "play,$w")down,$w$(rep 6 "play,$w")down,$w$(rep 4 "play,$w")down,$w$(rep 6 "play,$w")down,${w}down,${w}play,${w}expect:screen=1,$(rep 60 down,wait:90,)$(rep 60 m,wait:90,)back,$w$(rep 6 "next,$w")m,${w}back,${w}expect:screen=0,play,${w}expect:nent=6,expect:sel=4,next,${w}expect:sel=5,play,wait:1500,expect:nent=1,back,${w}back,${w}expect:screen=0,m,${w}next,${w}next,${w}play,${w}expect:screen=6,$(to usb)play,${w}expect:screen=9,back,${w}m,${w}play,${w}expect:screen=9,play,${w}expect:screen=6,back,${w}back,wait:1000,"
+# the song's options with "show in folder", fast scrolling, the recordings, and System with its question and both of its pages: the ring of This player turns, and USB recovery waits for a cable
+own="wait:1000,m,${w}expect:screen=8,$(rep 6 "play,$w")down,$w$(rep 6 "play,$w")down,$w$(rep 4 "play,$w")down,$w$(rep 6 "play,$w")down,${w}down,$w$(rep 6 "play,$w")down,${w}down,${w}play,${w}expect:screen=1,$(rep 60 down,wait:90,)$(rep 60 m,wait:90,)back,$w$(rep 6 "next,$w")m,${w}back,${w}expect:screen=0,play,${w}expect:nent=6,expect:sel=4,next,${w}expect:sel=5,play,wait:1500,expect:nent=1,back,${w}back,${w}expect:screen=0,m,${w}next,${w}next,${w}play,${w}expect:screen=6,$(to reset)play,${w}expect:screen=9,play,${w}expect:screen=6,down,${w}play,$w$(rep 2 "down,$w")play,${w}expect:text=Plug it in$,wait:1000,back,${w}back,$w$(rep 2 "m,$w")play,wait:2000,expect:screen=12,$(rep 6 "m,$w")back,${w}back,${w}back,wait:1000,"
 huge="wait:3500,play,${w}play,${w}play,wait:2500,back,${w}back,${w}down,${w}down,wait:3000,expect:sel=4,play,wait:2500,expect:screen=1,m,wait:2500,$(rep 400 m,wait:90,)$(rep 3 "wait:1000,down,")back,wait:1500,play,wait:2500,back,wait:1000,"
+louder="$(rep 5 "$(rep 14 volup,wait:90,)$(rep 14 voldn,wait:90,)")" # held on the page of the song, where the volume is in the picture of the music
 check "every screen" "" "$start$lists${screens}gaps:0"
 check "settings" "" "$start$(rep 3 "back,$w")${setup}gaps:0"
 check "settings, slow" "DRAW=14000 SECTOR=4000 WRITE=60000" "$start$(rep 3 "back,$w")${setup}gaps:0"
@@ -94,12 +96,14 @@ for C in flac m4a wma ogg ape; do
 	check "$C" "$E" "$all"
 	check "$C, slow card" "${E}SECTOR=4000 WRITE=60000" "$all"
 	check "$C, settings" "$E" "$some"
+	check "$C, louder and softer" "$E" "$start${louder}gaps:0"
 done
 # one that needs more than the processor can do at its usual speed, and the same share of the highest one
 E="DECODE=41000 "
 check "$C, heavier" "$E" "$all"
 check "$C, heavier, slow card" "${E}SECTOR=4000 WRITE=60000" "$all"
 check "$C, heavier, settings" "$E" "$some"
+check "$C, heavier, louder and softer" "$E" "$start${louder}gaps:0"
 # and any song that is heavy from one moment to the next, as where music begins after silence, and light again
 C=wav
 for us in 28000 34000 47000; do

@@ -2,12 +2,24 @@
 #ifndef ASSETS_H
 #define ASSETS_H
 #include <stdint.h>
-/* off: start of the picture in art_bits, in half bytes, for a glyph counted from the font's base */
-struct glyph { unsigned off : 13, w : 4, h : 4; signed xo : 3; unsigned yo : 4, adv : 4; };
-struct font { const struct glyph *gl; uint16_t base; uint8_t n, height; }; /* n glyphs, from the space on, see tools/mkassets.py */
+struct glyph { unsigned off : 13, w : 4, h : 4; signed xo : 3; unsigned yo : 4, adv : 4; }; /* off: its picture, in half bytes from the font's first one.. */
+enum { GLYPH_READ = 8191 }; /* ..or this: it is read from letters.art */
+struct font {
+	const struct glyph *gl; /* 0: its letters are read one by one, from letters.art */
+	const uint8_t *art;     /* the pictures */
+	const uint16_t *more;   /* which characters the last `extra` of them are */
+	uint16_t set;           /* a typeface for reading has Greek and Cyrillic letters of its own in letters.art: the number of the first one; or 0 */
+	uint8_t n, extra;       /* n glyphs from the space on, see tools/mkassets.py, and those of `more` */
+	uint8_t height;         /* rows; 14 and as many as a capital letter is higher than a small one */
+	uint8_t base;           /* rows of a line above the one that the letters stand on */
+	uint8_t bold;           /* whose letters of other scripts are beside its own: 0 = those of f_body, 1 = of f_bold */
+	uint8_t plus;           /* so much is missing in w, h and adv of each glyph: for a large typeface */
+};
 struct icon { uint16_t off; uint8_t w, h; };
 /* How they are packed: see tools/mkassets.py. Shades have numbers, and here are those of a small and of a large picture, half a byte each */
-enum { ART_LARGE = 18 /* from this width on */, ART_ABOVE = 10, ART_SHADES = 0x69c3f0, ART_GLOW = 0x469c2f0 };
+enum { ART_LARGE = 18 /* from this width on */, ART_ABOVE = 10, ART_SHADES = 0x69c3f0, ART_GLOW = 0xe5a2f0 };
+enum { ART_DARK = 0x8bd5f0 }; /* instead of ART_SHADES for what is dark on light */
+enum { ART_HOT = 14 }; /* this one is no shade, but another color */
 extern const uint8_t art_states[16][8]; /* the state after a pixel: by the one to its left, and its shade */
 extern const uint8_t art_lists[16][16]; /* the list that counts: by the states above and to the left; for large ones in the upper half */
 extern const uint8_t art_parts[16][8];  /* the part of 256 that each shade has */
@@ -15,19 +27,39 @@ extern const uint8_t art_bits[];
 enum { RANGES = 13, CLOSE = 7 };
 extern const uint16_t capitals[RANGES][2]; /* letters with accents: the first, and how many; in all but the first CLOSE ranges every other one */
 extern const uint16_t accented[];    /* each of them: letter | mark << 6 | mark << 11, see tools/mkassets.py */
+enum { SCRIPTS = 12 };
+extern const uint16_t scripts[SCRIPTS][2]; /* the letters of the file letters.art: the first of each script, and how many it has */
+enum { ART_SET = 154, ART_SETS = 1356, ART_READING = 3123 }; /* so many Greek and Cyrillic ones; where those of the typefaces for reading begin; how many these are */
 #define OS_NAME "Nocturne"
 extern const struct font f_body;
 extern const struct font f_bold;
-extern const struct icon i_music;
 extern const struct icon i_notes;
+extern const struct icon i_music;
 extern const struct icon i_bt;
-extern const struct icon i_folder;
 extern const struct icon i_now;
-extern const struct icon i_mic;
+extern const struct icon i_more;
 extern const struct icon i_radio;
 extern const struct icon i_gear;
 extern const struct icon i_power;
-extern const struct icon i_more;
+extern const struct icon i_find;
+extern const struct icon i_photo;
+extern const struct icon i_video;
+extern const struct icon i_book;
+extern const struct icon i_mic;
+extern const struct icon i_sound;
+extern const struct icon i_screen;
+extern const struct icon i_card;
+extern const struct icon i_battery;
+extern const struct icon i_tools;
+extern const struct icon i_folder;
+extern const struct icon i_clock;
+extern const struct icon i_bell;
+extern const struct icon i_tone;
+extern const struct icon i_steps;
+extern const struct icon i_pulse;
+extern const struct icon i_liquid;
+extern const struct icon i_phones;
+extern const struct icon i_usb;
 extern const struct icon s_folder;
 extern const struct icon s_check;
 extern const struct icon s_pause;
@@ -42,7 +74,7 @@ extern const struct icon s_repeat;
 extern const struct icon s_repeat1;
 extern const struct icon s_bt;
 extern const struct icon s_find;
-extern const struct icon s_moon;
+extern const struct icon s_sleep;
 extern const struct icon s_tone;
 extern const struct icon s_theme;
 extern const struct icon s_stereo;
@@ -75,20 +107,6 @@ extern const struct icon s_steps;
 extern const struct icon s_undo;
 extern const struct icon s_player;
 extern const struct icon s_limit;
-extern const struct icon i_photo;
-extern const struct icon i_video;
-extern const struct icon i_book;
-extern const struct icon i_clock;
-extern const struct icon i_tone;
-extern const struct icon i_find;
-extern const struct icon i_steps;
-extern const struct icon i_sound;
-extern const struct icon i_screen;
-extern const struct icon i_battery;
-extern const struct icon i_phones;
-extern const struct icon i_card;
-extern const struct icon i_tools;
-extern const struct icon i_usb;
 extern const struct icon s_tag;
 extern const struct icon k_ring;
 extern const struct icon k_back;
@@ -98,4 +116,6 @@ extern const struct icon k_next;
 extern const struct icon k_prev;
 extern const struct icon k_menu;
 extern const struct icon k_vol;
+extern const struct icon s_globe;
+extern const struct icon s_bell;
 #endif

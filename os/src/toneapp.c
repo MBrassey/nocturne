@@ -118,6 +118,7 @@ static float height(int x)
 }
 
 #define CHANNELS 0x07e0f81fu /* green, red and blue with room between them, to count with all at once */
+#define HALF 0x02008010u /* half a step of each: what is cut off would be missing in all three, and a little light on paper would be gray */
 static inline uint32_t spread(uint16_t c) { return (c | (uint32_t)c << 16) & CHANNELS; }
 
 /* Returns the first row that will look different. */
@@ -126,7 +127,7 @@ static int prepare(void)
 	static int all_was = TOP, music_was = TOP, turn;
 	int all = END, music = END, first;
 	uint16_t c = T->accent;
-	paper = (T->bg >> 5 & 63) > (T->text >> 5 & 63);
+	paper = on_paper();
 	if (!paper && (c >> 11) + (c >> 5 & 63) + (c & 31) > 100) /* nearly white: it would not look like a glow */
 		c = g_mix(0, c, 9);
 	for (int i = 0; i <= 16; i++) {
@@ -165,7 +166,7 @@ static int prepare(void)
 #define PART static inline __attribute__((always_inline))
 
 /* a/32 of colour c over v, both as spread() */
-PART uint32_t over(uint32_t v, uint32_t c, unsigned a) { return (v * (32 - a) + c * a) >> 5 & CHANNELS; }
+PART uint32_t over(uint32_t v, uint32_t c, unsigned a) { return (v * (32 - a) + c * a + HALF) >> 5 & CHANNELS; }
 PART void put(uint16_t *p, uint32_t v) { *p = (uint16_t)(v | v >> 16); }
 
 /* light on one pixel, in quarters: k of the first colour, s of the second */
@@ -294,18 +295,21 @@ static int flat(void)
 /* The last line: Play changes places between the sound and none. At a handle that has to give way to what moves it. */
 static void buttons(void)
 {
-	if (at) {
+	const char *left = at ? "Move" : flat() ? 0 : tone_off ? tone_name[set.tone] : "Without", *right = at ? "Next" : "Edit";
+	int x = at ? 22 : 3;
+	if (at)
 		ui_button(3, KEY_Y, &k_menu, 0);
-		ui_button(22, KEY_Y, &k_vol, "Move");
-	} else if (!flat()) {
-		ui_button(3, KEY_Y, &k_play, tone_off ? tone_name[set.tone] : "Without");
-	}
-	ui_button(-3, KEY_Y, &k_next, at ? "Next" : "Edit");
+	if (left)
+		ui_button(x, KEY_Y, at ? &k_vol : &k_play, left);
+	if (left && x + g_width(&f_body, left) + g_width(&f_body, right) > 81) /* there is no room for both words */
+		right = 0;
+	ui_button(-3, KEY_Y, &k_next, right);
 }
 
 /* two small triangles: up and down */
 static void arrows(int x, int y, uint16_t c)
 {
+	ui_ways = 2;
 	for (int i = 0; i < 4; i++) {
 		g_rect(x + 3 - i, y + i, 1 + 2 * i, 1, c);
 		g_rect(x + i, y + 7 + i, 7 - 2 * i, 1, c);
@@ -368,13 +372,11 @@ static void change(int d)
 	}
 }
 
-/* whoever changes something and hears nothing of it is told why */
+/* whoever changes something while the radio plays hears nothing of it, and is told why */
 static void heard(void)
 {
 	if (radio_state != RADIO_OFF)
 		app_say("Not for the radio");
-	else if (!app_sound(&(uint32_t){ 0 }))
-		app_say("Play a song to hear it");
 }
 
 static int key(int k)

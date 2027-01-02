@@ -9,7 +9,7 @@ struct moving {
 	uint32_t bits;             /* read, but not used yet, */
 	int nbits;                 /* so many */
 	uint32_t due;              /* when the next image may come */
-	uint16_t x, y, w, h;       /* of this image */
+	uint16_t x, y, w, h;       /* of this image, as the file has them */
 	uint16_t col, row, images;
 	uint16_t clear, next, prev;/* codes: the first special one, the first free one, the last one */
 	uint8_t size, first_size;  /* bits of a code: now, and to begin with */
@@ -186,17 +186,15 @@ ALSO(MORE) static int gif_block(void)
 	}
 	if (c != 0x2c)
 		return 0;
-	gif.x = two();
-	gif.y = two();
-	gif.w = two();
-	gif.h = two();
+	get(gif.at, &gif.x, 8);
+	gif.at += 8;
 	c = byte();
 	int own = c & 128 ? 2 << (c & 7) : 0;
 	get(own ? gif.at : other.table, gif.rgb, (UINT)(own ? own : other.colors) * 3);
 	gif.at += (uint32_t)own * 3;
 	gif.laced = c & 64;
 	c = byte();
-	if (!gif.w || c < 1 || c > 8)
+	if (!gif.w || too_many(gif.w, gif.h) || c < 1 || c > 8)
 		return 0;
 	gif.first_size = gif.size = (uint8_t)(c + 1);
 	gif.clear = (uint16_t)(1 << c);
@@ -223,7 +221,7 @@ ALSO(MORE) static int gif_light(void)
 	return lit = 1;
 }
 
-/* As jpeg_work(), but it needs nobody to draw what it makes: 2 = that was all, and it does not move; 3 = not now; 4 = its light is known */
+/* As jpeg_work(), but it needs nobody to draw what it makes: 3 = not now; 4 = its light is known */
 ALSO(MORE) static int gif_work(uint32_t t0)
 {
 	if (!shown)
@@ -259,7 +257,9 @@ ALSO(MORE) static int gif_work(uint32_t t0)
 		} else if (!gif_block()) {
 			again = gif.images > 1;
 			tries = 0;
-			return again ? 0 : gif.images ? 2 : -1;
+			if (gif.images == 1) /* it does not move */
+				stage = DONE;
+			return gif.images ? 0 : -1;
 		}
 	} while (cycles() - t0 < SLICE);
 	return 0;
@@ -268,5 +268,8 @@ ALSO(MORE) static int gif_work(uint32_t t0)
 PART(MORE) static int more_work(uint32_t t0)
 {
 	HERE(MORE);
-	return other.is_gif ? gif_work(t0) : bmp_work(t0);
+	if (!cut.by)
+		return other.is_gif ? gif_work(t0) : bmp_work(t0);
+	trim();
+	return 0;
 }

@@ -22,8 +22,9 @@ case ${1-} in
 	case $1 in
 	*.tar.gz) package=$(cd "$from" && realpath "$1") v=${1##*nocturne-} v=${v%.tar.gz} ;;
 	*)
-		v=${1#v} package=$tmp/nocturne-$v.tar.gz
-		curl -fsSL "${NOCTURNE_BASE:-https://github.com/MBrassey/nocturne/releases/download/v$v}/nocturne-$v.tar.gz" -o "$package" || fail "Version $v could not be downloaded."
+		v=${1#v} package=$tmp/nocturne-$v.tar.gz base=${NOCTURNE_BASE:-https://github.com/MBrassey/nocturne/releases/download/v${1#v}}
+		curl -fsSL "$base/nocturne-$v.tar.gz" -o "$package" || fail "Version $v could not be downloaded."
+		curl -fsSL "$base/Nocturne-$v.nocturne" -o "$tmp/Nocturne-$v.nocturne" 2>/dev/null || true # older ones have none
 		;;
 	esac
 	commit=${2:-refs/tags/v$v} name="nocturne-$v.tar.gz"
@@ -43,6 +44,17 @@ while IFS= read -r f; do
 		other=$((other + 1)); echo "DIFFERENT  ${f#*/}$([ -e "$a" ] || echo " (not in $name)")$([ -e "$b" ] || echo " (does not belong there)")"
 	fi
 done < <(cd "$tmp/ours" && if [ "$name" = here ]; then find nocturne-*/os -name '*.bin'; else find nocturne-*/ -type f; cd ../theirs; find nocturne-*/ -type f; fi | sort -u)
+# the file with which a player takes over this version by itself, beside the package
+player=Nocturne-$v.nocturne
+if [ "$name" != here ] && [ -e "$tmp/ours/$player" ]; then
+	if [ ! -e "${package%/*}/$player" ]; then
+		echo "$player is not there, so it was not compared."
+	elif cmp -s "${package%/*}/$player" "$tmp/ours/$player"; then
+		same=$((same + 1))
+	else
+		other=$((other + 1)); echo "DIFFERENT  $player"
+	fi
+fi
 [ $other = 0 ] || { echo "$other of $((same + other)) files are different."; exit 1; }
 echo "All $same files are the same."
 [ "$name" = here ] || if cmp -s "$package" "$tmp/ours/nocturne-$v.tar.gz"; then echo "So is the package, bit by bit: $(sha256sum <"$package" | cut -c1-64)"; else echo "Only the package around them was made in another way."; fi

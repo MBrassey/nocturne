@@ -1,0 +1,2017 @@
+# Nocturne in Italian: all texts on the screen
+#
+# English = translation
+#
+# _ is a place where a number or a name is put in: it has to be in the translation as well, wherever it belongs there.
+# {Back}, {Play}, {Next}, {M} and {VOL} are the signs of these buttons.
+# There is little room on the screen: short words, and rather another one than a longer one. mklang.py says what is too long.
+# After a change: python3 tools/mklang.py
+
+[shell/ways.c]
+#: go_home
+Continue the radio? = Riprendere la radio?
+Continue your song? = Riprendere il brano?
+
+[shell/home.c]
+#: tiles
+Music = Musica
+Bluetooth = Bluetooth
+#. the name of a tile that shows the song itself; nobody sees it yet
+Now playing = In ascolto
+#. the menu with photos, videos, books, recorder, clock and equalizer; in the radio: more about this station
+More = Altro
+Radio = Radio
+Settings = Impostazioni
+#. the menu that switches off or locks the buttons, and the settings for battery and switching off by itself
+Power = Energia
+#: music_word
+Bad card = Errore
+No card = No SD
+#: now_title
+#. for the chapters
+Searching = Ricerca
+#. nothing is playing yet
+Choose a song = Scegli brano
+#: home_tile
+#. also below the sign for Bluetooth, instead of a name that is too long
+Connected = Connesso
+#: home_play
+#. the song that is to play is on a card that was taken out
+Put the card back in = Rimetti la scheda
+
+[shell/rows.c]
+#: on_off
+On = Sì
+Off = No
+#: leads_to
+Switch on = Attiva
+Connect = Connetti
+Try again = Riprova
+#: scene_empty
+SD card = Scheda
+#. the player shows its storages to a computer as drives: the name of the setting, and the title of its pages
+Copy files = Copia file
+#: scene_explained
+Menu = Menu
+#: list_title
+Style = Stile
+#. go on with headphones or speaker: the title above "Reconnect" and "Use speaker"
+Play where? = Dove suona?
+#: scene_list
+The radio waits = La radio aspetta
+The video waits = Il video aspetta
+The music waits = La musica aspetta
+
+[shell/music.c]
+#: enter
+Name too long = Nome troppo lungo
+#: music_play
+Can't play file = File illeggibile
+
+[shell/choices.c]
+#: store_word
+_ TB = _ TB
+#. the size of a storage or a file
+_ GB = _ GB
+#. with the number of the check that failed
+Error _ = Err. _
+Error = Errore
+#. there is no such storage
+None = No
+#: store_free
+#. "7.3 of 14.8 GB free" of a storage; only the second one has a unit
+_ of _ free = _ / _ liberi
+#: group_tile
+Sound = Suono
+Screen = Schermo
+Storage = Memoria
+#. the group of settings with version, language and resetting
+System = Sistema
+Other systems = Altri sistemi
+#: repeat_name
+#. repeat all songs
+All = Tutto
+#. repeat one song
+One = Uno
+#: off_name
+#. also: the screen never goes off, there is no limit, this station is no favorite
+No = No
+15 s = 15 s
+30 s = 30 s
+60 s = 60 s
+#: idle_name
+30 min = 30 min
+60 min = 60 min
+10 min = 10 min
+#: rows
+Shuffle = Casuale
+Repeat = Ripeti
+Sleep = Sonno
+Equalizer = Equalizza
+#. no louder than this
+Vol. limit = Volume max
+Brightness = Luminosità
+Screen off = Buio dopo
+#. the player switches off when it is not used
+Auto off = Inattivo
+#. the row "Battery" is called so while the cable is in; and the row that says what is on the screen meanwhile: Liquid or Dark
+Charging = In carica
+Battery = Batteria
+#. when the plug of the headphones is pulled out
+Auto pause = Pausa auto
+#. the ones of the player itself, when it is switched on and off
+Chimes = Segnali
+#. the storage in the player itself, unlike the SD card
+Built-in = Interna
+#. there is little room: "AΩЯ" stands in the same row, for those who cannot read the language that is set
+Language = Lingua
+This player = Questo lettore
+Reset settings = Ripristina
+Stay here = Resta qui
+#. the one of the maker, which is still there
+Original system = Sistema di serie
+#. a mode of the player in which a computer can install a system
+USB recovery = Modalità USB
+#. how fast the song plays, from 0.75x to 2x: a row in its menu
+Speed = Velocità
+#. a row in the menu of a song: a passage of it is to be repeated, and begins here
+Repeat part = Ripeti una parte
+#. in the menu of a song, while a part of it repeats: this part is saved as a recording of its own
+Save this part = Salva la parte
+#. opens the folder of the song that plays
+Show in folder = Vedi cartella
+#. this song is to wake somebody: a new alarm with it
+Use as alarm = Come sveglia
+#. shows them or not while the song plays
+Lyrics = Testo
+Delete song = Elimina brano
+Favorite = Preferito
+#: choice
+#. short for Equalizer, where there is no room for it
+EQ = EQ
+#. what is on the screen while the battery charges: nothing
+Dark = Buio
+#. what is on the screen while the battery charges, and a program in More: a luminous liquid that moves when the player is tilted
+Liquid = Fluido
+#. the battery. In Files: there is no room on the storage
+Full = Piena
+#. the same row while the passage plays over and over
+Stop repeating = Non ripetere più
+#. the same row when the beginning is chosen: the passage ends here
+Repeat to here = Ripeti fino a qui
+#. the recording that plays, in its menu
+Delete memo = Elimina memo
+Delete it = Elimina
+Yes = Sì
+#: change
+#. the button Next leads from the ready-made sounds to the single sliders
+{Next} Edit = {Next} Regola
+Unplug: it pauses = Se stacchi: pausa
+Unplug: it plays on = Se stacchi: continua
+
+[shell/question.c]
+#: scene_ask
+#. what is deleted
+You can't get it back = Non si può annullare
+Are you sure? = Confermi?
+#: app_ask
+#. the first of two answers to "Delete it?"
+Keep it = Conserva
+#: ask_first
+All settings = Impostazioni
+#. all settings: they are not reset
+Keep them = Conserva
+#. all settings
+Reset them = Ripristina
+Remove it = Rimuovi
+#: ask_over
+Settings are reset = Impostazioni iniziali
+Removed = Rimosso
+#: ask_tape
+Recording = Registrazione
+It ends, and is saved = Finisce e si salva
+Keep recording = Continua
+Stop it = Fermala
+
+[shell/nowplaying.c]
+#: np_step
+#. what two buttons do while a song is on the screen: its menu; another picture of its sound
+{M} Menu  {VOL} View = {M} Menu  {VOL} Vista
+
+[shell/playing.c]
+#: set_speed
+#. the player can't decode this kind of song any faster, so the speed stays
+This song: no faster = Più veloce non va
+#: part_step
+#. after "Repeat part": at the end of the passage, open the menu once more with M and press Play
+At its end: {M}, {Play} = Alla fine: {M}, {Play}
+#: delete_it
+Deleted = Eliminato
+Can't delete it = Non eliminato
+#: goes_on
+Can't open: try again = Errore: riprova
+#: silence
+Card removed = Scheda rimossa
+
+[shell/phones.c]
+#: away_word
+#. of the Bluetooth headphones
+Signal lost = Assenti
+#. for the Bluetooth headphones, which are not in reach
+Waiting = Attesa
+Connecting = Connessione
+#: bt_word
+No answer = Non risponde
+#: parted
+#. the connection to Bluetooth headphones broke off
+Connection lost = Connessione persa
+Disconnected = Disconnesso
+#: bt_events
+Couldn't connect = Connessione fallita
+#: phones_row
+Find devices = Cerca
+#: phone_row
+Disconnect = Disconnetti
+#: out_row
+#. go on playing without the lost headphones
+Use speaker = Altoparlante
+#. for the lost headphones
+Keep waiting = Attendi ancora
+#. to the lost headphones
+Reconnect = Riconnetti
+
+[shell/programs.c]
+#: app_begin
+Can't show this file = File non supportato
+#: more_row
+#. a bar below the folders with songs; it leads to the Library, where they are listed by artist, album or name
+Find music = Trova musica
+Photos = Foto
+Videos = Video
+Books = Libri
+Recorder = Registra
+Clock = Orologio
+Alarms = Sveglie
+Files = File
+Steps = Passi
+#. the name of the synthesizer, which plays rhythms with turning shapes; it stays as it is in languages with Latin letters
+Pulse = Pulse
+
+[shell/storages.c]
+#: card_tick
+Can't read card = Errore scheda
+Card ready = Scheda pronta
+
+[shell/rest.c]
+#: sleep_word
+_ min = _ min
+#: locked
+Hold {Back} to unlock = Tieni {Back}: sblocca
+Unlocked = Sbloccato
+#: wake
+#. the player does not switch itself off now
+Staying on = Resta acceso
+#. how the player is switched off from here
+Hold {Back} to switch off = Tieni {Back}: spegni
+#: sleep_tick
+#. minutes until the sleep timer, very short, at the top beside the battery: "15m"
+_m = _m
+#. the player is about to switch itself off
+Any button: stay on = Tasto: resta acceso
+#: battery_tick
+Battery low = Batteria bassa
+Charge it now = Ricaricalo ora
+#. the battery is nearly empty, and an alarm is on: the player needs power to ring
+Charge it: alarm set = Ricarica: c'è sveglia
+
+[shell/buttons.c]
+#: step_in_rows
+#. in a long list: this button leads to the names that begin with the next letter
+{Next} Next letter = {Next} Prossima lettera
+
+[library.c]
+#: pretty_name
+#. the name of a recording: "Memo 7"
+Memo _ = Memo _
+#: or_closed
+#. why something was not saved: the storage in the player takes nothing now, and Settings, Storage says what helps. Where there is no room, "see Settings" says enough
+Built-in: see Settings = Vedi Impostazioni
+#: no_place
+Insert an SD card = Inserisci una SD
+Card is locked = Scheda bloccata
+Can't write to card = Scheda protetta
+#: no_save
+#. the favorites could not be written; perhaps the storage is full
+Can't save: is it full? = Memoria piena?
+#: ent_name
+All songs = Tutti i brani
+All photos = Tutte le foto
+All videos = Tutti i video
+All books = Tutti i libri
+#. songs that lie in no folder
+Others = Altri
+#. the folder with the recordings of the microphone
+Memos = Memo
+#. the player's own playlist, among the folders of Music
+Favorites = Preferiti
+#: folder_name
+Songs = Brani
+
+[places.c]
+#: place_recall
+#. a long recording goes on where it was left, such as "From 1:23:45"
+From _ = Da _
+
+[eq.c]
+#: LIST
+#. a sound of the equalizer, and the left end of its curve: the lowest tones (at the right: "Treble")
+Bass = Bassi
+Rock = Rock
+#. a sound of the equalizer, for speech
+Voice = Voce
+#. a sound of the equalizer
+Clear = Chiaro
+#. a sound of the equalizer
+Soft = Morbido
+Pop = Pop
+Jazz = Jazz
+Classical = Classica
+Hip hop = Hip hop
+Dance = Dance
+#. a sound of the equalizer: the one the listener has made
+My own = Mio
+
+[ui.c]
+#: themes
+#. the names of the nine colors the whole system can have: Teal, Blue, Purple, Pink, Red, Orange, Yellow, Green, Grey
+Teal = Turchese
+Blue = Blu
+Purple = Viola
+Pink = Rosa
+Red = Rosso
+Orange = Arancio
+Yellow = Giallo
+Green = Verde
+Grey = Grigio
+#: custom_name
+#. colors from the user's own files, instead of one of the nine
+Custom = Personale
+
+[tapes.c]
+#: place_said
+#. a recording: it went into the player itself, as the SD card did not take it
+Saved in the player = Salvato nel lettore
+#. a recording: it went onto the SD card, as the player itself did not take it
+Saved on the card = Salvato sulla scheda
+#: take
+#. the same where the player's own storage is meant
+Parts are missing = Mancano delle parti
+#. while something is recorded: the card is too slow, and parts of the recording are missing
+Slow card: parts lost = Scheda lenta: vuoti
+#: tape_stop
+#. a recording has ended, and its last parts are written
+Saving... = Salvataggio...
+#: tape_end
+Recording cut short = Registrazione tronca
+#. the recording stopped, and what was recorded is saved
+Storage full: saved = Piena, ma salvato
+Card full: saved = Piena, ma salvato
+#. the same when the recording is over
+Saved, parts missing = Salvato con vuoti
+#. the recording of the radio
+Saved in Memos = Salvato in Memo
+
+[bt.c]
+#: bt_name
+#. one that has not told its name
+Bluetooth device = Dispositivo BT
+#: bt_awaited
+Headphones = Cuffie
+
+[alarm.c]
+#: clock_half
+am = am
+pm = pm
+
+[coverfind.c]
+#: tell
+#. what is in a folder that is alone on the screen: "24 songs"; so are the next ones
+_ songs = _ brani
+_ song = _ brano
+_ photos = _ foto
+_ photo = _ foto
+_ videos = _ video
+_ video = _ video
+_ books = _ libri
+_ book = _ libro
+_ folders = _ cartelle
+_ folder = _ cartella
+
+[steps.c]
+#: judge
+#. the steps wished for this day are made
+Goal reached = Meta raggiunta
+
+[libapp.c]
+#: unknown
+#. an artist, an album or a genre whose name is not known
+Unknown = Sconosciuto
+#: still
+#. the player is still finding songs
+Still finding songs = Cerca ancora brani
+#: ours
+Artists = Artisti
+Albums = Album
+Genres = Generi
+Search = Cerca
+#. the songs of this artist or genre
+Play all = Ascolta tutto
+#: scene
+#. there are too many artists or albums
+Too many to show = Non ci stanno tutti
+Album by album = Album per album
+letter by letter = per lettera
+
+[photos.c]
+#: why_scene
+#. first line of two, with "Copy it once more"
+Damaged photo = Foto rovinata
+Copy it once more = Copiala di nuovo
+#. first line of two, with "Save it anew"
+Unusual JPEG = JPEG insolito
+Save it once more = Salvala di nuovo
+#. first line of two, with "Save it as RGB"
+For printing = Per la stampa
+Save it as RGB = Salvala in RGB
+#. first line of two, with "Save it as JPEG"
+Rare kind of file = Formato raro
+Save it as JPEG = Salvala in JPEG
+Can't read it = Non si legge
+Open it once more = Riaprila
+Too large = Troppo grande
+Save it smaller = Salvala più piccola
+No room for it = Non c'è posto
+The song has to wait while you look at it = Il brano aspetta mentre la guardi
+Not while something is recorded = Non durante una registrazione
+Open = Apri
+#. "3 of 25" files
+_ of _ = _ di _
+#: menu_scene
+Zoom in = Ingrandisci
+#. the photo, by a quarter
+Turn = Ruota
+Slideshow = Sequenza
+#. how long a slideshow shows it: "Each photo 5 s"
+Each photo = Ogni foto
+#. of the photos in a slideshow: Repeat, Once or Shuffle
+Order = Ordine
+Wallpaper = Sfondo
+Delete = Elimina
+Once = 1 volta
+_ s = _ s
+Can't save = Non salvato
+#: title
+#. the date of a photo: _ is the day, # the year. The same for the other months
+Jan _, # = _ gen #
+Feb _, # = _ feb #
+Mar _, # = _ mar #
+Apr _, # = _ apr #
+May _, # = _ mag #
+Jun _, # = _ giu #
+Jul _, # = _ lug #
+Aug _, # = _ ago #
+Sep _, # = _ set #
+Oct _, # = _ ott #
+Nov _, # = _ nov #
+Dec _, # = _ dic #
+#: around
+#. the button Back shows the whole photo again
+Whole = Intera
+
+[videos.c]
+#: title
+Reconnecting = Riconnessione
+Start over = Dall'inizio
+#: choices
+#. the photo, by a quarter
+Turn = Ruota
+#. makes the picture smaller, so that all of it is to be seen
+Whole film = Film intero
+Delete = Elimina
+#. makes the picture larger, so that it fills the display; its edges are lost
+Full screen = Schermo intero
+#: begin_film
+#. the film plays, but its sound is of a kind the player does not know
+Can't play its sound = Audio non leggibile
+#: load_film
+Can't read it = Non si legge
+#: scene
+Can't play this = Non supportato
+Make it ready on the computer first = Convertilo prima sul computer
+#: erase
+Deleting = Eliminazione
+
+[books.c]
+#: looks
+Paper = Carta
+Night = Notte
+Dusk = Sera
+White = Bianco
+Sepia = Seppia
+Mint = Menta
+#: menu
+Go to = Vai a
+Chapters = Capitoli
+Bookmarks = Segnalibri
+#. of a book: Serif, as in print, or Sans, the letters of the player
+Font = Carattere
+#. of the letters in a book: Medium, Large or Small. Where the words are too long: A, A+ and A-
+Size = Misura
+#. the colors of a book's pages: Paper, Night, Dusk, White, Sepia, Mint, or Player for those of the player
+Colors = Colori
+#. the pages turn by themselves: Off, or after "10 s"
+Auto turn = Pag. auto
+Delete = Elimina
+#: put_part
+#. how far one has read
+_% = _%
+#: menu_value
+Medium = Media
+Large = Grande
+Small = Piccola
+_ s = _ s
+#. the colors of the system, see Style
+Player = Stile
+#: place_row
+#. the place where one was before; behind it stands how far that is: "Back to 4%"
+Back to = Torna a
+#: row_says
+Mark this page = Metti segnalibro
+Delete this mark = Togli segnalibro
+#: panel_lines
+Your page is kept = La pagina resta
+until you switch off = finché non spegni
+Page _ of _ = Pagina _ di _
+Page _ = Pagina _
+Chapter: _ min left = Capitolo: altri _ min
+#: scene_list
+#. no chapters
+This book has none = Qui non ce ne sono
+You find your marked pages here = Qui trovi le pagine segnate
+#: scene_panel
+Cancel = Annulla
+Read = Leggi
+#: scene
+Can't read it = Non si legge
+This page is empty = Pagina vuota
+Try the next page = Prova la prossima
+#: turn
+The end = Fine
+The beginning = Inizio
+#: key_apart
+#. the title of the question whether it is to be deleted
+Bookmark = Segnalibro
+#. there is no room for another one
+The list is full = La lista è piena
+#: here in other words than elsewhere
+#. for the chapters
+Searching = Cerca
+
+[memos.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = gen|Gennaio|gennaio
+February = feb|Febbraio|febbraio
+March = mar|Marzo|marzo
+April = apr|Aprile|aprile
+May = mag|Maggio|maggio
+June = giu|Giugno|giugno
+July = lug|Luglio|luglio
+August = ago|Agosto|agosto
+September = set|Settembre|settembre
+October = ott|Ottobre|ottobre
+November = nov|Novembre|novembre
+December = dic|Dicembre|dicembre
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: when
+Yesterday _ = Ieri _
+#. with a time: "Today 14:32"
+Today _ = Oggi _
+#. the order of a date in front of a time: see "W, S D"
+S D = D S
+#: why
+Getting ready = Preparazione
+The card is full = La scheda è piena
+Radio is recording = La radio registra
+#: cure
+Try another card = Usa un'altra scheda
+Delete some first = Prima fai spazio
+#. the radio is recording, so the microphone cannot: it has to be stopped there
+Stop it in Radio = Fermala in Radio
+#: below_disc
+The player is full = Il lettore è pieno
+#: disc
+Record = Registra
+#: row
+Just now = Proprio ora
+In the player = Nel lettore
+On the SD card = Sulla scheda SD
+#: scene_menu
+#. in the menu of a recording: it is heard with another voice, and saved as a new one
+Change voice = Cambia la voce
+New name = Nuovo nome
+Delete = Elimina
+#: scene
+One moment = Un momento
+#. the button Play leads to the recording that plays already; as "Play"
+Show = Vedi
+#. the button Play plays this recording. It stands beside "Delete", and both have 76 pixels together
+Play = Avvia
+#: find_space
+#. there is hardly any room for a recording
+Less than 1 min free = Meno di 1 min libero
+#. there is room on the card for a recording of so many minutes
+_ min free = _ min liberi
+_ hours free = _ ore libere
+#: step
+#. the list shows only the newest recordings; the others are found in Files
+Older ones: in Files = Altri: in File
+#: leap
+#. a place in the recording that one wants to find again
+Mark _ = Segno _
+#. the button Prev has led to the beginning of the recording
+Beginning = Inizio
+#: stuck
+#. delete it: the storage in the player can only be changed over USB
+Needs a computer = Solo dal computer
+
+[clockapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = gen|Gennaio|gennaio
+February = feb|Febbraio|febbraio
+March = mar|Marzo|marzo
+April = apr|Aprile|aprile
+May = mag|Maggio|maggio
+June = giu|Giugno|giugno
+July = lug|Luglio|luglio
+August = ago|Agosto|agosto
+September = set|Settembre|settembre
+October = ott|Ottobre|ottobre
+November = nov|Novembre|novembre
+December = dic|Dicembre|dicembre
+#. days of the week: the short name, and behind | the whole one
+Monday = lun|Lunedì
+Tuesday = mar|Martedì
+Wednesday = mer|Mercoledì
+Thursday = gio|Giovedì
+Friday = ven|Venerdì
+Saturday = sab|Sabato
+Sunday = dom|Domenica
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = L M M G V S D
+#: title_next
+#. the day of the week, all of it: the title of the Clock. It is the L from above, and stays as it is
+L = L
+#: scene_clock
+Set the time = Regola l'ora
+Set the date = Regola la data
+What time is it? = Che ora è?
+Set the clock = Regola l'ora
+#. the order of a date, see above
+W, M D = W D M
+#. the same where the day of the week stands at the top: only the day and the month
+M D = D M
+12 hours = 12 ore
+24 hours = 24 ore
+Cancel = Annulla
+#. the button Play leads on from the time to the date
+Date = Data
+Done = Fatto
+#: scene_alarm
+Alarm = Sveglia
+#. the day on which the alarm rings: "On Monday"
+On _ = _
+#. the time until the alarm rings: "In 7 h 30 min"
+In _ h _ min = Tra _ h _ min
+In _ min = Tra _ min
+No alarm = Niente sveglia
+#: scene_watch
+Stopwatch = Cronometro
+#. of the stopwatch: "Lap 3"
+Lap _ = Giro _
+#. of the stopwatch: the button M takes the time and goes on
+Lap = Giro
+#. back to 0:00
+Reset = Azzera
+Stop = Ferma
+#. with what was asked about
+Go on = Vai
+Start = Inizia
+#: scene_timer
+Time's up = Tempo scaduto
+Timer = Timer
+#. the time at which the timer ends: "Until 12:30"
+Until _ = Fino alle _
++1 min = +1 min
+#. the button M gives the timer more time, before it runs
+Longer = Di più
+#: scene_dates
+#. the title of the calendar: month and year, see above
+N Y = N Y
+Calendar = Calendario
+Earlier = Prima
+Today = Oggi
+Later = Dopo
+
+[alarmsapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = gen|Gennaio|gennaio
+February = feb|Febbraio|febbraio
+March = mar|Marzo|marzo
+April = apr|Aprile|aprile
+May = mag|Maggio|maggio
+June = giu|Giugno|giugno
+July = lug|Luglio|luglio
+August = ago|Agosto|agosto
+September = set|Settembre|settembre
+October = ott|Ottobre|ottobre
+November = nov|Novembre|novembre
+December = dic|Dicembre|dicembre
+#. days of the week: the short name, and behind | the whole one
+Monday = lun|Lunedì
+Tuesday = mar|Martedì
+Wednesday = mer|Mercoledì
+Thursday = gio|Giovedì
+Friday = ven|Venerdì
+Saturday = sab|Sabato
+Sunday = dom|Domenica
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = L M M G V S D
+#: tune_names
+#. the name of a tune for the alarm: the light before the sun
+First light = Prima luce
+Bells = Campane
+#. the name of a tune for the alarm: it climbs
+Rising = Ascesa
+Beeps = Bip
+#: its_name
+#. in the place of its name: its file is not there any more, or can't be played
+Song missing = Brano assente
+#: until
+#. the day on which the alarm rings: "On Monday"
+On _ = _
+In _ min = Tra _ min
+#. the time until the alarm rings: "In 7 h 30 min"
+In _ h _ min = Tra _ h _ min
+#: which_day
+Today = Oggi
+Tomorrow = Domani
+#: row_of_a_new_one
+New alarm = Nuova sveglia
+#: about_it
+#. the time at which the timer ends: "Until 12:30"
+Until _ = Fino alle _
+#: scene_list
+Set the clock = Regola l'ora
+No alarm = Niente sveglia
+What time is it? = Che ora è?
+Edit = Regola
+#: seconds
+_ s = _ s
+#: item_row
+#. a row with On or Off: every day another song of the folder
+New daily = Alterna
+Volume = Volume
+#. a row with Off, 30 s, 1 min or 3 min: the alarm begins quietly, and so long it gets louder
+Fade in = Graduale
+#. a row with 3 to 20 min: a button was pressed, and so much later the alarm rings again
+Snooze = Rinvia
+#. a row with On or Off: the alarm does not ring the next time, but after that again
+Skip next = Salta una
+Delete = Elimina
+#: scene_dial
+Alarm sound = Suono sveglia
+#. this song, as the sound of the alarm
+Use it = Usa
+OK = OK
+#: key_list
+#. there are 24 already
+No more alarms = Non ce ne stanno
+#: here in other words than elsewhere
+#. the battery. In Files: there is no room on the storage
+Full = Al massimo
+
+[toneapp.c]
+#: buttons
+Move = Sposta
+#. without the equalizer
+Without = Senza
+Next = Avanti
+Edit = Regola
+#: foot
+#. the first of the five sliders of the equalizer: Deep bass, Warmth, Voices, Clarity, Sparkle
+Deep bass = Subbassi
+Warmth = Calore
+Voices = Voci
+Clarity = Chiarezza
+Sparkle = Brillantezza
+Treble = Acuti
+#: heard
+Not for the radio = Non per la radio
+#: key
+Choose a sound first = Scegli un suono
+
+[files.c]
+#: count_text
+_ file = _ file
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ file
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = ancora _ min
+_ s left = ancora _ s
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = gen|Gennaio|gennaio
+February = feb|Febbraio|febbraio
+March = mar|Marzo|marzo
+April = apr|Aprile|aprile
+May = mag|Maggio|maggio
+June = giu|Giugno|giugno
+July = lug|Luglio|luglio
+August = ago|Agosto|agosto
+September = set|Settembre|settembre
+October = ott|Ottobre|ottobre
+November = nov|Novembre|novembre
+December = dic|Dicembre|dicembre
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: about
+Put one in = Inserisci scheda
+#. there is no file system on the card, or a damaged one
+Can't be read = Illeggibile
+Can't be changed = Non modificabile
+#. first line of two, with "can copy to it": the storage inside the player
+Only a computer = Solo un computer
+#. first line of two, with "can only be read": the card
+It is locked and = È bloccata: si può
+It is damaged and = È guasta: si può
+#. second line, after "Only a computer"
+can copy to it = può copiare qui
+#. second line, after "It is locked and"
+can't be changed = solo leggere
+#. "7.3 GB free"
+_ free = _ liberi
+#. whether steps are counted: on or off
+Counting = Conteggio
+Parts can't be read = In parte illeggibile
+#: read_folder
+Reading = Lettura
+#: stays
+Only a computer can change it: Settings, Storage, Copy files = Si modifica solo dal PC: Impostazioni, Memoria, Copia file
+#: entry
+New folder = Nuova cartella
+#: foot_of_entry
+#. how many files and folders are in this folder: "12 inside". There is little room
+_ inside = _ dentro
+Empty = Vuota
+#: scene_folder
+Keep a copy of your files = Tieni una copia dei tuoi file
+Check the card. Copy what you can = Controlla la scheda. Copia ciò che puoi
+Copy here = Copia qui
+Move here = Sposta qui
+#: gauge
+#. below a number in a ring: "38%" / "full". If it is wider than 26 pixels it is left out
+full = piena
+#: scene_first
+Copy to = Copia in
+Move to = Sposta in
+#. where one is told how to do it: the names of the group and of its row
+Settings, Storage = Vedi Memoria
+#: scene_store
+Open = Apri
+Check card = Prova scheda
+Format card = Formatta
+Insert a card to see its files = Inseriscila per vedere i suoi file
+#. with the size of the card in it: "14.8 GB"
+Format it to use its _ here = Formattala per usare qui i suoi _
+A computer may help: Settings, Storage, Copy files = Prova dal PC: Impostazioni, Memoria, Copia file
+#. the card in the slot
+It does not answer. Try it in a computer = Non risponde. Provala in un computer
+Add files: Settings, Storage, Copy files = PC: Impostazioni, Memoria
+#: scene_menu
+Copy to... = Copia...
+Move to... = Sposta...
+New name = Nuovo nome
+Delete = Elimina
+Details = Dettagli
+File = File
+Folder = Cartella
+#: open_list
+#. none of the songs in a playlist is on the player
+Songs not found = Brani non trovati
+#: open_entry
+#. a folder has this name twice, so neither can be opened
+Two with this name = Nome doppio
+#. there are too many folders in folders
+Too many folders = Troppe cartelle
+It is playing = È in riproduzione
+#: taping
+Radio is recording = La radio registra
+#: choose
+#. why a folder like Music can't be moved or get another name: the player looks for it in this place. A short message
+The player needs it = Al lettore serve qui
+#: play
+Insert a card = Inserisci una scheda
+#: look_first
+Can't be opened = Non si può aprire
+Song = Brano
+Photo = Foto
+Video = Video
+Book = Libro
+#. of the player's system: the title above the question whether to install it
+New version = Nuova versione
+Playlist = Playlist
+#: look_inside
+Nothing in here = Qui non c'è nulla
+
+[stepsapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = gen|Gennaio|gennaio
+February = feb|Febbraio|febbraio
+March = mar|Marzo|marzo
+April = apr|Aprile|aprile
+May = mag|Maggio|maggio
+June = giu|Giugno|giugno
+July = lug|Luglio|luglio
+August = ago|Agosto|agosto
+September = set|Settembre|settembre
+October = ott|Ottobre|ottobre
+November = nov|Novembre|novembre
+December = dic|Dicembre|dicembre
+#. days of the week: the short name, and behind | the whole one
+Monday = lun|Lunedì
+Tuesday = mar|Martedì
+Wednesday = mer|Mercoledì
+Thursday = gio|Giovedì
+Friday = ven|Venerdì
+Saturday = sab|Sabato
+Sunday = dom|Domenica
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = L M M G V S D
+#: unit
+miles = miglia
+km = km
+#: no_days
+#. the steps of each day are kept on one, and there is none
+Days need a card = Serve una scheda SD
+#: thought
+Counting is off = Non conta
+#. the clock is not set, so nobody knows which day the steps belong to
+No day is kept yet = I giorni si perdono
+#. the time at which the goal of today is reached at this pace: "18:40"
+Done at _ = Fatto alle _
+#. says the player, when nobody has walked yet today
+Take me for a walk = Portami a spasso
+#. the steps that are left to the goal, and how long they take: "1 155 to go, 14 min"
+_ to go, _ min = Ancora _, _ min
+#. how far somebody has walked on this day, and how long
+_ miles, _ min = _ miglia, _ min
+#. how far somebody has walked on this day, and how long
+_ km, _ min = _ km, _ min
+#. the goal was reached on all of them
+_ days in a row = _ giorni di fila
+The best day so far = Il giorno migliore
+#. so many steps are missing to the most that a day ever had
+_ to your best day = _ dal tuo record
+_ kcal = _ kcal
+#. an offer: the button VOL makes this number of steps the goal
+{VOL} Goal: _? = {VOL} Meta: _?
+#. the button VOL leads to the setting of the height
+{VOL} How tall are you? = {VOL} La tua altezza?
+#: scene_day
+#. so many steps a day are wished for
+Goal = Meta
+Today = Oggi
+Yesterday = Ieri
+#. the order of a date beside the battery: W = Monday, short, L = Monday, all of it, D = 1 to 31, S = month, short, M = month in a date, N = month alone, Y = year. Other signs stay as they are
+W, S D = W D S
+#. below the steps of a day: its goal, "of 8 000". If it is too long, the player writes "/ 8 000"
+of _ = di _
+#. so many steps on average
+You walk _ a day = Fai _ al giorno
+#. the goal, below "8 000"
+steps every day = passi al giorno
+Cancel = Annulla
+Done = Fatto
+_ steps = _ passi
+#. the button Play begins to count steps; there is little room
+Turn on = Attiva
+#. the button Play leads to the setting of the clock; there is little room
+Set clock = L'ora
+#. the button Play leads to the calendar with all days; there is little room
+Month = Mese
+#. the title of the page for a walk, and of the button that leads there; there is little room
+Walk = A piedi
+#: scene_month
+#. the title of the calendar: month and year, see above
+N Y = N Y
+#. a day of the week and of the month, above the calendar: "Tue 29"
+W D = W D
+_ miles = _ miglia
+_ km = _ km
+Open = Apri
+#: per_unit
+#. how long one takes: "15:20" above, "a mile" below
+per mile = / miglio
+#. how long one takes: "9:30" above, "a km" below
+per km = al km
+#: record_of
+#. this walk
+Longest so far = La più lunga
+#. this walk
+Fastest so far = La più veloce
+#: scene_past
+#. how long a walk took: "42:10" above, this below
+time = tempo
+steps = passi
+#: scene_walk
+#. says the player during a walk, while somebody stands still
+Waiting for you = Ti aspetto
+Pause = Pausa
+Start = Inizia
+#. the button that ends this walk
+End = Fine
+#. with what was asked about
+Go on = Vai
+#: scene_height
+#. the title of a page after the first walk: how tall the listener is, with the number below it
+Your height = La tua altezza
+_ cm = _ cm
+#: scene_goal
+Height = Altezza
+Weight = Peso
+#. km or miles
+Units = Unità
+#. whether steps are counted: on or off
+Counting = Conteggio
+_ lb = _ lb
+_ kg = _ kg
+Nothing is counted = Non si conta nulla
+#. when steps are counted
+All day, in a pocket = Sempre, in tasca
+#. how long one is, which follows from the height
+A step: _ inches = Un passo: _ pollici
+#. how long one is, which follows from the height
+A step: _ cm = Un passo: _ cm
+#. why the player asks for the weight: to work out the energy, in kcal
+for the kcal = per le calorie
+Miles, feet, pounds = Miglia, piedi, libbre
+km, cm and kg = km, cm e kg
+#: scene_none
+No sensor = Senza sensore
+This player can't count steps = Questo lettore non conta i passi
+
+[pulseapp.c]
+#: none_free
+Delete one first = Eliminane uno
+#: voice_name
+#. a sound of Pulse, like the next eleven; this one is the large, low drum
+Drum = Tamburo
+Snare = Rullante
+#. a sound of Pulse: the small closed one, very short
+Cymbal = Piatto
+#. a sound of Pulse: as if somebody knocks on wood
+Wood = Legno
+#. a sound of Pulse: a drop of water
+Drop = Goccia
+#. a sound of Pulse: a short tone of a synthesizer
+Synth = Synth
+Guitar = Chitarra
+Piano = Piano
+Bell = Campana
+Glass = Vetro
+#. a sound of Pulse: several soft tones at once
+Chord = Accordo
+#: row_drawn
+#. in Pulse: which tones a shape plays one after the other; a picture beside it shows them
+Melody = Melodia
+#. in Pulse: an octave lower, as it is, or an octave higher
+Pitch = Altezza
+#. of one shape in Pulse, unlike the volume of the player
+Loudness = Intensità
+Echo = Eco
+Tempo = Tempo
+#. the tones that all shapes of Pulse play in; the keys of a piano beside it show them
+Scale = Scala
+Volume = Volume
+#. makes a recording of what Pulse plays; it lies with the memos
+Record 1 minute = Registra 1 minuto
+#. one of the listener's own in Pulse
+Delete pattern = Elimina motivo
+#: tick
+#. whoever shakes the player gets another pattern in Pulse
+Shake for a new one = Scuoti: uno nuovo
+#: here in other words than elsewhere
+#. a sound of the equalizer, and the left end of its curve: the lowest tones (at the right: "Treble")
+Bass = Basso
+
+[liquidapp.c]
+#: job
+#. "it" is the player. The program Liquid says so when it opens
+Tilt or shake it = Inclina o scuoti
+
+[radioapp.c]
+#: record_in
+The player is full = Il lettore è pieno
+The card is full = La scheda è piena
+Can't save: try again = Errore: riprova
+Getting ready = Preparazione
+#: record
+No station yet = Nessuna stazione
+#: buttons
+#. the button Play looks for a station
+Find one = Cercane una
+List = Lista
+#: plug
+Plug in headphones = Collega le cuffie
+#: reception
+Weak signal = Segnale debole
+Good signal = Segnale buono
+#: title
+No station = Nessuna
+#: line
+#. second line, after "Plug in headphones"
+as the antenna = come antenna
+#. there is hardly any reception: the cable of the headphones is the antenna
+Let the cable hang = Lascia cadere il cavo
+#: menu
+Auto = Auto
+Europe = Europa
+America = America
+Japan = Giappone
+Stations = Stazioni
+Find stations = Cerca stazioni
+Record = Registra
+Stop = Ferma
+#. the part of the world with its own radio band
+Region = Zona
+#. how well the station comes in: opens a page with a curve
+Signal = Segnale
+#: list
+No stations yet = Niente stazioni
+Plug in headphones as the antenna = Collega le cuffie come antenna
+Find them all = Cerca tutte
+#. the search for the names of the stations: "Names 3/12"
+Names _ = Nomi _
+Find all again = Cerca di nuovo
+Start = Inizia
+#. the radio plays each station for a moment: this one is to stay
+Stay = Resta
+Listen = Ascolta
+#: options
+Remove = Rimuovi
+#. the station that is taken out of the list
+Can be found again = Si può ritrovare
+#. where a favorite station stands
+At the top of the list = In cima alla lista
+Until you switch off = Finché non spegni
+#: places
+Automatic = Automatica
+Europe, World = Europa, mondo
+For most countries = Quasi tutti i paesi
+For the USA and Canada = Per USA e Canada
+76 to 95 MHz = Da 76 a 95 MHz
+#: chip
+#. the strength of a station: No signal, Very weak, Weak, Good, Very good
+No signal = Nessuno
+Very weak = Molto debole
+Weak = Debole
+Good = Buona
+Very good = Ottima
+Paused = In pausa
+Go where the curve is highest = Vai dove la curva è più alta
+#. with what was asked about
+Go on = Vai
+#. changes the frequency by a very small step
+Fine-tune = Affina
+#: heaven
+Finding stations = Ricerca
+_ station = _ stazione
+_ stations = _ stazioni
+#: find
+Stop recording first = Stai registrando
+#: favour
+#. there is no room for another one
+The list is full = La lista è piena
+#: do_station
+#. the station that is taken out of the list
+It comes back with the next search = Tornerà alla prossima ricerca
+#: here in other words than elsewhere
+Removed = Rimossa
+Favorite = Preferita
+
+[fileask.c]
+#: count_text
+_ file = _ file
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ file
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = ancora _ min
+_ s left = ancora _ s
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = gen|Gennaio|gennaio
+February = feb|Febbraio|febbraio
+March = mar|Marzo|marzo
+April = apr|Aprile|aprile
+May = mag|Maggio|maggio
+June = giu|Giugno|giugno
+July = lug|Luglio|luglio
+August = ago|Agosto|agosto
+September = set|Settembre|settembre
+October = ott|Ottobre|ottobre
+November = nov|Novembre|novembre
+December = dic|Dicembre|dicembre
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: answer
+#. of two files with the same name
+Keep both = Tieni entrambi
+#. the other answer to "Go on"
+Not now = Non ora
+#. without the files that cannot be copied
+Copy the rest = Copia il resto
+#. with what was asked about
+Go on = Continua
+#. copies only what is not there yet, and leaves the others as they are
+Only new ones = Solo i nuovi
+#: scene_facts
+#. of the letters in a book: Medium, Large or Small. Where the words are too long: A, A+ and A-
+Size = Peso
+#. how many folders a folder holds: below its name, before a number
+Folders = Cartelle
+#. the button Play leads on from the time to the date
+Date = Data
+#. in which folder it lies: before the name of the folder
+In = In
+Can't be changed = Sola lettura
+Hidden = Nascosto
+#: scene
+Stop = Ferma
+OK = OK
+#: ask_sure
+Your radio stations = Le tue stazioni radio
+Your style = Il tuo stile
+Your memos = I tuoi memo
+Your favorite songs = I tuoi brani preferiti
+#: consider
+#. with "3 files" in it: they are left out
+_ of over 4 GB: too big for this storage = _ oltre 4 GB: troppo per questa memoria
+#. with "3 files" in it: they are left out
+_ with a name this storage can't hold = _ con un nome che non si può scrivere
+Not all files = Non tutti
+Can't do it = Non si può
+It needs _, but only _ are free = Servono _, ma sono liberi solo _
+No space left = Manca spazio
+The music stops = La musica si ferma
+#: count
+It is gone = Non c'è più
+One of its folders can't be opened = Una delle sue cartelle non si apre
+#: open
+Copy = Copia
+Move = Sposta
+Delete = Elimina
+Details = Dettagli
+The card is no longer there = La scheda non c'è più
+It is playing right now. Pause the music first = È in riproduzione. Metti prima in pausa
+A folder can't go into itself = Una cartella non può andare in se stessa
+It is already here = È già qui
+#. there are too many folders in folders
+Too many folders = Troppe cartelle
+There is a folder with this name = C'è già una cartella con questo nome
+There is a file with this name = C'è già un file con questo nome
+
+[filejob.c]
+#: count_text
+_ file = _ file
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ file
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = ancora _ min
+_ s left = ancora _ s
+#: scene
+One moment = Un momento
+Stop = Ferma
+OK = OK
+#. "3 of 25" files
+_ of _ = _ di _
+#: add
+#. what stands between two sentences
+_. _ = _. _
+#: not_there
+Not everything was done = Non tutto è stato fatto
+#: fail
+It stopped halfway = Si è fermato a metà
+You took the card out = La scheda è stata tolta
+Put it back in: the player repairs it = Rimettila: il lettore la ripara
+Nothing can be saved there = Lì non si può salvare nulla
+Keep a copy of your files = Tieni una copia dei tuoi file
+Not finished = Non finito
+#: halt
+Stopping = Arresto
+#: say_what_was_done
+Copied = Copiato
+Moved = Spostato
+Stopped = Fermato
+#. the storage after files were deleted
+Now _ free = Ora _ liberi
+It is full = È pieno
+#. with "3 files" in it
+_ deleted = Eliminato: _
+#. with a size in it, as "1.42 GB", or with "3 files"
+_ copied = Copiato: _
+Nothing deleted = Nulla è stato eliminato
+Nothing copied = Nulla è stato copiato
+#. with a number in it, of files
+_ could not be read = Illeggibili: _
+#. with a number in it, of files
+_ left out = Saltati: _
+#. with a number in it, of files
+_ were there already = Già presenti: _
+All are in their new place = Tutti sono al loro nuovo posto
+Nothing is lost = Nulla è andato perso
+#: repair
+The card is fine again = La scheda è tornata ed è in ordine
+#: open
+Copying = Copia in corso
+Moving = Spostamento
+Deleting = Eliminazione
+The alarm rang = È suonata la sveglia
+
+[card.c]
+#: count_text
+_ file = _ file
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ file
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = ancora _ min
+_ s left = ancora _ s
+#: result
+Check card = Prova scheda
+Not finished = Non finito
+Formatted = Formattata
+#: conclude
+It holds only about _ and loses all the rest. Use another card = Contiene solo circa _ e perde il resto. Usa un'altra scheda
+#. the card says that it has more room than it really has
+Fake card = Scheda falsa
+#: use
+#. the card is formatted: "FAT32, with folders for your files."
+_, with folders for your files = _, con cartelle per i tuoi file
+#. the card has been formatted
+Ready = Pronta
+#: turn
+Broken card = Scheda guasta
+It saves nothing new. Copy your files to another card = Non salva nulla di nuovo. Copia i tuoi file su un'altra scheda
+#: format
+It loses your files. Use another card = Perde i tuoi file. Usa un'altra scheda
+#: verdict
+Fast enough, but it can't be changed = Si può solo leggere, ed è abbastanza veloce
+It can be read. Format it to use it here = Si può leggere. Formattala per usarla qui
+It is full, but fast enough = È piena, ma abbastanza veloce
+Fast enough for everything = Veloce quanto basta
+Bad contact = Falso contatto
+Take the card out and put it in again = Togli la scheda e rimettila
+Slow = Lenta
+Songs may take a moment to start = I brani partono un po' tardi
+#. only a little slow, and only when files are copied to it
+Slow to write = Scrive piano
+It copies slowly, but it is fine = Solo la copia è lenta
+The card is fine = Scheda a posto
+#: failed
+You took it out. Put it in and start again = La scheda è stata tolta. Inseriscila e ricomincia
+You took it out = La scheda è stata tolta
+#. the card was exchanged in the middle
+Another card = Altra scheda
+This is not the same card. Nothing on it was changed = Non è la stessa scheda. Non vi è cambiato nulla
+Damaged = Rovinata
+It saves nothing. Use another card = Non salva nulla. Usa un'altra scheda
+Copy your files to another card and use that one = Copia i tuoi file su un'altra scheda e usa quella
+#: run
+Formatting = Formattazione
+Checking = Prova in corso
+#: scene_asks
+#. with what was asked about
+Go on = Continua
+#. the other answer to "Go on"
+Not now = Non ora
+The music stops = La musica si ferma
+#: scene_works
+Leave the card in = Lascia la scheda
+Writing = Scrittura
+Reading = Lettura
+Stop = Ferma
+#: scene_ended
+OK = OK
+#. beside Reads or Writes: "20 MB/s"
+_/s = _/s
+Writes = Scrive
+Reads = Legge
+#: begin
+#. what is on the card that is to be formatted: "3 GB of files"
+_ of files = _ di file
+Can't be read here = Qui non si legge
+Parts can't be read = In parte illeggibile
+Almost empty = Quasi vuota
+Delete all = Elimina tutto
+#: open
+Stopped = Fermato
+The alarm rang = È suonata la sveglia
+Format card = Formatta
+Locked = Bloccata
+Too small = Troppo piccola
+It can't be changed. Old cards do that: copy your files to another card = Non si può modificare. Succede alle schede vecchie: copia i file su un'altra
+This card is too small to be formatted here = Questa scheda è troppo piccola per formattarla qui
+
+[recapp.c]
+#: set_engine_error
+Can't save = Non salvato
+Try another card = Usa un'altra scheda
+Restart the player = Riavvia il lettore
+#. the card
+Put it back in = Rimettila
+No microphone = Mic assente
+Too long = Troppo lunga
+#. a new recording: this one cannot become longer
+Begin a new one = Iniziane uno nuovo
+#. first line of two, with "recordings"
+Too many = Troppe
+Delete old ones = Elimina le vecchie
+Storage full = Memoria piena
+Card full = Scheda piena
+#. by deleting something
+Delete something = Fai spazio
+#. the same the other way round: the next recording goes onto the SD card
+The card has room = Posto sulla scheda
+#. the recording has ended because the SD card is full or broken, which stands above. The next one goes into the player itself
+The player has room = Posto nel lettore
+#: room_left
+_ min left = altri _ min
+_ hours left = altre _ ore
+Nearly full = Quasi pieno
+#: headline
+Paused = In pausa
+#: ended
+Recording stopped = Registrazione ferma
+#. second line, after "Too many"
+recordings = registrazioni
+Memo not saved = Memo non salvato
+#. with the name of a recording: "Memo 7 is saved"
+_ is saved = _ è salvato
+#. of a recording whose card was pulled out: minutes and seconds
+Saved up to _ = Salvato fino a _
+#. the seconds of that recording that are missing
+The last _ s are lost = Persi gli ultimi _ s
+The last _ s is lost = Perso l'ultimo _ s
+Back = Indietro
+#: scene
+#. in the Recorder the button Back ends and saves the recording; with "Change voice" Play saves the new one. These may be two different words
+Save = Fine
+#. the button M sets a mark in the recording. Up to 32 pixels; longer ones become a small flag
+Mark = Segno
+#: finish
+Too short, not kept = Troppo breve, perso
+#. the marks of a recording, for want of room; the recording itself is saved
+Marks not saved = Segni non salvati
+Saved = Salvato
+#: recapp_key
+Paused: try again = In pausa: riprova
+Can't set a mark = Segno non riuscito
+
+[usbapp.c]
+#: count_text
+_ file = _ file
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ file
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = ancora _ min
+_ s left = ancora _ s
+#: stay
+#. the computer copies
+Leave the cable in = Non staccare il cavo
+#: not_all
+Not all saved = Manca qualcosa
+#: words
+#. the player, into the computer
+Plug it in = Collegalo
+One moment = Un momento
+No computer = Nessun PC
+Some cables only charge: try another = Alcuni cavi caricano soltanto: provane un altro
+#. a program on the computer sends the files; nothing is left to do here
+The computer is copying = Il computer sta copiando
+Copying = Copia in corso
+Reading = Lettura
+Reconnect the player and copy the last files again = Ricollega il lettore e copia di nuovo gli ultimi file
+#. only the drive has to be ejected
+Almost done = Quasi fatto
+#. "eject" as the computer calls it: what makes a drive safe to remove
+Eject the player on the computer, then unplug it = Espelli il lettore sul computer, poi staccalo
+Unplug now = Ora staccalo
+Everything is saved = Tutto è salvato
+The last files are being saved = Salvataggio degli ultimi file
+Unplugged = Staccato
+Next time, eject the player first = La prossima volta espelli prima il lettore
+#. the cable was pulled out before the last file was complete
+Too early = Troppo presto
+The cable came out. Copy the last file once more = Il cavo è uscito. Copia di nuovo l'ultimo file
+Copy songs to the folder Music = Copia i brani nella cartella Music
+Copy photos to the folder Photos = Copia le foto nella cartella Photos
+Copy videos to the folder Videos = Copia i video nella cartella Videos
+Copy books to the folder Books = Copia i libri nella cartella Books
+#. with a size in it, as "1.42 GB", or with "3 files"
+_ copied = Copiato: _
+The card is locked = La scheda è bloccata
+#. the computer can only copy to that: the storage in the player cannot be changed
+Use the SD card = Usa la scheda SD
+#. the computer sees both: a song can be copied to the storage in the player or to the card
+Player or SD card = Lettore o scheda SD
+You can only copy from the player = I file si possono solo copiare dal lettore
+#. the storage in the player cannot be read
+Insert an SD card to copy files to it = Inserisci una scheda SD per copiarvi i file
+The computer says when it is done = Il computer avvisa quando ha finito
+#. beside Reads or Writes: "20 MB/s"
+_/s = _/s
+#: scene
+#. with what was asked about
+Go on = Continua
+Stop anyway = Interrompi
+#. the computer still uses the storage of the player
+Still in use = Ancora in uso
+Eject it first, or files may get lost = Prima espellilo, o potresti perdere file
+OK = OK
+#. the other answer to "Go on"
+Not now = Non ora
+#. everything is copied, and the cable can stay
+Keep charging = Resta in carica
+Stop = Ferma
+
+[usbalarm.c]
+#: alarm_scene
+Alarm = Sveglia
+Timer = Timer
+#. the alarm rings; a button puts it off for some minutes
+Any button: later = Un tasto: più tardi
+#. the alarm rings: this button is held, and it is switched off
+Hold {Back} Off = {Back} 2 s: spegni
+Press any button = Premi un tasto
+
+[updateapp.c]
+#: count_text
+_ file = _ file
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ file
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = ancora _ min
+_ s left = ancora _ s
+#: with_computer
+To get a newer one, install it with a computer, like this one = Per una più nuova, installala con un computer, come questa
+#: tell_about
+#. the file is not newer than what the player has
+Nothing to do = Non serve
+The player has version _ already = Il lettore ha già la versione _
+#. the file of a new version, as the cable came out too early
+Not complete = Incompleto
+Copy the file again. Wait until the computer is done before you unplug it = Copia di nuovo il file. Aspetta che il computer finisca prima di staccare il cavo
+#. the file of a new version is for another model
+Wrong player = Altro modello
+This file is for a different model. Nothing was changed = Questo file è per un altro modello. Non è cambiato nulla
+#. for the new version, as long as another one is there
+No room = Non c'è spazio
+#. the new version cannot be installed from its file, only with a computer
+Not this way = Così non si può
+Go back to the first version in Settings, then update from there = In Impostazioni torna alla prima versione, poi aggiorna da lì
+#: refused
+#. the new version: the player keeps the one it has
+Not saved = Non salvata
+The player restarts to put its storage in order. Then it asks you again = Il lettore si riavvia per riordinare la memoria. Poi lo chiede di nuovo
+The player can't store it. Nothing was changed = Il lettore non può salvarla. Non è cambiato nulla
+#: unread
+You took it out. Put it in and start again = La scheda è stata tolta. Inseriscila e ricomincia
+#: scene_work
+#. the new version is being written; below it stands how much is done
+Updating = Aggiornamento
+Restarting = Riavvio
+Leave the card in = Lascia la scheda
+One moment = Un momento
+#: scene
+#. the other answer to "Go on"
+Not now = Non ora
+#. the answer that installs the new version
+Update now = Aggiorna ora
+#. of the player's system: the title above the question whether to install it
+New version = Nuova versione
+Version = Versione
+The player restarts = Il lettore si riavvia
+Charge it a little. Then it goes on by itself = Caricalo un po'. Poi continua da solo
+#. to the version that was installed first
+Go back = Torna indietro
+Your songs and settings stay = Brani e impostazioni restano
+#. to the version with that number, the one that was installed first
+Back to _ = Torna alla _
+Part of it is damaged. Go back, then copy its file again = Una parte è rovinata. Torna indietro, poi ricopia il suo file
+#. the one that was installed with a computer
+The first version is still there, too = C'è ancora anche la prima versione
+To get a newer one, copy its file onto the player = Per una più nuova, copia il suo file sul lettore
+OK = OK
+#: open
+#. the player, to the version it had before the update
+It went back = Come prima
+Version _ did not start well. Nothing is lost. Wait for the next one = La versione _ non si è avviata bene. Nulla è perso. Aspetta la prossima
+#: key
+#. the new version, after "Not now"
+It waits in Settings = È in Impostazioni
+
+[nameapp.c]
+#: count_text
+_ file = _ file
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ file
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = ancora _ min
+_ s left = ancora _ s
+#: change
+The name is full = Non c'è più posto
+#: scene
+New name = Nuovo nome
+New folder = Nuova cartella
+#: finish
+Type a name first = Scrivi un nome
+Windows forbids it = Vietato da Windows
+This name is taken = Nome già usato
+#: lay_out
+abcdefghijklm = abcdefghijklm
+nopqrstuvwxyz = nopqrstuvwxyzàèéìòù
+
+[namejob.c]
+#: count_text
+_ file = _ file
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ file
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = ancora _ min
+_ s left = ancora _ s
+#: work
+#. the card was exchanged in the middle
+Another card = Altra scheda
+This name is taken = Nome già usato
+#: scene
+Moving = Spostamento
+New name = Nuovo nome
+New folder = Nuova cartella
+Moved = Spostato
+Stopped = Fermato
+One moment = Un momento
+
+[epubapp.c]
+#: scene
+Can't read it = Non si legge
+Copy it once more = Copialo di nuovo
+Locked = Bloccato
+Only the shop's own app can open it = Lo apre solo l'app del negozio
+#. for the new version, as long as another one is there
+No room = Non c'è spazio
+Open it once more = Riaprilo
+Too large = Troppo grande
+Make it ready on the computer first = Convertilo prima sul computer
+No room for it = Non c'è posto
+Not while something is recorded = Non durante una registrazione
+Only pictures = Solo immagini
+There is no text in this book = In questo libro non c'è testo
+Getting ready = Preparazione
+Stop = Ferma
+
+[recsetapp.c]
+#: tell
+_ MB an hour = _ MB all'ora
+Voices stand out = Voci più chiare
+All sounds stay = Tutti i suoni
+Can't save there = Lì non si può
+Nearly full = Quasi pieno
+#. there is room on the card for a recording of so many minutes
+_ min free = _ min liberi
+_ hours free = _ ore libere
+#: name
+Quality = Qualità
+Save to = Salva su
+Noise filter = Filtro rumore
+#: value
+Best = Massima
+Small = Leggera
+Good = Buona
+#. the colors of the system, see Style
+Player = Lettore
+#: change
+The card is full = La scheda è piena
+The player is full = Il lettore è pieno
+
+[aboutapp.c]
+#: look
+Processor = Processore
+_% at _ MHz = _% a _ MHz
+Running for = Acceso da
+No fault for = Senza errori da
+_ h _ min = _ h _ min
+#: scene
+#. of the player's system: the title above the question whether to install it
+New version = Nuova versione
+Version = Versione
+
+[shelf.c]
+#: large
+#. "3 of 25" files
+_ of _ = _ di _
+#: words
+Next = Avanti
+Can't play this = Non supportato
+
+[ringapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = gen|Gennaio|gennaio
+February = feb|Febbraio|febbraio
+March = mar|Marzo|marzo
+April = apr|Aprile|aprile
+May = mag|Maggio|maggio
+June = giu|Giugno|giugno
+July = lug|Luglio|luglio
+August = ago|Agosto|agosto
+September = set|Settembre|settembre
+October = ott|Ottobre|ottobre
+November = nov|Novembre|novembre
+December = dic|Dicembre|dicembre
+#. days of the week: the short name, and behind | the whole one
+Monday = lun|Lunedì
+Tuesday = mar|Martedì
+Wednesday = mer|Mercoledì
+Thursday = gio|Giovedì
+Friday = ven|Venerdì
+Saturday = sab|Sabato
+Sunday = dom|Domenica
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: tune_names
+#. the name of a tune for the alarm: the light before the sun
+First light = Prima luce
+Bells = Campane
+#. the name of a tune for the alarm: it climbs
+Rising = Ascesa
+Beeps = Bip
+#: tells_what
+Time's up = Tempo scaduto
+Press any button = Premi un tasto
+#. the alarm rings; a button puts it off for some minutes
+Any button: later = Un tasto: più tardi
+#. the alarm rings: this button is held, and it is switched off
+Hold {Back} Off = {Back} 2 s: spegni
+#: tells_next
+Good night = Buonanotte
+Good morning = Buongiorno
+Good day = Buona giornata
+Good evening = Buonasera
+#. the alarm was put off for some minutes. Above it stands when, in large figures
+Rings again = Suona di nuovo
+Keep sleeping = Dormi ancora
+#. the alarm is off, and there is another one on the same day; its time stands below
+Next alarm = Prossima sveglia
+The alarm is off = Sveglia spenta
+#: scene
+Timer = Timer
+#. the order of a date beside the battery: W = Monday, short, L = Monday, all of it, D = 1 to 31, S = month, short, M = month in a date, N = month alone, Y = year. Other signs stay as they are
+W, S D = W D S
+#. the alarm rang, and nobody was there. Its time stands above
+Missed = Persa
+OK = OK
+#: tune_on
+#. the memory card is too slow for a song: a tune rings instead
+Slow card = Scheda lenta
+
+[bigapp.c]
+#: unknown
+#. an artist, an album or a genre whose name is not known
+Unknown = Sconosciuto
+#: still
+The card is full = La scheda è piena
+#. the player is still finding songs
+Still finding songs = Cerca ancora brani
+#. all songs are known; their lists are being made, and so much of that is done
+Sorting: _% = In ordine: _%
+#. so many songs have been found; there will be more
+Songs so far: _ = Brani finora: _
+#: ours
+Artists = Artisti
+Albums = Album
+Genres = Generi
+Search = Cerca
+#. the songs of this artist or genre
+Play all = Ascolta tutto
+#: scene
+#. there are too many artists or albums
+Too many to show = Non ci stanno tutti
+Album by album = Album per album
+letter by letter = per lettera
+
+[bookshelf.c]
+#: large
+#. "3 of 25" files
+_ of _ = _ di _
+#: tell_time
+#. of a book
+_% read = Letto: _%
+#. of a book that was never opened
+New = Nuovo
+_ min left = ancora _ min
+_ h left = ancora _ h
+_ h _ min left = ancora _ h _ m
+_ h _ min = _ h _ min
+
+[clipapp.c]
+#: voice_name
+#. of a recording: its voice is not changed. This one and the next nine answer: how does it sound?
+Original = Originale
+#. a lower voice
+Deep = Profonda
+#. a higher voice, like that of a child; neither a loud voice nor the height of something
+High = Acuta
+#. a voice like that of a very large person
+Giant = Gigante
+Robot = Robot
+#. somebody whispers
+Whisper = Sussurro
+#. a voice like that of somebody from another planet
+Alien = Alieno
+#. a voice as through an old telephone
+Telephone = Telefono
+Echo = Eco
+#. a voice as in a church or in a concert hall, not in a corridor
+Hall = Sala grande
+#: no_song
+Can't read it = Non si legge
+#: full
+The player is full = Il lettore è pieno
+The card is full = La scheda è piena
+#: save_begins
+Too long = Troppo lunga
+#: buttons
+#. in the Recorder the button Back ends and saves the recording; with "Change voice" Play saves the new one. These may be two different words
+Save = Salva
+Stop = Ferma
+#. the button Play plays this recording. It stands beside "Delete", and both have 76 pixels together
+Play = Avvia
+#: play_key
+Choose a voice first = Scegli una voce
+#: key
+Stopped = Fermato
+
+[powermenu.c]
+#: scene_menu
+Power off = Spegni
+Lock buttons = Blocca tasti
+#. the player is not switched off
+Stay on = Lascia acceso
+#. a computer is at the cable: it is not to copy anything
+Just charge = Solo ricarica
+Computer = Computer
+The recording is saved first = Prima si salva la registrazione
+#. of the clock, when the player is switched off now
+The timer stops = Il timer si ferma
+Hold {Play} to switch it on again = Per riaccenderlo tieni premuto {Play}
+#: scene_goodbye
+Goodbye = A presto
+#: cable_in
+#. the player, into the computer
+Plug it in = Collegalo
+Connect the player to the computer = Collega il lettore al computer
+#. the other answer to "Go on"
+Not now = Non ora
+#: power_leave
+Restarting = Riavvio
+Start the installer on the computer. Unplug to go back = Avvia l'installazione sul computer. Senza cavo: indietro
+#: taken
+The computer does the rest = Il computer fa il resto
+#: power_repair
+One moment = Un momento
+The player checks its storage = Il lettore controlla la sua memoria
+
+[shell/help.c]
+#: __attribute__
+#. below the row that leads to the original system
+To come back here, switch off and on = Per tornare qui, spegni e riaccendi
+#. below the row USB recovery
+For repairs with a computer = Per ripararlo con un computer
+Even during a song = Anche durante un brano
+When nothing plays = Se non suona niente
+One moment = Un momento
+Hold the button on your headphones until a light blinks = Tieni premuto il tasto delle cuffie finché lampeggia
+Nothing found. Hold the button until a light blinks = Niente. Tieni il tasto finché lampeggia
+No answer. Hold the button until a light blinks = Non risponde. Tieni il tasto finché lampeggia
+No answer. Is it switched on? = Non risponde. Sono accese?
+Switch it on or bring it nearer = Accendile o avvicinale
+#. the headphones are not in the list: the button on them
+Not in the list? Hold its button until a light blinks = Non ci sono? Tieni il tasto finché lampeggia
+Your songs and other files stay = Brani e altri file restano
+To use it later, connect it again = Per usarlo ancora, ricollegalo
+No music yet = Niente musica
+No photos yet = Niente foto
+No videos yet = Niente video
+No books yet = Niente libri
+No songs here = Niente musica
+It plays MP3, FLAC, M4A, OGG, WMA, APE and WAV = Legge MP3, FLAC, M4A, OGG, WMA, APE e WAV
+No photos here = Niente foto
+It shows JPEG, PNG, BMP and GIF = Mostra JPEG, PNG, BMP e GIF
+No videos here = Niente video
+It shows AMV and AVI = Mostra AMV e AVI
+No books here = Niente libri
+It opens TXT and EPUB = Apre TXT ed EPUB
+#: say_closed
+Nothing can be saved until you switch off and on = Non si salva nulla finché non spegni e riaccendi
+Nothing can be saved until the player is charged = Non si salva nulla finché non carichi il lettore
+Worn out: everything still plays, but nothing more can be saved = È usurata: riproduce ancora tutto, ma non salva più nulla
+Everything still plays, but nothing is saved until a computer repairs it = Riproduce tutto, ma non salva nulla finché un computer non la ripara
+#: say_new
+#. the same place, when there is a file with a newer version of the player's system: it can be had behind this row. One line; "there is a new version" is as good
+A new version waits = Nuova versione qui

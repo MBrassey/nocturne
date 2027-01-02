@@ -69,7 +69,7 @@ ALSO(GRID) static void draw_photo(int n, const struct field *f)
 	if (g_x0 >= g_x1 || g_y0 >= g_y1)
 		return;
 	if (s && s->end > s->at) {
-		c = copy_of(s);
+		copy_of(&c, s);
 		o = s->about.held;
 		if (o & 4) {
 			w = f->h;
@@ -92,7 +92,8 @@ ALSO(GRID) static void draw_photo(int n, const struct field *f)
 		return;
 	}
 	int dx = o & 1 ? -1 : 1, dy = o & 2 ? -LCD_W : LCD_W;
-	view = (struct copy){ .tw = (uint16_t)tw, .th = (uint16_t)th, .x = (int16_t)((tw - w) / 2), .y = (int16_t)((th - h) / 2), .w = (uint8_t)w, .h = (uint8_t)h };
+	view = (struct copy){ .tw = (uint16_t)tw, .th = (uint16_t)th, .x = (int16_t)((tw - w) / 2), .y = (int16_t)((th - h) / 2),
+		.w = (uint8_t)w, .h = (uint8_t)h };
 	spot[0] = f->y * LCD_W + f->x + (o & 1 ? f->w - 1 : 0) + (o & 2 ? (f->h - 1) * LCD_W : 0);
 	spot[1] = o & 4 ? dy : dx;
 	spot[2] = o & 4 ? dx : dy;
@@ -133,23 +134,23 @@ ALSO(GRID) static void draw_chosen(void)
  * one comes back, as long as that is the chosen one. */
 ALSO(GRID) static void grid_title(void)
 {
-	static const char month[12][4] CONST(GRID) = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
-	static const char gap[] CONST(GRID) = " ", of[] CONST(GRID) = " of ";
-	static const char reason[][18] CONST(GRID) = { "Damaged photo", "Rare kind of JPEG", "Made for printing", "Rare kind of file", "Can't read it" };
+	static const char month[12][9] CONST(GRID) = { "Jan _, #", "Feb _, #", "Mar _, #", "Apr _, #", "May _, #", "Jun _, #",
+		"Jul _, #", "Aug _, #", "Sep _, #", "Oct _, #", "Nov _, #", "Dec _, #" };
+	static const char of[] CONST(GRID) = "_ of _";
+	static const char reason[][18] CONST(GRID) = { "Damaged photo", "Unusual JPEG", "For printing", "Rare kind of file", "Can't read it", "No room for it" };
 	const struct small *s = find(nth);
 	char b[NAME];
 	if (!nth) {
-		ui_status(folder_name(), T->dim);
+		ui_names(folder_name(), T->dim);
 		return;
 	}
 	if (!s && !it.w) {
-		num_str(b, (uint32_t)nth);
-		strcpy(b + strlen(b), of);
-		num_str(b + strlen(b), (uint32_t)photos);
+		tr_num(b, of, (uint32_t)nth);
+		tr_num(b, b, (uint32_t)photos);
 	} else {
-		called(b, s ? s->about.day : it.day, month, gap);
+		called(b, s ? s->about.day : it.day, month);
 	}
-	ui_status(s && s->end == s->at && !s->about.anim ? reason[(s->level - 1) % 5u] : b, T->text);
+	ui_status(s && s->end == s->at && !s->about.anim ? reason[(s->level - 1u) % REASONS] : b, T->text);
 }
 
 PART(GRID) static void grid_scene(void)
@@ -157,7 +158,6 @@ PART(GRID) static void grid_scene(void)
 	HERE(GRID);
 	int n = top + nx * ny;
 	g_grad(T->bg, T->bg2);
-	g_rect(0, 20, LCD_W, LCD_H, 0);
 	for (n = n < photos || !photos ? n : photos; n > top; n--)
 		if (n != nth) {
 			struct field f = field_of(n, 0);
@@ -367,8 +367,24 @@ PART(GRID) static int grid_key(int k)
 		return 0;
 	if (!nth || !photos)
 		return 1;
-	if (k == KEY_PLAY)
+	if (k == KEY_PLAY) {
+		struct small *s, *to = kept;
+		way = 1;
+		come_back();
+		for (s = kept; s < kept + KEPT; s++) { /* those of the ones beside it stay, for the next key */
+			int n = s->nth;
+			if (n && (n == nth || n == beside(1) || n == beside(2))) {
+				if (to != s) {
+					*to = *s;
+					s->nth = 0;
+				}
+				to++;
+			} else if (n) {
+				drop(s);
+			}
+		}
 		return ACTION + SHOW;
+	}
 	if (!d)
 		return 1;
 	held = d == last_d && t - last_t < 160 ? held + 1 : 0;

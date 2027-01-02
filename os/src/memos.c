@@ -8,10 +8,15 @@
 #include "alarm.h"
 #include "app.h"
 #include "bits.h"
+#include "chime.h"
+#include "clip.h"
+#include "files.h"
 #include "fs.h"
 #include "glance.h"
 #include "lists.h"
+#include "names.h"
 #include "filecount.h"
+#include "style.h"
 #include "place.h" /* diskio.h, library.h, nand.h */
 #include "player.h"
 #include "recapp.h"
@@ -27,6 +32,7 @@
 #define BESIDE 3        /* so many are there together with the disc */
 #define TEXT_X 11
 #define TIME_X 117      /* where the lengths end */
+#define WHEN_W (TIME_X - 12 - TEXT_X) /* the room for when it was made */
 #define MOST 1300       /* all of its variables have to stay while one of them plays (app_aside()) */
 #define SET_ONCE (46u << 25)        /* dates from 2026 on. Before that the clock was not set, and says nothing */
 #define MEMO 0x80000000u
@@ -48,13 +54,15 @@ static uint32_t seen, today, card;  /* store_rev, the date and the card's sd_id 
 static int marked;                  /* marks of the one that is highlighted, -1 = not yet known */
 static const char *fdir;            /* where a new one goes, 0 = nowhere */
 static int own;                     /* in the player itself */
-static int unready;                 /* steps until it can begin at once: 2 = all, 1 = the storage may have to be put in order, 3 = what is free is being counted */
+enum { READY, TIDIES, LOOKS, COUNTS }; /* nothing; the storage may have to be put in order; before that a place is to be found; what is free is being counted */
+static int unready;                 /* ..until a new one can begin at once */
 static struct count tally;
-static char space[24];              /* "48 hours free"; empty: not known */
+static char space[TR_ROOM];         /* "48 hours free"; empty: not known */
 static uint8_t full;                /* not a second */
 static DIR dirs[STORES];
 #define LINES (SIGHT + 2)           /* one more above and one below, that come and go while all moves */
-static struct line { char name[84]; uint32_t sum, date, secs; uint8_t store, wide; } lines[LINES]; /* wide: stereo, so from the radio */
+enum { BY_MIC, BY_RADIO, BY_PULSE }; /* what made it: the radio an MP3 in stereo, Pulse a WAV as fine as a CD, and so is a part of a song */
+static struct line { char name[84]; uint32_t sum, date, secs; uint8_t store, by; } lines[LINES];
 static int base;                    /* the first of these is row base */
 #define LINE(i) (&lines[(i) - base])
 
@@ -127,11 +135,38 @@ static void card_again(void)
 	disk_card();
 }
 
-/* All of both storages. An empty memo, or a header alone, is what is left of one that the power cut off in its first seconds: the next
- * recording takes it away. 0 = something could not be read, and that was not all. */
+/* Does fno tell of a recording? v: its number. Empty, or a header alone, is what is left of one that the power cut off in its first seconds:
+ * the next recording takes it away. */
+static int is_recording(int v)
+{
+	const char *dot = strrchr(fno.fname, '.');
+	return dot && (same_name(dot, ".WAV") || same_name(dot, ".MP3")) && *fno.fname != '.' && !(fno.fattrib & (AM_DIR | AM_HID | AM_SYS))
+		&& (v < 0 || (fno.fsize && fno.fsize != REC_HEAD));
+}
+
+/* One more for the list, in which there are n so far; then there are as many as it says. When the list is full the older half goes, and what is as old
+ * as that, before `from`, is left out from then on. */
+static int enter(int n, int s, int v, uint32_t date, uint32_t place, uint32_t *from)
+{
+	if (n == MOST) {
+		order(n);
+		n /= 2;
+		*from = (uint32_t)(list[n] >> 32);
+		older = 1;
+		if (date >= SET_ONCE && date < *from)
+			return n;
+	}
+	list[n] = (uint64_t)date << 32 | (v < 0 ? 0 : MEMO | (uint32_t)v << 17) | (uint32_t)s << 16 | place;
+	int named = app_page == PAGE_FILE; /* it has just been opened: this one has a new name, or it plays */
+	if (!count && (named || play_one) && !strcmp(fno.fname, named ? file_name : play_name) && !strcmp(named ? file_dir : play_dir, folder(s)))
+		same = (uint32_t)list[n];
+	return n + 1;
+}
+
+/* All of both storages. 0 = something could not be read, and that was not all. */
 static int look(void)
 {
-	uint32_t from = 0; /* the newest of those that had no room */
+	uint32_t from = 0;
 	int n = 0, whole = 1;
 	seen = store_rev;
 	older = 0;
@@ -142,25 +177,12 @@ static int look(void)
 			continue;
 		FRESULT r = f_opendir(d, folder(s));
 		while (r == FR_OK && (r = f_readdir(d, &fno)) == FR_OK && *fno.fname) {
-			const char *dot = strrchr(fno.fname, '.');
 			uint32_t place = f_place(d) / 32, date = (uint32_t)fno.fdate << 16 | fno.ftime;
 			int v = number(fno.fname);
 			wdt_feed();
 			player_fill();
-			if (!dot || !same_name(dot, ".WAV") || *fno.fname == '.' || (fno.fattrib & (AM_DIR | AM_HID | AM_SYS)) || place > 0xffff
-			 || (v >= 0 && (!fno.fsize || fno.fsize == REC_HEAD)) || (date >= SET_ONCE && date < from))
-				continue;
-			if (n == MOST) { /* the older half has to go */
-				order(n);
-				n /= 2;
-				from = (uint32_t)(list[n] >> 32);
-				older = 1;
-				if (date >= SET_ONCE && date < from)
-					continue;
-			}
-			list[n++] = (uint64_t)date << 32 | (v < 0 ? 0 : MEMO | (uint32_t)v << 17) | (uint32_t)s << 16 | place;
-			if (play_one && !count && !strcmp(fno.fname, play_name) && !strcmp(play_dir, folder(s))) /* it has just been opened, and this one plays */
-				same = (uint32_t)list[n - 1];
+			if (is_recording(v) && place <= 0xffff && (date < SET_ONCE || date >= from))
+				n = enter(n, s, v, date, place, &from);
 		}
 		whole &= r == FR_OK || r == FR_NO_PATH;
 	}
@@ -191,12 +213,31 @@ static int find(int i)
 	return 0;
 }
 
-static int plays(const struct line *l) { return playing && !strcmp(play_dir, folder(l->store)) && name_sum(play_name, 32) == l->sum; }
+static int is_open(const struct line *l) { return !strcmp(play_dir, folder(l->store)) && name_sum(play_name, 32) == l->sum; }
+static int plays(const struct line *l) { return playing && is_open(l); }
+
+/* The length of an MP3 file, and what made it. h: its first bytes behind the tag, at: where they are. The first frame says how many follow, each
+ * with 24 ms of sound. If the power was cut off, or in one from elsewhere, its size tells: all frames are as long as this one, but for those of pauses. */
+static void read_mp3(struct line *l, const uint8_t *h, uint32_t at)
+{
+	int one = h[1] & 8, wide = h[3] < 0xc0, k = h[2] >> 4, side = one ? wide ? 36 : 21 : wide ? 21 : 13; /* one: MPEG-1 */
+	uint32_t rate = (uint32_t)(!one ? k > 8 ? 16 * k - 64 : 8 * k : (4 + ((k - 1) & 3)) << (k - 1) / 4 << 3) * 125; /* bytes a second */
+	if (h[0] != 0xff || h[1] < 0xe0 || !k || k == 15)
+		return;
+	uint32_t size = fno.fsize > at ? (uint32_t)(fno.fsize - at) : 0, frames = __builtin_bswap32(le32(h + side + 8));
+	l->secs = size / rate;
+	if ((h[2] & 12) == 4 && (le32(h + side) == 0x6f666e49 || le32(h + side) == 0x676e6958) /* 24000 or 48000 a second; Info or Xing */
+			&& frames && frames <= size / 24) /* none is shorter */
+		l->secs = frames * 3 / 125;
+	if (wide)
+		l->by = BY_RADIO;
+}
 
 static void read_line(int i)
 {
 	struct line *l = memset(LINE(i), 0, sizeof(*l));
-	uint8_t h[44];
+	uint8_t h[48];
+	uint32_t at = 0;
 	UINT n = 0;
 	FIL f;
 	if (i < 1 || i > count || !find(i))
@@ -205,10 +246,20 @@ static void read_line(int i)
 	l->sum = name_sum(fno.fname, 32);
 	l->date = (uint32_t)fno.fdate << 16 | fno.ftime;
 	l->store = (uint8_t)STORE(i);
-	if (f_found(&dirs[l->store], &f) && f_read(&f, h, sizeof(h), &n) == FR_OK && n == sizeof(h) && le32(h) == 0x46464952 /* RIFF */) {
+	if (!f_found(&dirs[l->store], &f) || f_read(&f, h, sizeof(h), &n) != FR_OK || n < sizeof(h))
+		return;
+	if (!memcmp(h, "ID3", 3)) { /* a tag, and how long it is, with seven bits in each byte */
+		at = (uint32_t)(h[6] << 21 | h[7] << 14 | h[8] << 7 | h[9]) + 10;
+		if (f_lseek(&f, at) != FR_OK || f_read(&f, h, sizeof(h), &n) != FR_OK || n < sizeof(h))
+			return;
+	}
+	if (le32(h) != 0x46464952 /* RIFF */) {
+		read_mp3(l, h, at);
+	} else {
 		uint32_t rate = le32(h + 28), head = le32(h + 36) == 0x4b4e554a /* JUNK */ ? le32(h + 40) + 52 : 44;
 		l->secs = rate && fno.fsize > head ? (uint32_t)(fno.fsize - head) / rate : 0;
-		l->wide = h[22] > 1;
+		if (rate >= 44100 * 4)
+			l->by = BY_PULSE;
 	}
 	player_fill();
 }
@@ -233,14 +284,37 @@ static int beside(const void *from, uint32_t sector)
 	return -1;
 }
 
+/* Reads lines as "0:12:30 MARK 2", a character at a time; anything else is left out. 1 = now a time is complete: it is in secs */
+struct mark { int secs, part, colons; }; /* part: the number since the last colon; 3 colons: the rest of the line says nothing */
+static int reads_mark(struct mark *r, char c)
+{
+	uint32_t digit = (uint32_t)c - '0';
+	if (digit < 10 && r->part < 10000) { /* more than five digits are no time, and too much for an int in seconds */
+		r->part = r->part * 10 + (int)digit;
+	} else if (c == ':' && r->colons < 2) {
+		r->secs = (r->secs + r->part) * 60;
+		r->part = 0;
+		r->colons++;
+	} else if (c == '\n') {
+		*r = (struct mark){ 0 };
+	} else if (c == ' ' && r->colons == 2) {
+		r->secs += r->part;
+		r->colons = 3;
+		return 1;
+	} else {
+		r->colons = 3;
+	}
+	return 0;
+}
+
 static int mark_at, mark_no; /* the one that was looked for: its second, -1 = there is none; and its number */
 
-/* How many marks has the recording whose path is in `scratch`? Lines as "0:12:30 MARK 2"; anything else is left out. And which is the
- * next one from second `from` on, or for d < 0 the one before it? */
+/* How many marks has the recording whose path is in `scratch`? And which is the next one from second `from` on, or for d < 0 the one before it? */
 static int marks_of(int from, int d)
 {
 	char b[64], *dot = strrchr(scratch, '.');
-	int n = 0, part = 0, secs = 0, colons = 0;
+	struct mark line = { 0 };
+	int n = 0;
 	UINT got;
 	FIL f;
 	mark_at = -1;
@@ -248,67 +322,56 @@ static int marks_of(int from, int d)
 		return 0;
 	strcpy(dot, ".MRK");
 	disk_watch = beside;
-	if (f_open(&f, scratch, FA_READ) == FR_OK) {
-		for (int pieces = 0; pieces < 999 && f_read(&f, b, sizeof(b), &got) == FR_OK && got; pieces++) {
-			for (UINT i = 0; i < got; i++) {
-				uint32_t digit = (uint32_t)b[i] - '0';
-				if (digit < 10 && part < 10000) { /* more than five digits are no time, and too much for an int in seconds */
-					part = part * 10 + (int)digit;
-				} else if (b[i] == ':' && colons < 2) {
-					secs = (secs + part) * 60;
-					part = 0;
-					colons++;
-				} else if (b[i] == '\n') {
-					secs = part = colons = 0;
-				} else {
-					if (b[i] == ' ' && colons == 2) {
-						n++;
-						secs += part;
-						if (d < 0 ? secs < from : secs > from && mark_at < 0) {
-							mark_at = secs;
-							mark_no = n;
-						}
-					}
-					colons = 3; /* the rest of the line says nothing */
-				}
+	f_open(&f, scratch, FA_READ); /* if there is none, nothing can be read from it */
+	for (int pieces = 0; pieces < 999 && f_read(&f, b, sizeof(b), &got) == FR_OK && got; pieces++) {
+		for (UINT i = 0; i < got; i++) {
+			if (!reads_mark(&line, b[i]))
+				continue;
+			n++;
+			if (d < 0 ? line.secs < from : line.secs > from && mark_at < 0) {
+				mark_at = line.secs;
+				mark_no = n;
 			}
-			wdt_feed();
-			player_fill();
 		}
-		f_close(&f);
+		wdt_feed();
+		player_fill();
 	}
+	f_close(&f);
 	disk_watch = 0;
 	return n;
 }
 
 /* ---------- on the screen ---------- */
 
-/* Today 14:32, Yesterday 14:32, 29 Dec 14:32, 29 Dec 2025; nothing without a date */
+/* Today 2:32 pm, Yesterday 2:32 pm, Dec 29 2:32 pm, Dec 29, 2025; nothing without a date */
 static void when(char *b, uint32_t date)
 {
-	static const char month[][4] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
-	uint32_t year = (date >> 25) + 80, m = ((date >> 21 & 15) + 11) % 12, day = date >> 16 & 31, ago = 99;
-	int minute = (int)((date >> 11 & 31) * 60 + (date >> 5 & 63)) % 1440, half = set.clock & CLOCK_12H;
+	uint32_t year = ((date >> 25) + 80) % 100, day = DATE(year, ((date >> 21 & 15) + 11) % 12 + 1, date >> 16 & 31), ago = 99;
+	char t[TR_ROOM];
 	*b = 0;
 	if (date < SET_ONCE)
 		return;
 	if (today)
-		ago = clock_days(today) - clock_days(DATE(year % 100, m + 1, day));
-	if (!ago) {
-		b = cp(b, "Today ");
-	} else if (ago == 1 && !half) { /* with "pm" it is too long */
-		b = cp(b, "Yesterday ");
+		ago = clock_days(today) - clock_days(day);
+	clock_full(t, (int)((date >> 11 & 31) * 60 + (date >> 5 & 63)) % 1440);
+	if (ago < 2)
+		tr_put(b, ago ? "Yesterday _" : "Today _", t);
+	if (ago < 2 && g_width(&f_body, b) <= WHEN_W)
+		return;
+	if (!ago) { /* it is too long with "pm": the time alone says it as well */
+		cp(b, t);
+	} else if (!today || DATE_YEAR(today) != year) {
+		put_date(b, "S D, Y", day);
 	} else {
-		num_str(b, day);
-		b = cp(cp(cp(b + strlen(b), " "), month[m]), " ");
-		if (!today || DATE_YEAR(today) != year % 100) {
-			num_str(b, 1900 + year);
-			return;
-		}
+		put_date(b, "S D", day);
+		cp(cp(b + strlen(b), " "), t);
+		char *gap = strrchr(b, ' ');
+		if (set.clock & CLOCK_12H && g_width(&f_body, b) > WHEN_W) /* the widest of them have no space before "pm" */
+			memmove(gap, gap + 1, strlen(gap));
+		MADE(b);
+		if (g_width(&f_body, b) > WHEN_W)
+			put_date(b, "S D", day);
 	}
-	clock_str(b, minute);
-	if (half)
-		cp(b + strlen(b), minute < 720 ? "am" : "pm");
 }
 
 /* Where all is, in pixels. When another row is highlighted all of it moves from one place to the next together. */
@@ -326,7 +389,13 @@ static uint8_t unlit;               /* why the disc on the display has no light:
 static int between(int a, int b) { return b + (a - b) * glide / 64; }
 static int spot(int k) { return between(from[k], to[k]); }
 
-static void place(int ring, int radius, int words, int first) { to[RING] = (short)ring; to[RADIUS] = (short)radius; to[WORDS] = (short)words; to[FIRST] = (short)first; }
+static void place(int ring, int radius, int words, int first)
+{
+	to[RING] = (short)ring;
+	to[RADIUS] = (short)radius;
+	to[WORDS] = (short)words;
+	to[FIRST] = (short)first;
+}
 static void shine(int x, int y, int w, int h, int r)
 {
 	const short all[] = { (short)x, (short)y, (short)w, (short)h, (short)r };
@@ -353,9 +422,11 @@ static void arrange(void)
 	int few = count < BESIDE ? count : BESIDE, first, room, r;
 	unlit = (uint8_t)no_light();
 	if (!at) {
-		first = LCD_H - (few ? few * PITCH : 15);
+		first = LCD_H - (few ? few * PITCH : 11);
 		room = first - 45;
-		r = !few ? 44 : room > 72 ? 36 : room / 2;
+		r = 41 - 4 * few; /* so far away from options() */
+		if (r > room / 2)
+			r = room / 2;
 		place(23 + room / 2, r, 16, first);
 		if (unlit)
 			r = 0;
@@ -404,27 +475,40 @@ static void mic(int y, int r, uint16_t c)
 	g_rrect(64 - s / 4, low - foot, s / 4 * 2, foot, foot / 2, c);
 }
 
-static const char how[] = "Press Play to record";
-static const char *const why[] = { 0, "Getting ready", "Insert an SD card", 0, "The card is full", "Radio is recording" };
-static const char *const cure[] = { 0, 0, "Insert an SD card", "Try another card", "Delete some first", "Stop it in Radio" }; /* said when Play is pressed all the same */
+static const char *const why[] = { 0, "Getting ready", 0, 0, "The card is full", "Radio is recording" };
+static const char *const cure[] = { 0, 0, 0, "Try another card", "Delete some first", "Stop it in Radio" }; /* said when Play is pressed all the same */
 
 /* What is missing, or for how long there is room. What is missing is as old as the list: a card that has just come in would be called a
  * locked one until it is read. */
 static const char *below_disc(void)
 {
 	if (unlit)
-		return unlit == FULL && own ? "The player is full" : unlit == LOCKED ? no_place() : why[unlit];
-	return *space || !count || (unready > 1 && quiet()) ? space : how; /* it comes in a moment, or it stays unknown */
+		return unlit == FULL && own ? "The player is full" : unlit == NO_CARD || unlit == LOCKED ? no_place() : why[unlit];
+	return space; /* it comes in a moment, or it stays unknown */
+}
+
+/* How it records, and the button that leads to the page where that is chosen: beside the disc, as long as that has the light */
+static void options(int light)
+{
+	const char *is = REC_KBPS ? "MP3" : "WAV";
+	uint16_t c = g_mix(T->bg, T->text, light), pale = g_mix(T->bg, T->dim, light);
+	g_icon(&k_ring, 105, 20, g_mix(T->bg, T->accent, light));
+	g_icon(&k_next, 113 - k_next.w / 2, 28 - k_next.h / 2, c);
+	g_text(&f_body, 113 - g_width(&f_body, is) / 2, 36, is, pale);
+	g_icon(own ? &s_player : &s_card, 107, 53, pale);
 }
 
 static void disc(int on)
 {
 	int y = spot(RING), r = spot(RADIUS), words = on ? 0 : spot(WORDS), can = unlit < NO_CARD, first = can && !count, low = y + r + (count ? 2 : 4);
 	uint16_t c = can ? T->accent : T->dim;
-	if (words && first) /* whoever has no recording yet is told how to make one */
-		ui_center(low, &f_body, how, g_mix(T->bg, T->text, words));
-	if (words)
-		ui_center(low + 16 * first, &f_body, below_disc(), g_mix(T->bg, can ? T->dim : T->text, words));
+	if (words && first) /* there is no row yet that shows what the buttons do */
+		ui_button(0, KEY_Y, &k_play, "Record");
+	if (words) {
+		if (low + f_body.height <= spot(FIRST) + 2) /* it gives way to the rows: whatever holds that up, none is ever written over it */
+			ui_center(low, &f_body, below_disc(), g_mix(T->bg, can ? T->dim : T->text, words));
+		options(words);
+	}
 	if ((on ? at : !at && !unlit) && !glide)
 		return;
 	if (!on)
@@ -448,12 +532,15 @@ static void flag(int x, int y, int end, uint16_t c)
 		g_rect(x + 1, y - 1 + j, 4 - (j < 2 ? 2 - j : j - 2) * 3 / 2, 1, c);
 }
 
+/* What made a recording, small and large */
+static const struct icon *const signs[2][3] = { { &s_mic, &s_station, &s_note }, { &i_mic, &i_radio, &i_music } };
+
 static void row(int i, int on)
 {
 	const struct line *l = LINE(i);
 	int chosen = i == at, w, runs, y = spot(FIRST) + (i - 1) * PITCH + between((was_at && i > was_at) * MORE, (at && i > at) * MORE);
 	uint16_t bright = on ? T->sel_text : plays(l) ? T->accent : T->text, pale = on ? bright : T->dim; /* on the light nothing paler can be read */
-	char b[24] = "";
+	char b[TR_ROOM] = "";
 	if (!g_hit(y, PITCH + MORE))
 		return;
 	if (l->secs)
@@ -462,7 +549,7 @@ static void row(int i, int on)
 	g_text(&f_body, TIME_X - w, y + 1 + chosen, b, pale);
 	w = TIME_X - 4 - w - TEXT_X;
 	runs = ui_text(chosen && g_width(&f_bold, l->name) <= w ? &f_bold : &f_body, TEXT_X, y + 1, w, l->name, bright, chosen);
-	const struct icon *sign = plays(l) ? np_paused ? &s_pause : &s_play : l->wide ? &s_station : &s_mic;
+	const struct icon *sign = plays(l) ? np_paused ? &s_pause : &s_play : signs[0][l->by];
 	if (!chosen) {
 		int end = TEXT_X + g_width(&f_body, l->name) + 5;
 		if (sign != &s_mic && end + 12 <= TEXT_X + w) /* it is no memo, and there is room to say so */
@@ -475,6 +562,7 @@ static void row(int i, int on)
 	when(b, l->date);
 	const char *day = *b ? b : THE(i) == fresh ? "Just now" : l->store == OWN ? "In the player" : "On the SD card";
 	int end = TIME_X, sounds = plays(l);
+	FIT(&f_body, day, WHEN_W);
 	g_text(&f_body, TEXT_X, y + 17, day, pale);
 	if (sounds || marked < 1) {
 		g_icon(sign, TIME_X - 10, y + 20, pale);
@@ -484,11 +572,39 @@ static void row(int i, int on)
 		flag(end, y + 20, TEXT_X + g_width(&f_body, day) + 3, pale);
 }
 
+/* What can be done with the one that is highlighted */
+enum { VOICE = 1, NAME, DELETE };
+static int menu;                    /* 0 = the list is on show; else which of them lies in light (tools/memotest.py looks).. */
+static int slip;                    /* ..and how far that is still away from it */
+#define MENU_Y(i) (ROW_Y0 + (ROWS - 4 + (i)) * ROW_H)
+
+static void scene_menu(void)
+{
+	static const struct { const struct icon *sign; const char *name; } does[] = { { &s_person, "Change voice" }, { &s_tag, "New name" }, { &s_bin, "Delete" } };
+	const struct line *l = LINE(at);
+	const struct icon *sign = signs[1][l->by];
+	int w = g_width(&f_bold, l->name), whole = w <= LCD_W - 8, runs;
+	char day[TR_ROOM];
+	when(day, l->date);
+	g_sign(sign, (LCD_W - sign->w) / 2, 37 - sign->h / 2, T->accent);
+	runs = ui_text(&f_bold, whole ? (LCD_W - w) / 2 : 8, 53, whole ? w : 112, l->name, T->text, 1); /* the shell moves it on, between 8 and 120 */
+	ui_center(70, &f_body, day, T->dim);
+	ui_mark(MENU_Y(menu) - slip);
+	for (int i = VOICE; i <= DELETE; i++)
+		ui_row(MENU_Y(i), does[i - 1].sign, does[i - 1].name, "", menu == i);
+	ui_runs = runs ? 51 : 0;
+}
+
 /* What is highlighted lies in light. All is drawn twice: beside it, and dark where the light is, also while that moves. */
 static void scene(void)
 {
 	int x = spot(LIGHT_X), y = spot(LIGHT_Y), w = spot(LIGHT_W), h = spot(LIGHT_H), r = spot(LIGHT_R);
+	style_waves();
 	ui_status(going ? "One moment" : "Recorder", T->dim);
+	if (menu) {
+		scene_menu();
+		return;
+	}
 	if (h < 8) /* of so little only a dark spot on the sign would be seen */
 		w = 0;
 	if (w)
@@ -510,35 +626,32 @@ static void scene(void)
 		scroll_bar(top - 1, SIGHT, count);
 	if (!at || !g_hit(KEY_Y, LCD_H))
 		return;
-	ui_button(3, KEY_Y, &k_play, plays(LINE(at)) ? "Show" : "Play");
-	ui_button(-5, KEY_Y, &k_next, "Delete");
+	const char *does = plays(LINE(at)) ? "Show" : "Play";
+	FIT_BOTH(&f_body, does, "Menu", LCD_W - 52);
+	ui_button(3, KEY_Y, &k_play, does);
+	ui_button(-5, KEY_Y, &k_next, "Menu");
 }
 
 /* ---------- what can be done ---------- */
 
-/* Where a new one goes: on the card, or without one that can be written in the player itself */
+/* Where a new one goes: to the storage that is chosen, or to the other one if that takes nothing */
 static void choose_place(void)
 {
-	fdir = rec_dir();
+	fdir = place_dir();
 	own = fdir && store_of(fdir) == OWN;
-	unready = fdir ? 2 : 0;
+	unready = fdir ? LOOKS : READY;
 	space[0] = full = 0;
 }
 
-static const char *root(void) { return own ? "1:/" : "/"; }
-
-/* For how long there is room; left out when the storage does not know it. */
+/* For how long there is room; left out when the card does not know it */
 static void find_space(void)
 {
-	int64_t n = place_room(root());
+	int n = place_room(fdir);
 	if (n < 0)
 		return;
-	uint32_t min = (uint32_t)(n >> 10) / (REC_RATE * 2 * 60 / 1024 + 1);
-	num_str(space, min < 120 ? min : min / 60);
-	cp(space + strlen(space), min < 120 ? " min free" : " hours free");
-	if (!min)
-		cp(space, "Less than 1 min free");
-	full = n < REC_HEAD + REC_RATE * 2;
+	uint32_t second = REC_BYTES(REC_KBPS), min = (uint32_t)n / (second * 60 / 1024 + 1);
+	tr_num(space, !min ? "Less than 1 min free" : min < 120 ? "_ min free" : "_ hours free", min < 120 ? min : min / 60);
+	full = n < (int)((REC_HEAD + second) >> 10);
 }
 
 /* What takes its time is done in advance: while it records there is none. A step of it takes up to two seconds. Play does not wait for
@@ -546,22 +659,23 @@ static void find_space(void)
 static void get_ready(void)
 {
 	uint32_t t = clock_ms();
-	if (unready == 3) { /* the display goes on meanwhile */
-		while (unready && clock_ms() - t < 12)
+	if (unready == COUNTS) { /* the display goes on meanwhile */
+		while (clock_ms() - t < 12)
 			if (tally.at == tally.end || !count_on(&store_fs[CARD], &tally)) {
+				choose_place(); /* it may be full: then the other one */
 				find_space();
-				unready = 0;
+				unready = own ? TIDIES : READY;
+				return;
 			}
-	} else if (unready == 2) {
-		DIR d;
+	} else if (unready == LOOKS) {
 		find_space();
-		DWORD begin = place_find(root(), (uint32_t *)(void *)shared_buf);
-		if (begin > 10 && f_opendir(&d, root()) == FR_OK) /* recapp.c looks from there on, and finds it at once */
-			d.obj.fs->last_clst = begin - 8;
-		unready = own;
+		DWORD begin = place_find(fdir, (uint32_t *)(void *)shared_buf);
+		if (begin > 10) /* recapp.c looks from there on, and finds it at once */
+			store_fs[OWN].last_clst = begin - 8;
+		unready = own ? TIDIES : READY;
 		if (!own && !*space) {
 			count_begin(&store_fs[CARD], &tally);
-			unready = 3;
+			unready = COUNTS;
 		}
 	} else {
 		unready = nand_tidy(1);
@@ -606,7 +720,7 @@ static void draw_list(void) { app_draw(0, LCD_H); }
 /* What there is, once more. The same one stays highlighted; or, if it is gone, the one that has its place now. */
 static void afresh(void)
 {
-	going = 0;
+	going = menu = 0;
 	same = at ? THE(at) : 0;
 	choose_place();
 	if (!look()) {
@@ -614,8 +728,7 @@ static void afresh(void)
 		if (!look())
 			look(); /* now FatFs reads the file system again, and forgets what it could not write */
 	}
-	const FATFS *fs = dirs[OWN].obj.fs;
-	if (fdir && (!own || (fs && fs->free_clst <= fs->n_fatent - 2))) /* else that takes its time */
+	if (fdir)
 		find_space();
 	for (int i = 1; same && i <= count; i++)
 		if (THE(i) == same)
@@ -635,7 +748,7 @@ static int open(void)
 		fresh = newest ? THE(newest) : 0;
 		fresh_t = clock_ms();
 		go_to(newest, 1);
-	} else if (play_one && at) { /* it plays, or is to go on: main.c shows which one of how many it is */
+	} else if (play_one && at && is_open(LINE(at))) { /* it plays, or is to go on: the shell shows which one of how many it is */
 		np_idx = at - 1;
 		np_total = count;
 	}
@@ -675,7 +788,7 @@ static void step(int k)
 
 /* The song that was the last one before any of these. It is that again when they have ended, so that a long book goes on where it was.
  * cut: as cut_song. Where the radio had to end, that is what somebody may want to go on with. */
-static struct { char dir[256], name[256], list[256]; uint32_t pos, secs; int idx, cut; } before; /* idx: its place in the playlist */
+static struct { char dir[256], name[256], list[256]; uint32_t pos, secs; uint8_t speed; int idx, cut; } before; /* idx: its place in the playlist */
 
 static void remember(void)
 {
@@ -688,6 +801,7 @@ static void remember(void)
 	strcpy(before.list, play_list);
 	before.pos = set.pos;
 	before.secs = set.secs;
+	before.speed = set.speed;
 	before.idx = np_idx;
 	if (before.cut < 2)
 		before.cut = playing | cut_song;
@@ -706,6 +820,7 @@ static void close(void)
 	strcpy(play_list, before.list);
 	set.pos = before.pos;
 	set.secs = before.secs;
+	set.speed = before.speed;
 	np_idx = before.idx;
 	play_one = 0;
 	settings_save();
@@ -724,24 +839,21 @@ static void play(void)
 	play_one = 1;
 	np_idx = at - 1; /* "1 / 9" is its place in this list */
 	np_total = count;
-	path_join(scratch, dir, fno.fname);
-	if (marks_of(0, 0))
-		app_say("\ue003 Next mark");
 }
 
 /* Next and Prev while it plays: from mark to mark, and beyond them to the next one of the list. 0 = as with any song */
 static int leap(int d)
 {
 	int now = (int)player_secs;
-	char b[16];
+	char b[TR_ROOM];
 	if (strcmp(play_dir, folder(CARD)) && strcmp(play_dir, folder(OWN)))
 		return 0; /* a song from elsewhere, whose path may also be too long for `scratch` */
 	path_join(scratch, play_dir, play_name);
 	int n = marks_of(d < 0 ? now - 2 : now, d);
 	if (mark_at >= 0 || (d < 0 && now > 2)) {
-		player_seek((mark_at < 0 ? 0 : mark_at) - now);
+		player_go(mark_at < 0 ? 0 : (uint32_t)mark_at);
 		if (mark_at >= 0)
-			num_str(cp(b, "Mark "), (uint32_t)mark_no);
+			tr_num(b, "Mark _", (uint32_t)mark_no);
 		if (n)
 			app_say(mark_at < 0 ? "Beginning" : b);
 		return 1;
@@ -757,7 +869,7 @@ static int leap(int d)
 /* Why nothing can be deleted where the one in row `at` is; 0 = it can */
 static const char *stuck(void)
 {
-	return can_write(STORE(at)) ? 0 : STORE(at) == CARD ? no_place() : "Needs a computer"; /* as Files says it */
+	return can_write(STORE(at)) ? 0 : STORE(at) == CARD ? no_place() : or_closed("Needs a computer"); /* as Files says it */
 }
 
 /* It plays, or something else from the player itself, which may take two seconds for a write: then the sound ends first */
@@ -797,16 +909,63 @@ static void erase(void)
 /* The one question before anything is deleted */
 static void ask(void)
 {
-	static char day[24];
+	static char day[TR_ROOM];
 	const struct line *l = LINE(at);
 	asked = at;
 	when(day, l->date);
-	app_ask(l->wide ? &i_radio : &i_mic, l->name, *day ? day : 0, 0);
+	app_ask(signs[1][l->by], l->name, *day ? day : 0, 0);
+}
+
+/* nameapp.c asks for the new name, or clipapp.c changes the voice. Then this list is opened again, with the same one highlighted, or what came of it. */
+static int hand_over(int what)
+{
+	struct job *job = memset(scratch, 0, sizeof(*job));
+	if (!find(at) || name_sum(fno.fname, 32) != LINE(at)->sum) {
+		store_rev++;
+		return 1;
+	}
+	strcpy(file_dir, folder(STORE(at)));
+	strcpy(file_name, fno.fname);
+	job->place[0] = (THE(at) & 0xffff) * 32;
+	job->card = sd_id;
+	job->what = JOB_NAME;
+	if (what == VOICE) {
+		clip.to = 0;
+		return app_alone(APP_CLIP); /* 1: while the radio is recorded there is no menu */
+	}
+	app_page = PAGE_FILE + JOB_NAME;
+	app_next = NEXT_APPS(APP_NAME, APP_RECORDER);
+	return 0;
+}
+
+/* The menu: 0 = it leads out of here */
+static int key_menu(int k)
+{
+	int what = menu;
+	if (k == KEY_MENU || k == KEY_DOWN) {
+		menu = (what + (k == KEY_MENU)) % DELETE + 1;
+		slip = (menu - what) * ROW_H;
+		slide_t = clock_ms();
+		app_draw(MENU_Y(VOICE) - GLOW, LCD_H);
+		return 1;
+	}
+	menu = 0;
+	draw_list();
+	if (k != KEY_PLAY && k != KEY_NEXT)
+		return 1;
+	if (what < DELETE)
+		return hand_over(what);
+	ask();
+	return 1;
 }
 
 static int key(int k)
 {
-	if (k == KEY_FWD || k == KEY_RWD) /* main.c: Next or Prev in Now playing. One that was held to the end of a memo means nothing here */
+	if (k >= KEY_AGAIN) { /* Now playing lay over the list. It is not on show yet, or never again */
+		glide = 0; /* Play may have come while it moved, and it would stay as it was then until something has been deleted */
+		return 1;
+	}
+	if (k == KEY_FWD || k == KEY_RWD) /* the shell: Next or Prev in Now playing. One that was held to the end of a memo means nothing here */
 		return !playing || leap(k == KEY_FWD ? 1 : -1);
 	if (k == KEY_YES && in_the_way()) {
 		going = 1;
@@ -816,28 +975,40 @@ static int key(int k)
 	}
 	if (going || k == KEY_YES)
 		return 1;
-	if (clock_ms() - alone < 500) /* this was still for the page of the memo that has just ended: Back would lead out of here, Next ask whether to delete it */
+	if (clock_ms() - alone < 500) /* this was still for the page of the memo that has just ended: Back would lead out of here, Next open the menu of that one */
 		return 1;
+	if (menu)
+		return key_menu(k);
+	if (glide && k != KEY_MENU && k != KEY_DOWN) { /* what comes now may take its time: not with a light that is between two places */
+		glide = 0;
+		draw_list();
+	}
 	if (k == KEY_MENU || k == KEY_DOWN) {
 		step(k);
 	} else if (k == KEY_PLAY && at) {
 		over = !tape_on; /* else it is only asked whether the radio's recording is to end */
 		if (plays(LINE(at)))
-			song_view();
+			np_open = 1;
 		else
 			play();
-	} else if (k == KEY_NEXT && at && tape_on) {
-		app_say(why[RADIO]);
 	} else if (k == KEY_PLAY && unlit >= NO_CARD) {
-		app_say(cure[unlit]);
+		app_say(unlit == NO_CARD ? no_place() : unlit == LOCKED ? or_closed(cure[LOCKED]) : cure[unlit]);
 	} else if (k == KEY_PLAY) {
 		if (own && unready) /* it may take a second or two */
 			app_say("Getting ready");
 		app_alone(APP_MIC);
-	} else if (k == KEY_NEXT && at && stuck()) {
-		app_say(stuck());
 	} else if (k == KEY_NEXT && at) {
-		ask();
+		const char *no = tape_on ? why[RADIO] : stuck();
+		if (no) {
+			app_say(no);
+		} else {
+			menu = VOICE;
+			slip = glide = 0;
+			draw_list();
+		}
+	} else if (k == KEY_NEXT) {
+		app_next = NEXT_APPS(APP_RECSET, APP_RECORDER);
+		return 0;
 	}
 	return k != KEY_BACK && k != KEY_PREV;
 }
@@ -862,13 +1033,19 @@ static void tick(void)
 			erase();
 			draw_list();
 		}
-	} else if (seen != store_rev || day != today || (unlit == RADIO && !tape_on)) { /* another card, midnight, or the length of what the radio has recorded */
+	} else if (!glide && (seen != store_rev || day != today || (unlit == RADIO && !tape_on))) { /* another card, midnight, or the length of what the radio has recorded */
 		int was = at, before = unlit;
 		today = day;
 		afresh();
 		if (!was && !at && before != unlit) /* the disc gets its light, or loses it */
 			glide = BEGUN;
 		draw_list();
+	} else if (menu) {
+		int rest = ms - slide_t < 80 ? (int)(80 - (ms - slide_t)) : 0;
+		if (slip) {
+			slip = (slip < 0 ? -ROW_H : ROW_H) * rest * rest / 6400;
+			app_draw(MENU_Y(VOICE) - GLOW, LCD_H);
+		}
 	} else if (glide) {
 		int rest = ms - slide_t < span ? (int)(span - (ms - slide_t)) : 0;
 		rest = rest * rest * 64 / (int)(span * span);
@@ -884,11 +1061,12 @@ static void tick(void)
 			path_join(scratch, folder(STORE(at)), fno.fname);
 			marked = marks_of(0, 0);
 			app_draw(to[LIGHT_Y] + MORE, MORE);
-		} else if (!at && unready && quiet() && glance_begins()) {
+		} else if (!at && unready && quiet() && chime_n < 0 && glance_begins()) { /* not while the drop of a socket sounds: it lies where this works */
 			feed_also = glance;
 			get_ready();
 			feed_also = 0;
-			if (unready != 3)
+			glance_ends();
+			if (unready != COUNTS)
 				app_draw(to[RING] + to[RADIUS], count ? PITCH : 2 * PITCH);
 		}
 	}

@@ -8,13 +8,14 @@ from pathlib import Path
 from rows import RECORDER, ROW
 
 SIM = Path(__file__).resolve().parent / "sim"
+subprocess.run(["make", "-s", "-C", SIM.parent, "sim"], check=True)
 ENV = {**os.environ, "ASAN_OPTIONS": "detect_leaks=0"}
 G = 10**9
 CARDS = [  # size, format, cluster in sectors, partition table and first sector
     (1 * G, "fat16", 32, "dos", 129), (2 * G, "fat16", 64, "dos", 135), (2 * G, "fat32", 8, "dos", 2048),
     (4 * G, "fat32", 64, "dos", 8192), (8 * G, "fat32", 64, "dos", 8192), (16 * G, "fat32", 64, "", 0), (32 * G, "fat32", 64, "dos", 8192),
     (64 * G, "exfat", 256, "dos", 32768), (128 * G, "exfat", 256, "dos", 32768), (256 * G, "exfat", 512, "dos", 65536),
-    (512 * G, "exfat", 512, "dos", 65536), (1000 * G, "exfat", 1024, "dos", 65536), (2000 * G, "exfat", 1024, "dos", 65536),
+    (512 * G, "exfat", 512, "dos", 65536), (1000 * G, "exfat", 1024, "dos", 65536), (1500 * G, "exfat", 1024, "dos", 65536), (2000 * G, "exfat", 1024, "dos", 65536),
     (64 * G, "exfat", 256, "", 0), (128 * G, "exfat", 64, "gpt", 2048), (512 * G, "exfat", 256, "gpt", 411648),
     (128 * G, "fat32", 64, "dos", 2048), (512 * G, "fat32", 128, "dos", 2048), (2000 * G, "fat32", 128, "dos", 2048), (64 * G, "fat32", 64, "gpt", 2048),
     (32 * G, "exfat", 64, "gpt, first an NTFS partition", 500000), (32 * G, "fat32", 64, "dos, first one beyond the end", 500000),
@@ -24,7 +25,7 @@ SCRIPT = ("wait:3500,play,wait:600,expect:screen=1," + OPEN + "expect:text=At th
           + OPEN + "expect:text=At the end,play,wait:1500," + HOME
           + "next,wait:120,next,wait:120,next,wait:120," + RECORDER + "wait:600,expect:screen=12,play,wait:3000,expect:screen=4,back,wait:1500,expect:screen=12,back,wait:600,expect:screen=11,back,wait:300,expect:screen=0,"
           + "expect:sel=2,next,wait:120,next,wait:120,next,wait:120,play,wait:300,expect:screen=6," + "down,wait:120," * ROW["card"]
-          + f"wait:300,expect:sel={ROW['card']},expect:text=%d GB,state")
+          + f"wait:300,expect:sel={ROW['card']},expect:text=%s,state")
 
 
 def run(*a, **k):
@@ -83,12 +84,12 @@ def card(job):
             return 0
         move(vol, 0, img, first * 512, length)
         put = run(SIM, img, "put", SONGS[0], "/Music/A/At the start.mp3"), run(SIM, img, "put", SONGS[1], "/Music/B/At the end.mp3", AT="0.9995")
-        r = run(SIM, img, SCRIPT % round(size / G))
+        r = run(SIM, img, SCRIPT % (f"{size / G:.0f} GB" if size < 1000 * G else f"{size / G / 1000:g} TB"))
         out = "".join(p.stdout + p.stderr for p in put if p.returncode) + (r.stdout + r.stderr if r.returncode or "FAILED" in r.stdout else "")
         same = [subprocess.run([SIM, img, "get", f"/Music/{f}.mp3"], capture_output=True, env=ENV).stdout == s.read_bytes() for f, s in (("A/At the start", SONGS[0]), ("B/At the end", SONGS[1]))]
         ls = run(SIM, img, "ls").stdout
         out += "" if all(same) else f"songs unchanged: {same}\n"
-        out += "" if "A02OS.CFG" in ls and re.search(r"/REC/MEMO0001.WAV 1?\d{5} ", ls) else "settings or recording missing:\n" + ls
+        out += "" if "A02OS.CFG" in ls and re.search(r"/REC/MEMO0001.MP3 1?\d{5} ", ls) else "settings or recording missing:\n" + ls
         end = 0  # the last sector in use must really be near the end of the card
         with open(img, "rb") as h:
             at = sectors * 512 * 99 // 100

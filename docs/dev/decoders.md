@@ -1,7 +1,7 @@
 # Songs: from the file to the sound
 
-- [The way of a song](#the-way-of-a-song) · [The decoders](#the-decoders) · [A new kind of file](#a-new-kind-of-file) ·
-  [Memory](#memory) · [Speed](#speed)
+- [The way of a song](#the-way-of-a-song) · [One song after the other](#one-song-after-the-other) · [The decoders](#the-decoders) ·
+  [A new kind of file](#a-new-kind-of-file) · [Memory](#memory) · [Speed](#speed)
 - [MP3, MP2 and MP1](#mp3-mp2-and-mp1) · [FLAC](#flac) · [AAC and MPEG-4](#aac-and-mpeg-4) · [WAV](#wav) · [Titles](#titles) ·
   [Tests](#tests)
 - With pages of their own: [Ogg Vorbis](ogg.md) · [Windows Media Audio](wma.md) · [Monkey's Audio](ape.md)
@@ -16,23 +16,71 @@
    ([why](../DEVELOPING.md#parts-read-when-needed)). Its `open()` finds title, length, and where the sound begins and ends.
 3. **Reading.** `fill_in()` keeps `song_in` (8 KB) full, in whole sectors to an aligned address: that is one command for the card.
 4. **Decoding.** `frame()` makes up to 1152 samples, `tone()` ([equalizer](sound.md)) changes them, `audio_queue()` takes them. Six
-   buffers go round. Up to four pieces wait for the DMA, about 100 ms.
+   buffers go round. Up to four pieces wait for the DMA, about 100 ms. At another [speed](tempo.md) `tempo.c` stands between the first two,
+   and takes one or two of the buffers.
 5. **Going on during any other work.** `player_pump()`, run by every `wdt_feed()`, decodes what is in memory already. `player_fill()`
    reads on as well; it is called where no picture is being sent and no file is being used.
 
 | What else can happen | |
 |---|---|
-| More than 64 kHz | the rate is halved behind the decoder (`halve()` in `eq.c`), so that a piece lasts as long as with other songs, and Bluetooth gets a rate it knows |
+| More than 64 kHz | the decoder halves the rate (`halve.h`), so that the queue lasts as long as with other songs, and Bluetooth gets a rate it knows. `song.hz` is the rate that comes out, `FILE_HZ` that of the file |
 | Damage | what is damaged is left out. In MP3, MP2, AAC and WMA the sound glides over the gap |
-| A read fails | `reopen()` starts the card anew and goes on at the same place, three times at most at each |
+| A read fails | `reopen()` opens the file again and goes on at the same place, three times at most at each. If nobody can read that place, what waits is heard to its end, and `past_hole()` goes on a second later. If that is no better, two, four, eight seconds later. If the song is over by then, it ends at that place, and the next one follows. Many decoders look at the end of the file before they begin, for tags or for the length. If nobody can read that, the file ends before it (`opened()`) |
+| The card loses its contact | the driver asks it again for 0.15 s. After that whoever needs it waits until it is back, up to 0.6 s, and asks once more (`card_back()` and `store_again()` in `library.c`): a folder that cannot be read says nothing about the next song. `card_tick()`, which only looks now and then whether one went in or out, waits if the song that pauses is on the card, and not while one from the player itself is heard. A card that is away for longer has been pulled out |
 | The decoder cannot be read | the player says "Can't open: try again" and stops, and the song keeps its place. Only when others have been heard before it, the music goes on with the next one |
 | Nothing but rubbish | after 2 MB without a sample the player gives up. Until then all buttons work |
 | Winding | `player_seek()` collects steps of 5 seconds, `find()` says where in the file that is |
 | The rate changes in the middle | the queue plays to its end, then the output starts with the new one: such files are several songs joined |
-| Another song | the output stops when the last piece was heard. Opening the next one takes a moment, so there is a short pause between two songs |
+| Another song | it joins the last one, if it has the same rate |
 
-**The visualizer** gets the piece that is heard at that moment (`audio_playing()`), not the one that was just decoded. `bands()` measures
-24 pitches from 55 Hz to 14.5 kHz with Goertzel's filters; `viz.c` draws them, and the wave itself.
+[**The picture of the music**](visualizer.md) gets the piece that is heard at that moment (`audio_playing()`), not the one that was just
+decoded. `bands()` measures 24 pitches from 55 Hz to 14.5 kHz with Goertzel's filters; `viz.c` draws them, and the wave itself.
+
+## One song after the other
+
+When a song is over, its last pieces still wait: 70 ms or more. In that time `goes_on()` finds the next one, and `play_file()` opens it. If
+that has the same rate, its first piece joins the queue as if it belonged to the same song: nothing is stopped or set up again, and the
+equalizer, `tempo.c` and the filters of `halve.h` go on with what they had. `cur_hz` is the rate of the sound that waits, 0 if there is none.
+`player_rest()` plays all that waits to its end. That happens before a song with another rate, before one that cannot be played, and when
+none follows.
+
+A button that is pressed in the last fifth of a second waits until the next song is there (`nearly_over()`): what it leads to may take 80 ms
+to draw. What was pressed before that is drawn, and then the next song is opened: so that both are done in time, the processor runs at 144 MHz
+in the last second of a song, which needs no more energy than 96 do. In the last three seconds nobody looks whether a card went in or out either
+(`card_tick()`): one that does not answer is asked for 150 ms, or for up to 600 if a song of it is paused. Nor in the half second after a
+button, or for up to five seconds while one is held: what it has set in motion on the display would stand still halfway.
+
+The settings, with the place in the song, are written ten seconds after its beginning. A song that needs more than 100 KB a second leaves no
+time for that (`save_later()`), and a shorter one is over by then. For these it is done as soon as all of the file has been read (`np_read()`):
+what is left of the song, about a tenth of a second, is in memory, and `player_pump()` goes on with it meanwhile. That is enough for a card that
+takes 16 ms for each sector it writes. If the power goes soon after that, the music goes on with the end of this song.
+
+If the card makes a pause at that moment, or a program has much to do, the next song may come too late. `player_pump()` sees that when the
+last piece has begun: it adds what was still held, and silence, into which the sound falls (`over`). The next song comes behind this
+silence, and begins as the first one does: with two pieces at once, so that it does not stop again. Its page is drawn then. Silence comes once at
+most, and nothing may come between two samples of a song. So it is too late for it when the first ones wait already (`held`); and what a decoder
+has begun, but not finished, moves behind the silence, where it goes on collecting (`begun`).
+
+- **Short pieces wait for more.** The last piece of a song may be a single sample. What lasts less than 20 ms may be over before the next
+  piece is in the registers of the DMA, and would be heard twice. So it stays in its buffer (`held`), and the next samples come right behind it.
+- **Silence that belongs to no song.** An encoder works in whole frames, and its filters are late. So it adds some samples in front and behind,
+  50 to 100 ms together. How many is in the file: in MP3 in the tag that LAME and others write into the first frame, and 529 samples of the
+  decoder itself come on top (`added()` in `mp3.c`); in MPEG-4 in an edit list or in iTunes' own text `iTunSMPB` (`where_it_is()` in
+  `m4a.c`); in Ogg Vorbis in the number of samples that each page has. Without them, or if they cannot be true, nothing is left out.
+- **No click.** Songs that were recorded in one piece fit together to the sample. Others may not: one ends in the middle of a loud note, and the
+  next one begins with silence. If the step between them is far larger than those that follow, `join()` lets the new song begin where
+  the last one has ended, and come to itself within a few milliseconds. Silence comes behind a song in the same way, and is always as
+  long: `DIE_AWAY` samples, 22 ms at 44.1 kHz. They go to the output with the song, so whoever counts samples in a test has to know of them:
+  `sim/edges.py` does, and `sim/fuzz.c` proves that they are right and leaves them out. Where they take two pieces, the second has
+  `LEAST_LAST` samples at least: nothing may follow it.
+- **What is seen changes when it is heard.** `show()` draws the page of a song as soon as its first piece waits, 40 to 75 ms before it is
+  heard. So the name is there at that moment, and not before. If that piece holds only the end of the one before, the page waits for the next
+  piece: `player_pump()` can go on with a song, but not begin one. Next in the first third of a second of a song was meant for the one
+  before, and leads to the one that plays already.
+
+`sim/seam_test.py` cuts a recording into files, in every format, and compares what comes out with the recording, sample by sample: also
+where a button is pressed at that moment, with a slow card, with places that nobody can read, and with files of a single sample.
+`os/host/audio_test.c` does so with the real queue.
 
 ## The decoders
 
@@ -69,8 +117,9 @@ It needs a `struct codec` (`codec.h`):
 
 Then it has to be named in these places:
 
-- `player.c`: its number, the endings in `kinds[]`, its first bytes in `kind_inside()`, `file[]` and `codec[]`
-- `os/Makefile`: `SRCS`, `PARTS`, and the list of files that keep their texts (`-fno-merge-constants`); `os/link.ld`; `sim/Makefile`
+- `player.c`: its number, the endings in `kinds[]`, its first bytes in `kind_inside()`, `file[]` and `codec[]`; if it uses `song_wide`,
+  also beside Vorbis and WMA in `begins()` (player.c: `few`)
+- `os/Makefile`: `SRCS`, `PARTS`, and `LOADED`, the files that keep their texts; `os/link.ld`; `sim/Makefile`
 - `tools/image.py`: `ADD`; `tools/test_nand.py`
 
 A decoder may use the whole system. The system uses a decoder only through `song.codec`, as it may not be there.
@@ -82,7 +131,7 @@ A decoder may use the whole system. The system uses a decoder only through `song
 | Its own place | 20,480 | code, tables, and its variables behind them |
 | `codec_mem` | 19,200 | for its data; `open()` sets it up, as the last song has left its own there |
 | `codec_more` | 7,176 | the same, but no controller reaches it: not for reading files into |
-| `song_wide` | 4,608 | only in use above 64 kHz |
+| `song_wide` | 4,608 | in use by Vorbis and WMA, and at another [speed](tempo.md) |
 | `song_in` | 8,192 | the file, from `song.at` on. Another 48 bytes behind it may be read; what they are does not matter |
 
 ## Speed
@@ -102,8 +151,8 @@ emulator, by the times in the manual of the Cortex-M4.
 | APE from a CD: Fast, High, Extra High | | 22, 40, 77 to 82 % |
 
 So the count says rather too much for whole numbers, which FLAC and APE work with. More in [ogg.md](ogg.md#memory-and-time),
-[wma.md](wma.md#memory) and [ape.md](ape.md#speed). A song that needs more than 75 % makes the processor run
-[1.5 or 2 times as fast](../DEVELOPING.md#the-speed-of-the-processor).
+[wma.md](wma.md#memory) and [ape.md](ape.md#speed), and what [faster songs](tempo.md#what-is-too-fast) need. A song that needs more
+than 75 % makes the processor run [1.5 or 2 times as fast](../DEVELOPING.md#the-speed-of-the-processor).
 
 ## MP3, MP2 and MP1
 

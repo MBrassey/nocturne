@@ -11,25 +11,26 @@
 
 `covers.c` is always in memory: the four covers in sight, drawing them, and what the file of covers knows. `covers_look()` is asked before
 anything is drawn: which tiles are in sight, and what is remembered of them. So nothing waits for a cover, and one that is known is there
-with the first drawing. The rest is seven parts, loaded one at a time (`load.h`) to where the wallpaper lies:
+with the first drawing. The rest is six parts, loaded one at a time (`load.h`) to where the wallpaper lies:
 
 | Part | |
 |---|---|
 | `coverfind.c` | decides what is next; goes through a folder; finds the picture in a song; learns what a JPEG has |
-| `coverfilm.c` | finds a picture in a film, and tells how long that is ([Videos](videos.md#below-a-short-list)) |
 | `coverjpeg.c`, `covermore.c`, `coverpng.c` | make the cover from JPEG, BMP, PNG |
 | `coverkeep.c` | writes it into the file of covers |
-| `coverbook.c` | makes no covers: it tells who has written the chosen book and how far it has been read, below a short list ([Books](books.md#below-a-short-list)). It draws that itself, while the list is drawn (`cover_tell()`) and when it is known |
+| `coverviz.c` | makes none either: it is the [second picture of the music](visualizer.md), on Now playing |
 
 `cover_step()` runs one of them for up to 30 ms at a time between other work, and ends at once when a button is pressed.
 `struct cover_part` has a single function; what it returns is the next part, or the tile that is to be drawn again. What they hand to each
 other is `struct art` (`covertask.h`) at the end of that place. `coverart.h` begins with a map of all this.
 
-The wallpaper is seen behind the tiles all the same. As long as a part has its place, `style.c` reads the rows it draws from the firmware
-image, those of a strip at a time (`wall_rows()`): a part and what it is at stay there, however often something is drawn. The next screen
-that has no covers loads the whole picture again (`draw_screen()` in `main.c`).
+The wallpaper is seen behind the tiles all the same. As long as a part has its place, `style.c` reads the rows it draws from the storage,
+those of a strip at a time (`wall_rows()`, `load_sectors()`): a part and what it is at stay there, however often something is drawn. The
+next screen that has no covers loads the whole picture again (`draw_screen()` in `shell/screen.c`).
 
-What is about JPEG and not about the display is shared with [Photos](photos.md): `jpeg.h`, `jpeg_head.h`, `jpeg_data.h`, `jpeg_rows.h`.
+What is about JPEG or PNG and not about the display is shared with [Photos](photos.md): `jpeg.h`, `jpeg_head.h`, `jpeg_data.h`, `jpeg_rows.h`;
+`png.h`, `png_head.h`, `png_data.h`, `unpack.h`. What makes a PNG smaller, `png_small.h` and `rgb_small.h`, is there for the covers of
+[EPUBs](books.md#covers-of-epubs), too.
 
 ## Whose memory it is
 
@@ -38,7 +39,7 @@ taking it back: they look whether what they left there is still theirs.
 
 | Memory | belongs to | the parts have it | how they notice |
 |---|---|---|---|
-| `art_wall`, 10.5 KB | the wallpaper, or a program | while tiles, a song's cover or its place, or a short list of films or books are on show and no program is there | `covers_drop()` and `wall_back()` (`app.c`) set `cover_part` to 0 |
+| `art_wall`, 10.5 KB | the wallpaper, or a program | while tiles, a song's cover or its place are on show and no program is there | `covers_drop()` and `wall_back()` (`app.c`) set `cover_part` to 0 |
 | `strip`, 5 KB | whoever draws | between two drawings: pieces of the file, tables of a JPEG | its first word is not `MINE` any more (`drawn()`) |
 | the free end of the names | the list on show | as long as the same list is on show, if 1.4 KB are free (3 KB for a large cover) | `lists_spare()` gives 0; `folder_rev` has changed |
 | `codec_mem`, `codec_more`, `shared_buf`, `more_buf` | the song, the radio, the player's own sounds | only `coverpng.c`, only while `nothing_sounds()` | that is asked before each step, and there are marks at two places |
@@ -79,29 +80,33 @@ behind each 0xff ("unsynchronization"), and Ogg has them in letters (base64) wit
 the way to a byte leads over all before it, so places on the way are remembered: seven spread evenly, and where each scan has got to.
 
 Any file comes to an end, and holds nobody up on the way: at most 400 looks at a song and 40 readings for them, which is 60 ms, 64 pieces
-a call, 8 blocks of a PNG in a step (a block may have nothing in it), 20,000 steps for a picture. In a file that was broken off the
-picture ends where the file does.
+a call, 8 blocks of a PNG in a step and 20,000 in a picture (a block may have nothing in it), 80 MB that it unpacks to. In a file that was
+broken off the picture ends where the file does.
 
 ## From the picture to the cover
 
 - **JPEG:** the scans of a progressive file are read side by side (four pieces of 1 KB), so no coefficients have to be kept; those that
   only make the picture finer than it is shown are not read at all. Blocks are made no larger than needed, down to a single value. If a
   camera has put a small picture inside, and it is large enough, that is taken.
-- **BMP and PNG:** each new pixel is the exact mean of the area it covers. PNG needs the last 32 KB it has unpacked.
-- **`coverdraw.h`:** four rows at a time become blocks of 4 × 4 pixels with two colors and eight steps between them (10 bytes instead of
+- **BMP and PNG:** each new pixel is the exact mean of the area it covers. PNG needs the last 32 KB it has unpacked. What does not cover all
+  is seen on black.
+- **`coverdraw.h`, `squeeze.h`:** four rows at a time become blocks of 4 × 4 pixels with two colors and eight steps between them (10 bytes instead of
   32), with a little sharpness added, as making a picture so small takes it away. Drawing mixes them with a pattern, so more shades are
   seen than the display has.
 
 Against the exact mean of all pixels (`sim/pictures.py`) the covers are 30 to 47 dB good, and still 27 dB or more as they are on the
 display, with its fewer colors and the round corners.
 
+The cover of a book is made with the same code for JPEG and for blocks, but somewhere else and in another order: see
+[Covers of EPUBs](books.md#covers-of-epubs).
+
 ## On the display
 
-`grid_tile()` in `main.c` draws one folder, `entry()` says where it is:
+`grid_tile()` in `shell/tiles.c` draws one folder, `entry()` says where it is:
 
 | So many | The light | Picture | Name |
 |---|---|---|---|
-| 1 | 100 × 100 at (14, 19): a moon, or with the corners of the cover | cover 96 × 96, 2 pixels inside it, or a sign of 60 pixels | in the middle, y 121, bold; `covers_line` at y 139, where Music has [its bar](ways.md) instead |
+| 1 | 100 × 100 at (14, 19): a disc, or with the corners of the cover | cover 96 × 96, 2 pixels inside it, or a sign of 60 pixels | in the middle, y 121, bold; `covers_line` at y 139, where Music has [its bar](ways.md) instead |
 | 2, and the last of an odd number | 122 × 67 or 68, across the display; 56 if the bar is below the two | cover 48 × 48, or a sign of 46 pixels, 6 from the left | beside it, 61 pixels wide: `name_beside()` breaks it at spaces, hyphens and underlines, or where a line is full. There is room for four lines, or for three above the bar, and what is left runs in the last one. If a line is free, `covers_line` |
 | up to 20 | 60 × 68 | the same, 4 from the top | below it, 60 pixels wide |
 
@@ -118,27 +123,23 @@ More than twenty folders are [a list](ways.md#tiles-or-a-list), and no covers ar
   the way to its cover, even to one that is remembered, so that is counted then, and nothing is read for it alone. If the word does not
   fit beside the picture, as with "345 photos", only the number is there. After an error it stays empty.
 
-### The cover of a song, the picture of a film
+### The cover of a song
 
 - **`COVER_SONG`** stands for the cover of a single song, the one in `cover_of[]`. `cover_top()` tells which is on show, where, and at
   which size (`cover_at`): in the menu of a song the one that plays, at (3, 1); in a list of up to three songs the chosen one, at
   (16, 55), (40, 90) or (40, 102), 96 × 96 if it is alone and else 48 × 48. Its own picture counts, then a picture file in its folder, but
   never that of another song; or there is the sign. Songs of a playlist have none, as the list does not say where they are without looking
   for them.
-- **`song_sign()`** says which: a note, and for a recording the microphone or the radio. If the menu of a song lies over a program (Files,
-  the Library, the list of the Recorder), that has the memory of the covers. Then `song_head()` draws the sign by itself.
-- **`COVER_FILM`** and the numbers behind it stand for the film chosen in a list of up to five, 4 for each row above it. Up to three have a
-  picture, with 96, 72 or 48 pixels each way, at (16, 47), (28, 70) or (40, 92), and all have a line about the film. That is a text across
-  the lines of all four tiles in `covers_line`. Neither is kept in the file of covers, since next time the film may stand somewhere else.
-- **`COVER_BOOK`** and the number of the row stand for a short list of books. It has no covers: at `cover_at` is the sign, and
-  `cover_tell()` lets `coverbook.c` draw the words.
+- **`song_sign()`** says which: a note, or for a recording the microphone. In the menu of a recording that plays its rate tells what made
+  it, as in the list of the Recorder, whatever name somebody gave it: the radio has a sign of its own, Pulse and a part of a song the
+  note. A program below the menu has given its memory back (`in_place()`), so the cover of a song is found there, too.
 - **A cover in one more list** needs only `cover_top()`: that is asked before each drawing and in each `ticks()`, so it must not read
   anything, and it sets `cover_of[]` and `cover_at`. `scene_list()` draws the picture after the rows, and `ticks()` draws the screen again
   when it has been found. Moving the light in such a list draws the whole screen. While a program is open there is no cover: the parts lie
   in its place, and `cover_blocks` under its variables.
 - What a file has inside is found by `song_picture()` in `coverfind.c`: `holds(PLAIN, place, bytes)` is enough for a whole JPEG. That part
-  is nearly full. What needs more becomes one of its own, as for films: it leaves in `art.is` where the picture lies, and `coverfind.c`
-  goes on with that.
+  is nearly full. What needs more has to become one of its own. Films have a program for that,
+  [with a decoder](videos.md#the-shelf) that brings their pictures straight to the display.
 - A larger one has the memory of all four small ones. So nothing small is valid after it (`covers_look()`).
 
 ## The file of covers
@@ -155,7 +156,8 @@ says which of the 64 groups it belongs to. In a group the newest comes first and
   has noted how much that is, as it would take seconds to count.
 - "There is no picture" is remembered, too.
 - The folder it lies in may have thousands of files, and looking for it takes its time. That is done on Home, as soon as a card is in
-  (`covers_ready()`), so that Music opens at once.
+  (`covers_ready()`), so that Music opens at once. A button ends it, and it begins anew half a second after the last button at the
+  earliest: the main loop does once more all that is due before it acts on a button, and that would be the whole search.
 - What happened to the storage comes first: after an error the file is opened anew, after a failed write nothing is written until a
   storage is started again.
 
@@ -167,7 +169,7 @@ may take long in one go:
 - FatFs goes through the card's table to a place far behind in a large file. So the song may read on just before each sector of that, too
   (`beside()`, `disk_watch`), and the end of a song is only looked at where a tag may be there (MP3, APE).
 - A worn page of the player's own storage takes a tenth of a second. So the song reads on before each page of the system, for a part or
-  for the wallpaper (`nand_system()`).
+  for the wallpaper (`load_sectors()`).
 
 While a song plays the parts get one turn per piece of sound (26 ms). A song of more than 100 KB a second leaves too little time for
 writing (`save_later()`): then covers are only shown, and kept later.
@@ -209,9 +211,11 @@ twenty folders, and a list of 3,000; each theme, redrawing in parts (`REDRAW=1`)
 begins, and after a program has had the memory of the covers; lists of one to four songs (`short_list`); out of a folder with a large cover
 and back, at any moment (`into_one_and_back`); songs that end within their picture (`songs_broken_off`); the photos beside the folders
 (`beside_folders`), and that every search comes to an end: 300 files that are no photo, and 20 seconds later no storage is read any more
-(`comes_to_an_end`). `lines` has names of every kind beside two folders, `counted` what is said of how much is in them, `rests` looks at a
-name that runs, `way` goes at random through one to eight of them in Photos, and in `to_and_fro` the light goes over each tile and back, on
-both storages: then it has to look as before, to the pixel.
+(`comes_to_an_end`). In `any_keys` any keys are pressed while covers are made, and the card, the cable, a computer, Bluetooth and the
+battery come in between; then the player starts with what that has left on the card, and every tile shows its cover. `lines` has names of
+every kind beside two folders, `counted` what is said of how much is in them, `rests` looks at a name that runs, `way` goes at random
+through one to eight of them in Photos, and in `to_and_fro` the light goes over each tile and back, on both storages: then it has to look
+as before, to the pixel.
 
 `sim/art damage ROUNDS SEED` and `sim/art keep ...` are for longer runs: random damage in pictures and songs, and a storage that fails at
 random while the file is written.

@@ -40,8 +40,10 @@ void record_sample(uint32_t now, uint32_t ladder, uint32_t battery)
 	uint32_t gap = begun ? now - last : 0;
 	begun = 1;
 	last = now;
-	if (gap > REC->gap)
+	if (gap > REC->gap) {
 		REC->gap = gap;
+		REC->fault[GAP_BY] = REC->fed_by;
+	}
 	rest += gap;
 	REC->up_ms += rest / CYCLES_PER_MS;
 	rest %= CYCLES_PER_MS;

@@ -1,6 +1,7 @@
 /* The reader of names for the Library (os/src/libtags.h) by itself: names FILE... shows what it finds in each, one field to a line.
  * names -AMOUNT SEED FILE... damages them in every way, for so many seconds, or so many of them (1000000x). The sanitizers watch what it
- * touches, turns.h how long the player would take for one. */
+ * touches, turns.h how long the player would take for one. names +AMOUNT SEED FILE... writes each of the damaged ones and what was found in it,
+ * for the other reader of names, the one of the computer (tools/findmusic.py). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -72,7 +73,7 @@ int main(int c, char **v)
 {
 	static uint8_t *src[512];
 	static uint32_t len[512];
-	int fuzz = c > 3 && v[1][0] == '-', first = fuzz ? 3 : 1, n = c - first;
+	int show = c > 3 && v[1][0] == '+', fuzz = show || (c > 3 && v[1][0] == '-'), first = fuzz ? 3 : 1, n = c - first;
 	uint32_t most = 0, found = 0, files = 0;
 	__asan_poison_memory_region((char *)strip + 2048, sizeof(strip) - 2048); /* the reader has only the first part */
 	for (int i = 0; i < n; i++) {
@@ -107,12 +108,21 @@ int main(int c, char **v)
 			static const uint8_t odd[] = { 0, 0xff, 0x7f, 0x80, 0xfe, 1 };
 			for (uint8_t is = odd[rnd(6)]; l && at < size; l--, at++) d[at] = how == 0 ? (uint8_t)rnd(256) : how == 1 ? is : how == 2 ? d[at] ^ (uint8_t)(1u << rnd(8)) : how == 3 ? d[rnd(size)] : 0;
 		}
-		fail = rnd(8) ? 0 : 1 + rnd(4);
+		fail = rnd(8) || show ? 0 : 1 + rnd(4);
 		names_of(d, size);
+		if (show) {
+			uint16_t end[] = { (uint16_t)tag.number[0], (uint16_t)tag.number[1], (uint16_t)count };
+			fwrite(&size, 4, 1, stdout);
+			fwrite(d, size, 1, stdout);
+			for (int i = 0; i < NAMES; i++)
+				fwrite(name(i), strlen(name(i)) + 1, 1, stdout);
+			fwrite(end, sizeof(end), 1, stdout);
+		}
 		most = count > most ? count : most;
 		found += *name(TITLE) != 0;
 		free(d);
 	}
+	if (show) return 0;
 	printf("ok    %u damaged files, a title in %u of them, at most %u reads and %u ms for one, %u ms without the watchdog\n", files, found, most, slow, unfed);
 	return 0;
 }

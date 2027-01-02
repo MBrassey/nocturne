@@ -35,13 +35,11 @@ SHARED struct art {
 	uint8_t known;            /* one is remembered: is it still the right one? */
 	uint8_t turned;           /* how the camera was held: 4 = rows become columns, then 1 = right to left, 2 = upside down */
 	uint8_t pieces;           /* so many are in LENT->data */
-	uint8_t looked;           /* for the places of films, as long as this list is on show */
 	uint32_t piece[4];        /* the number of each of those pieces in the file, + 1 */
 	FIL file;                 /* with the picture.. */
 	struct source {
 		uint32_t base, size;  /* ..here. If it is not plain, this is what holds it, and it begins */
-		uint32_t skip, begin; /* so many letters and bytes further on. If it is plain, so many bytes of it are not in the file, but
-		                       * in film_tables() */
+		uint32_t skip, begin; /* so many letters and bytes further on */
 		uint8_t how;
 	} is;
 	uint16_t nth, from;       /* which one this is, and the first that has not been tried; */
@@ -64,6 +62,5 @@ static inline struct block *place(void)
 {
 	return covers.job <= CSLOTS ? &cover_blocks[(covers.job - 1) * SMALL_BLOCKS] : lists_spare(SMALL_BYTES);
 }
-#define LARGE_ROWS (8 * 2 * SMALL * 4)     /* bytes, for the rows of a large one (coverdraw.h).. */
-static inline uint8_t *film_tables(void) { return lists_spare(LARGE_ROWS + 600); } /* ..and before them this */
+#define LARGE_ROWS (8 * 2 * SMALL * 4)     /* bytes, for the rows of a large one (coverdraw.h) */
 

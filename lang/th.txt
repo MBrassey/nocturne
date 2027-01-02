@@ -1,0 +1,2008 @@
+# Nocturne in Thai: all texts on the screen
+#
+# English = translation
+#
+# _ is a place where a number or a name is put in: it has to be in the translation as well, wherever it belongs there.
+# {Back}, {Play}, {Next}, {M} and {VOL} are the signs of these buttons.
+# There is little room on the screen: short words, and rather another one than a longer one. mklang.py says what is too long.
+# After a change: python3 tools/mklang.py
+
+[shell/ways.c]
+#: go_home
+Continue the radio? = ฟังวิทยุต่อไหม
+Continue your song? = ฟังเพลงต่อไหม
+
+[shell/home.c]
+#: tiles
+Music = เพลง
+Bluetooth = บลูทูธ
+#. the name of a tile that shows the song itself; nobody sees it yet
+Now playing = กำลังเล่น
+#. the menu with photos, videos, books, recorder, clock and equalizer; in the radio: more about this station
+More = อื่นๆ
+Radio = วิทยุ
+Settings = ตั้งค่า
+#. the menu that switches off or locks the buttons, and the settings for battery and switching off by itself
+Power = พลังงาน
+#: music_word
+Bad card = การ์ดเสีย
+No card = ไม่มีการ์ด
+#: now_title
+#. for the chapters
+Searching = กำลังค้นหา
+#. nothing is playing yet
+Choose a song = เลือกเพลง
+#: home_tile
+#. also below the sign for Bluetooth, instead of a name that is too long
+Connected = ต่อแล้ว
+#: home_play
+#. the song that is to play is on a card that was taken out
+Put the card back in = ใส่การ์ดกลับคืน
+
+[shell/rows.c]
+#: on_off
+On = เปิด
+Off = ปิด
+#: leads_to
+Switch on = เปิด
+Connect = เชื่อมต่อ
+Try again = ลองใหม่
+#: scene_empty
+SD card = การ์ด SD
+#. the player shows its storages to a computer as drives: the name of the setting, and the title of its pages
+Copy files = คัดลอกไฟล์
+#: scene_explained
+Menu = เมนู
+#: list_title
+Style = สไตล์
+#. go on with headphones or speaker: the title above "Reconnect" and "Use speaker"
+Play where? = เล่นที่ไหน
+#: scene_list
+The radio waits = วิทยุกำลังรอ
+The video waits = วิดีโอกำลังรอ
+The music waits = เพลงกำลังรอ
+
+[shell/music.c]
+#: enter
+Name too long = ชื่อยาวเกินไป
+#: music_play
+Can't play file = เล่นไฟล์ไม่ได้
+
+[shell/choices.c]
+#: store_word
+_ TB = _ TB
+#. the size of a storage or a file
+_ GB = _ GB
+#. with the number of the check that failed
+Error _ = ขัดข้อง _
+Error = ขัดข้อง
+#. there is no such storage
+None = ไม่มี
+#: store_free
+#. "7.3 of 14.8 GB free" of a storage; only the second one has a unit
+_ of _ free = ว่าง _ จาก _
+#: group_tile
+Sound = เสียง
+Screen = หน้าจอ
+Storage = ที่เก็บ
+#. the group of settings with version, language and resetting
+System = ระบบ
+Other systems = ระบบอื่น
+#: repeat_name
+#. repeat all songs
+All = ทั้งหมด
+#. repeat one song
+One = หนึ่ง
+#: off_name
+#. also: the screen never goes off, there is no limit, this station is no favorite
+No = ไม่
+15 s = 15 วิ
+30 s = 30 วิ
+60 s = 60 วิ
+#: idle_name
+30 min = 30 นาที
+60 min = 60 นาที
+10 min = 10 นาที
+#: rows
+Shuffle = สุ่มเพลง
+Repeat = เล่นซ้ำ
+Sleep = เวลานอน
+Equalizer = ปรับเสียง
+#. no louder than this
+Vol. limit = จำกัดเสียง
+Brightness = ความสว่าง
+Screen off = จอดับ
+#. the player switches off when it is not used
+Auto off = ปิดเอง
+#. the row "Battery" is called so while the cable is in; and the row that says what is on the screen meanwhile: Liquid or Dark
+Charging = ชาร์จ
+Battery = แบตเตอรี่
+#. when the plug of the headphones is pulled out
+Auto pause = หยุดเอง
+#. the ones of the player itself, when it is switched on and off
+Chimes = เสียงเปิดปิด
+#. the storage in the player itself, unlike the SD card
+Built-in = ในเครื่อง
+#. there is little room: "AΩЯ" stands in the same row, for those who cannot read the language that is set
+Language = ภาษา
+This player = เครื่องนี้
+Reset settings = รีเซ็ตค่า
+Stay here = อยู่ที่นี่
+#. the one of the maker, which is still there
+Original system = ระบบเดิม
+#. a mode of the player in which a computer can install a system
+USB recovery = กู้คืนผ่าน USB
+#. how fast the song plays, from 0.75x to 2x: a row in its menu
+Speed = ความเร็ว
+#. a row in the menu of a song: a passage of it is to be repeated, and begins here
+Repeat part = เล่นซ้ำบางช่วง
+#. in the menu of a song, while a part of it repeats: this part is saved as a recording of its own
+Save this part = เก็บช่วงนี้
+#. opens the folder of the song that plays
+Show in folder = ดูในโฟลเดอร์
+#. this song is to wake somebody: a new alarm with it
+Use as alarm = ใช้เป็นเสียงปลุก
+#. shows them or not while the song plays
+Lyrics = เนื้อเพลง
+Delete song = ลบเพลง
+Favorite = เพลงโปรด
+#: choice
+#. short for Equalizer, where there is no room for it
+EQ = EQ
+#. what is on the screen while the battery charges: nothing
+Dark = มืด
+#. what is on the screen while the battery charges, and a program in More: a luminous liquid that moves when the player is tilted
+Liquid = ของเหลว
+#. the battery. In Files: there is no room on the storage
+Full = เต็ม
+#. the same row while the passage plays over and over
+Stop repeating = เลิกเล่นซ้ำ
+#. the same row when the beginning is chosen: the passage ends here
+Repeat to here = ซ้ำถึงตรงนี้
+#. the recording that plays, in its menu
+Delete memo = ลบเสียงอัด
+Delete it = ลบเลย
+Yes = ใช่
+#: change
+#. the button Next leads from the ready-made sounds to the single sliders
+{Next} Edit = {Next} แก้ไข
+Unplug: it pauses = ถอดหูฟัง: หยุดพัก
+Unplug: it plays on = ถอดหูฟัง: เล่นต่อ
+
+[shell/question.c]
+#: scene_ask
+#. what is deleted
+You can't get it back = กู้คืนไม่ได้
+Are you sure? = แน่ใจไหม
+#: app_ask
+#. the first of two answers to "Delete it?"
+Keep it = เก็บไว้
+#: ask_first
+All settings = การตั้งค่าทั้งหมด
+#. all settings: they are not reset
+Keep them = เก็บไว้
+#. all settings
+Reset them = รีเซ็ต
+Remove it = ลบออก
+#: ask_over
+Settings are reset = รีเซ็ตค่าแล้ว
+Removed = เอาออกแล้ว
+#: ask_tape
+Recording = กำลังอัดเสียง
+It ends, and is saved = จะหยุดและบันทึกไว้
+Keep recording = อัดต่อไป
+Stop it = หยุด
+
+[shell/nowplaying.c]
+#: np_step
+#. what two buttons do while a song is on the screen: its menu; another picture of its sound
+{M} Menu  {VOL} View = {M} เมนู  {VOL} แบบ
+
+[shell/playing.c]
+#: set_speed
+#. the player can't decode this kind of song any faster, so the speed stays
+This song: no faster = เร็วกว่านี้ไม่ได้
+#: part_step
+#. after "Repeat part": at the end of the passage, open the menu once more with M and press Play
+At its end: {M}, {Play} = เมื่อจบช่วง: {M}, {Play}
+#: delete_it
+Deleted = ลบแล้ว
+Can't delete it = ลบไม่ได้
+#: goes_on
+Can't open: try again = เปิดไม่ได้ ลองใหม่
+#: silence
+Card removed = ถอดการ์ดแล้ว
+
+[shell/phones.c]
+#: away_word
+#. of the Bluetooth headphones
+Signal lost = หลุดแล้ว
+#. for the Bluetooth headphones, which are not in reach
+Waiting = รออยู่
+Connecting = กำลังต่อ
+#: bt_word
+No answer = ไม่ตอบ
+#: parted
+#. the connection to Bluetooth headphones broke off
+Connection lost = การเชื่อมต่อหลุด
+Disconnected = เลิกเชื่อมต่อแล้ว
+#: bt_events
+Couldn't connect = เชื่อมต่อไม่ได้
+#: phones_row
+Find devices = ค้นหาอุปกรณ์
+#: phone_row
+Disconnect = ตัดการต่อ
+#: out_row
+#. go on playing without the lost headphones
+Use speaker = ใช้ลำโพง
+#. for the lost headphones
+Keep waiting = รอต่อไป
+#. to the lost headphones
+Reconnect = ต่ออีกครั้ง
+
+[shell/programs.c]
+#: app_begin
+Can't show this file = แสดงไฟล์นี้ไม่ได้
+#: more_row
+#. a bar below the folders with songs; it leads to the Library, where they are listed by artist, album or name
+Find music = ค้นหาเพลง
+Photos = รูปภาพ
+Videos = วิดีโอ
+Books = หนังสือ
+Recorder = อัดเสียง
+Clock = นาฬิกา
+Alarms = ปลุก
+Files = ไฟล์
+Steps = นับก้าว
+#. the name of the synthesizer, which plays rhythms with turning shapes; it stays as it is in languages with Latin letters
+Pulse = พัลส์
+
+[shell/storages.c]
+#: card_tick
+Can't read card = อ่านการ์ดไม่ได้
+Card ready = การ์ดพร้อมแล้ว
+
+[shell/rest.c]
+#: sleep_word
+_ min = _ นาที
+#: locked
+Hold {Back} to unlock = กด {Back} ค้าง: ปลดล็อก
+Unlocked = ปลดล็อกแล้ว
+#: wake
+#. the player does not switch itself off now
+Staying on = เปิดต่อไป
+#. how the player is switched off from here
+Hold {Back} to switch off = กด {Back} ค้าง: ปิดเครื่อง
+#: sleep_tick
+#. minutes until the sleep timer, very short, at the top beside the battery: "15m"
+_m = _m
+#. the player is about to switch itself off
+Any button: stay on = กดปุ่มใดก็ได้: ไม่ปิด
+#: battery_tick
+Battery low = แบตใกล้หมด
+Charge it now = ชาร์จเลย
+#. the battery is nearly empty, and an alarm is on: the player needs power to ring
+Charge it: alarm set = ชาร์จเลย: มีปลุก
+
+[shell/buttons.c]
+#: step_in_rows
+#. in a long list: this button leads to the names that begin with the next letter
+{Next} Next letter = {Next} อักษรถัดไป
+
+[library.c]
+#: pretty_name
+#. the name of a recording: "Memo 7"
+Memo _ = เสียง _
+#: or_closed
+#. why something was not saved: the storage in the player takes nothing now, and Settings, Storage says what helps. Where there is no room, "see Settings" says enough
+Built-in: see Settings = ในเครื่อง: ดู ตั้งค่า
+#: no_place
+Insert an SD card = ใส่การ์ด SD
+Card is locked = การ์ดล็อกอยู่
+Can't write to card = เขียนลงการ์ดไม่ได้
+#: no_save
+#. the favorites could not be written; perhaps the storage is full
+Can't save: is it full? = บันทึกไม่ได้: เต็มไหม
+#: ent_name
+All songs = เพลงทั้งหมด
+All photos = รูปทั้งหมด
+All videos = วิดีโอทั้งหมด
+All books = หนังสือทั้งหมด
+#. songs that lie in no folder
+Others = อื่นๆ
+#. the folder with the recordings of the microphone
+Memos = เสียงอัด
+#. the player's own playlist, among the folders of Music
+Favorites = เพลงโปรด
+#: folder_name
+Songs = เพลง
+
+[places.c]
+#: place_recall
+#. a long recording goes on where it was left, such as "From 1:23:45"
+From _ = ต่อจาก _
+
+[eq.c]
+#: LIST
+#. a sound of the equalizer, and the left end of its curve: the lowest tones (at the right: "Treble")
+Bass = เบส
+Rock = ร็อก
+#. a sound of the equalizer, for speech
+Voice = เสียงพูด
+#. a sound of the equalizer
+Clear = ชัดใส
+#. a sound of the equalizer
+Soft = นุ่ม
+Pop = ป๊อป
+Jazz = แจ๊ส
+Classical = คลาสสิก
+Hip hop = ฮิปฮอป
+Dance = แดนซ์
+#. a sound of the equalizer: the one the listener has made
+My own = ของฉัน
+
+[ui.c]
+#: themes
+#. the names of the nine colors the whole system can have: Teal, Blue, Purple, Pink, Red, Orange, Yellow, Green, Grey
+Teal = ฟ้าทะเล
+Blue = น้ำเงิน
+Purple = ม่วง
+Pink = ชมพู
+Red = แดง
+Orange = ส้ม
+Yellow = เหลือง
+Green = เขียว
+Grey = เทา
+#: custom_name
+#. colors from the user's own files, instead of one of the nine
+Custom = กำหนดเอง
+
+[tapes.c]
+#: place_said
+#. a recording: it went into the player itself, as the SD card did not take it
+Saved in the player = เก็บในเครื่องแล้ว
+#. a recording: it went onto the SD card, as the player itself did not take it
+Saved on the card = เก็บในการ์ดแล้ว
+#: take
+#. the same where the player's own storage is meant
+Parts are missing = บางช่วงหายไป
+#. while something is recorded: the card is too slow, and parts of the recording are missing
+Slow card: parts lost = การ์ดช้า: บางช่วงหาย
+#: tape_stop
+#. a recording has ended, and its last parts are written
+Saving... = กำลังบันทึก...
+#: tape_end
+Recording cut short = เสียงอัดไม่ครบ
+#. the recording stopped, and what was recorded is saved
+Storage full: saved = ที่เก็บเต็ม: บันทึกแล้ว
+Card full: saved = การ์ดเต็ม: บันทึกแล้ว
+#. the same when the recording is over
+Saved, parts missing = บันทึกแล้ว ไม่ครบ
+#. the recording of the radio
+Saved in Memos = เก็บในเสียงอัดแล้ว
+
+[bt.c]
+#: bt_name
+#. one that has not told its name
+Bluetooth device = อุปกรณ์บลูทูธ
+#: bt_awaited
+Headphones = หูฟัง
+
+[alarm.c]
+#: clock_half
+am = AM
+pm = PM
+
+[coverfind.c]
+#: tell
+#. what is in a folder that is alone on the screen: "24 songs"; so are the next ones
+_ songs = _ เพลง
+_ song = _ เพลง
+_ photos = _ รูป
+_ photo = _ รูป
+_ videos = _ วิดีโอ
+_ video = _ วิดีโอ
+_ books = _ เล่ม
+_ book = _ เล่ม
+_ folders = _ โฟลเดอร์
+_ folder = _ โฟลเดอร์
+
+[steps.c]
+#: judge
+#. the steps wished for this day are made
+Goal reached = ถึงเป้าแล้ว
+
+[libapp.c]
+#: unknown
+#. an artist, an album or a genre whose name is not known
+Unknown = ไม่ทราบ
+#: still
+#. the player is still finding songs
+Still finding songs = ยังค้นหาเพลงอยู่
+#: ours
+Artists = ศิลปิน
+Albums = อัลบั้ม
+Genres = แนวเพลง
+Search = ค้นหา
+#. the songs of this artist or genre
+Play all = เล่นทั้งหมด
+#: scene
+#. there are too many artists or albums
+Too many to show = มีมากเกินจะแสดง
+Album by album = ทีละอัลบั้ม
+letter by letter = ทีละตัวอักษร
+
+[photos.c]
+#: why_scene
+#. first line of two, with "Copy it once more"
+Damaged photo = รูปเสีย
+Copy it once more = คัดลอกใหม่อีกครั้ง
+#. first line of two, with "Save it anew"
+Unusual JPEG = JPEG แบบพิเศษ
+Save it once more = บันทึกใหม่อีกครั้ง
+#. first line of two, with "Save it as RGB"
+For printing = ใช้สำหรับพิมพ์
+Save it as RGB = บันทึกเป็น RGB
+#. first line of two, with "Save it as JPEG"
+Rare kind of file = ไฟล์ชนิดหายาก
+Save it as JPEG = บันทึกเป็น JPEG
+Can't read it = อ่านไม่ได้
+Open it once more = เปิดใหม่อีกครั้ง
+Too large = ใหญ่เกินไป
+Save it smaller = บันทึกให้เล็กลง
+No room for it = ที่ว่างไม่พอ
+The song has to wait while you look at it = เพลงจะหยุดรอระหว่างที่ดู
+Not while something is recorded = ดูไม่ได้ขณะอัดเสียง
+Open = เปิด
+#. "3 of 25" files
+_ of _ = _ จาก _
+#: menu_scene
+Zoom in = ขยาย
+#. the photo, by a quarter
+Turn = หมุน
+Slideshow = สไลด์โชว์
+#. how long a slideshow shows it: "Each photo 5 s"
+Each photo = รูปละ
+#. of the photos in a slideshow: Repeat, Once or Shuffle
+Order = ลำดับ
+Wallpaper = ภาพพื้นหลัง
+Delete = ลบ
+Once = ครั้งเดียว
+_ s = _ วิ
+Can't save = บันทึกไม่ได้
+#: title
+#. the date of a photo: _ is the day, # the year. The same for the other months
+Jan _, # = _ ม.ค. #
+Feb _, # = _ ก.พ. #
+Mar _, # = _ มี.ค. #
+Apr _, # = _ เม.ย. #
+May _, # = _ พ.ค. #
+Jun _, # = _ มิ.ย. #
+Jul _, # = _ ก.ค. #
+Aug _, # = _ ส.ค. #
+Sep _, # = _ ก.ย. #
+Oct _, # = _ ต.ค. #
+Nov _, # = _ พ.ย. #
+Dec _, # = _ ธ.ค. #
+#: around
+#. the button Back shows the whole photo again
+Whole = ทั้งรูป
+
+[videos.c]
+#: title
+Reconnecting = กำลังต่อใหม่
+Start over = เริ่มใหม่
+#: choices
+#. the photo, by a quarter
+Turn = หมุน
+#. makes the picture smaller, so that all of it is to be seen
+Whole film = เห็นทั้งภาพ
+Delete = ลบ
+#. makes the picture larger, so that it fills the display; its edges are lost
+Full screen = เต็มจอ
+#: begin_film
+#. the film plays, but its sound is of a kind the player does not know
+Can't play its sound = เล่นเสียงไม่ได้
+#: load_film
+Can't read it = อ่านไม่ได้
+#: scene
+Can't play this = เล่นไม่ได้
+Make it ready on the computer first = แปลงไฟล์ในคอมพิวเตอร์ก่อน
+#: erase
+Deleting = กำลังลบ
+
+[books.c]
+#: looks
+Paper = กระดาษ
+Night = กลางคืน
+Dusk = พลบค่ำ
+White = ขาว
+Sepia = ซีเปีย
+Mint = มินต์
+#: menu
+Go to = ไปที่
+Chapters = บท
+Bookmarks = ที่คั่น
+#. of a book: Serif, as in print, or Sans, the letters of the player
+Font = แบบอักษร
+#. of the letters in a book: Medium, Large or Small. Where the words are too long: A, A+ and A-
+Size = ขนาด
+#. the colors of a book's pages: Paper, Night, Dusk, White, Sepia, Mint, or Player for those of the player
+Colors = สี
+#. the pages turn by themselves: Off, or after "10 s"
+Auto turn = พลิกเอง
+Delete = ลบ
+#: put_part
+#. how far one has read
+_% = _%
+#: menu_value
+Medium = กลาง
+Large = ใหญ่
+Small = เล็ก
+_ s = _ วิ
+#. the colors of the system, see Style
+Player = ตามเครื่อง
+#: place_row
+#. the place where one was before; behind it stands how far that is: "Back to 4%"
+Back to = กลับไปที่
+#: row_says
+Mark this page = คั่นหน้านี้
+Delete this mark = ลบที่คั่นนี้
+#: panel_lines
+Your page is kept = จำหน้าไว้ให้
+until you switch off = จนกว่าจะปิดเครื่อง
+Page _ of _ = หน้า _/_
+Page _ = หน้า _
+Chapter: _ min left = บทนี้: อีก _ นาที
+#: scene_list
+#. no chapters
+This book has none = เล่มนี้ไม่มีบท
+You find your marked pages here = หน้าที่คั่นไว้จะอยู่ที่นี่
+#: scene_panel
+Cancel = ยกเลิก
+Read = อ่าน
+#: scene
+Can't read it = อ่านไม่ได้
+This page is empty = หน้านี้ว่าง
+Try the next page = ลองหน้าถัดไป
+#: turn
+The end = จบ
+The beginning = จุดเริ่มต้น
+#: key_apart
+#. the title of the question whether it is to be deleted
+Bookmark = ที่คั่น
+#. there is no room for another one
+The list is full = รายการเต็มแล้ว
+
+[memos.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = ม.ค.|มกราคม|มกราคม
+February = ก.พ.|กุมภาพันธ์|กุมภาพันธ์
+March = มี.ค.|มีนาคม|มีนาคม
+April = เม.ย.|เมษายน|เมษายน
+May = พ.ค.|พฤษภาคม|พฤษภาคม
+June = มิ.ย.|มิถุนายน|มิถุนายน
+July = ก.ค.|กรกฎาคม|กรกฎาคม
+August = ส.ค.|สิงหาคม|สิงหาคม
+September = ก.ย.|กันยายน|กันยายน
+October = ต.ค.|ตุลาคม|ตุลาคม
+November = พ.ย.|พฤศจิกายน|พฤศจิกายน
+December = ธ.ค.|ธันวาคม|ธันวาคม
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: when
+Yesterday _ = เมื่อวาน _
+#. with a time: "Today 14:32"
+Today _ = วันนี้ _
+#. the order of a date in front of a time: see "W, S D"
+S D = D S
+#: why
+Getting ready = กำลังเตรียม
+The card is full = การ์ดเต็ม
+Radio is recording = วิทยุกำลังอัดอยู่
+#: cure
+Try another card = ลองใช้การ์ดอื่น
+Delete some first = ลบบางส่วนก่อน
+#. the radio is recording, so the microphone cannot: it has to be stopped there
+Stop it in Radio = หยุดในวิทยุ
+#: below_disc
+The player is full = เครื่องเต็ม
+#: disc
+Record = อัดเสียง
+#: row
+Just now = เมื่อกี้นี้
+In the player = ในเครื่อง
+On the SD card = ในการ์ด SD
+#: scene_menu
+#. in the menu of a recording: it is heard with another voice, and saved as a new one
+Change voice = เปลี่ยนเสียง
+New name = ชื่อใหม่
+Delete = ลบ
+#: scene
+One moment = สักครู่
+#. the button Play leads to the recording that plays already; as "Play"
+Show = แสดง
+#. the button Play plays this recording. It stands beside "Delete", and both have 76 pixels together
+Play = เล่น
+#: find_space
+#. there is hardly any room for a recording
+Less than 1 min free = ว่างไม่ถึง 1 นาที
+#. there is room on the card for a recording of so many minutes
+_ min free = ว่าง _ นาที
+_ hours free = ว่าง _ ชั่วโมง
+#: step
+#. the list shows only the newest recordings; the others are found in Files
+Older ones: in Files = อันเก่าอยู่ในไฟล์
+#: leap
+#. a place in the recording that one wants to find again
+Mark _ = จุด _
+#. the button Prev has led to the beginning of the recording
+Beginning = จุดเริ่มต้น
+#: stuck
+#. delete it: the storage in the player can only be changed over USB
+Needs a computer = ต้องใช้คอมพิวเตอร์
+
+[clockapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = ม.ค.|มกราคม|มกราคม
+February = ก.พ.|กุมภาพันธ์|กุมภาพันธ์
+March = มี.ค.|มีนาคม|มีนาคม
+April = เม.ย.|เมษายน|เมษายน
+May = พ.ค.|พฤษภาคม|พฤษภาคม
+June = มิ.ย.|มิถุนายน|มิถุนายน
+July = ก.ค.|กรกฎาคม|กรกฎาคม
+August = ส.ค.|สิงหาคม|สิงหาคม
+September = ก.ย.|กันยายน|กันยายน
+October = ต.ค.|ตุลาคม|ตุลาคม
+November = พ.ย.|พฤศจิกายน|พฤศจิกายน
+December = ธ.ค.|ธันวาคม|ธันวาคม
+#. days of the week: the short name, and behind | the whole one
+Monday = จ.|วันจันทร์
+Tuesday = อ.|วันอังคาร
+Wednesday = พ.|วันพุธ
+Thursday = พฤ.|วันพฤหัสบดี
+Friday = ศ.|วันศุกร์
+Saturday = ส.|วันเสาร์
+Sunday = อา.|วันอาทิตย์
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = จ อ พ พฤ ศ ส อา
+#: title_next
+#. the day of the week, all of it: the title of the Clock. It is the L from above, and stays as it is
+L = L
+#: scene_clock
+Set the time = ตั้งเวลา
+Set the date = ตั้งวันที่
+What time is it? = ตอนนี้กี่โมง
+Set the clock = ตั้งนาฬิกา
+#. the order of a date, see above
+W, M D = W D M
+#. the same where the day of the week stands at the top: only the day and the month
+M D = D M
+12 hours = 12 ชั่วโมง
+24 hours = 24 ชั่วโมง
+Cancel = ยกเลิก
+#. the button Play leads on from the time to the date
+Date = วันที่
+Done = เสร็จ
+#: scene_alarm
+Alarm = นาฬิกาปลุก
+#. the day on which the alarm rings: "On Monday"
+On _ = เปิด _
+#. the time until the alarm rings: "In 7 h 30 min"
+In _ h _ min = อีก _ ชม. _ นาที
+In _ min = อีก _ นาที
+No alarm = ไม่มีปลุก
+#: scene_watch
+Stopwatch = จับเวลา
+#. of the stopwatch: "Lap 3"
+Lap _ = รอบ _
+#. of the stopwatch: the button M takes the time and goes on
+Lap = รอบ
+#. back to 0:00
+Reset = รีเซ็ต
+Stop = หยุด
+#. with what was asked about
+Go on = ไปต่อ
+Start = เริ่ม
+#: scene_timer
+Time's up = หมดเวลา
+Timer = นับถอยหลัง
+#. the time at which the timer ends: "Until 12:30"
+Until _ = ถึง _
++1 min = +1 นาที
+#. the button M gives the timer more time, before it runs
+Longer = เพิ่มเวลา
+#: scene_dates
+#. the title of the calendar: month and year, see above
+N Y = N Y
+Calendar = ปฏิทิน
+Earlier = ก่อนหน้า
+Today = วันนี้
+Later = ถัดไป
+
+[alarmsapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = ม.ค.|มกราคม|มกราคม
+February = ก.พ.|กุมภาพันธ์|กุมภาพันธ์
+March = มี.ค.|มีนาคม|มีนาคม
+April = เม.ย.|เมษายน|เมษายน
+May = พ.ค.|พฤษภาคม|พฤษภาคม
+June = มิ.ย.|มิถุนายน|มิถุนายน
+July = ก.ค.|กรกฎาคม|กรกฎาคม
+August = ส.ค.|สิงหาคม|สิงหาคม
+September = ก.ย.|กันยายน|กันยายน
+October = ต.ค.|ตุลาคม|ตุลาคม
+November = พ.ย.|พฤศจิกายน|พฤศจิกายน
+December = ธ.ค.|ธันวาคม|ธันวาคม
+#. days of the week: the short name, and behind | the whole one
+Monday = จ.|วันจันทร์
+Tuesday = อ.|วันอังคาร
+Wednesday = พ.|วันพุธ
+Thursday = พฤ.|วันพฤหัสบดี
+Friday = ศ.|วันศุกร์
+Saturday = ส.|วันเสาร์
+Sunday = อา.|วันอาทิตย์
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = จ อ พ พฤ ศ ส อา
+#: tune_names
+#. the name of a tune for the alarm: the light before the sun
+First light = แสงแรก
+Bells = ระฆัง
+#. the name of a tune for the alarm: it climbs
+Rising = ไต่ขึ้น
+Beeps = เสียงบี๊บ
+#: its_name
+#. in the place of its name: its file is not there any more, or can't be played
+Song missing = ไม่พบเพลง
+#: until
+#. the day on which the alarm rings: "On Monday"
+On _ = เปิด _
+In _ min = อีก _ นาที
+#. the time until the alarm rings: "In 7 h 30 min"
+In _ h _ min = อีก _ ชม. _ นาที
+#: which_day
+Today = วันนี้
+Tomorrow = พรุ่งนี้
+#: row_of_a_new_one
+New alarm = เพิ่มเวลาปลุก
+#: about_it
+#. the time at which the timer ends: "Until 12:30"
+Until _ = ถึง _
+#: scene_list
+Set the clock = ตั้งนาฬิกา
+No alarm = ไม่มีปลุก
+What time is it? = ตอนนี้กี่โมง
+Edit = แก้ไข
+#: seconds
+_ s = _ วิ
+#: item_row
+#. a row with On or Off: every day another song of the folder
+New daily = เปลี่ยนทุกวัน
+Volume = ความดัง
+#. a row with Off, 30 s, 1 min or 3 min: the alarm begins quietly, and so long it gets louder
+Fade in = ค่อยๆ ดัง
+#. a row with 3 to 20 min: a button was pressed, and so much later the alarm rings again
+Snooze = เลื่อนปลุก
+#. a row with On or Off: the alarm does not ring the next time, but after that again
+Skip next = ข้ามครั้งหน้า
+Delete = ลบ
+#: scene_dial
+Alarm sound = เสียงปลุก
+#. this song, as the sound of the alarm
+Use it = ใช้เพลงนี้
+OK = ตกลง
+#: key_list
+#. there are 24 already
+No more alarms = เพิ่มไม่ได้แล้ว
+#: here in other words than elsewhere
+#. the battery. In Files: there is no room on the storage
+Full = ดังสุด
+
+[toneapp.c]
+#: buttons
+Move = เลื่อน
+#. without the equalizer
+Without = ไม่ใช้
+Next = ถัดไป
+Edit = แก้ไข
+#: foot
+#. the first of the five sliders of the equalizer: Deep bass, Warmth, Voices, Clarity, Sparkle
+Deep bass = เบสลึก
+Warmth = อบอุ่น
+Voices = ร้อง
+Clarity = คมชัด
+Sparkle = สดใส
+Treble = แหลม
+#: heard
+Not for the radio = ไม่มีผลกับวิทยุ
+#: key
+Choose a sound first = เลือกเสียงก่อน
+
+[files.c]
+#: count_text
+_ file = _ ไฟล์
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ ไฟล์
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = อีก _ นาที
+_ s left = อีก _ วินาที
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = ม.ค.|มกราคม|มกราคม
+February = ก.พ.|กุมภาพันธ์|กุมภาพันธ์
+March = มี.ค.|มีนาคม|มีนาคม
+April = เม.ย.|เมษายน|เมษายน
+May = พ.ค.|พฤษภาคม|พฤษภาคม
+June = มิ.ย.|มิถุนายน|มิถุนายน
+July = ก.ค.|กรกฎาคม|กรกฎาคม
+August = ส.ค.|สิงหาคม|สิงหาคม
+September = ก.ย.|กันยายน|กันยายน
+October = ต.ค.|ตุลาคม|ตุลาคม
+November = พ.ย.|พฤศจิกายน|พฤศจิกายน
+December = ธ.ค.|ธันวาคม|ธันวาคม
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: about
+Put one in = ใส่การ์ด
+#. there is no file system on the card, or a damaged one
+Can't be read = อ่านไม่ได้
+Can't be changed = แก้ไขไม่ได้
+#. first line of two, with "can copy to it": the storage inside the player
+Only a computer = เฉพาะคอมพิวเตอร์
+#. first line of two, with "can only be read": the card
+It is locked and = การ์ดล็อกอยู่
+It is damaged and = การ์ดเสียหาย
+#. second line, after "Only a computer"
+can copy to it = คัดลอกลงได้
+#. second line, after "It is locked and"
+can't be changed = แก้ไขไม่ได้
+#. "7.3 GB free"
+_ free = ว่าง _
+#. whether steps are counted: on or off
+Counting = กำลังนับ
+Parts can't be read = บางส่วนอ่านไม่ได้
+#: read_folder
+Reading = กำลังอ่าน
+#: stays
+Only a computer can change it: Settings, Storage, Copy files = แก้ได้จากคอมพิวเตอร์: ตั้งค่า ที่เก็บ คัดลอกไฟล์
+#: entry
+New folder = โฟลเดอร์ใหม่
+#: foot_of_entry
+#. how many files and folders are in this folder: "12 inside". There is little room
+_ inside = มี _ รายการ
+Empty = ว่าง
+#: scene_folder
+Keep a copy of your files = เก็บสำเนาไฟล์ไว้ด้วย
+Check the card. Copy what you can = ตรวจการ์ด แล้วคัดลอกเท่าที่ได้
+Copy here = คัดลอกมานี่
+Move here = ย้ายมานี่
+#: gauge
+#. below a number in a ring: "38%" / "full". If it is wider than 26 pixels it is left out
+full = เต็ม
+#: scene_first
+Copy to = คัดลอกไปที่
+Move to = ย้ายไปที่
+#. where one is told how to do it: the names of the group and of its row
+Settings, Storage = ตั้งค่า ที่เก็บ
+#: scene_store
+Open = เปิด
+Check card = ตรวจการ์ด
+Format card = ฟอร์แมตการ์ด
+Insert a card to see its files = ใส่การ์ดเพื่อดูไฟล์
+#. with the size of the card in it: "14.8 GB"
+Format it to use its _ here = ฟอร์แมตเพื่อใช้ _
+A computer may help: Settings, Storage, Copy files = ลองใช้คอมพิวเตอร์: ตั้งค่า ที่เก็บ คัดลอกไฟล์
+#. the card in the slot
+It does not answer. Try it in a computer = ไม่ตอบสนอง ลองในคอมพิวเตอร์
+Add files: Settings, Storage, Copy files = เพิ่มไฟล์: ตั้งค่า ที่เก็บ คัดลอกไฟล์
+#: scene_menu
+Copy to... = คัดลอกไป...
+Move to... = ย้ายไป...
+New name = ชื่อใหม่
+Delete = ลบ
+Details = รายละเอียด
+File = ไฟล์
+Folder = โฟลเดอร์
+#: open_list
+#. none of the songs in a playlist is on the player
+Songs not found = ไม่พบเพลง
+#: open_entry
+#. a folder has this name twice, so neither can be opened
+Two with this name = มีชื่อซ้ำกัน
+#. there are too many folders in folders
+Too many folders = โฟลเดอร์มากเกินไป
+It is playing = กำลังเล่นอยู่
+#: taping
+Radio is recording = วิทยุกำลังอัดอยู่
+#: choose
+#. why a folder like Music can't be moved or get another name: the player looks for it in this place. A short message
+The player needs it = เครื่องต้องใช้ที่นี่
+#: play
+Insert a card = ใส่การ์ด
+#: look_first
+Can't be opened = เปิดไม่ได้
+Song = เพลง
+Photo = รูปภาพ
+Video = วิดีโอ
+Book = หนังสือ
+#. of the player's system: the title above the question whether to install it
+New version = รุ่นใหม่
+Playlist = เพลย์ลิสต์
+#: look_inside
+Nothing in here = ไม่มีอะไรในนี้
+
+[stepsapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = ม.ค.|มกราคม|มกราคม
+February = ก.พ.|กุมภาพันธ์|กุมภาพันธ์
+March = มี.ค.|มีนาคม|มีนาคม
+April = เม.ย.|เมษายน|เมษายน
+May = พ.ค.|พฤษภาคม|พฤษภาคม
+June = มิ.ย.|มิถุนายน|มิถุนายน
+July = ก.ค.|กรกฎาคม|กรกฎาคม
+August = ส.ค.|สิงหาคม|สิงหาคม
+September = ก.ย.|กันยายน|กันยายน
+October = ต.ค.|ตุลาคม|ตุลาคม
+November = พ.ย.|พฤศจิกายน|พฤศจิกายน
+December = ธ.ค.|ธันวาคม|ธันวาคม
+#. days of the week: the short name, and behind | the whole one
+Monday = จ.|วันจันทร์
+Tuesday = อ.|วันอังคาร
+Wednesday = พ.|วันพุธ
+Thursday = พฤ.|วันพฤหัสบดี
+Friday = ศ.|วันศุกร์
+Saturday = ส.|วันเสาร์
+Sunday = อา.|วันอาทิตย์
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = จ อ พ พฤ ศ ส อา
+#: unit
+miles = ไมล์
+km = กม.
+#: no_days
+#. the steps of each day are kept on one, and there is none
+Days need a card = ต้องใช้การ์ด SD
+#: thought
+Counting is off = ปิดการนับ
+#. the clock is not set, so nobody knows which day the steps belong to
+No day is kept yet = ยังไม่บันทึกแต่ละวัน
+#. the time at which the goal of today is reached at this pace: "18:40"
+Done at _ = เสร็จตอน _
+#. says the player, when nobody has walked yet today
+Take me for a walk = พาฉันไปเดินหน่อย
+#. the steps that are left to the goal, and how long they take: "1 155 to go, 14 min"
+_ to go, _ min = อีก _, _ นาที
+#. how far somebody has walked on this day, and how long
+_ miles, _ min = _ ไมล์, _ นาที
+#. how far somebody has walked on this day, and how long
+_ km, _ min = _ กม., _ นาที
+#. the goal was reached on all of them
+_ days in a row = _ วันติดต่อกัน
+The best day so far = วันที่ดีที่สุด
+#. so many steps are missing to the most that a day ever had
+_ to your best day = อีก _ ถึงสถิติ
+_ kcal = _ kcal
+#. an offer: the button VOL makes this number of steps the goal
+{VOL} Goal: _? = {VOL} เป้า: _?
+#. the button VOL leads to the setting of the height
+{VOL} How tall are you? = {VOL} คุณสูงเท่าไร?
+#: scene_day
+#. so many steps a day are wished for
+Goal = เป้าหมาย
+Today = วันนี้
+Yesterday = เมื่อวาน
+#. the order of a date beside the battery: W = Monday, short, L = Monday, all of it, D = 1 to 31, S = month, short, M = month in a date, N = month alone, Y = year. Other signs stay as they are
+W, S D = W D S
+#. below the steps of a day: its goal, "of 8 000". If it is too long, the player writes "/ 8 000"
+of _ = จาก _
+#. so many steps on average
+You walk _ a day = เดินวันละ _ ก้าว
+#. the goal, below "8 000"
+steps every day = ก้าวต่อวัน
+Cancel = ยกเลิก
+Done = เสร็จ
+_ steps = _ ก้าว
+#. the button Play begins to count steps; there is little room
+Turn on = เปิด
+#. the button Play leads to the setting of the clock; there is little room
+Set clock = นาฬิกา
+#. the button Play leads to the calendar with all days; there is little room
+Month = เดือน
+#. the title of the page for a walk, and of the button that leads there; there is little room
+Walk = เดิน
+#: scene_month
+#. the title of the calendar: month and year, see above
+N Y = N Y
+#. a day of the week and of the month, above the calendar: "Tue 29"
+W D = W D
+_ miles = _ ไมล์
+_ km = _ กม.
+Open = เปิด
+#: per_unit
+#. how long one takes: "15:20" above, "a mile" below
+per mile = ต่อไมล์
+#. how long one takes: "9:30" above, "a km" below
+per km = ต่อ กม.
+#: record_of
+#. this walk
+Longest so far = ไกลที่สุด
+#. this walk
+Fastest so far = เร็วที่สุด
+#: scene_past
+#. how long a walk took: "42:10" above, this below
+time = เวลา
+steps = ก้าว
+#: scene_walk
+#. says the player during a walk, while somebody stands still
+Waiting for you = รอคุณอยู่
+Pause = พัก
+Start = เริ่ม
+#. the button that ends this walk
+End = จบ
+#. with what was asked about
+Go on = ไปต่อ
+#: scene_height
+#. the title of a page after the first walk: how tall the listener is, with the number below it
+Your height = ส่วนสูงของคุณ
+_ cm = _ ซม.
+#: scene_goal
+Height = ส่วนสูง
+Weight = น้ำหนัก
+#. km or miles
+Units = หน่วย
+#. whether steps are counted: on or off
+Counting = นับก้าว
+_ lb = _ ปอนด์
+_ kg = _ กก.
+Nothing is counted = ไม่นับอะไร
+#. when steps are counted
+All day, in a pocket = ทั้งวันในกระเป๋า
+#. how long one is, which follows from the height
+A step: _ inches = ก้าวละ _ นิ้ว
+#. how long one is, which follows from the height
+A step: _ cm = ก้าวละ _ ซม.
+#. why the player asks for the weight: to work out the energy, in kcal
+for the kcal = ใช้คิด kcal
+Miles, feet, pounds = ไมล์ ฟุต ปอนด์
+km, cm and kg = กม. ซม. กก.
+#: scene_none
+No sensor = ไม่มีเซ็นเซอร์
+This player can't count steps = เครื่องนี้นับก้าวไม่ได้
+
+[pulseapp.c]
+#: none_free
+Delete one first = ลบก่อนหนึ่งแบบ
+#: voice_name
+#. a sound of Pulse, like the next eleven; this one is the large, low drum
+Drum = กลอง
+Snare = สแนร์
+#. a sound of Pulse: the small closed one, very short
+Cymbal = ฉาบ
+#. a sound of Pulse: as if somebody knocks on wood
+Wood = ไม้
+#. a sound of Pulse: a drop of water
+Drop = หยดน้ำ
+#. a sound of Pulse: a short tone of a synthesizer
+Synth = ซินธ์
+Guitar = กีตาร์
+Piano = เปียโน
+Bell = ระฆัง
+Glass = แก้ว
+#. a sound of Pulse: several soft tones at once
+Chord = คอร์ด
+#: row_drawn
+#. in Pulse: which tones a shape plays one after the other; a picture beside it shows them
+Melody = ทำนอง
+#. in Pulse: an octave lower, as it is, or an octave higher
+Pitch = สูงต่ำ
+#. of one shape in Pulse, unlike the volume of the player
+Loudness = ความแรง
+Echo = เสียงก้อง
+Tempo = ความเร็ว
+#. the tones that all shapes of Pulse play in; the keys of a piano beside it show them
+Scale = บันไดเสียง
+Volume = ความดัง
+#. makes a recording of what Pulse plays; it lies with the memos
+Record 1 minute = อัดเสียง 1 นาที
+#. one of the listener's own in Pulse
+Delete pattern = ลบรูปแบบ
+#: tick
+#. whoever shakes the player gets another pattern in Pulse
+Shake for a new one = เขย่า: แบบใหม่
+
+[liquidapp.c]
+#: job
+#. "it" is the player. The program Liquid says so when it opens
+Tilt or shake it = เอียงหรือเขย่า
+
+[radioapp.c]
+#: record_in
+The player is full = เครื่องเต็ม
+The card is full = การ์ดเต็ม
+Can't save: try again = บันทึกไม่ได้ ลองใหม่
+Getting ready = กำลังเตรียม
+#: record
+No station yet = ยังไม่มีสถานี
+#: buttons
+#. the button Play looks for a station
+Find one = ค้นหาสถานี
+List = รายการ
+#: plug
+Plug in headphones = เสียบหูฟัง
+#: reception
+Weak signal = สัญญาณอ่อน
+Good signal = สัญญาณดี
+#: title
+No station = ไม่มีสถานี
+#: line
+#. second line, after "Plug in headphones"
+as the antenna = เป็นเสาอากาศ
+#. there is hardly any reception: the cable of the headphones is the antenna
+Let the cable hang = ปล่อยสายให้ห้อย
+#: menu
+Auto = อัตโนมัติ
+Europe = ยุโรป
+America = อเมริกา
+Japan = ญี่ปุ่น
+Stations = สถานี
+Find stations = ค้นหาสถานี
+Record = อัดเสียง
+Stop = หยุด
+#. the part of the world with its own radio band
+Region = ภูมิภาค
+#. how well the station comes in: opens a page with a curve
+Signal = สัญญาณ
+#: list
+No stations yet = ยังไม่มีสถานี
+Plug in headphones as the antenna = เสียบหูฟังเป็นเสาอากาศ
+Find them all = ค้นหาทั้งหมด
+#. the search for the names of the stations: "Names 3/12"
+Names _ = ชื่อ _
+Find all again = ค้นหาใหม่
+Start = เริ่ม
+#. the radio plays each station for a moment: this one is to stay
+Stay = อยู่ต่อ
+Listen = ฟัง
+#: options
+Remove = ลบออก
+#. the station that is taken out of the list
+Can be found again = ค้นหาใหม่ได้
+#. where a favorite station stands
+At the top of the list = อยู่บนสุดของรายการ
+Until you switch off = จนกว่าจะปิดเครื่อง
+#: places
+Automatic = อัตโนมัติ
+Europe, World = ยุโรป ทั่วโลก
+For most countries = สำหรับประเทศส่วนใหญ่
+For the USA and Canada = สำหรับสหรัฐฯ และแคนาดา
+76 to 95 MHz = 76 ถึง 95 MHz
+#: chip
+#. the strength of a station: No signal, Very weak, Weak, Good, Very good
+No signal = ไม่มีสัญญาณ
+Very weak = อ่อนมาก
+Weak = อ่อน
+Good = ดี
+Very good = ดีมาก
+Paused = หยุดพัก
+Go where the curve is highest = ไปจุดที่เส้นสูงสุด
+#. with what was asked about
+Go on = ไปต่อ
+#. changes the frequency by a very small step
+Fine-tune = ปรับละเอียด
+#: heaven
+Finding stations = กำลังหาสถานี
+_ station = _ สถานี
+_ stations = _ สถานี
+#: find
+Stop recording first = หยุดอัดเสียงก่อน
+#: favour
+#. there is no room for another one
+The list is full = รายการเต็มแล้ว
+#: do_station
+#. the station that is taken out of the list
+It comes back with the next search = ค้นหาครั้งหน้าจะกลับมา
+
+[fileask.c]
+#: count_text
+_ file = _ ไฟล์
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ ไฟล์
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = อีก _ นาที
+_ s left = อีก _ วินาที
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = ม.ค.|มกราคม|มกราคม
+February = ก.พ.|กุมภาพันธ์|กุมภาพันธ์
+March = มี.ค.|มีนาคม|มีนาคม
+April = เม.ย.|เมษายน|เมษายน
+May = พ.ค.|พฤษภาคม|พฤษภาคม
+June = มิ.ย.|มิถุนายน|มิถุนายน
+July = ก.ค.|กรกฎาคม|กรกฎาคม
+August = ส.ค.|สิงหาคม|สิงหาคม
+September = ก.ย.|กันยายน|กันยายน
+October = ต.ค.|ตุลาคม|ตุลาคม
+November = พ.ย.|พฤศจิกายน|พฤศจิกายน
+December = ธ.ค.|ธันวาคม|ธันวาคม
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: answer
+#. of two files with the same name
+Keep both = เก็บไว้ทั้งคู่
+#. the other answer to "Go on"
+Not now = ไม่ใช่ตอนนี้
+#. without the files that cannot be copied
+Copy the rest = คัดลอกที่เหลือ
+#. with what was asked about
+Go on = ทำต่อ
+#. copies only what is not there yet, and leaves the others as they are
+Only new ones = เฉพาะไฟล์ใหม่
+#: scene_facts
+#. of the letters in a book: Medium, Large or Small. Where the words are too long: A, A+ and A-
+Size = ขนาด
+#. how many folders a folder holds: below its name, before a number
+Folders = โฟลเดอร์
+#. the button Play leads on from the time to the date
+Date = วันที่
+#. in which folder it lies: before the name of the folder
+In = อยู่ใน
+Can't be changed = แก้ไขไม่ได้
+Hidden = ซ่อนอยู่
+#: scene
+Stop = หยุด
+OK = ตกลง
+#: ask_sure
+Your radio stations = สถานีวิทยุของคุณ
+Your style = สไตล์ของคุณ
+Your memos = เสียงอัดของคุณ
+Your favorite songs = เพลงโปรดของคุณ
+#: consider
+#. with "3 files" in it: they are left out
+_ of over 4 GB: too big for this storage = _ เกิน 4 GB: ใหญ่เกินไป
+#. with "3 files" in it: they are left out
+_ with a name this storage can't hold = _ ชื่อที่เก็บไม่ได้
+Not all files = ไม่ครบทุกไฟล์
+Can't do it = ทำไม่ได้
+It needs _, but only _ are free = ต้องใช้ _ แต่ว่าง _
+No space left = ที่ไม่พอ
+The music stops = เพลงจะหยุด
+#: count
+It is gone = ไม่อยู่แล้ว
+One of its folders can't be opened = มีโฟลเดอร์ข้างในที่เปิดไม่ได้
+#: open
+Copy = คัดลอก
+Move = ย้าย
+Delete = ลบ
+Details = รายละเอียด
+The card is no longer there = การ์ดไม่อยู่แล้ว
+It is playing right now. Pause the music first = กำลังเล่นอยู่ หยุดเพลงก่อน
+A folder can't go into itself = ใส่โฟลเดอร์ในตัวเองไม่ได้
+It is already here = อยู่ที่นี่แล้ว
+#. there are too many folders in folders
+Too many folders = โฟลเดอร์มากเกินไป
+There is a folder with this name = มีโฟลเดอร์ชื่อนี้แล้ว
+There is a file with this name = มีไฟล์ชื่อนี้แล้ว
+
+[filejob.c]
+#: count_text
+_ file = _ ไฟล์
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ ไฟล์
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = อีก _ นาที
+_ s left = อีก _ วินาที
+#: scene
+One moment = สักครู่
+Stop = หยุด
+OK = ตกลง
+#. "3 of 25" files
+_ of _ = _ จาก _
+#: add
+#. what stands between two sentences
+_. _ = _ _
+#: not_there
+Not everything was done = ทำได้ไม่ครบ
+#: fail
+It stopped halfway = หยุดกลางคัน
+You took the card out = คุณถอดการ์ดออก
+Put it back in: the player repairs it = ใส่กลับคืน แล้วเครื่องจะซ่อมให้
+Nothing can be saved there = บันทึกที่นั่นไม่ได้
+Keep a copy of your files = เก็บสำเนาไฟล์ไว้ด้วย
+Not finished = ยังไม่เสร็จ
+#: halt
+Stopping = กำลังหยุด
+#: say_what_was_done
+Copied = คัดลอกแล้ว
+Moved = ย้ายแล้ว
+Stopped = หยุดแล้ว
+#. the storage after files were deleted
+Now _ free = ว่างแล้ว _
+It is full = เต็มแล้ว
+#. with "3 files" in it
+_ deleted = ลบแล้ว _
+#. with a size in it, as "1.42 GB", or with "3 files"
+_ copied = คัดลอกแล้ว _
+Nothing deleted = ไม่ได้ลบอะไร
+Nothing copied = ไม่ได้คัดลอกอะไร
+#. with a number in it, of files
+_ could not be read = อ่านไม่ได้ _
+#. with a number in it, of files
+_ left out = ข้ามไป _
+#. with a number in it, of files
+_ were there already = มีอยู่แล้ว _
+All are in their new place = ทุกไฟล์อยู่ในที่ใหม่แล้ว
+Nothing is lost = ไม่มีอะไรหาย
+#: repair
+The card is fine again = การ์ดใช้ได้อีกครั้ง
+#: open
+Copying = กำลังคัดลอก
+Moving = กำลังย้าย
+Deleting = กำลังลบ
+The alarm rang = นาฬิกาปลุกดัง
+
+[card.c]
+#: count_text
+_ file = _ ไฟล์
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ ไฟล์
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = อีก _ นาที
+_ s left = อีก _ วินาที
+#: result
+Check card = ตรวจการ์ด
+Not finished = ยังไม่เสร็จ
+Formatted = ฟอร์แมตแล้ว
+#: conclude
+It holds only about _ and loses all the rest. Use another card = จุได้แค่ประมาณ _ ที่เหลือหาย ใช้การ์ดใบอื่น
+#. the card says that it has more room than it really has
+Fake card = การ์ดปลอม
+#: use
+#. the card is formatted: "FAT32, with folders for your files."
+_, with folders for your files = _ พร้อมโฟลเดอร์ไฟล์
+#. the card has been formatted
+Ready = พร้อม
+#: turn
+Broken card = การ์ดเสีย
+It saves nothing new. Copy your files to another card = บันทึกใหม่ไม่ได้ คัดลอกไฟล์ไปการ์ดใบอื่น
+#: format
+It loses your files. Use another card = การ์ดทำไฟล์หาย ใช้ใบอื่น
+#: verdict
+Fast enough, but it can't be changed = เร็วพอ แต่แก้ไขไม่ได้
+It can be read. Format it to use it here = อ่านได้ ฟอร์แมตก่อนใช้ที่นี่
+It is full, but fast enough = เต็มแล้ว แต่เร็วพอ
+Fast enough for everything = เร็วพอสำหรับทุกอย่าง
+Bad contact = หน้าสัมผัสไม่ดี
+Take the card out and put it in again = ถอดการ์ดออกแล้วใส่ใหม่
+Slow = ช้า
+Songs may take a moment to start = เพลงอาจเริ่มช้าเล็กน้อย
+#. only a little slow, and only when files are copied to it
+Slow to write = เขียนช้า
+It copies slowly, but it is fine = คัดลอกช้า แต่ใช้ได้ดี
+The card is fine = การ์ดใช้ได้ดี
+#: failed
+You took it out. Put it in and start again = คุณถอดการ์ดออก ใส่แล้วเริ่มใหม่
+You took it out = คุณถอดการ์ดออก
+#. the card was exchanged in the middle
+Another card = การ์ดใบอื่น
+This is not the same card. Nothing on it was changed = ไม่ใช่การ์ดใบเดิม ไม่มีอะไรถูกแก้ไข
+Damaged = เสียหาย
+It saves nothing. Use another card = บันทึกไม่ได้เลย ใช้การ์ดใบอื่น
+Copy your files to another card and use that one = คัดลอกไฟล์ไปการ์ดใบอื่นแล้วใช้ใบนั้น
+#: run
+Formatting = กำลังฟอร์แมต
+Checking = กำลังตรวจ
+#: scene_asks
+#. with what was asked about
+Go on = ไปต่อ
+#. the other answer to "Go on"
+Not now = ไม่ใช่ตอนนี้
+The music stops = เพลงจะหยุด
+#: scene_works
+Leave the card in = อย่าถอดการ์ด
+Writing = กำลังเขียน
+Reading = กำลังอ่าน
+Stop = หยุด
+#: scene_ended
+OK = ตกลง
+#. beside Reads or Writes: "20 MB/s"
+_/s = _/วิ
+Writes = เขียน
+Reads = อ่าน
+#: begin
+#. what is on the card that is to be formatted: "3 GB of files"
+_ of files = มีไฟล์ _
+Can't be read here = อ่านที่นี่ไม่ได้
+Parts can't be read = บางส่วนอ่านไม่ได้
+Almost empty = เกือบว่าง
+Delete all = ลบทั้งหมด
+#: open
+Stopped = หยุดแล้ว
+The alarm rang = นาฬิกาปลุกดัง
+Format card = ฟอร์แมตการ์ด
+Locked = ล็อกอยู่
+Too small = เล็กเกินไป
+It can't be changed. Old cards do that: copy your files to another card = แก้ไขไม่ได้ การ์ดเก่ามักเป็น คัดลอกไฟล์ไปใบอื่น
+This card is too small to be formatted here = การ์ดนี้เล็กเกินจะฟอร์แมตที่นี่
+
+[recapp.c]
+#: set_engine_error
+Can't save = บันทึกไม่ได้
+Try another card = ลองใช้การ์ดอื่น
+Restart the player = เปิดเครื่องใหม่
+#. the card
+Put it back in = ใส่กลับคืน
+No microphone = ไม่มีไมโครโฟน
+Too long = ยาวเกินไป
+#. a new recording: this one cannot become longer
+Begin a new one = เริ่มอัดใหม่
+#. first line of two, with "recordings"
+Too many = มากเกินไป
+Delete old ones = ลบอันเก่า
+Storage full = ที่เก็บเต็ม
+Card full = การ์ดเต็ม
+#. by deleting something
+Delete something = ลบบางอย่างก่อน
+#. the same the other way round: the next recording goes onto the SD card
+The card has room = ในการ์ดยังมีที่ว่าง
+#. the recording has ended because the SD card is full or broken, which stands above. The next one goes into the player itself
+The player has room = ในเครื่องยังมีที่ว่าง
+#: room_left
+_ min left = อีก _ นาที
+_ hours left = อีก _ ชั่วโมง
+Nearly full = ใกล้เต็ม
+#: headline
+Paused = หยุดพัก
+#: ended
+Recording stopped = หยุดอัดแล้ว
+#. second line, after "Too many"
+recordings = เสียงอัด
+Memo not saved = ไม่ได้บันทึกเสียง
+#. with the name of a recording: "Memo 7 is saved"
+_ is saved = บันทึก _ แล้ว
+#. of a recording whose card was pulled out: minutes and seconds
+Saved up to _ = บันทึกถึง _
+#. the seconds of that recording that are missing
+The last _ s are lost = หายไป _ วิสุดท้าย
+The last _ s is lost = หายไป _ วิสุดท้าย
+Back = กลับ
+#: scene
+#. in the Recorder the button Back ends and saves the recording; with "Change voice" Play saves the new one. These may be two different words
+Save = เก็บ
+#. the button M sets a mark in the recording. Up to 32 pixels; longer ones become a small flag
+Mark = ทำจุด
+#: finish
+Too short, not kept = สั้นไป ไม่ได้เก็บ
+#. the marks of a recording, for want of room; the recording itself is saved
+Marks not saved = ไม่ได้บันทึกจุด
+Saved = บันทึกแล้ว
+#: recapp_key
+Paused: try again = หยุดพัก ลองใหม่
+Can't set a mark = ทำจุดไม่ได้
+
+[usbapp.c]
+#: count_text
+_ file = _ ไฟล์
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ ไฟล์
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = อีก _ นาที
+_ s left = อีก _ วินาที
+#: stay
+#. the computer copies
+Leave the cable in = อย่าถอดสาย
+#: not_all
+Not all saved = บันทึกไม่ครบ
+#: words
+#. the player, into the computer
+Plug it in = เสียบสาย
+One moment = สักครู่
+No computer = ไม่พบคอมพิวเตอร์
+Some cables only charge: try another = บางสายชาร์จได้อย่างเดียว ลองสายอื่น
+#. a program on the computer sends the files; nothing is left to do here
+The computer is copying = คอมพิวเตอร์กำลังคัดลอก
+Copying = กำลังคัดลอก
+Reading = กำลังอ่าน
+Reconnect the player and copy the last files again = ต่อเครื่องใหม่แล้วคัดลอกไฟล์ล่าสุดอีกครั้ง
+#. only the drive has to be ejected
+Almost done = เกือบเสร็จแล้ว
+#. "eject" as the computer calls it: what makes a drive safe to remove
+Eject the player on the computer, then unplug it = นำเครื่องออกในคอมพิวเตอร์ แล้วถอดสาย
+Unplug now = ถอดสายได้เลย
+Everything is saved = บันทึกครบแล้ว
+The last files are being saved = กำลังบันทึกไฟล์สุดท้าย
+Unplugged = ถอดสายแล้ว
+Next time, eject the player first = ครั้งหน้า ให้นำเครื่องออกก่อน
+#. the cable was pulled out before the last file was complete
+Too early = เร็วเกินไป
+The cable came out. Copy the last file once more = สายหลุด คัดลอกไฟล์ล่าสุดอีกครั้ง
+Copy songs to the folder Music = คัดลอกเพลงไปที่โฟลเดอร์ Music
+Copy photos to the folder Photos = คัดลอกรูปไปที่โฟลเดอร์ Photos
+Copy videos to the folder Videos = คัดลอกวิดีโอไปที่โฟลเดอร์ Videos
+Copy books to the folder Books = คัดลอกหนังสือไปที่โฟลเดอร์ Books
+#. with a size in it, as "1.42 GB", or with "3 files"
+_ copied = ได้แล้ว _
+The card is locked = การ์ดล็อกอยู่
+#. the computer can only copy to that: the storage in the player cannot be changed
+Use the SD card = ใช้การ์ด SD
+#. the computer sees both: a song can be copied to the storage in the player or to the card
+Player or SD card = เครื่องหรือการ์ด SD
+You can only copy from the player = คัดลอกออกจากเครื่องได้เท่านั้น
+#. the storage in the player cannot be read
+Insert an SD card to copy files to it = ใส่การ์ด SD เพื่อคัดลอกไฟล์ลงไป
+The computer says when it is done = คอมพิวเตอร์จะบอกเมื่อเสร็จ
+#. beside Reads or Writes: "20 MB/s"
+_/s = _/วิ
+#: scene
+#. with what was asked about
+Go on = ไปต่อ
+Stop anyway = หยุดเลย
+#. the computer still uses the storage of the player
+Still in use = ยังใช้งานอยู่
+Eject it first, or files may get lost = นำออกก่อน ไม่งั้นไฟล์อาจหาย
+OK = ตกลง
+#. the other answer to "Go on"
+Not now = ไม่ใช่ตอนนี้
+#. everything is copied, and the cable can stay
+Keep charging = ชาร์จต่อไป
+Stop = หยุด
+
+[usbalarm.c]
+#: alarm_scene
+Alarm = นาฬิกาปลุก
+Timer = นับถอยหลัง
+#. the alarm rings; a button puts it off for some minutes
+Any button: later = กดปุ่มใดๆ: เลื่อน
+#. the alarm rings: this button is held, and it is switched off
+Hold {Back} Off = กด {Back} ค้าง: ปิด
+Press any button = กดปุ่มใดก็ได้
+
+[updateapp.c]
+#: count_text
+_ file = _ ไฟล์
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ ไฟล์
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = อีก _ นาที
+_ s left = อีก _ วินาที
+#: with_computer
+To get a newer one, install it with a computer, like this one = ติดตั้งรุ่นใหม่ ด้วยคอมพิวเตอร์ เหมือนรุ่นนี้
+#: tell_about
+#. the file is not newer than what the player has
+Nothing to do = ไม่ต้องทำอะไร
+The player has version _ already = เครื่องมีรุ่น _ แล้ว
+#. the file of a new version, as the cable came out too early
+Not complete = ไฟล์ไม่ครบ
+Copy the file again. Wait until the computer is done before you unplug it = คัดลอกไฟล์อีกครั้ง รอให้คอมพิวเตอร์ทำเสร็จก่อนถอดสาย
+#. the file of a new version is for another model
+Wrong player = ผิดเครื่อง
+This file is for a different model. Nothing was changed = ไฟล์นี้สำหรับเครื่องรุ่นอื่น ไม่มีอะไรถูกแก้ไข
+#. for the new version, as long as another one is there
+No room = ที่ไม่พอ
+#. the new version cannot be installed from its file, only with a computer
+Not this way = วิธีนี้ไม่ได้
+Go back to the first version in Settings, then update from there = กลับไปรุ่นแรกในตั้งค่าก่อน แล้วอัปเดตจากรุ่นนั้น
+#: refused
+#. the new version: the player keeps the one it has
+Not saved = ไม่ได้บันทึก
+The player restarts to put its storage in order. Then it asks you again = เครื่องจะเปิดใหม่เพื่อจัดที่เก็บ แล้วจะถามอีกครั้ง
+The player can't store it. Nothing was changed = เครื่องบันทึกไม่ได้ ไม่มีอะไรถูกแก้ไข
+#: unread
+You took it out. Put it in and start again = คุณถอดการ์ดออก ใส่แล้วเริ่มใหม่
+#: scene_work
+#. the new version is being written; below it stands how much is done
+Updating = กำลังอัปเดต
+Restarting = กำลังเริ่มใหม่
+Leave the card in = อย่าถอดการ์ด
+One moment = สักครู่
+#: scene
+#. the other answer to "Go on"
+Not now = ไม่ใช่ตอนนี้
+#. the answer that installs the new version
+Update now = อัปเดตเลย
+#. of the player's system: the title above the question whether to install it
+New version = รุ่นใหม่
+Version = รุ่น
+The player restarts = กำลังเปิดเครื่องใหม่
+Charge it a little. Then it goes on by itself = ชาร์จสักหน่อย แล้วจะทำต่อเอง
+#. to the version that was installed first
+Go back = กลับไป
+Your songs and settings stay = เพลงและการตั้งค่ายังอยู่
+#. to the version with that number, the one that was installed first
+Back to _ = กลับไป _
+Part of it is damaged. Go back, then copy its file again = บางส่วนเสียหาย กลับไปรุ่นแรก แล้วคัดลอกไฟล์อีกครั้ง
+#. the one that was installed with a computer
+The first version is still there, too = รุ่นแรกก็ยังอยู่
+To get a newer one, copy its file onto the player = ถ้าอยากได้รุ่นใหม่กว่า คัดลอกไฟล์ลงเครื่อง
+OK = ตกลง
+#: open
+#. the player, to the version it had before the update
+It went back = กลับไปรุ่นเดิมแล้ว
+Version _ did not start well. Nothing is lost. Wait for the next one = รุ่น _ เปิดไม่สมบูรณ์ ไม่มีอะไรหาย รอรุ่นถัดไป
+#: key
+#. the new version, after "Not now"
+It waits in Settings = รออยู่ในตั้งค่า
+
+[nameapp.c]
+#: count_text
+_ file = _ ไฟล์
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ ไฟล์
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = อีก _ นาที
+_ s left = อีก _ วินาที
+#: change
+The name is full = ใส่เพิ่มไม่ได้
+#: scene
+New name = ชื่อใหม่
+New folder = โฟลเดอร์ใหม่
+#: finish
+Type a name first = ใส่ชื่อก่อน
+Windows forbids it = Windows ห้ามใช้
+This name is taken = มีชื่อนี้แล้ว
+#: lay_out
+abcdefghijklm = กขคฆงจฉชซฌญฎฏฐฑฒณดตถทธนบปผฝพฟภมยรลวศษสหฬอฮ
+nopqrstuvwxyz = ะาำเแโใไัิีึืุู็่้๊๋์ๆฯฤ
+
+[namejob.c]
+#: count_text
+_ file = _ ไฟล์
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ ไฟล์
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = อีก _ นาที
+_ s left = อีก _ วินาที
+#: work
+#. the card was exchanged in the middle
+Another card = การ์ดใบอื่น
+This name is taken = มีชื่อนี้แล้ว
+#: scene
+Moving = กำลังย้าย
+New name = ชื่อใหม่
+New folder = โฟลเดอร์ใหม่
+Moved = ย้ายแล้ว
+Stopped = หยุดแล้ว
+One moment = สักครู่
+
+[epubapp.c]
+#: scene
+Can't read it = อ่านไม่ได้
+Copy it once more = คัดลอกใหม่อีกครั้ง
+Locked = ถูกล็อก
+Only the shop's own app can open it = เปิดได้ด้วยแอปของร้านเท่านั้น
+#. for the new version, as long as another one is there
+No room = ที่ไม่พอ
+Open it once more = เปิดใหม่อีกครั้ง
+Too large = ใหญ่เกินไป
+Make it ready on the computer first = แปลงไฟล์ในคอมพิวเตอร์ก่อน
+No room for it = ที่ว่างไม่พอ
+Not while something is recorded = ดูไม่ได้ขณะอัดเสียง
+Only pictures = มีแต่รูปภาพ
+There is no text in this book = เล่มนี้ไม่มีข้อความ
+Getting ready = กำลังเตรียม
+Stop = หยุด
+
+[recsetapp.c]
+#: tell
+_ MB an hour = _ MB ต่อชั่วโมง
+Voices stand out = เสียงพูดชัดขึ้น
+All sounds stay = เก็บทุกเสียง
+Can't save there = เก็บที่นั่นไม่ได้
+Nearly full = ใกล้เต็ม
+#. there is room on the card for a recording of so many minutes
+_ min free = ว่าง _ นาที
+_ hours free = ว่าง _ ชั่วโมง
+#: name
+Quality = คุณภาพ
+Save to = เก็บที่
+Noise filter = ตัดเสียงรบกวน
+#: value
+Best = ดีที่สุด
+Small = เล็ก
+Good = ดี
+#. the colors of the system, see Style
+Player = เครื่อง
+#: change
+The card is full = การ์ดเต็ม
+The player is full = เครื่องเต็ม
+
+[aboutapp.c]
+#: look
+Processor = หน่วยประมวลผล
+_% at _ MHz = _% ที่ _ MHz
+Running for = ทำงานมาแล้ว
+No fault for = ไม่มีข้อผิดพลาดมา
+_ h _ min = _ ชม. _ นาที
+#: scene
+#. of the player's system: the title above the question whether to install it
+New version = รุ่นใหม่
+Version = รุ่น
+
+[shelf.c]
+#: large
+#. "3 of 25" files
+_ of _ = _ จาก _
+#: words
+Next = ถัดไป
+Can't play this = เล่นไม่ได้
+
+[ringapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = ม.ค.|มกราคม|มกราคม
+February = ก.พ.|กุมภาพันธ์|กุมภาพันธ์
+March = มี.ค.|มีนาคม|มีนาคม
+April = เม.ย.|เมษายน|เมษายน
+May = พ.ค.|พฤษภาคม|พฤษภาคม
+June = มิ.ย.|มิถุนายน|มิถุนายน
+July = ก.ค.|กรกฎาคม|กรกฎาคม
+August = ส.ค.|สิงหาคม|สิงหาคม
+September = ก.ย.|กันยายน|กันยายน
+October = ต.ค.|ตุลาคม|ตุลาคม
+November = พ.ย.|พฤศจิกายน|พฤศจิกายน
+December = ธ.ค.|ธันวาคม|ธันวาคม
+#. days of the week: the short name, and behind | the whole one
+Monday = จ.|วันจันทร์
+Tuesday = อ.|วันอังคาร
+Wednesday = พ.|วันพุธ
+Thursday = พฤ.|วันพฤหัสบดี
+Friday = ศ.|วันศุกร์
+Saturday = ส.|วันเสาร์
+Sunday = อา.|วันอาทิตย์
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: tune_names
+#. the name of a tune for the alarm: the light before the sun
+First light = แสงแรก
+Bells = ระฆัง
+#. the name of a tune for the alarm: it climbs
+Rising = ไต่ขึ้น
+Beeps = เสียงบี๊บ
+#: tells_what
+Time's up = หมดเวลา
+Press any button = กดปุ่มใดก็ได้
+#. the alarm rings; a button puts it off for some minutes
+Any button: later = กดปุ่มใดๆ: เลื่อน
+#. the alarm rings: this button is held, and it is switched off
+Hold {Back} Off = กด {Back} ค้าง: ปิด
+#: tells_next
+Good night = ราตรีสวัสดิ์
+Good morning = อรุณสวัสดิ์
+Good day = สวัสดี
+Good evening = สวัสดีตอนเย็น
+#. the alarm was put off for some minutes. Above it stands when, in large figures
+Rings again = ปลุกอีกครั้ง
+Keep sleeping = นอนต่อ
+#. the alarm is off, and there is another one on the same day; its time stands below
+Next alarm = ปลุกถัดไป
+The alarm is off = ปิดปลุกแล้ว
+#: scene
+Timer = นับถอยหลัง
+#. the order of a date beside the battery: W = Monday, short, L = Monday, all of it, D = 1 to 31, S = month, short, M = month in a date, N = month alone, Y = year. Other signs stay as they are
+W, S D = W D S
+#. the alarm rang, and nobody was there. Its time stands above
+Missed = พลาดการปลุก
+OK = ตกลง
+#: tune_on
+#. the memory card is too slow for a song: a tune rings instead
+Slow card = การ์ดช้า
+
+[bigapp.c]
+#: unknown
+#. an artist, an album or a genre whose name is not known
+Unknown = ไม่ทราบ
+#: still
+The card is full = การ์ดเต็ม
+#. the player is still finding songs
+Still finding songs = ยังค้นหาเพลงอยู่
+#. all songs are known; their lists are being made, and so much of that is done
+Sorting: _% = กำลังเรียง: _%
+#. so many songs have been found; there will be more
+Songs so far: _ = พบแล้ว _ เพลง
+#: ours
+Artists = ศิลปิน
+Albums = อัลบั้ม
+Genres = แนวเพลง
+Search = ค้นหา
+#. the songs of this artist or genre
+Play all = เล่นทั้งหมด
+#: scene
+#. there are too many artists or albums
+Too many to show = มีมากเกินจะแสดง
+Album by album = ทีละอัลบั้ม
+letter by letter = ทีละตัวอักษร
+
+[bookshelf.c]
+#: large
+#. "3 of 25" files
+_ of _ = _ จาก _
+#: tell_time
+#. of a book
+_% read = อ่านแล้ว _%
+#. of a book that was never opened
+New = ใหม่
+_ min left = อีก _ นาที
+_ h left = อีก _ ชม.
+_ h _ min left = อีก _ ชม. _ นาที
+_ h _ min = _ ชม. _ นาที
+
+[clipapp.c]
+#: voice_name
+#. of a recording: its voice is not changed. This one and the next nine answer: how does it sound?
+Original = เสียงเดิม
+#. a lower voice
+Deep = ทุ้ม
+#. a higher voice, like that of a child; neither a loud voice nor the height of something
+High = แหลม
+#. a voice like that of a very large person
+Giant = ยักษ์
+Robot = หุ่นยนต์
+#. somebody whispers
+Whisper = กระซิบ
+#. a voice like that of somebody from another planet
+Alien = เอเลี่ยน
+#. a voice as through an old telephone
+Telephone = โทรศัพท์
+Echo = เสียงก้อง
+#. a voice as in a church or in a concert hall, not in a corridor
+Hall = ห้องโถงใหญ่
+#: no_song
+Can't read it = อ่านไม่ได้
+#: full
+The player is full = เครื่องเต็ม
+The card is full = การ์ดเต็ม
+#: save_begins
+Too long = ยาวเกินไป
+#: buttons
+#. in the Recorder the button Back ends and saves the recording; with "Change voice" Play saves the new one. These may be two different words
+Save = เก็บ
+Stop = หยุด
+#. the button Play plays this recording. It stands beside "Delete", and both have 76 pixels together
+Play = เล่น
+#: play_key
+Choose a voice first = เลือกเสียงก่อน
+#: key
+Stopped = หยุดแล้ว
+
+[powermenu.c]
+#: scene_menu
+Power off = ปิดเครื่อง
+Lock buttons = ล็อกปุ่ม
+#. the player is not switched off
+Stay on = เปิดต่อไป
+#. a computer is at the cable: it is not to copy anything
+Just charge = ชาร์จอย่างเดียว
+Computer = คอมพิวเตอร์
+The recording is saved first = จะบันทึกเสียงอัดก่อน
+#. of the clock, when the player is switched off now
+The timer stops = ตัวจับเวลาจะหยุด
+Hold {Play} to switch it on again = กด {Play} ค้างเพื่อเปิดอีกครั้ง
+#: scene_goodbye
+Goodbye = แล้วพบกัน
+#: cable_in
+#. the player, into the computer
+Plug it in = เสียบสาย
+Connect the player to the computer = ต่อเครื่องเข้ากับคอมพิวเตอร์
+#. the other answer to "Go on"
+Not now = ไม่ใช่ตอนนี้
+#: power_leave
+Restarting = กำลังเริ่มใหม่
+Start the installer on the computer. Unplug to go back = เปิดตัวติดตั้งในคอมพิวเตอร์ ถอดสายเพื่อกลับ
+#: taken
+The computer does the rest = คอมพิวเตอร์จะทำต่อเอง
+#: power_repair
+One moment = สักครู่
+The player checks its storage = เครื่องกำลังตรวจที่เก็บ
+
+[shell/help.c]
+#: __attribute__
+#. below the row that leads to the original system
+To come back here, switch off and on = ปิดแล้วเปิดเพื่อกลับมาที่นี่
+#. below the row USB recovery
+For repairs with a computer = สำหรับซ่อมด้วยคอมพิวเตอร์
+Even during a song = แม้กำลังเล่นเพลง
+When nothing plays = เมื่อไม่มีเพลงเล่น
+One moment = สักครู่
+Hold the button on your headphones until a light blinks = กดปุ่มที่หูฟังค้างจนไฟกะพริบ
+Nothing found. Hold the button until a light blinks = ไม่พบอะไร กดปุ่มค้างจนไฟกะพริบ
+No answer. Hold the button until a light blinks = ไม่ตอบ กดปุ่มค้างจนไฟกะพริบ
+No answer. Is it switched on? = ไม่ตอบ เปิดอยู่หรือเปล่า
+Switch it on or bring it nearer = เปิดอุปกรณ์หรือนำมาใกล้ๆ
+#. the headphones are not in the list: the button on them
+Not in the list? Hold its button until a light blinks = ไม่มีในรายการ? กดปุ่มค้างจนไฟกะพริบ
+Your songs and other files stay = เพลงและไฟล์อื่นยังอยู่
+To use it later, connect it again = จะใช้ภายหลัง ให้ต่อใหม่
+No music yet = ยังไม่มีเพลง
+No photos yet = ยังไม่มีรูป
+No videos yet = ยังไม่มีวิดีโอ
+No books yet = ยังไม่มีหนังสือ
+No songs here = ที่นี่ไม่มีเพลง
+It plays MP3, FLAC, M4A, OGG, WMA, APE and WAV = เล่นได้ MP3, FLAC, M4A, OGG, WMA, APE และ WAV
+No photos here = ที่นี่ไม่มีรูป
+It shows JPEG, PNG, BMP and GIF = แสดงได้ JPEG, PNG, BMP และ GIF
+No videos here = ที่นี่ไม่มีวิดีโอ
+It shows AMV and AVI = แสดงได้ AMV และ AVI
+No books here = ที่นี่ไม่มีหนังสือ
+It opens TXT and EPUB = เปิดได้ TXT และ EPUB
+#: say_closed
+Nothing can be saved until you switch off and on = บันทึกไม่ได้ จนกว่าจะปิดแล้วเปิดเครื่อง
+Nothing can be saved until the player is charged = บันทึกไม่ได้ จนกว่าจะชาร์จเครื่อง
+Worn out: everything still plays, but nothing more can be saved = เสื่อมแล้ว ทุกอย่างยังเล่นได้ แต่บันทึกเพิ่มไม่ได้
+Everything still plays, but nothing is saved until a computer repairs it = ยังเล่นได้ แต่บันทึกไม่ได้ จนกว่าจะซ่อมด้วยคอมพิวเตอร์
+#: say_new
+#. the same place, when there is a file with a newer version of the player's system: it can be had behind this row. One line; "there is a new version" is as good
+A new version waits = มีรุ่นใหม่รออยู่

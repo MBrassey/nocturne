@@ -519,7 +519,7 @@ static const BYTE LfnOfs[] = {1,3,5,7,9,14,16,18,20,22,24,28,30};	/* FAT: Offset
 
 #if FF_USE_LFN == 1		/* LFN enabled with static working buffer */
 #if FF_FS_EXFAT
-static BYTE	DirBuf[MAXDIRB(FF_MAX_LFN)];	/* Directory entry block scratchpad buffer */
+static BYTE	DirBuf[MAXDIRB(FF_MAX_LFN)] __attribute__((aligned(4)));	/* Directory entry block scratchpad buffer */
 #endif
 static WCHAR LfnBuf[FF_MAX_LFN + 1];		/* LFN working buffer */
 #define DEF_NAMEBUFF
@@ -1333,9 +1333,14 @@ static DWORD find_bitmap (	/* 0:Not found, 2..:Cluster block found, 0xFFFFFFFF:D
 	if (clst >= fs->n_fatent - 2) clst = 0;
 	scl = val = clst; ctr = 0;
 	for (;;) {
+		turn();		/* Nocturne: see fs.c */
 		if (move_window(fs, fs->bitbase + val / 8 / SS(fs)) != FR_OK) return 0xFFFFFFFF;
 		i = val / 8 % SS(fs); bm = 1 << (val % 8);
 		do {
+			if (bm == 1 && fs->win[i] == 0xFF && clst - val - 1 >= 8 && val + 8 < fs->n_fatent - 2) {	/* Nocturne: eight in use at once. There may be millions */
+				scl = val += 8; ctr = 0;
+				continue;
+			}
 			do {
 				bv = fs->win[i] & bm; bm <<= 1;		/* Get bit value */
 				if (++val >= fs->n_fatent - 2) {	/* Next cluster (with wrap-around) */
@@ -1601,6 +1606,7 @@ static DWORD create_chain (	/* 0:No free cluster, 1:Internal error, 0xFFFFFFFF:D
 			}
 		}
 		if (ncl == 0) {	/* The new cluster cannot be contiguous and find another fragment */
+			UINT far = 0;	/* Nocturne: sectors of the FAT that have been looked through */
 			ncl = scl;	/* Start cluster */
 			for (;;) {
 				ncl++;							/* Next cluster */
@@ -1608,6 +1614,7 @@ static DWORD create_chain (	/* 0:No free cluster, 1:Internal error, 0xFFFFFFFF:D
 					ncl = 2;
 					if (ncl > scl) return fs->free_clst = 0;	/* No free cluster found? Nocturne: this is not to be looked for each time */
 				}
+				if (ncl % 128 == 0) ncl = leap(obj, ncl, ++far);	/* Nocturne: see fs.c */
 				cs = get_fat(obj, ncl);			/* Get the cluster status */
 				if (cs == 0) break;				/* Found a free cluster? */
 				if (cs == 1 || cs == 0xFFFFFFFF) return cs;	/* Test for error */
@@ -1687,9 +1694,9 @@ static FRESULT dir_clear (	/* Returns FR_OK or FR_DISK_ERR */
 
 	if (sync_window(fs) != FR_OK) return FR_DISK_ERR;	/* Flush disk access window */
 	sect = clst2sect(fs, clst);		/* Top of the cluster */
+#if FF_USE_LFN == 3		/* Quick table clear by using multi-secter write */
 	fs->winsect = sect;				/* Set window to top of the cluster */
 	memset(fs->win, 0, sizeof fs->win);	/* Clear window buffer */
-#if FF_USE_LFN == 3		/* Quick table clear by using multi-secter write */
 	/* Allocate a temporary buffer */
 	for (szb = ((DWORD)fs->csize * SS(fs) >= MAX_MALLOC) ? MAX_MALLOC : fs->csize * SS(fs), ibuf = 0; szb > SS(fs) && (ibuf = ff_memalloc(szb)) == 0; szb /= 2) ;
 	if (szb > SS(fs)) {		/* Buffer allocated? */
@@ -1700,8 +1707,13 @@ static FRESULT dir_clear (	/* Returns FR_OK or FR_DISK_ERR */
 	} else
 #endif
 	{
-		ibuf = fs->win; szb = 1;	/* Use window buffer (many single-sector writes may take a time) */
-		for (n = 0; n < fs->csize && disk_write(fs->pdrv, ibuf, sect + n, szb) == RES_OK; n += szb) ;	/* Fill the cluster with 0 */
+		ibuf = fs->win; szb = (fs->csize > 1) ? FF_MAX_SS / SS(fs) : 1;	/* Use window buffer. Nocturne: all of it, on a card that is two sectors */
+		for (n = 0; n < fs->csize; n += szb) {	/* Fill the cluster with 0 */
+			turn();		/* Nocturne: see fs.c. With clusters of 512 KB this takes a third of a second. It may need the window */
+			fs->winsect = sect;				/* Set window to top of the cluster */
+			memset(ibuf, 0, sizeof fs->win);	/* Clear window buffer */
+			if (disk_write(fs->pdrv, ibuf, sect + n, szb) != RES_OK) break;
+		}
 	}
 	return (n == fs->csize) ? FR_OK : FR_DISK_ERR;
 }
@@ -1776,6 +1788,7 @@ static FRESULT dir_next (	/* FR_OK(0):succeeded, FR_NO_FILE:End of table, FR_DEN
 	if (dp->sect == 0) return FR_NO_FILE;	/* Report EOT if it has been disabled */
 
 	if (ofs % SS(fs) == 0) {	/* Sector changed? */
+		turn();					/* Nocturne: see fs.c */
 		dp->sect++;				/* Next sector */
 
 		if (dp->clust == 0) {	/* Static table */
@@ -1825,7 +1838,7 @@ static FRESULT dir_next (	/* FR_OK(0):succeeded, FR_NO_FILE:End of table, FR_DEN
 /* Directory handling - Reserve a block of directory entries             */
 /*-----------------------------------------------------------------------*/
 
-static FRESULT dir_alloc (	/* FR_OK(0):succeeded, !=0:error */
+static WITH_RARE FRESULT dir_alloc (	/* FR_OK(0):succeeded, !=0:error */
 	DIR* dp,				/* Pointer to the directory object */
 	UINT n_ent				/* Number of contiguous entries to allocate */
 )
@@ -2015,7 +2028,7 @@ static void put_lfn (
 /* FAT-LFN: Create a Numbered SFN                                        */
 /*-----------------------------------------------------------------------*/
 
-static void gen_numname (
+static WITH_RARE void gen_numname (
 	BYTE* dst,			/* Pointer to the buffer to store numbered SFN */
 	const BYTE* src,	/* Pointer to SFN in directory form */
 	const WCHAR* lfn,	/* Pointer to LFN */
@@ -2094,23 +2107,25 @@ static BYTE sum_sfn (
 /* exFAT: Checksum                                                       */
 /*-----------------------------------------------------------------------*/
 
+struct words { DWORD w[SZDIRE / 4]; } __attribute__((may_alias));	/* Nocturne: an entry in the window, and in dirbuf[] */
+
 static WORD xdir_sum (	/* Get checksum of the directoly entry block */
 	const BYTE* dir		/* Directory entry block to be calculated */
 )
 {
-	UINT i, szblk;
-	WORD sum;
+	UINT i, szblk, w;
+	DWORD sum;
 
 
+	/* Nocturne: four bytes at a time; this is what reading a folder takes longest for */
 	szblk = ((UINT)dir[XDIR_NumSec] + 1) * SZDIRE;	/* Number of bytes of the entry block */
-	for (i = sum = 0; i < szblk; i++) {
-		if (i == XDIR_SetSum) {	/* Skip 2-byte sum field */
-			i++;
-		} else {
-			sum = ((sum & 1) ? 0x8000 : 0) + (sum >> 1) + dir[i];
-		}
+	sum = ((dir[0] & 1) ? 0x8000 : 0) + (dir[0] >> 1) + dir[1];	/* Skip 2-byte sum field */
+	for (i = 4; i < szblk; i += 4) {
+		w = ((const struct words*)dir)->w[i / 4];
+#define ROTATE(b) sum = (((WORD)sum | sum << 16) >> 1 & 0xFFFF) + (w >> (b) & 0xFF)
+		ROTATE(0); ROTATE(8); ROTATE(16); ROTATE(24);
 	}
-	return sum;
+	return (WORD)sum;
 }
 
 
@@ -2154,39 +2169,24 @@ static FRESULT load_xdir (	/* FR_INT_ERR: invalid entry block */
 )
 {
 	FRESULT res;
-	UINT i, sz_ent;
+	UINT i, sz_ent = SZDIRE;
 	BYTE *dirb = dp->obj.fs->dirbuf;	/* Pointer to the on-memory directory entry block 85+C0+C1s */
 
 
-	/* Load file-directory entry */
-	res = move_window(dp->obj.fs, dp->sect);
-	if (res != FR_OK) return res;
-	if (dp->dir[XDIR_Type] != ET_FILEDIR) return FR_INT_ERR;	/* Invalid order? */
-	memcpy(dirb + 0 * SZDIRE, dp->dir, SZDIRE);
-	sz_ent = ((UINT)dirb[XDIR_NumSec] + 1) * SZDIRE;	/* Size of this entry block */
-	if (sz_ent < 3 * SZDIRE || sz_ent > 19 * SZDIRE) return FR_INT_ERR;	/* Invalid block size? */
-
-	/* Load stream extension entry */
-	res = dir_next(dp, 0);
-	if (res == FR_NO_FILE) res = FR_INT_ERR;	/* It cannot be */
-	if (res != FR_OK) return res;
-	res = move_window(dp->obj.fs, dp->sect);
-	if (res != FR_OK) return res;
-	if (dp->dir[XDIR_Type] != ET_STREAM) return FR_INT_ERR;	/* Invalid order? */
-	memcpy(dirb + 1 * SZDIRE, dp->dir, SZDIRE);
-	if (MAXDIRB(dirb[XDIR_NumName]) > sz_ent) return FR_INT_ERR;	/* Invalid block size for the name? */
-
-	/* Load file name entries */
-	i = 2 * SZDIRE;	/* Name offset to load */
-	do {
+	/* Nocturne: one loop for all of them, and eight words are copied at once */
+	for (i = 0; ; ) {
+		res = move_window(dp->obj.fs, dp->sect);
+		if (res != FR_OK) return res;
+		if (dp->dir[XDIR_Type] != (i == 0 ? ET_FILEDIR : i == SZDIRE ? ET_STREAM : ET_FILENAME)) return FR_INT_ERR;	/* Invalid order? */
+		if (i < MAXDIRB(FF_MAX_LFN)) *(struct words*)(dirb + i) = *(const struct words*)dp->dir;	/* Load name entries only if the object is accessible */
+		if (i == 0) sz_ent = ((UINT)dirb[XDIR_NumSec] + 1) * SZDIRE;	/* Size of this entry block */
+		if (sz_ent < 3 * SZDIRE || sz_ent > 19 * SZDIRE) return FR_INT_ERR;	/* Invalid block size? */
+		if (i == SZDIRE && MAXDIRB(dirb[XDIR_NumName]) > sz_ent) return FR_INT_ERR;	/* Invalid block size for the name? */
+		if ((i += SZDIRE) >= sz_ent) break;
 		res = dir_next(dp, 0);
 		if (res == FR_NO_FILE) res = FR_INT_ERR;	/* It cannot be */
 		if (res != FR_OK) return res;
-		res = move_window(dp->obj.fs, dp->sect);
-		if (res != FR_OK) return res;
-		if (dp->dir[XDIR_Type] != ET_FILENAME) return FR_INT_ERR;	/* Invalid order? */
-		if (i < MAXDIRB(FF_MAX_LFN)) memcpy(dirb + i, dp->dir, SZDIRE);	/* Load name entries only if the object is accessible */
-	} while ((i += SZDIRE) < sz_ent);
+	}
 
 	/* Sanity check (do it for only accessible object) */
 	if (i <= MAXDIRB(FF_MAX_LFN)) {
@@ -2290,7 +2290,7 @@ static FRESULT store_xdir (
 /* exFAT: Create a new directory entry block */
 /*-------------------------------------------*/
 
-static void create_xdir (
+static WITH_RARE void create_xdir (
 	BYTE* dirb,			/* Pointer to the directory entry block buffer */
 	const WCHAR* lfn	/* Pointer to the object name */
 )
@@ -2376,7 +2376,7 @@ static FRESULT dir_read (
 		{	/* On the FAT/FAT32 volume */
 			dp->obj.attr = attr = dp->dir[DIR_Attr] & AM_MASK;	/* Get attribute */
 #if FF_USE_LFN		/* LFN configuration */
-			if (et == DDEM || et == '.' || (int)((attr & ~AM_ARC) == AM_VOL) != vol) {	/* An entry without valid data */
+			if (et == DDEM || et == '.' || (vol ? (attr & ~AM_ARC) != AM_VOL : (attr & AM_VOL) && attr != AM_LFN)) {	/* An entry without valid data. Nocturne: for dir_find() one that is a label and a folder is none, either. Where a page of a folder is lost there are only such ones */
 				ord = 0xFF;
 			} else {
 				if (attr == AM_LFN) {	/* An LFN entry is found */
@@ -2416,8 +2416,10 @@ static FRESULT dir_read (
 /* Directory handling - Find an object in the directory                  */
 /*-----------------------------------------------------------------------*/
 
-static FRESULT dir_find (	/* FR_OK(0):succeeded, !=0:error */
-	DIR* dp					/* Pointer to the directory object with the file name */
+static FRESULT dir_find_from (	/* FR_OK(0):succeeded, !=0:error */
+	DIR* dp,				/* Pointer to the directory object with the file name */
+	DWORD ofs,				/* Where to begin */
+	DWORD end				/* An entry from here on has been looked at already */
 )
 {
 	FRESULT res;
@@ -2426,29 +2428,13 @@ static FRESULT dir_find (	/* FR_OK(0):succeeded, !=0:error */
 #if FF_USE_LFN
 	BYTE attr, ord, sum;
 #endif
-
-	res = dir_sdi(dp, 0);			/* Rewind directory object */
-	if (res != FR_OK) return res;
 #if FF_FS_EXFAT
-	if (fs->fs_type == FS_EXFAT) {	/* On the exFAT volume */
-		BYTE nc;
-		UINT di, ni;
-		WORD hash = xname_sum(fs->lfnbuf);		/* Hash value of the name to find */
+	UINT di, ni, nc;
+	WORD hash = xname_sum(fs->lfnbuf);	/* Hash value of the name to find */
+#endif
 
-		while ((res = DIR_READ_FILE(dp)) == FR_OK) {	/* Read an item */
-#if FF_MAX_LFN < 255
-			if (fs->dirbuf[XDIR_NumName] > FF_MAX_LFN) continue;		/* Skip comparison if inaccessible object name */
-#endif
-			if (ld_16(fs->dirbuf + XDIR_NameHash) != hash) continue;	/* Skip comparison if hash mismatched */
-			for (nc = fs->dirbuf[XDIR_NumName], di = SZDIRE * 2, ni = 0; nc; nc--, di += 2, ni++) {	/* Compare the name */
-				if ((di % SZDIRE) == 0) di += 2;
-				if (ff_wtoupper(ld_16(fs->dirbuf + di)) != ff_wtoupper(fs->lfnbuf[ni])) break;
-			}
-			if (nc == 0 && !fs->lfnbuf[ni]) break;	/* Name matched? */
-		}
-		return res;
-	}
-#endif
+	res = dir_sdi(dp, ofs);
+	if (res != FR_OK) return res;
 	/* On the FAT/FAT32 volume */
 #if FF_USE_LFN
 	ord = sum = 0xFF; dp->blk_ofs = 0xFFFFFFFF;	/* Reset LFN sequence */
@@ -2457,7 +2443,26 @@ static FRESULT dir_find (	/* FR_OK(0):succeeded, !=0:error */
 		res = move_window(fs, dp->sect);
 		if (res != FR_OK) break;
 		et = dp->dir[DIR_Name];		/* Entry type */
-		if (et == 0) { res = FR_NO_FILE; break; }	/* Reached end of directory table */
+		if (et == 0 || dp->dptr >= end) { res = FR_NO_FILE; break; }	/* Reached end of directory table */
+#if FF_FS_EXFAT
+		if (fs->fs_type == FS_EXFAT) {	/* Nocturne: an entry block is only loaded if the hash of its name is the right one */
+			if (et == ET_FILEDIR) dp->blk_ofs = dp->dptr;
+			if (et == ET_STREAM && dp->dptr == dp->blk_ofs + SZDIRE && ld_16(dp->dir + XDIR_NameHash - SZDIRE) == hash) {
+				res = dir_sdi(dp, dp->blk_ofs);
+				if (res == FR_OK) res = DIR_READ_FILE(dp);
+				if (res != FR_OK) break;
+				for (nc = fs->dirbuf[XDIR_NumName], di = SZDIRE * 2, ni = 0; nc; nc--, di += 2, ni++) {	/* Compare the name */
+					if ((di % SZDIRE) == 0) di += 2;
+					if (ff_wtoupper(ld_16(fs->dirbuf + di)) != ff_wtoupper(fs->lfnbuf[ni])) break;
+				}
+				if (nc == 0 && !fs->lfnbuf[ni]) break;	/* Name matched? */
+			}
+			while ((dp->dptr + SZDIRE) % SS(fs) && dp->dir[SZDIRE] == ET_FILENAME) {	/* What else belongs to it is quickly passed by */
+				dp->dptr += SZDIRE; dp->dir += SZDIRE;
+			}
+		} else
+#endif
+		{
 #if FF_USE_LFN		/* LFN configuration */
 		dp->obj.attr = attr = dp->dir[DIR_Attr] & AM_MASK;
 		if (et == DDEM || ((attr & AM_VOL) && attr != AM_LFN)) {	/* An entry without valid data */
@@ -2484,6 +2489,7 @@ static FRESULT dir_find (	/* FR_OK(0):succeeded, !=0:error */
 		dp->obj.attr = dp->dir[DIR_Attr] & AM_MASK;
 		if (!(dp->dir[DIR_Attr] & AM_VOL) && !memcmp(dp->dir, dp->fn, 11)) break;	/* Is it a valid entry? */
 #endif
+		}
 		res = dir_next(dp, 0);	/* Next entry */
 	} while (res == FR_OK);
 
@@ -2491,6 +2497,54 @@ static FRESULT dir_find (	/* FR_OK(0):succeeded, !=0:error */
 }
 
 
+/* Nocturne: where the last ones were found: a song, its folder among thousands, the list of favorites. Among the first 128 entries of a folder one is
+/  found at once, so that counts only if another one further back in it is known, from which it would be searched for.
+/  Whether it is still there is looked at. Else it is searched for from a little before the last one of its folder on, as files that belong
+/  together mostly lie side by side, and then from the beginning. So nobody has to forget anything here, and a volume that is mounted again
+/  has another ID. */
+static struct place { DWORD dir; WORD id, hash; DWORD ofs; } found[4] XTRA;
+
+static UINT found_which (	/* Which of them it is, 4: none */
+	const struct place* it,
+	UINT n					/* 8, or 6: any in this folder */
+)
+{
+	UINT i;
+	for (i = 0; i < 4 && memcmp(&found[i], it, n); i++) ;
+	return i;
+}
+
+static void found_first (	/* It is the first one now */
+	const struct place* it
+)
+{
+	UINT i = found_which(it, 8);
+	if (it->ofs < 128 * SZDIRE && found_which(it, 6) == 4) return;
+	memmove(&found[1], found, (i < 3 ? i : 3) * sizeof *it);
+	found[0] = *it;
+}
+
+static FRESULT dir_find (	/* FR_OK(0):succeeded, !=0:error */
+	DIR* dp					/* Pointer to the directory object with the file name */
+)
+{
+	struct place it = { dp->obj.sclust, dp->obj.fs->id, xname_sum(dp->obj.fs->lfnbuf), 0 };
+	FRESULT res;
+	DWORD from = 0;
+	UINT i = found_which(&it, 8);
+
+	if (i < 4) {
+		from = found[i].ofs;
+	} else {
+		i = found_which(&it, 6);
+		if (i < 4 && found[i].ofs > 128 * SZDIRE) from = found[i].ofs - 128 * SZDIRE;
+	}
+	res = dir_find_from(dp, from, 0xFFFFFFFF);
+	if (res != FR_OK && from) res = dir_find_from(dp, 0, from + 21 * SZDIRE);
+	it.ofs = dp->blk_ofs != 0xFFFFFFFF ? dp->blk_ofs : dp->dptr;
+	if (res == FR_OK) found_first(&it);
+	return res;
+}
 
 
 #if !FF_FS_READONLY
@@ -2498,7 +2552,7 @@ static FRESULT dir_find (	/* FR_OK(0):succeeded, !=0:error */
 /* Register an object to the directory                                   */
 /*-----------------------------------------------------------------------*/
 
-static FRESULT dir_register (	/* FR_OK:succeeded, FR_DENIED:no free entry or too many SFN collision, FR_DISK_ERR:disk error */
+static AT_RARE FRESULT register_now (	/* FR_OK:succeeded, FR_DENIED:no free entry or too many SFN collision, FR_DISK_ERR:disk error */
 	DIR* dp						/* Target directory with object name to be created */
 )
 {
@@ -2602,6 +2656,8 @@ static FRESULT dir_register (	/* FR_OK:succeeded, FR_DENIED:no free entry or too
 	return res;
 }
 
+static FRESULT dir_register (DIR* dp) { return RARELY(register_now(dp)); }	/* Nocturne: so are new files and folders, and those that go (fs.c) */
+
 #endif /* !FF_FS_READONLY */
 
 
@@ -2664,9 +2720,11 @@ static void get_fileinfo (
 {
 	UINT si, di;
 #if FF_USE_LFN
-	WCHAR wc, hs;
+	DWORD wc, hs;
 	FATFS *fs = dp->obj.fs;
-	UINT nw;
+	UINT nw, nc;
+	const BYTE *name;
+	TCHAR *to;
 #else
 	TCHAR c;
 #endif
@@ -2676,31 +2734,45 @@ static void get_fileinfo (
 	if (dp->sect == 0) return;	/* Exit if read pointer has reached end of directory */
 
 #if FF_USE_LFN		/* LFN configuration */
+	/* Nocturne: one loop for both kinds of volume, with a short way for the letters that most names are made of */
+	to = fno->fname;
+	si = FF_MAX_LFN;
+	if (FF_FS_EXFAT && fs->fs_type == FS_EXFAT) {	/* exFAT volume */
+		name = fs->dirbuf + SZDIRE * 2;	/* 1st C1 entry in the entry block */
+		nc = fs->dirbuf[XDIR_NumName];
+		si = 0;
+	} else {	/* FAT/FAT32 volume */
+		name = (const BYTE*)fs->lfnbuf;
+		nc = dp->blk_ofs != 0xFFFFFFFF ? FF_MAX_LFN : 0;	/* Get LFN if available */
+	}
+	for (hs = 0; nc; nc--) {
+		if (si-- == 0) {	/* Skip entry type field */
+			name += 2; si = 14;
+		}
+		wc = hs | ld_16(name); name += 2;	/* Get a character (UTF-16) */
+		if (wc - 1 < 0x7F && to < fno->fname + FF_LFN_BUF) {
+			*to++ = (TCHAR)wc; continue;
+		}
+		if (wc == 0) break;
+		if (hs == 0 && IsSurrogate(wc)) {	/* Is it a surrogate? */
+			hs = wc << 16; continue;		/* Get low surrogate */
+		}
+		nw = put_utf(wc, to, FF_LFN_BUF - (UINT)(to - fno->fname));	/* Store it in API encoding */
+		if (nw == 0) {						/* Buffer overflow or wrong char? */
+			to = fno->fname; break;
+		}
+		to += nw;
+		hs = 0;
+	}
+	if (hs != 0) to = fno->fname;	/* Broken surrogate pair? */
+	*to = 0;	/* Terminate the name (null string means it is invalid) */
+	di = (UINT)(to - fno->fname);
 #if FF_FS_EXFAT
 	if (fs->fs_type == FS_EXFAT) {	/* exFAT volume */
-		UINT nc = 0;
-
-		si = SZDIRE * 2; di = 0;	/* 1st C1 entry in the entry block */
-		hs = 0;
-		while (nc < fs->dirbuf[XDIR_NumName]) {
-			if (si >= MAXDIRB(FF_MAX_LFN)) {	/* Truncated directory block? */
-				di = 0; break;
-			}
-			if ((si % SZDIRE) == 0) si += 2;	/* Skip entry type field */
-			wc = ld_16(fs->dirbuf + si); si += 2; nc++;	/* Get a character */
-			if (hs == 0 && IsSurrogate(wc)) {	/* Is it a surrogate? */
-				hs = wc; continue;				/* Get low surrogate */
-			}
-			nw = put_utf((DWORD)hs << 16 | wc, &fno->fname[di], FF_LFN_BUF - di);	/* Store it in API encoding */
-			if (nw == 0) {						/* Buffer overflow or wrong char? */
-				di = 0; break;
-			}
-			di += nw;
-			hs = 0;
+		if (di == 0) {
+			fno->fname[di++] = '\?';	/* Inaccessible object name? */
+			fno->fname[di] = 0;
 		}
-		if (hs != 0) di = 0;					/* Broken surrogate pair? */
-		if (di == 0) fno->fname[di++] = '\?';	/* Inaccessible object name? */
-		fno->fname[di] = 0;						/* Terminate the name */
 		fno->altname[0] = 0;					/* exFAT does not support SFN */
 
 		fno->fattrib = fs->dirbuf[XDIR_Attr] & AM_MASKX;	/* Attribute */
@@ -2712,28 +2784,8 @@ static void get_fileinfo (
 		fno->crdate = ld_16(fs->dirbuf + XDIR_CrtTime + 2);	/* Created date */
 #endif
 		return;
-	} else
-#endif
-	{	/* FAT/FAT32 volume */
-		if (dp->blk_ofs != 0xFFFFFFFF) {	/* Get LFN if available */
-			si = di = 0;
-			hs = 0;
-			while (fs->lfnbuf[si] != 0) {
-				wc = fs->lfnbuf[si++];		/* Get an LFN character (UTF-16) */
-				if (hs == 0 && IsSurrogate(wc)) {	/* Is it a surrogate? */
-					hs = wc; continue;		/* Get low surrogate */
-				}
-				nw = put_utf((DWORD)hs << 16 | wc, &fno->fname[di], FF_LFN_BUF - di);	/* Store it in API encoding */
-				if (nw == 0) {				/* Buffer overflow or wrong char? */
-					di = 0; break;
-				}
-				di += nw;
-				hs = 0;
-			}
-			if (hs != 0) di = 0;	/* Broken surrogate pair? */
-			fno->fname[di] = 0;		/* Terminate the LFN (null string means LFN is invalid) */
-		}
 	}
+#endif
 
 	si = di = 0;
 	while (si < 11) {		/* Get SFN from SFN entry */
@@ -2767,7 +2819,7 @@ static void get_fileinfo (
 			BYTE lcflg = NS_BODY;
 
 			for (si = di = 0; fno->altname[si]; si++, di++) {	/* Copy altname[] to fname[] with case information */
-				wc = (WCHAR)fno->altname[si];
+				wc = (BYTE)fno->altname[si];
 				if (wc == '.') lcflg = NS_EXT;
 				if (IsUpper(wc) && (dp->dir[DIR_NTres] & lcflg)) wc += 0x20;
 				fno->fname[di] = (TCHAR)wc;
@@ -3371,11 +3423,12 @@ static DWORD make_rand (	/* Returns a seed value for next */
 
 /* Check what the sector is */
 
-static UINT check_fs (	/* 0:FAT/FAT32 VBR, 1:exFAT VBR, 2:Not FAT and valid BS, 3:Not FAT and invalid BS, 4:Disk error */
+static WITH_RARE UINT check_fs (	/* 0:FAT/FAT32 VBR, 1:exFAT VBR, 2:Not FAT and valid BS, 3:Not FAT and invalid BS, 4:Disk error */
 	FATFS* fs,			/* Filesystem object */
 	LBA_t sect			/* Sector to load and check if it is an FAT-VBR or not */
 )
 {
+	static const char exfat[] RARE_TABLE = "\xEB\x76\x90" "EXFAT   ", fat32[] RARE_TABLE = "FAT32   ";	/* Nocturne: no longer in memory than this function */
 	WORD w, sign;
 	BYTE b;
 
@@ -3384,11 +3437,11 @@ static UINT check_fs (	/* 0:FAT/FAT32 VBR, 1:exFAT VBR, 2:Not FAT and valid BS, 
 	if (move_window(fs, sect) != FR_OK) return 4;	/* Load the boot sector */
 	sign = ld_16(fs->win + BS_55AA);
 #if FF_FS_EXFAT
-	if (sign == 0xAA55 && !memcmp(fs->win + BS_JmpBoot, "\xEB\x76\x90" "EXFAT   ", 11)) return 1;	/* It is an exFAT VBR */
+	if (sign == 0xAA55 && !memcmp(fs->win + BS_JmpBoot, exfat, 11)) return 1;	/* It is an exFAT VBR */
 #endif
 	b = fs->win[BS_JmpBoot];
 	if (b == 0xEB || b == 0xE9 || b == 0xE8) {	/* Valid JumpBoot code? (short jump, near jump or near call) */
-		if (sign == 0xAA55 && !memcmp(fs->win + BS_FilSysType32, "FAT32   ", 8)) {
+		if (sign == 0xAA55 && !memcmp(fs->win + BS_FilSysType32, fat32, 8)) {
 			return 0;	/* It is an FAT32 VBR */
 		}
 		/* FAT volumes created in the early MS-DOS era lack BS_55AA and BS_FilSysType, so FAT VBR needs to be identified without them. */
@@ -3411,7 +3464,7 @@ static UINT check_fs (	/* 0:FAT/FAT32 VBR, 1:exFAT VBR, 2:Not FAT and valid BS, 
 /* Find an FAT volume */
 /* (It supports only generic partitioning rules, MBR, GPT and SFD) */
 
-static UINT find_volume (	/* Returns BS status found in the hosting drive */
+static WITH_RARE UINT find_volume (	/* Returns BS status found in the hosting drive */
 	FATFS* fs,		/* Filesystem object */
 	UINT part		/* Partition to fined = 0:find as SFD and partitions, >0:forced partition number */
 )
@@ -3462,50 +3515,22 @@ static UINT find_volume (	/* Returns BS status found in the hosting drive */
 
 
 /*-----------------------------------------------------------------------*/
-/* Determine logical drive number and mount the volume if needed         */
+/* Mount the volume                                                      */
 /*-----------------------------------------------------------------------*/
 
-static FRESULT mount_volume (	/* FR_OK(0): successful, !=0: an error occurred */
-	const TCHAR** path,			/* Pointer to pointer to the path name (drive number) */
-	FATFS** rfs,				/* Pointer to pointer to the found filesystem object */
-	BYTE mode					/* Desiered access mode to check write protection */
+static AT_RARE FRESULT mount_now (	/* FR_OK(0): successful, !=0: an error occurred */
+	FATFS* fs,					/* Filesystem object, which is not valid */
+	BYTE mode					/* Write access or not */
 )
 {
-	int vol;
-	FATFS *fs;
 	DSTATUS stat;
 	LBA_t bsect;
 	UINT fmt;
 
 
-	/* Get logical drive number */
-	*rfs = 0;
-	vol = get_ldnumber(path);
-	if (vol < 0) return FR_INVALID_DRIVE;
-
-	/* Check if the filesystem object is valid or not */
-	fs = FatFs[vol];					/* Get pointer to the filesystem object */
-	if (!fs) return FR_NOT_ENABLED;		/* Is the filesystem object available? */
-#if FF_FS_REENTRANT
-	if (!lock_volume(fs, 1)) return FR_TIMEOUT;	/* Lock the volume, and system if needed */
-#endif
-	*rfs = fs;							/* Return pointer to the filesystem object */
-
-	mode &= (BYTE)~FA_READ;				/* Desired access mode, write access or not */
-	if (fs->fs_type != 0) {				/* If the volume has been mounted */
-		stat = disk_status(fs->pdrv);
-		if (!(stat & STA_NOINIT)) {		/* and the physical drive is kept initialized */
-			if (!FF_FS_READONLY && mode && (stat & STA_PROTECT)) {	/* Check write protection if needed */
-				return FR_WRITE_PROTECTED;
-			}
-			return FR_OK;				/* The filesystem object is already valid */
-		}
-	}
-
-	/* The filesystem object is not valid. */
 	/* Following code attempts to mount the volume. (find an FAT volume, analyze the BPB and initialize the filesystem object) */
 
-	fs->fs_type = 0;					/* Invalidate the filesystem object */
+	fs->fs_type = fs->n_fats = 0;		/* Invalidate the filesystem object. Nocturne: its tables have no twins until it is known where they are (disk_twin()) */
 	stat = disk_initialize(fs->pdrv);	/* Initialize the volume hosting physical drive */
 	if (stat & STA_NOINIT) { 			/* Check if the initialization succeeded */
 		return FR_NOT_READY;			/* Failed to initialize due to no medium or hard error */
@@ -3519,7 +3544,7 @@ static FRESULT mount_volume (	/* FR_OK(0): successful, !=0: an error occurred */
 #endif
 
 	/* Find an FAT volume on the hosting drive */
-	fmt = find_volume(fs, LD2PT(vol));
+	fmt = find_volume(fs, 0);
 	if (fmt == 4) return FR_DISK_ERR;		/* An error occurred in the disk I/O layer */
 	if (fmt >= 2) return FR_NO_FILESYSTEM;	/* No FAT volume is found */
 	bsect = fs->winsect;					/* Volume offset in the hosting physical drive */
@@ -3701,6 +3726,51 @@ static FRESULT mount_volume (	/* FR_OK(0): successful, !=0: an error occurred */
 
 
 /*-----------------------------------------------------------------------*/
+/* Determine logical drive number and mount the volume if needed         */
+/*-----------------------------------------------------------------------*/
+
+static FRESULT mount_volume (	/* FR_OK(0): successful, !=0: an error occurred */
+	const TCHAR** path,			/* Pointer to pointer to the path name (drive number) */
+	FATFS** rfs,				/* Pointer to pointer to the found filesystem object */
+	BYTE mode					/* Desiered access mode to check write protection */
+)
+{
+	int vol;
+	FATFS *fs;
+	DSTATUS stat;
+
+
+	/* Get logical drive number */
+	*rfs = 0;
+	vol = get_ldnumber(path);
+	if (vol < 0) return FR_INVALID_DRIVE;
+
+	/* Check if the filesystem object is valid or not */
+	fs = FatFs[vol];					/* Get pointer to the filesystem object */
+	if (!fs) return FR_NOT_ENABLED;		/* Is the filesystem object available? */
+#if FF_FS_REENTRANT
+	if (!lock_volume(fs, 1)) return FR_TIMEOUT;	/* Lock the volume, and system if needed */
+#endif
+	*rfs = fs;							/* Return pointer to the filesystem object */
+
+	mode &= (BYTE)~FA_READ;				/* Desired access mode, write access or not */
+	if (fs->fs_type != 0) {				/* If the volume has been mounted */
+		stat = disk_status(fs->pdrv);
+		if (!(stat & STA_NOINIT)) {		/* and the physical drive is kept initialized */
+			if (!FF_FS_READONLY && mode && (stat & STA_PROTECT)) {	/* Check write protection if needed */
+				return FR_WRITE_PROTECTED;
+			}
+			return FR_OK;				/* The filesystem object is already valid */
+		}
+	}
+
+	return RARELY(mount_now(fs, mode));	/* Nocturne: mounts are rare (fs.c) */
+}
+
+
+
+
+/*-----------------------------------------------------------------------*/
 /* Check if the file/directory object is valid or not                    */
 /*-----------------------------------------------------------------------*/
 
@@ -3870,7 +3940,7 @@ FRESULT f_open (
 					/* Set exFAT directory entry block initial state */
 					memset(fs->dirbuf + 2, 0, 30);	/* Clear 85 entry except for NumSec */
 					memset(fs->dirbuf + 38, 0, 26);	/* Clear C0 entry except for NumName and NameHash */
-					fs->dirbuf[XDIR_Attr] = AM_ARC;
+					fs->dirbuf[XDIR_Attr] = born;	/* Nocturne: see fs.c */
 					st_32(fs->dirbuf + XDIR_CrtTime, tm);	/* Set created time */
 					st_32(fs->dirbuf + XDIR_ModTime, tm);	/* Set modified time (tmp setting) */
 					fs->dirbuf[XDIR_GenFlags] = 1;
@@ -3887,7 +3957,7 @@ FRESULT f_open (
 					st_32(dj.dir + DIR_CrtTime, tm);	/* Set created time */
 					st_32(dj.dir + DIR_ModTime, tm);	/* Set modified time (tmp setting) */
 					cl = ld_clust(fs, dj.dir);			/* Get current cluster chain */
-					dj.dir[DIR_Attr] = AM_ARC;			/* Reset attribute */
+					dj.dir[DIR_Attr] = born;			/* Reset attribute. Nocturne: see fs.c */
 					st_clust(fs, dj.dir, 0);			/* Reset file allocation info */
 					st_32(dj.dir + DIR_FileSize, 0);
 					fs->wflag = 1;
@@ -4988,22 +5058,23 @@ FRESULT f_getfree (
 			} else {
 #if FF_FS_EXFAT
 				if (fs->fs_type == FS_EXFAT) {	/* exFAT: Scan allocation bitmap */
-					BYTE bm;
-					UINT b;
+					DWORD free;
 
 					clst = fs->n_fatent - 2;	/* Number of clusters */
 					sect = fs->bitbase;			/* Bitmap sector */
 					i = 0;						/* Offset in the sector */
 					do {	/* Counts numbuer of clear bits (free clusters) in the bitmap */
 						if (i == 0) {	/* New sector? */
+							turn();		/* Nocturne: see fs.c */
 							res = move_window(fs, sect++);
 							if (res != FR_OK) break;
 						}
-						for (b = 8, bm = ~fs->win[i]; b && clst; b--, clst--) {	/* Count clear bits in a byte */
-							nfree += bm & 1;
-							bm >>= 1;
-						}
-						i = (i + 1) % SS(fs);	/* Next byte */
+						free = ~ld_32(fs->win + i);	/* Nocturne: 32 at once, most of them are all the same */
+						if (clst < 32) free &= (1UL << clst) - 1;
+						if (free == 0xFFFFFFFF) nfree += 32;
+						else for (; free; free &= free - 1) nfree++;
+						clst -= clst < 32 ? clst : 32;
+						i = (i + 4) % SS(fs);	/* Next word */
 					} while (clst);
 				} else
 #endif
@@ -5013,6 +5084,7 @@ FRESULT f_getfree (
 					i = 0;					/* Offset in the sector */
 					do {	/* Counts numbuer of entries with zero in the FAT */
 						if (i == 0) {	/* New sector? */
+							turn();		/* Nocturne: see fs.c */
 							res = move_window(fs, sect++);
 							if (res != FR_OK) break;
 						}
@@ -5096,7 +5168,7 @@ FRESULT f_truncate (
 /* API: Delete a File/Directory                                          */
 /*-----------------------------------------------------------------------*/
 
-FRESULT f_unlink (
+static AT_RARE FRESULT unlink_now (
 	const TCHAR* path		/* Pointer to the file or directory path */
 )
 {
@@ -5185,7 +5257,7 @@ FRESULT f_unlink (
 /* API: Create a Directory                                               */
 /*-----------------------------------------------------------------------*/
 
-FRESULT f_mkdir (
+static AT_RARE FRESULT mkdir_now (
 	const TCHAR* path		/* Pointer to the directory path */
 )
 {

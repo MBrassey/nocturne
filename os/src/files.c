@@ -5,6 +5,7 @@
 #include "files.h"
 #include "bits.h"
 #include "fileui.h"
+#include "names.h"
 #include "filecount.h"
 #include "keys.h"
 #include "player.h"
@@ -12,9 +13,11 @@
 #include "diskio.h"
 #include "sd.h"
 #include "nand.h"
+#include "newfile.h"
 #include "tapes.h"
 #include "alarm.h"
 #include "load.h"
+#include "style.h"
 
 enum { DISKS, FOLDER };
 #ifdef SIM
@@ -80,6 +83,7 @@ static struct place {
 	int shown;          /* what the ring shows, 4096 = full */
 	uint8_t in, bad;    /* a card is in; reading it fails */
 } place[STORES];
+static const struct count nobody_knows = { .at = 1 }; /* how many are in use: that could not be read. So they are not counted, nor are any left to count */
 static char card_name[36]; /* that somebody gave it, or "" */
 
 /* It is an entry of its own in the root folder, one of the first: of the first cluster, if that is short. */
@@ -125,6 +129,9 @@ static PART(DISKS) void look(int s)
 	if (fs->free_clst <= p->all && (fs->fs_type != FS_FAT32 || fs->free_clst > p->all / 64)) { /* that it is nearly full may be long ago */
 		p->n.used = p->all - fs->free_clst;
 		p->n.at = p->n.end;
+	} else if (!p->n.end) { /* FatFs has just tried that, and could not */
+		p->n = nobody_knows;
+		p->bad = 1;
 	}
 }
 
@@ -133,7 +140,7 @@ static void count(struct place *p)
 {
 	if (!count_on(p->fs, &p->n)) {
 		p->bad = 1;
-		p->n.end = p->n.at;
+		p->n = nobody_knows;
 	}
 }
 
@@ -156,39 +163,46 @@ static const char *title(int s) { return s ? "Built-in" : "SD card"; }
 static int writable(int s) { return place[s].fs && can_write(s); }
 
 /* What there is to say about it: a word or two, and how much is free or what is wrong (1), or why nothing can be put there (2) */
-static char kind[20], line[32], whole[12], left[20];
+static BRIEF char kind[TR_ROOM], line[TR_ROOM], whole[32], left[TR_ROOM];
+enum { LINE_W = 111 }; /* the room for `line` on the first page */
 static ALSO(DISKS) int about(int s)
 {
 	static const char system[][6] CONST(DISKS) = { "", "FAT12", "FAT16", "FAT32", "exFAT" };
 	struct place *p = &place[s];
+	char b[TR_ROOM];
 	if (!p->in) {
-		strcpy(kind, "No card");
-		strcpy(line, "Put one in");
+		strcpy(kind, tr("No card"));
+		strcpy(line, tr("Put one in"));
 		return 0;
 	}
 	if (!p->fs) {
 		amount(kind, (uint64_t)(s ? nand_sectors : sd_sectors) * 512);
-		strcpy(line, "Can't be read");
+		strcpy(line, tr("Can't be read"));
 		return 1;
 	}
 	if (picking && !writable(s)) {
-		strcpy(kind, s ? "Only a computer" : sd_locked ? "It is locked and" : "It is damaged and");
-		strcpy(line, s ? "can copy to it" : "can't be changed");
+		int shut = s == OWN && or_closed(0);
+		strcpy(kind, tr(shut ? "Can't be changed" : s ? "Only a computer" : sd_locked ? "It is locked and" : "It is damaged and"));
+		strcpy(line, shut ? "" : tr(s ? "can copy to it" : "can't be changed"));
 		return 2;
 	}
 	strcpy(kind, system[p->fs->fs_type]);
 	amount(whole, bytes(p, p->all));
-	amount(left, bytes(p, p->all - p->n.used));
+	amount(b, bytes(p, p->all - p->n.used));
+	tr_put(left, "_ free", b);
 	strcpy(line, left);
-	char *unit = strchr(line, ' ');
-	if (!strcmp(unit, strchr(whole, ' '))) /* 1.4 of 32 GB, but 820 MB */
-		append(strcpy(unit, " of "), whole);
-	append(line, " free");
-	append(left, " free");
+	char *unit = strchr(b, ' '), *same = strchr(whole, ' ');
+	if (unit && same && !strcmp(unit, same)) { /* 1.4 of 32 GB, but 820 MB */
+		*unit = 0;
+		tr_put(line, "_ of _ free", b);
+		tr_put(line, line, whole);
+		if (g_width(&f_body, line) > LINE_W) /* 119 of 119 GB, in longer words than the English ones */
+			strcpy(line, left);
+	}
 	if (p->n.at < p->n.end)
-		strcpy(line, strcpy(left, "Counting..."));
+		strcpy(line, strcpy(left, tr("Counting")));
 	if (p->bad || (!writable(s) && s == CARD)) { /* there is nothing wrong with a player that only reads its own */
-		strcpy(line, p->bad ? "Parts can't be read" : "Can't be changed");
+		strcpy(line, tr(p->bad ? "Parts can't be read" : "Can't be changed"));
 		return 1;
 	}
 	return 0;
@@ -196,20 +210,6 @@ static ALSO(DISKS) int about(int s)
 
 /* ---------- what is in a folder ---------- */
 
-/* An entry: its kind, its place in the folder (divided by 32), its size in short, its date, its name. The entries fill the pool from the
- * front; their order, two bytes each, from the back. Of a folder with more than that the ones around a certain one are
- * there, and moving past either end reads it again. */
-#define POOL 11700
-enum { KIND, PLACE, SIZE = PLACE + 3, DATE_AT = SIZE + 2, NAME = DATE_AT + 2 };
-enum { A_FILE = 1, HIDDEN = 2 }; /* KIND */
-static uint16_t pool[POOL / 2];
-static uint32_t used;
-static int n, before, after;    /* entries here, and how many come before and after them */
-static BRIEF char low[NAME + 256], high[NAME + 256]; /* the nearest of those */
-static BRIEF char want[NAME + 256]; /* the entry it is about, or something like it: read_folder() comes next */
-static char path[256];          /* the folder */
-static WORD volume;             /* the storage it was read from, as long as that is not started anew */
-static int damaged;             /* it could not be read to its end */
 static uint32_t from, from_card; /* place of what is to be copied or moved, and sd_id then; its kind */
 static int from_kind;
 static int items;               /* in the folder chosen: how many so far, or -1 */
@@ -217,169 +217,12 @@ static DIR inside;              /* it, while they are counted */
 static char inner[5][40];       /* below a short list: the first names in there, or what the file chosen is and from when */
 static int inners;
 static const struct icon *inner_sign;
-
-static char *ent(int i) { return (char *)pool + pool[POOL / 2 - 1 - i]; }
-static uint32_t length(const char *e) { return NAME + strlen(e + NAME) + 1; }
-static uint32_t place_of(const char *e) { return ((uint32_t)(uint8_t)e[PLACE] | (uint32_t)(uint8_t)e[PLACE + 1] << 8 | (uint32_t)(uint8_t)e[PLACE + 2] << 16) * 32; }
-
-/* folders first */
-static ALSO(FOLDER) int cmp(const char *a, const char *b)
-{
-	int d = (a[KIND] & A_FILE) - (b[KIND] & A_FILE);
-	if (!d)
-		d = name_cmp(a + NAME, b + NAME);
-	return d ? d : memcmp(a + PLACE, b + PLACE, 3);
-}
-
-/* Entry i is one of those beyond the end from now on. */
-static ALSO(FOLDER) void drop(int i, char *limit)
-{
-	char *e = ent(i);
-	uint32_t at = (uint32_t)(e - (char *)pool), len = length(e);
-	memcpy(limit, e, len);
-	used -= len;
-	n--;
-	memmove(e, e + len, used - at);
-	for (int j = 0; j < n; j++) {
-		uint16_t *x = &pool[POOL / 2 - 1 - j];
-		if (j >= i)
-			*x = x[-1];
-		if (*x > at)
-			*x = (uint16_t)(*x - len);
-	}
-}
-
-static ALSO(FOLDER) void add(const char *e, uint32_t len)
-{
-	int lo = 0, hi = n;
-	memcpy((char *)pool + used, e, len);
-	while (lo < hi) {
-		int m = (lo + hi) / 2;
-		if (cmp(e, ent(m)) < 0)
-			hi = m;
-		else
-			lo = m + 1;
-	}
-	uint16_t *x = &pool[POOL / 2 - 1 - lo];
-	memmove(&pool[POOL / 2 - 1 - n], &pool[POOL / 2 - n], (size_t)(n - lo) * 2);
-	*x = (uint16_t)used;
-	used += len;
-	n++;
-}
-
-/* fno as an entry */
-static ALSO(FOLDER) uint32_t make(char *e, uint32_t place)
-{
-	uint64_t size = fno.fsize;
-	uint32_t ten = 0;
-	for (; size > 999; ten++)
-		size = (size + 5) / 10;
-	size |= ten << 10;
-	e[KIND] = (char)((fno.fattrib & AM_DIR ? 0 : A_FILE) | (fno.fattrib & (AM_HID | AM_SYS) || fno.fname[0] == '.' ? HIDDEN : 0));
-	memcpy(e + PLACE, &place, 3);
-	memcpy(e + SIZE, &size, 2);
-	memcpy(e + DATE_AT, &fno.fdate, 2);
-	strcpy(e + NAME, fno.fname);
-	return length(e);
-}
-
-/* What can be opened: a folder, or a file for the player or one of the programs. Returns 1 + its kind, or 0 */
-static int opens(const char *e)
-{
-	for (int k = MUSIC; k < KINDS; k++)
-		if (!(e[KIND] & A_FILE) || is_kind(k == MUSIC ? music_in(path) : k, e + NAME))
-			return 1 + k;
-	return 0;
-}
-
-static ALSO(FOLDER) uint64_t size_of(const char *e)
-{
-	uint32_t v = (uint8_t)e[SIZE] | (uint32_t)(uint8_t)e[SIZE + 1] << 8;
-	uint64_t size = v & 1023;
-	for (v >>= 10; v; v--)
-		size *= 10;
-	return size;
-}
-
-/* Is fno to be seen? Not what this system keeps for itself, nor a computer. at: 1 = at the top of the player's own storage, where the maker's
- * system has left its lists; 2 = and the folder beside them has nothing in it. */
-static const char beside[] CONST(FOLDER) = "1:/Customize Playlist";
-static ALSO(FOLDER) int shown(int at)
-{
-	const char *name = fno.fname, *dot = strrchr(name, '.');
-	return !is_own(name) && !among("System Volume Information\0" "$RECYCLE.BIN\0" "FOUND.00\0" ".Trash\0" ".Spotlight-V100\0" ".fseventsd\0" "._\0", name)
-		&& !(at && dot && same_name(dot, ".LIB")) && !(at > 1 && same_name(name, beside + 3));
-}
-
-/* Reads the folder. The row to be chosen is that of `want`, or of what comes in its place. */
-static PART(FOLDER) void read_folder(void)
-{
-	HERE(FOLDER);
-	static BRIEF char e[NAME + 256];
-	int below = 0; /* how many of them come before that one */
-	uint32_t seen = 0;
-	DIR d;
-	int at = strcmp(path, "1:/") ? 0 : f_opendir(&d, beside) == FR_OK && f_readdir(&d, &fno) == FR_OK && !fno.fname[0] ? 2 : 1;
-	FRESULT r = HAS(store) ? f_opendir(&d, path) : FR_NOT_READY;
-	volume = r == FR_OK ? d.obj.id : 0;
-	n = before = after = 0;
-	used = 0;
-	while (r == FR_OK && (r = f_readdir(&d, &fno)) == FR_OK && fno.fname[0]) {
-		wdt_feed();
-		player_fill();
-		if (++seen == 1000)
-			ui_message_now("Reading...");
-		if (!shown(at) || (picking && !(fno.fattrib & AM_DIR))) /* where to? Into a folder */
-			continue;
-		uint32_t len = make(e, f_place(&d) / 32);
-		if (before && cmp(e, low) < 0) {
-			before++;
-			continue;
-		}
-		if (after && cmp(e, high) > 0) {
-			after++;
-			continue;
-		}
-		int out = 0;
-		while (!out && used + len + 2 * (uint32_t)(n + 1) > sizeof(pool)) { /* the end that is further from it makes room */
-			if (below > n - below) {
-				drop(0, low);
-				before++;
-				below--;
-				if (cmp(e, low) < 0)
-					out = ++before;
-			} else {
-				drop(n - 1, high);
-				after++;
-				if (cmp(e, high) > 0)
-					out = ++after;
-			}
-		}
-		if (out)
-			continue;
-		below += cmp(e, want) < 0;
-		add(e, len);
-	}
-	damaged = r != FR_OK;
-	seen_rev = store_rev;
-	rows = n + (picking != 0);
-	sel = below < n ? below : n - 1;
-	sel = sel < 0 || (picking && !want[NAME]) ? 0 : sel + (picking != 0);
-	items = -1;
-	inners = 0;
-}
-
-/* `want` stands for a folder or file of this name */
-static void wanted(int kind, const char *name)
-{
-	want[KIND] = (char)kind;
-	memset(want + PLACE, 0, 3);
-	strcpy(want + NAME, name);
-}
+#include "filelist.h"
 
 /* ---------- drawing ---------- */
 
-static const char only_computer[] = "Only a computer can change it: Settings, Storage, Copy files";
+/* Why nothing can be changed here. A computer cannot change such a card, either. */
+static const char *stays(void) { return store == OWN ? or_closed("Only a computer can change it: Settings, Storage, Copy files") : no_place(); }
 
 /* All of it, as soon as whoever is at work has finished: the part that draws it may be another one. */
 static void redraw(void)
@@ -411,7 +254,8 @@ static void draw_fresh(void)
 /* on: 1 = it is the one chosen, -1 = it is hidden from most eyes, and pale */
 static void row(int y, const struct icon *icon, int own, const char *text, int on)
 {
-	uint16_t back = on > 0 ? T->sel : g_mix(T->bg, T->bg2, y / 10), c = on > 0 ? T->sel_text : icon == &s_bin ? T->rec : T->accent, t = on > 0 ? T->sel_text : T->text;
+	uint16_t back = on > 0 ? T->sel : g_mix(T->bg, T->bg2, y / 10), t = on > 0 ? T->sel_text : T->text;
+	uint16_t c = on > 0 ? T->sel_text : icon == &s_bin ? T->rec : T->accent;
 	if (!g_hit(y, 21))
 		return;
 	if (on < 0) {
@@ -432,16 +276,21 @@ static int place_y(int i) { return page == LIST ? ROW_Y0 + (i - top) * ROW_H : r
 
 static ALSO(FOLDER) void entry(int y, int i, int on)
 {
-	static const struct icon *const known[1 + KINDS] CONST(FOLDER) = { 0, 0, &s_photo, &s_video, &s_book };
+	static const struct icon *const known[2 + KINDS] CONST(FOLDER) = { 0, 0, &s_photo, &s_video, &s_book, 0 };
 	const char *e = ent(i);
+	if (e[KIND] & NEW) {
+		row(y, 0, SIGN_NEW, "New folder", on);
+		return;
+	}
 	int k = opens(e);
 	const struct icon *icon = !(e[KIND] & A_FILE) ? &s_folder : k == 1 + MUSIC && !player_supported(e + NAME) ? &s_list : known[k];
-	row(y, icon, k ? SIGN_SONG : SIGN_PAGE, e + NAME, on ? 1 : -(e[KIND] & HIDDEN));
+	row(y, icon, k && k <= KINDS ? SIGN_SONG : SIGN_PAGE, e + NAME, on ? 1 : -(e[KIND] & HIDDEN));
 }
 
 /* the line at the bottom, with the key that shows more */
 static void footer(const char *left)
 {
+	FIT_BOTH(&f_body, left, "Menu", LCD_W - 27);
 	g_text(&f_body, g_width(&f_body, left) > 60 ? 3 : 8, 142, left, T->dim); /* "3000 inside" needs all the room there is */
 	ui_button(-3, KEY_Y, &k_next, "Menu");
 }
@@ -468,16 +317,49 @@ static ALSO(FOLDER) void preview(void)
 	}
 }
 
+/* Which storage it is, and how much is free there: the other one may have a folder of the same name. */
+static ALSO(FOLDER) void foot_of_storage(void)
+{
+	const struct place *p = &place[store];
+	char s[2 * TR_ROOM], b[TR_ROOM];
+	int to_come = (int)(p->n.end - p->n.at); /* below 0: nobody_knows */
+	strcpy(s, tr(title(store)));
+	if (to_come >= 0)
+		append(s, ": ");
+	if (to_come > 0) {
+		append(s, tr("Counting"));
+	} else if (!to_come) {
+		amount(b, bytes(p, p->all - p->n.used));
+		tr_put(s + strlen(s), "_ free", b);
+		if (g_width(&f_body, s) > LCD_W - 8) /* in longer words than the English ones */
+			tr_put(s, "_ free", b);
+	}
+	ui_center(142, &f_body, s, T->dim);
+}
+
+/* How large the file chosen is, or how much is in the folder chosen */
+static ALSO(FOLDER) void foot_of_entry(const char *e)
+{
+	char s[TR_ROOM] = "";
+	if (e[KIND] & A_FILE)
+		amount(s, size_of(e));
+	else if (items > 9999)
+		num_str(s, (uint32_t)items);
+	else if (items > 0)
+		tr_num(s, "_ inside", (uint32_t)items);
+	footer(items || e[KIND] & A_FILE ? s : "Empty");
+}
+
 static PART(FOLDER) void scene_folder(void)
 {
 	HERE(FOLDER);
 	const char *name = strrchr(path, '/') + 1;
-	int here = sel - (picking != 0);
-	char s[32];
-	ui_status(*name ? name : title(store), T->dim);
-	if (!n && !picking)
-		tell(18, 136, &i_folder, damaged ? "Can't be read" : "Empty", damaged ? "Check the card. Copy what you can." :
-		     writable(store) ? "Choose files in another folder: Menu, Copy to..." : only_computer);
+	int adds = !picking && n && ent(n - 1)[KIND] & NEW;
+	ui_names(*name ? name : title(store), T->dim);
+	if (n == adds && !picking)
+		tell(18 + adds * ROW_H, 136, &i_folder, damaged ? "Can't be read" : "Empty",
+		     damaged ? store == OWN ? "Keep a copy of your files" : "Check the card. Copy what you can" :
+		     writable(store) ? "" : stays());
 	if (rows)
 		ui_mark(place_y(sel) - glide);
 	for (int i = top; i < rows && i < top + 5; i++) {
@@ -489,25 +371,10 @@ static PART(FOLDER) void scene_folder(void)
 	preview();
 	scroll_bar(before + top, 5, before + n + after + (picking != 0));
 	g_rect(8, 138, LCD_W - 16, 1, T->line);
-	s[0] = 0;
-	if (picking || !n) { /* which storage this is, too: the other one may have a folder of the same name */
-		const struct place *p = &place[store];
-		strcpy(s, title(store));
-		append(s, ": ");
-		if (p->n.at < p->n.end)
-			append(s, "Counting...");
-		else
-			amount(s + strlen(s), bytes(p, p->all - p->n.used));
-		ui_center(142, &f_body, p->n.at < p->n.end ? s : append(s, " free"), T->dim);
-		return;
-	}
-	if (ent(here)[KIND] & A_FILE) {
-		amount(s, size_of(ent(here)));
-	} else if (items >= 0) { /* in the one chosen, not in this one */
-		num_str(s, (uint32_t)items);
-		strcpy(items ? s + strlen(s) : s, !items ? "Empty" : items > 9999 ? "" : " inside");
-	}
-	footer(s);
+	if (picking || !n || (adds && sel == n - 1))
+		foot_of_storage();
+	else
+		foot_of_entry(ent(sel));
 }
 
 enum { FULL = 4076 }; /* 99.5 percent */
@@ -516,15 +383,17 @@ static ALSO(DISKS) int counted(const struct place *p) { return p->fs && p->n.at 
 static ALSO(DISKS) void gauge(int x, int y, int r, int w, int s, int on, uint16_t none)
 {
 	struct place *p = &place[s];
-	uint16_t c = on ? T->sel_text : T->text;
+	uint16_t c = on ? ON_GLASS : T->text;
 	int full = p->shown > 3890 && !on;
 	char t[8];
 	ring(x, y, r, w, p->shown, none, full ? T->rec : on ? c : T->accent, full ? T->rec : on ? c : T->glow);
 	if (r > 20 && counted(p)) { /* what is free stands beside it, so a number alone could be that */
+		int word = g_width(&f_body, "full"), both = word <= 26; /* of a longer one the ring would hide the ends */
 		percent(t, p->shown);
-		if (p->shown < FULL)
-			g_text(&f_body, x - g_width(&f_body, t) / 2, y - 13, t, c);
-		g_text(&f_body, x - g_width(&f_body, "full") / 2, y - (p->shown < FULL ? 1 : 7), "full", c);
+		if (p->shown < FULL || !both)
+			g_text(&f_body, x - g_width(&f_body, t) / 2, y - (both ? 13 : 7), t, c);
+		if (both)
+			g_text(&f_body, x - word / 2, y - (p->shown < FULL ? 1 : 7), "full", c);
 	} else {
 		const struct icon *is = r > 30 ? &i_card : s == OWN ? &s_player : &s_card;
 		g_icon(is, x - is->w / 2, y - is->h / 2, on ? c : p->fs || r > 30 ? T->accent : T->dim);
@@ -538,29 +407,27 @@ static PART(DISKS) void scene_first(void)
 	ui_light(3, 21 + store * 60, 122, 57);
 	for (int s = 0; s < STORES; s++) {
 		int y = 21 + s * 60, on = s == store, wrong = about(s);
-		uint16_t c = on ? T->sel_text : T->text, pale = on ? c : T->dim;
+		uint16_t c = on ? ON_GLASS : T->text, pale = on ? c : T->dim;
 		if (!g_hit(y, 57))
 			continue;
 		if (wrong < 2)
-			gauge(101, y + 21, 18, 4, s, on, on ? g_mix(T->sel, c, 3) : T->line);
-		g_text(&f_bold, 11, y + 3, title(s), c);
-		char full[12];
+			gauge(101, y + 21, 16, 4, s, on, on && GLASS > 99 ? g_mix(T->sel, c, 3) : T->line);
+		if (!*line) /* two lines are in the middle */
+			y += 9;
 		const char *more = kind;
-		if (s == CARD && card_name[0] && !wrong) {
-			more = card_name;
-		} else if (wrong < 2 && counted(&place[s])) { /* what kind it is means nothing to most people */
-			percent(full, place[s].shown);
-			more = place[s].shown < FULL ? append(full, " full") : "Full";
-		}
+		if (place[s].fs && wrong < 2) /* the ring says how full it is, and what kind it is means nothing to most people */
+			more = s == CARD && !wrong && card_name[0] ? card_name : counted(&place[s]) && place[s].shown >= FULL ? "Full" : "";
+		g_text(&f_bold, 11, y + (*more ? 3 : 13), title(s), c); /* alone it stands beside the middle of the ring */
 		int cut = ui_text(&f_body, 11, y + 20, wrong < 2 ? 71 : 109, more, pale, on);
 		if (on)
 			wide = cut;
+		FIT(&f_body, line, LINE_W);
 		g_text(&f_body, 11, y + 38, line, wrong != 1 ? pale : on ? c : T->rec);
 	}
 	if (!picking) {
 		footer("");
 	} else if (place[OWN].fs && !writable(OWN)) {
-		ui_center(142, &f_body, "Settings, Storage", T->dim);
+		ui_center(142, &f_body, or_closed("Settings, Storage"), T->dim);
 	} else { /* what goes there, not where to: so with the sign of copying or moving */
 		int w = g_width(&f_body, file_name), x = w < LCD_W - 24 ? (LCD_W - 16 - w) / 2 : 4;
 		if (picking == 1 + JOB_COPY)
@@ -568,6 +435,23 @@ static PART(DISKS) void scene_first(void)
 		else
 			g_icon(&s_order, x, 144, T->dim);
 		ui_text(&f_body, x + 16, 142, LCD_W - 24, file_name, T->dim, 0);
+	}
+}
+
+/* They get fuller up to what there is */
+static PART(DISKS) void fill_rings(void)
+{
+	HERE(DISKS);
+	for (int s = 0; s < STORES; s++) {
+		struct place *p = &place[s];
+		int d = share(p) - p->shown;
+		if (!d || (page == STORE && s != store))
+			continue;
+		p->shown += d / 4 ? d / 4 : d;
+		if (page == FIRST)
+			app_draw(21 + s * 60, 57);
+		else
+			app_draw(20, 51); /* of either storage */
 	}
 }
 
@@ -589,21 +473,21 @@ static PART(DISKS) void scene_store(void)
 		ui_mark(place_y(sel) - glide);
 	if (!p->in) {
 		gauge(63, 57, 33, 7, store, 0, T->line);
-		lines(&f_body, 6, LCD_W - 6, lines(&f_bold, 6, LCD_W - 6, 99, 1, kind, T->text), 2, "Insert a card to see its files.", T->text);
+		lines(&f_body, lines(&f_bold, 99, 1, kind, T->text), 2, "Insert a card to see its files", T->text);
 	} else if (!p->fs) {
-		char s[48];
-		strcpy(s, "Format it to use its ");
-		append(append(s, kind), " here.");
-		tell(18, place_y(0), &i_card, line, store == OWN ? "A computer may help: Settings, Storage, Copy files" : sd_sectors ? s : "It does not answer. Try it in a computer.");
+		char s[2 * TR_ROOM];
+		tr_put(s, "Format it to use its _ here", kind);
+		tell(18, place_y(0), &i_card, line,
+		     store == OWN ? "A computer may help: Settings, Storage, Copy files" : sd_sectors ? s : "It does not answer. Try it in a computer");
 	} else {
 		gauge(30, y, 23, 6, store, 0, T->line);
 		y -= *more ? 26 : 18;
 		ui_text(&f_bold, 60, y, LCD_W - 66, whole, T->text, 0);
 		ui_text(&f_body, 60, y + 18, LCD_W - 66, kind, T->dim, 0);
 		ui_text(&f_body, 60, y + 34, LCD_W - 66, more, T->dim, 0);
-		lines(wrong || locked ? &f_body : &f_bold, 6, LCD_W - 6, store == OWN ? 78 : 70, 1, wrong ? line : locked ? "Can't be changed" : left, wrong ? T->rec : T->text);
+		lines(wrong || locked ? &f_body : &f_bold, store == OWN ? 78 : 70, 1, wrong ? line : locked ? "Can't be changed" : left, wrong ? T->rec : T->text);
 		if (store == OWN)
-			lines(&f_body, 4, LCD_W - 4, 100, 2, "Add files: Settings, Storage, Copy files", T->dim);
+			lines(&f_body, 100, 2, or_closed("Add files: Settings, Storage, Copy files"), T->dim);
 	}
 	for (int i = 0; i < rows; i++)
 		row(place_y(i), icon[store_row(i)], 0, text[store_row(i)], i == sel);
@@ -611,48 +495,77 @@ static PART(DISKS) void scene_store(void)
 
 /* ---------- the menu of a file or folder ---------- */
 
-enum { M_OPEN, M_COPY, M_MOVE, M_DELETE, M_DETAILS };
-static uint8_t choice[5];
+enum { M_OPEN, M_COPY, M_MOVE, M_NAME, M_DELETE, M_DETAILS, M_FOLDER };
+static uint8_t choice[6];
+static uint8_t fixed_here; /* Move and New name are pale, and only say why */
 
+/* What the player itself looks for under this name and in this place, on both storages: there it stays. It can be copied, and deleted. The menu has all rows all
+ * the same: where somebody expects Move, there must not be Delete. What nobody else can make any use of is not on show (OWN_FILES). */
+static const char fixed[] = "/Music\0/Photos\0/Videos\0/Books\0/REC\0/Style\0/Radio.txt\0/Music/Favorites.m3u8\0/Style/theme.txt\0/Style/wallpaper.bmp\0"
+	"/Style/wallpaper before.bmp\0/Style/boot.bmp\0";
+static __attribute__((noinline)) int is_fixed(const char *name) /* in the common part: that of the menu is full */
+{
+	const char *p = fixed, *is = (const char *)strip;
+	path_join((char *)strip, path, name);
+	while (*p && !same_name(p, is + 2 * store))
+		p += strlen(p) + 1;
+	return *p;
+}
+
+static void choose(int what);
 static PART(FOLDER) void menu(void)
 {
 	HERE(FOLDER);
 	cur = sel;
-	rows = 0;
-	if (opens(ent(cur)))
-		choice[rows++] = M_OPEN;
-	if (writable(CARD) || writable(OWN))
-		choice[rows++] = M_COPY;
-	if (writable(store)) {
-		choice[rows++] = M_MOVE;
-		choice[rows++] = M_DELETE;
+	if (ent(cur)[KIND] & NEW) { /* there is nothing to choose from */
+		choose(M_FOLDER);
+		return;
 	}
-	choice[rows++] = M_DETAILS;
+	int i = 0;
+	if (opens(ent(cur)))
+		choice[i++] = M_OPEN;
+	if (writable(CARD) || writable(OWN))
+		choice[i++] = M_COPY;
+	if (writable(store)) {
+		fixed_here = (uint8_t)is_fixed(ent(cur) + NAME);
+		choice[i++] = M_MOVE;
+		choice[i++] = M_NAME;
+		choice[i++] = M_DELETE;
+	}
+	choice[i++] = M_DETAILS;
+	rows = i;
 	page = MENU;
 	sel = 0;
 	redraw();
 }
 
+static PART(FOLDER) int refused(int what) { return fixed_here && (what == M_MOVE || what == M_NAME); }
+
 static PART(FOLDER) void scene_menu(void)
 {
 	HERE(FOLDER);
-	static const char *const text[] CONST(FOLDER) = { "Open", "Copy to...", "Move to...", "Delete", "Details" };
-	static const struct icon *const icon[] CONST(FOLDER) = { &s_play, 0, &s_order, &s_bin, &s_info };
+	static const char *const text[] CONST(FOLDER) = { "Open", "Copy to...", "Move to...", "New name", "Delete", "Details" };
+	static const struct icon *const icon[] CONST(FOLDER) = { &s_play, 0, &s_order, &s_tag, &s_bin, &s_info };
 	const char *e = ent(cur);
-	char s[12] = "";
+	char s[TR_ROOM] = "";
 	if (e[KIND] & A_FILE)
 		amount(s, size_of(e));
-	ui_status(e[KIND] & A_FILE ? "File" : "Folder", T->dim);
+	if (rows == ROWS) /* they take the whole screen */
+		ui_names(e + NAME, T->dim);
+	else
+		ui_status(e[KIND] & A_FILE ? "File" : "Folder", T->dim);
 	ui_mark(place_y(sel) - glide);
-	tell(20, place_y(0), sign_of(!(e[KIND] & A_FILE), e + NAME), e + NAME, rows > 4 ? "" : rows > 3 ? s : store ? only_computer : "The card is locked");
+	if (rows < ROWS)
+		tell(20, place_y(0), sign_of(!(e[KIND] & A_FILE), e + NAME), e + NAME, rows > 4 ? "" : writable(store) ? s : stays());
 	for (int i = 0; i < rows; i++)
-		row(place_y(i), icon[choice[i]], SIGN_COPY, text[choice[i]], i == sel);
+		row(place_y(i), icon[choice[i]], SIGN_COPY, text[choice[i]], i == sel ? 1 : -refused(choice[i]));
 }
 
 static void scene(void)
 {
 	static void (*const draw[])(void) = { scene_first, scene_store, scene_folder, scene_menu };
 	g_grad(T->bg, T->bg2);
+	style_waves();
 	if (part_in == part_of_page() + 1)
 		draw[page]();
 	else
@@ -739,15 +652,15 @@ static void up(void)
 }
 
 /* Into a storage. To copy or move something there: to the folder of the same name, or the next one above it that there is. */
-static void enter(void)
+static PART(DISKS) void enter(void)
 {
+	HERE(DISKS);
 	DIR d;
 	const char *same = file_dir + 2 * store_of(file_dir);
 	strcpy(path, store ? "1:" : "");
 	append(path, picking && strlen(same) < sizeof(path) - 2 ? same : "/");
 	while (picking && f_opendir(&d, path) != FR_OK && above()) {}
 	wanted(0, "");
-	show_folder();
 }
 
 /* Two files or folders whose names differ in nothing but their case: whoever asks for one gets the first. */
@@ -774,6 +687,24 @@ static ALSO(FOLDER) void open_list(const char *name)
 		app_say("Songs not found");
 }
 
+/* A photo, film, book or new version: the program for it is next, and then this one again. */
+static ALSO(FOLDER) void open_with(int kind, const char *name)
+{
+	strcpy(file_dir, path);
+	strcpy(file_name, name);
+	if (kind < KINDS)
+		browse = kind;
+	app_page = PAGE_FILE;
+	app_next = NEXT_APPS(APP_FILES, -1);
+	if (kind == VIDEOS) {
+		if (!app_alone(APP_VIDEOS))
+			app_next = 0;
+	} else {
+		app_next = NEXT_APPS(kind < KINDS ? APP_PHOTOS + kind - PHOTOS : APP_UPDATE, APP_FILES);
+		leave = 1;
+	}
+}
+
 static PART(FOLDER) void open_entry(int i)
 {
 	HERE(FOLDER);
@@ -797,18 +728,7 @@ static PART(FOLDER) void open_entry(int i)
 		else
 			open_list(e + NAME);
 	} else if (kind > 0) {
-		strcpy(file_dir, path);
-		strcpy(file_name, e + NAME);
-		browse = kind;
-		app_page = PAGE_FILE;
-		app_next = NEXT_APPS(APP_FILES, -1);
-		if (kind == VIDEOS) {
-			if (!app_alone(APP_VIDEOS))
-				app_next = 0;
-		} else {
-			app_next = NEXT_APPS(APP_PHOTOS + kind - PHOTOS, APP_FILES);
-			leave = 1;
-		}
+		open_with(kind, e + NAME);
 	}
 }
 
@@ -832,8 +752,10 @@ static void hand_over(int what)
 	job->card = from_card;
 	job->folder = !from_kind;
 	strcpy(job->to, path);
+	job->what = (uint8_t)what;
+	card_news |= new_waits; /* is it still there afterwards? */
 	app_page = (uint8_t)(PAGE_FILE + what);
-	app_next = NEXT_APPS(APP_FILEASK, APP_FILES);
+	app_next = NEXT_APPS(what < JOB_NAME ? APP_FILEASK : APP_NAME, APP_FILES);
 	leave = 1;
 }
 
@@ -858,6 +780,10 @@ static PART(FOLDER) void choose(int what)
 {
 	HERE(FOLDER);
 	const char *e = ent(cur);
+	if (refused(what)) {
+		app_say("The player needs it");
+		return;
+	}
 	if (what != M_OPEN && what != M_DETAILS && taping())
 		return;
 	page = LIST;
@@ -873,7 +799,7 @@ static PART(FOLDER) void choose(int what)
 	else if (what == M_COPY || what == M_MOVE)
 		where_to(what == M_COPY ? JOB_COPY : JOB_MOVE);
 	else
-		hand_over(what == M_DELETE ? JOB_DELETE : JOB_DETAILS);
+		hand_over(what == M_NAME ? JOB_NAME : what == M_FOLDER ? JOB_FOLDER : what == M_DELETE ? JOB_DELETE : JOB_DETAILS);
 	if (page == LIST && !leave && !picking)
 		redraw();
 }
@@ -888,6 +814,27 @@ static int fast(int k)
 	times = k == key && clock_ms() - done_t < 160 ? times + 1 : 0;
 	key = k;
 	return times > 12;
+}
+
+/* Another row is chosen now: the light glides there if it is the one beside. old, was: the row before, or -9 if that one is not here any more, and the
+ * first one in sight then */
+static void show_step(int old, int was)
+{
+	ui_scroll = 0;
+	still_t = clock_ms();
+	items = -1;
+	if (page == LIST)
+		follow();
+	if (top == was && (sel - old == 1 || old - sel == 1)) {
+		int sliding = glide != 0, first = sel > old ? old - sliding : sel; /* still sliding: also in the row before */
+		glide = (sel - old) * 15;
+		app_draw(place_y(first) - GLOW, (2 + sliding) * ROW_H + 2 * GLOW);
+	} else {
+		glide = 0;
+		app_draw(ROW_Y0 - GLOW, LCD_H);
+	}
+	if (page == LIST)
+		app_draw(138, LCD_H - 138);
 }
 
 static void step(int k)
@@ -908,27 +855,13 @@ static void step(int k)
 	if (sel < 0 || sel >= rows) { /* around */
 		int last = sel < 0;
 		if (page == LIST && (before || after)) {
-			wanted(last ? A_FILE : 0, last ? "\xf4\x8f\xbf\xbf" : ""); /* no letter comes after this one */
+			wanted(last ? A_FILE : 0, last ? last_name : "");
 			read_folder();
 			old = -9;
 		}
 		sel = last ? rows - 1 : 0;
 	}
-	ui_scroll = 0;
-	still_t = clock_ms();
-	items = -1;
-	if (page == LIST)
-		follow();
-	if (top == was && (sel - old == 1 || old - sel == 1)) {
-		int sliding = glide != 0, first = sel > old ? old - sliding : sel; /* still sliding: also in the row before */
-		glide = (sel - old) * 15;
-		app_draw(place_y(first) - GLOW, (2 + sliding) * ROW_H + 2 * GLOW);
-	} else {
-		glide = 0;
-		app_draw(ROW_Y0 - GLOW, LCD_H);
-	}
-	if (page == LIST)
-		app_draw(138, LCD_H - 138);
+	show_step(old, was);
 }
 
 /* Checking or formatting the card is for card.c. */
@@ -943,6 +876,7 @@ static PART(DISKS) void to_card(int page_of_it)
 	c->id = sd_id;
 	c->all = p->fs ? bytes(p, p->all) : (uint64_t)sd_sectors * 512;
 	c->used = p->fs && p->n.used > 2 ? bytes(p, p->n.used) : 0; /* a folder or two of the system itself do not count */
+	c->known = p->n.at == p->n.end;
 	c->direct = direct;
 	about(CARD);
 	if (p->fs)
@@ -962,9 +896,10 @@ static void play(void)
 			if (!taping())
 				to_card(what == R_CHECK ? CARD_CHECK : CARD_FORMAT);
 		} else if (picking && !writable(store)) {
-			app_say(place[store].fs ? "Can't be changed" : place[store].in ? "Can't be read" : "Insert a card");
+			app_say(!place[store].fs ? place[store].in ? "Can't be read" : "Insert a card" : store ? or_closed("Can't be changed") : "Can't be changed");
 		} else if (place[store].fs) {
 			enter();
+			show_folder();
 		} else if (page == FIRST) {
 			show_store();
 		}
@@ -1108,31 +1043,42 @@ static int open(void)
 	return 1;
 }
 
+/* What can be said at once: what the file is and from when it is, or, without e, what would come here. A folder is opened. */
+static ALSO(FOLDER) FRESULT look_first(const char *e)
+{
+	static const char what[][16] CONST(FOLDER) = { "Can't be opened", "Song", "Photo", "Video", "Book", "New version" };
+	inside.sect = 0;
+	items = inners = 0;
+	inner_sign = e ? sign_of(!(e[KIND] & A_FILE), e + NAME) : sign_of(!from_kind, file_name);
+	if (!e) {
+		strcpy(inner[0], "+ ");
+		strncpy(inner[inners++] + 2, file_name, sizeof(*inner) - 3);
+	} else if (e[KIND] & A_FILE) {
+		uint16_t d;
+		int k = opens(e);
+		strcpy(inner[0], tr(k == 1 + MUSIC && !player_supported(e + NAME) ? "Playlist" : what[k]));
+		memcpy(&d, e + DATE_AT, 2);
+		inners = 1 + (*date_text(inner[1], d) != 0);
+	} else {
+		path_join((char *)strip, path, e + NAME);
+		return f_opendir(&inside, (char *)strip);
+	}
+	return FR_OK;
+}
+
 /* What is in the folder chosen, some at a time, or what the file chosen is */
 static PART(FOLDER) void look_inside(void)
 {
 	HERE(FOLDER);
-	static const char what[][16] CONST(FOLDER) = { "Can't be opened", "Song", "Photo", "Video", "Book" };
 	const char *e = sel < (picking != 0) ? 0 : ent(sel - (picking != 0));
 	FRESULT r = FR_OK;
-	if (items < 0) {
-		inside.sect = 0;
+	if (e && e[KIND] & NEW) {
+		still_t = clock_ms() + 0x40000000;
 		items = inners = 0;
-		inner_sign = e ? sign_of(!(e[KIND] & A_FILE), e + NAME) : sign_of(!from_kind, file_name);
-		if (!e) { /* what would come here */
-			strcpy(inner[0], "+ ");
-			strncpy(inner[inners++] + 2, file_name, sizeof(*inner) - 3);
-		} else if (e[KIND] & A_FILE) {
-			uint16_t d;
-			int k = opens(e);
-			strcpy(inner[0], k == 1 + MUSIC && !player_supported(e + NAME) ? "Playlist" : what[k]);
-			memcpy(&d, e + DATE_AT, 2);
-			inners = 1 + (*date_text(inner[1], d) != 0);
-		} else {
-			path_join((char *)strip, path, e + NAME);
-			r = f_opendir(&inside, (char *)strip);
-		}
+		return;
 	}
+	if (items < 0)
+		r = look_first(e);
 	for (int i = 0; i < 16 && r == FR_OK && inside.sect; i++) {
 		r = f_readdir(&inside, &fno);
 		if (r == FR_OK && fno.fname[0] && shown(0)) {
@@ -1147,7 +1093,7 @@ static PART(FOLDER) void look_inside(void)
 	if (!inside.sect || r != FR_OK) {
 		still_t = clock_ms() + 0x40000000; /* done */
 		if (!inners)
-			strcpy(inner[inners++], r != FR_OK ? "Can't be read" : "Nothing in here");
+			strcpy(inner[inners++], tr(r != FR_OK ? "Can't be read" : "Nothing in here"));
 	}
 }
 
@@ -1164,7 +1110,7 @@ static void tick(void)
 		if (counts)
 			count(p);
 		p->bad |= s == CARD && sd_errors != p->errors;
-		if (p->bad != was || (counts && p->n.at == p->n.end)) /* on an empty card the ring stays as it is, and a folder may show what is free */
+		if (p->bad != was || (counts && p->n.at >= p->n.end)) /* on an empty card the ring stays as it is, and a folder may show what is free */
 			redraw();
 	}
 	draw_fresh();
@@ -1179,20 +1125,9 @@ static void tick(void)
 		return;
 	t = now;
 	if (wide)
-		app_draw(page == FIRST ? 41 + store * 60 : place_y(sel), 21);
-	if (page == FIRST || page == STORE) { /* the rings fill */
-		for (int s = 0; s < STORES; s++) {
-			struct place *p = &place[s];
-			int d = share(p) - p->shown;
-			if (!d || (page == STORE && s != store))
-				continue;
-			p->shown += d / 4 ? d / 4 : d;
-			if (page == FIRST)
-				app_draw(21 + s * 60, 57);
-			else
-				app_draw(20, 51); /* of either storage */
-		}
-	}
+		app_draw(page == FIRST ? 41 + store * 60 : place_y(sel), page == FIRST ? 30 : 21);
+	if (page < LIST)
+		fill_rings();
 	if (page == LIST && rows && (int32_t)(now - still_t) > (rows > 4 ? 250 : 0)) {
 		int was = items < 0 ? -1 : inners;
 		look_inside();

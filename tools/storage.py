@@ -16,6 +16,7 @@ BLOCK = 1 << 20    # bytes that are written and compared at a time
 SETTLE = 8 << 20   # after so many everything is sent to the storage: otherwise it would wait in the computer's memory, and nobody knew how far it is
 SPARE = 8 << 20    # bytes that stay free: tables and folders grow, too
 TRIES = 3
+LEVELS = 10         # so many folders in each other, within the one for songs or photos: the player looks at twelve at most
 PLACES, PLACE = 16, 1 << 12  # of a large file so many places are compared, each of so many bytes, and of a small one three
 PART = ".nocturne-{}.part"  # what a file is called until it is whole. The player does not show names that begin with a dot
 
@@ -33,22 +34,30 @@ def plain(name):
     return unicodedata.normalize("NFC", name).casefold()
 
 
+def shorter(name, most):
+    """A name with so many bytes at most. What goes is before its last letters: "CD 1" there may be all that tells it from the next one"""
+    if len(name.encode()) <= most:
+        return name
+    n = max(0, len(name) - 12)
+    while n < len(name) and (len(name[n:].encode()) > most // 3 or unicodedata.category(name[n])[0] in "MZ"):  # no mark without its letter, and no space
+        n += 1
+    front, end = name[:n], ".." + name[n:]
+    while len((front + end).encode()) > most:
+        front = front[:-1].rstrip(" .")
+    return (front + end).strip(" .")
+
+
 def legal(name, most=110):
-    """The name as every storage takes it and the player can show it; may be empty. (Its most is 255 bytes, with the folders.)"""
+    """The name as every storage takes it and the player can show it; may be empty. (The player has room for 255 bytes, and for as many of all its folders.)"""
     name = unicodedata.normalize("NFC", name.encode("utf-8", "replace").decode())
-    name = re.sub(r'[\x00-\x1f\x7f<>:"/\\|?*]', "_", name).strip(" .")
-    while len(name.encode()) > most:
-        name = name[:-1].rstrip(" .")
+    name = shorter(re.sub(r'[\x00-\x1f\x7f<>:"/\\|?*]', "_", name).strip(" ."), most)
     return re.sub(r"(?i)^(con|prn|aux|nul|com\d|lpt\d)(?=\.|$)", r"\1_", name)  # Windows could not open those
 
 
 def legal_folders(names, most=150):
-    """The same for folders, one inside the other. All of them together have to be short enough."""
-    names = [legal(n) or "_" for n in names[:8]]
-    while sum(len(n.encode()) + 1 for n in names) > most:
-        i = max(range(len(names)), key=lambda i: len(names[i].encode()))
-        names[i] = names[i][:-1].rstrip(" .")
-    return names
+    """The same for folders, one inside the other. All of them together have to be short enough. Of too many the last ones stay, which tell most, and the first"""
+    names = [legal(n) or "_" for n in [*names[:1], *names[1:][1 - LEVELS:]]]
+    return next(those for those in ([shorter(n, each) for n in names] for each in range(110, 0, -1)) if sum(len(n.encode()) + 1 for n in those) <= most)
 
 
 def numbered(name, end, taken):

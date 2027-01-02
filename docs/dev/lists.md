@@ -11,12 +11,9 @@
 | `os/src/lists.c`, `lists.h` | reads text of any kind; reads playlists and finds their songs; the favorites |
 | `os/src/lyrics.c`, `lyrics.h` | which line is to be seen now |
 | `os/src/library.c` | shows a playlist as a folder (`K_LIST`, `loose == LISTED`), and plays through it (`pick_listed()`) |
-| `os/src/main.c` | the rows of the song's menu, `play_from()`, the title's place, deleting |
+| `os/src/shell/` | `choices.c`: the rows of the song's menu; `playing.c`: `play_from()`, and deleting a song; `rows.c`: the title above them |
 | `os/src/files.c` | `open_list()`: plays a playlist from its first song on that is there |
 | `sim/lists_test.py`, `sim/lyrics_test.py` | the tests; `sim/cards.py` makes their cards and songs, `sim/texts.c` calls the readers directly |
-
-Nothing of all this is written into the player's own storage [for now](storage.md#writing-it-safely): favorites need a card, and only
-songs on a card can be deleted. From the day that is turned on, it works there without another change.
 
 ## Reading a text
 
@@ -24,9 +21,9 @@ Nothing of a list is kept in memory, so it may be of any length: it is read agai
 same goes for lyrics. The text lies in the drawing buffer meanwhile (`WORK`, `lists.h`); so nothing may be drawn between reading a line
 and using it. It is read sector by sector, with a turn for the music after each.
 
-`text_line()` gives the lines as UTF-8, whatever they were: UTF-8, UTF-16 with its mark at the start, or Windows-1252, which is assumed
-for each character that is no UTF-8. `\` becomes `/`. Of a line of more than 1 KB the end counts, as the name of the song is there. After
-4 MB a text is over.
+`text_line()` gives the lines as UTF-8, whatever they were: UTF-8, UTF-16 with its mark at the start, or Windows-1252, which is assumed for each
+character that is no UTF-8. The sign for a letter that was lost (U+FFFD) is one itself: some programs leave it in the names of files. `\` becomes
+`/`. Of a line of more than 1 KB the end counts, as the name of the song is there. After 4 MB a text is over.
 
 ## Finding the songs
 
@@ -39,12 +36,15 @@ regard to capital letters:
 
 The part that was left out for one song is tried first with the next, so that a list from a computer costs one attempt per song.
 
-Some programs write paths like web addresses, `A%20B.mp3`. `list_next()` puts the letters in; `WORK->written` has the entry as it was, and
-that is tried after it, as there are files with such names.
+Some programs write paths like web addresses, `A%20B.mp3`. But a file may also be called just like that, and what the player writes itself has
+every name as it is. So each of these ends is tried as it stands in the list first, and then with the letters that such codes stand for
+(`list_letters()`). A shorter end never counts before both of them: else `A/%41/1.mp3` would lead to a `1.mp3` beside the list.
+
+When something gets a new name in Files or in the Recorder's list, every list that leads to it is [written anew](files.md#new-names).
 
 ## Showing and playing
 
-Lists come after the songs of a folder, at the top after the folders. Of each, up to 16 songs are looked for, for a second per folder at
+Lists come after the songs of a folder, at the top after the folders. Of each on show, up to 16 songs are looked for, for a second per page at
 most; one of which none is there has no row (`list_worth()`). A longer list, or one that there was no time for, is shown without that. An
 opened list is shown in pages of 27 entries. Songs that are not there have no row, but they count: "3 / 25" are places in the file.
 
@@ -58,7 +58,9 @@ plays each of the others once.
 
 The [settings file](storage.md#settings) has the place and the list behind the end of the folder's name, where older versions had zeros
 and do not look. There is room for 244 letters of folder and list together. If they need more, or without a place for that file, only the
-song is remembered: in the clock's registers, by the upper 24 bits of `song_sum()`, for which `song_find()` goes through the folders.
+song is remembered: in the clock's registers, by the upper 23 bits of `song_sum()`, for which `song_find()` goes through the folders.
+Each time a storage is started `settings_load()` looks whether the song or recording is still there. If a computer has moved or deleted it,
+Home offers none.
 
 ## Songs from anywhere, one after another
 
@@ -91,9 +93,9 @@ not shown in Music, as its name begins with a dot. `play_from()` works with any 
 playing screen opens with the first sound. [The Library](library.md#what-plays) does all of this.
 
 **A queue in memory** needs no file, but it lasts only until the player is switched off. It has sums in place of paths, so before each
-song the folders are gone through until one has that sum: a quarter of a second with 1,000 songs, two with 8,000, ten at most, and four
-folders deep. Two songs with the same sum are to be expected in one of ten thousand queues out of 3,000 songs; then the first of them
-plays.
+song the folders are gone through until one has that sum: a quarter of a second with 1,000 songs, two with 8,000, ten at most, and twelve
+folders deep, as Find music does. Two songs with the same sum are to be expected in one of ten thousand queues out of 3,000 songs; then
+the first of them plays.
 
 In the simulator, `queue:2=/Music/a.mp3|1:/Music/b.mp3` does the same as a program would.
 
@@ -130,7 +132,8 @@ Memos are not among them, and neither is a folder whose card is out: it may come
 ## Favorites
 
 `Favorites.m3u8` lies where [`own_file()`](storage.md#what-the-player-remembers) says, one path a line; or on the card if there is one and
-none in the player.
+none in the player. If a card has taken the player's place, it is the other way round: a new song goes into the list on the card, which counts
+from then on.
 
 - **Changed in place:** a new song is written behind the end, and one that is taken out gets a `#` in place of the first letter of its
   line, which makes it a comment. So there is no moment at which a list could be lost, no second file, and one change writes two or three

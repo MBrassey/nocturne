@@ -9,6 +9,9 @@
 #define INBUF 8192 /* bytes of the file in memory */
 #define AFTER 48   /* bytes behind them that may be read: they do not matter */
 
+struct spare { uint8_t *at; uint32_t bytes; };
+#define SPARE_MOST 3
+
 struct codec {
 	int stack;                    /* bytes of it that frame() needs, with a reserve */
 	int (*open)(void);            /* looks at the beginning of song_file and fills in `song`. 0 = it cannot be played */
@@ -19,22 +22,30 @@ struct codec {
 	int by_time;                  /* that place is exact, while one in the middle of the file means little */
 	int (*more)(void);            /* or 0. Called before the file is read on: may read elsewhere in it, which whole() and frame()
 	                               * cannot. 0 = that failed */
+	int (*spare)(struct spare *); /* or 0. Which memory the song that plays leaves to others: how many pieces, SPARE_MOST at most. Until the next one
+	                               * begins, which takes it all without asking. song_wide is not among them */
 };
 /* Only the decoder of the song that plays is in memory (link.ld): they may only be used through song.codec. */
 extern const struct codec codec_mp3, codec_wav, codec_flac, codec_aac, codec_m4a, codec_vorbis, codec_wma, codec_ape, codec_mp2;
 
 /* The song being played, from start to end in the file. song_in[at..at+fill) is not decoded yet, pos is where the file goes on. */
 extern struct song {
+	uint8_t halved;  /* 1 = the file has twice as many samples a second (halve.h). These four come first: that makes the code shorter */
+	uint8_t exact;   /* its length is known, not only estimated */
+	uint8_t follows; /* the one before has come to its end, which is still to be heard: this one may join it */
+	uint8_t late;    /* it could not make up for what was missing in 0.3 s: nobody waits for that any more */
 	const struct codec *codec;
 	const char *path;
 	uint32_t start, end, pos, at, fill;
-	uint32_t hz, channels, kbps;
+	uint32_t hz, channels, kbps; /* hz: of what comes out of the decoder, 64000 at most (FILE_HZ) */
 	uint32_t base, played;   /* the second at which playing began, and the samples since */
 	uint32_t samples, bytes; /* so far, for the average */
 	uint32_t failed, tries;  /* where reading failed last, and how often it was tried again there */
 	uint32_t jump;           /* not 0: the file goes on there */
-	int exact;               /* its length is known, not only estimated */
+	uint32_t holes;          /* so many places one behind the other could not be read */
+	uint32_t unread;         /* it has failed so often. Whoever has files open on that card finds them closed then, and was not the reason (bigapp.c) */
 } song;
+#define FILE_HZ (song.hz << song.halved)
 extern FIL song_file;
 extern uint8_t song_in[INBUF + AFTER];
 
@@ -44,14 +55,34 @@ extern uint8_t song_in[INBUF + AFTER];
 extern uint32_t codec_mem[CODEC_MEM / 4];
 #define CODEC_MORE 7176
 extern uint32_t codec_more[CODEC_MORE / 4]; /* no controller reaches it: not for reading files into */
-extern int16_t song_wide[2 * PIECE] __attribute__((aligned(4))); /* only in use while song.hz is above 64000 */
+/* room for one more piece, behind the two in more_buf (player.h): only in use at other speeds (player.c), but not if the song is Vorbis or WMA:
+ * their decoders have it */
+extern uint8_t more_buf[];
+#define song_wide (*(int16_t (*)[2 * PIECE])(void *)(more_buf + 2 * 4 * PIECE))
 #define CODEC_PLACE 20480
 #ifndef SIM
 #define codec_place __codec_start
 #endif
 extern uint8_t codec_place[]; /* the decoder's own place, for others while no song plays, but only after this: */
 void codec_lend(void);        /* the next song brings its decoder again */
-#define RADIO_PLACE 6144      /* The radio needs only so much of it (link.ld): what lies behind that is free while it is in use */
+/* What lies behind the one of a song, up to the last bytes of that place. In the simulator they are elsewhere: there it is about as much as on the player */
+#ifdef SIM
+#define BEHIND(end, bytes) { codec_place + CODEC_PLACE - (bytes), bytes }
+#else
+extern uint8_t mp3_end[], mp2_end[], aac_end[], flac_end[], ape_end[]; /* link.ld */
+#define BEHIND(end, bytes) { end, (uint32_t)(size_t)codec_place + CODEC_PLACE - 16 - (uint32_t)(size_t)(end) }
+#endif
+#define RADIO_PLACE 7168      /* The radio needs only so much of it (link.ld): what lies behind that is free while it is in use.. */
+#define ENCODER_PLACE 13312   /* ..but for this much, while it is recorded: mp3enc.c. For the microphone that goes to the same place */
+#define QUIET_PLACE 2560      /* And for the noise filter of the Recorder (quiet.c), which lies where the radio would */
+#define LIGHT_PLACE 7680      /* And for the light: while the player starts, the rest of the start lies behind that (link.ld) */
+
+/* For a program that has a song for itself while it is alone (app.h): what the player does with one, step by step. They are linked with clipapp.c, which alone
+ * uses them (player.c). No sound of another song may wait any more (player_rest()) */
+int song_begins(const char *path); /* Opens it and fills in `song`. How many pieces of its sound have room: 5, with song_wide, or 4. 0 = it cannot be played */
+int song_reads(void);              /* fills song_in, and opens the file again if the card failed meanwhile. 0 = it cannot be read any more */
+int song_decodes(int16_t *to);     /* the next samples of what is in there, always stereo: how many, 0 = none yet */
+extern char song_path[520];        /* the player's (shell/playing.c), free for it then */
 
 /* frame() has used up n bytes */
 static inline void song_used(uint32_t n)
@@ -72,6 +103,16 @@ static inline int16_t rounded(float v)
 	return (int16_t)s;
 #else
 	return (int16_t)(v != v ? 0 : v > 32767 ? 32767 : v < -32768 ? -32768 : (int)(v + (v < 0 ? -.5f : .5f)));
+#endif
+}
+
+static inline int16_t sat16(int v)
+{
+#ifdef __arm__
+	__asm__("ssat %0, #16, %0" : "+r"(v));
+	return (int16_t)v;
+#else
+	return (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
 #endif
 }
 

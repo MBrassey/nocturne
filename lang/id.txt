@@ -1,0 +1,2011 @@
+# Nocturne in Indonesian: all texts on the screen
+#
+# English = translation
+#
+# _ is a place where a number or a name is put in: it has to be in the translation as well, wherever it belongs there.
+# {Back}, {Play}, {Next}, {M} and {VOL} are the signs of these buttons.
+# There is little room on the screen: short words, and rather another one than a longer one. mklang.py says what is too long.
+# After a change: python3 tools/mklang.py
+
+[shell/ways.c]
+#: go_home
+Continue the radio? = Lanjutkan radio?
+Continue your song? = Lanjutkan lagu?
+
+[shell/home.c]
+#: tiles
+Music = Musik
+Bluetooth = Bluetooth
+#. the name of a tile that shows the song itself; nobody sees it yet
+Now playing = Diputar
+#. the menu with photos, videos, books, recorder, clock and equalizer; in the radio: more about this station
+More = Lainnya
+Radio = Radio
+Settings = Setelan
+#. the menu that switches off or locks the buttons, and the settings for battery and switching off by itself
+Power = Daya
+#: music_word
+Bad card = Galat
+No card = Tak ada
+#: now_title
+#. for the chapters
+Searching = Mencari
+#. nothing is playing yet
+Choose a song = Pilih lagu
+#: home_tile
+#. also below the sign for Bluetooth, instead of a name that is too long
+Connected = Terpasang
+#: home_play
+#. the song that is to play is on a card that was taken out
+Put the card back in = Pasang lagi kartu
+
+[shell/rows.c]
+#: on_off
+On = Aktif
+Off = Mati
+#: leads_to
+Switch on = Nyalakan
+Connect = Sambungkan
+Try again = Coba lagi
+#: scene_empty
+SD card = Kartu
+#. the player shows its storages to a computer as drives: the name of the setting, and the title of its pages
+Copy files = Salin file
+#: scene_explained
+Menu = Menu
+#: list_title
+Style = Gaya
+#. go on with headphones or speaker: the title above "Reconnect" and "Use speaker"
+Play where? = Di mana?
+#: scene_list
+The radio waits = Radio menunggu
+The video waits = Video menunggu
+The music waits = Musik menunggu
+
+[shell/music.c]
+#: enter
+Name too long = Nama kepanjangan
+#: music_play
+Can't play file = Tak bisa diputar
+
+[shell/choices.c]
+#: store_word
+_ TB = _ TB
+#. the size of a storage or a file
+_ GB = _ GB
+#. with the number of the check that failed
+Error _ = Err _
+Error = Galat
+#. there is no such storage
+None = Tak ada
+#: store_free
+#. "7.3 of 14.8 GB free" of a storage; only the second one has a unit
+_ of _ free = Sisa _ / _
+#: group_tile
+Sound = Suara
+Screen = Layar
+Storage = Memori
+#. the group of settings with version, language and resetting
+System = Sistem
+Other systems = Sistem lain
+#: repeat_name
+#. repeat all songs
+All = Semua
+#. repeat one song
+One = Satu
+#: off_name
+#. also: the screen never goes off, there is no limit, this station is no favorite
+No = Tidak
+15 s = 15 dtk
+30 s = 30 dtk
+60 s = 60 dtk
+#: idle_name
+30 min = 30 mnt
+60 min = 60 mnt
+10 min = 10 mnt
+#: rows
+Shuffle = Acak
+Repeat = Ulangi
+Sleep = Tidur
+Equalizer = Ekualiser
+#. no louder than this
+Vol. limit = Batas vol.
+Brightness = Kecerahan
+Screen off = Redup
+#. the player switches off when it is not used
+Auto off = Diam
+#. the row "Battery" is called so while the cable is in; and the row that says what is on the screen meanwhile: Liquid or Dark
+Charging = Mengisi
+Battery = Baterai
+#. when the plug of the headphones is pulled out
+Auto pause = Jeda oto.
+#. the ones of the player itself, when it is switched on and off
+Chimes = Nada
+#. the storage in the player itself, unlike the SD card
+Built-in = Internal
+#. there is little room: "AΩЯ" stands in the same row, for those who cannot read the language that is set
+Language = Bahasa
+This player = Pemutar ini
+Reset settings = Setel ulang
+Stay here = Tetap di sini
+#. the one of the maker, which is still there
+Original system = Sistem asli
+#. a mode of the player in which a computer can install a system
+USB recovery = Mode USB
+#. how fast the song plays, from 0.75x to 2x: a row in its menu
+Speed = Tempo
+#. a row in the menu of a song: a passage of it is to be repeated, and begins here
+Repeat part = Ulangi bagian
+#. in the menu of a song, while a part of it repeats: this part is saved as a recording of its own
+Save this part = Simpan bagian
+#. opens the folder of the song that plays
+Show in folder = Lihat di folder
+#. this song is to wake somebody: a new alarm with it
+Use as alarm = Jadikan alarm
+#. shows them or not while the song plays
+Lyrics = Lirik
+Delete song = Hapus lagu
+Favorite = Favorit
+#: choice
+#. short for Equalizer, where there is no room for it
+EQ = EQ
+#. what is on the screen while the battery charges: nothing
+Dark = Gelap
+#. what is on the screen while the battery charges, and a program in More: a luminous liquid that moves when the player is tilted
+Liquid = Cairan
+#. the battery. In Files: there is no room on the storage
+Full = Penuh
+#. the same row while the passage plays over and over
+Stop repeating = Berhenti ulangi
+#. the same row when the beginning is chosen: the passage ends here
+Repeat to here = Sampai di sini
+#. the recording that plays, in its menu
+Delete memo = Hapus memo
+Delete it = Hapus
+Yes = Ya
+#: change
+#. the button Next leads from the ready-made sounds to the single sliders
+{Next} Edit = {Next} Ubah
+Unplug: it pauses = Dicabut: jeda
+Unplug: it plays on = Dicabut: terus putar
+
+[shell/question.c]
+#: scene_ask
+#. what is deleted
+You can't get it back = Tak bisa kembali
+Are you sure? = Yakin?
+#: app_ask
+#. the first of two answers to "Delete it?"
+Keep it = Simpan
+#: ask_first
+All settings = Semua setelan
+#. all settings: they are not reset
+Keep them = Simpan
+#. all settings
+Reset them = Setel ulang
+Remove it = Hapus
+#: ask_over
+Settings are reset = Setelan awal lagi
+Removed = Dihapus
+#: ask_tape
+Recording = Merekam
+It ends, and is saved = Berhenti, tersimpan
+Keep recording = Terus merekam
+Stop it = Hentikan
+
+[shell/nowplaying.c]
+#: np_step
+#. what two buttons do while a song is on the screen: its menu; another picture of its sound
+{M} Menu  {VOL} View = {M} Menu  {VOL} Gaya
+
+[shell/playing.c]
+#: set_speed
+#. the player can't decode this kind of song any faster, so the speed stays
+This song: no faster = Tak bisa lebih cepat
+#: part_step
+#. after "Repeat part": at the end of the passage, open the menu once more with M and press Play
+At its end: {M}, {Play} = Di akhirnya: {M}, {Play}
+#: delete_it
+Deleted = Dihapus
+Can't delete it = Tak bisa dihapus
+#: goes_on
+Can't open: try again = Gagal: coba lagi
+#: silence
+Card removed = Kartu dilepas
+
+[shell/phones.c]
+#: away_word
+#. of the Bluetooth headphones
+Signal lost = Hilang
+#. for the Bluetooth headphones, which are not in reach
+Waiting = Tunggu
+Connecting = Mencoba
+#: bt_word
+No answer = Tak menjawab
+#: parted
+#. the connection to Bluetooth headphones broke off
+Connection lost = Koneksi terputus
+Disconnected = Terputus
+#: bt_events
+Couldn't connect = Gagal tersambung
+#: phones_row
+Find devices = Cari perangkat
+#: phone_row
+Disconnect = Putuskan
+#: out_row
+#. go on playing without the lost headphones
+Use speaker = Pakai speaker
+#. for the lost headphones
+Keep waiting = Tetap tunggu
+#. to the lost headphones
+Reconnect = Sambung lagi
+
+[shell/programs.c]
+#: app_begin
+Can't show this file = File tak dikenal
+#: more_row
+#. a bar below the folders with songs; it leads to the Library, where they are listed by artist, album or name
+Find music = Cari musik
+Photos = Foto
+Videos = Video
+Books = Buku
+Recorder = Perekam
+Clock = Jam
+Alarms = Alarm
+Files = File
+Steps = Langkah
+#. the name of the synthesizer, which plays rhythms with turning shapes; it stays as it is in languages with Latin letters
+Pulse = Pulse
+
+[shell/storages.c]
+#: card_tick
+Can't read card = Kartu rusak
+Card ready = Kartu siap
+
+[shell/rest.c]
+#: sleep_word
+_ min = _ mnt
+#: locked
+Hold {Back} to unlock = Tahan {Back}: buka
+Unlocked = Kunci terbuka
+#: wake
+#. the player does not switch itself off now
+Staying on = Tetap menyala
+#. how the player is switched off from here
+Hold {Back} to switch off = Tahan {Back}: matikan
+#: sleep_tick
+#. minutes until the sleep timer, very short, at the top beside the battery: "15m"
+_m = _m
+#. the player is about to switch itself off
+Any button: stay on = Tombol: tetap nyala
+#: battery_tick
+Battery low = Baterai lemah
+Charge it now = Isi daya sekarang
+#. the battery is nearly empty, and an alarm is on: the player needs power to ring
+Charge it: alarm set = Isi daya: ada alarm
+
+[shell/buttons.c]
+#: step_in_rows
+#. in a long list: this button leads to the names that begin with the next letter
+{Next} Next letter = {Next} Huruf berikutnya
+
+[library.c]
+#: pretty_name
+#. the name of a recording: "Memo 7"
+Memo _ = Memo _
+#: or_closed
+#. why something was not saved: the storage in the player takes nothing now, and Settings, Storage says what helps. Where there is no room, "see Settings" says enough
+Built-in: see Settings = Lihat Setelan
+#: no_place
+Insert an SD card = Masukkan kartu SD
+Card is locked = Kartu terkunci
+Can't write to card = Kartu terkunci
+#: no_save
+#. the favorites could not be written; perhaps the storage is full
+Can't save: is it full? = Memori penuh?
+#: ent_name
+All songs = Semua lagu
+All photos = Semua foto
+All videos = Semua video
+All books = Semua buku
+#. songs that lie in no folder
+Others = Lainnya
+#. the folder with the recordings of the microphone
+Memos = Memo
+#. the player's own playlist, among the folders of Music
+Favorites = Favorit
+#: folder_name
+Songs = Lagu
+
+[places.c]
+#: place_recall
+#. a long recording goes on where it was left, such as "From 1:23:45"
+From _ = Dari _
+
+[eq.c]
+#: LIST
+#. a sound of the equalizer, and the left end of its curve: the lowest tones (at the right: "Treble")
+Bass = Bas
+Rock = Rock
+#. a sound of the equalizer, for speech
+Voice = Suara
+#. a sound of the equalizer
+Clear = Jernih
+#. a sound of the equalizer
+Soft = Lembut
+Pop = Pop
+Jazz = Jazz
+Classical = Klasik
+Hip hop = Hip hop
+Dance = Dance
+#. a sound of the equalizer: the one the listener has made
+My own = Sendiri
+
+[ui.c]
+#: themes
+#. the names of the nine colors the whole system can have: Teal, Blue, Purple, Pink, Red, Orange, Yellow, Green, Grey
+Teal = Toska
+Blue = Biru
+Purple = Ungu
+Pink = Pink
+Red = Merah
+Orange = Oranye
+Yellow = Kuning
+Green = Hijau
+Grey = Abu-abu
+#: custom_name
+#. colors from the user's own files, instead of one of the nine
+Custom = Sendiri
+
+[tapes.c]
+#: place_said
+#. a recording: it went into the player itself, as the SD card did not take it
+Saved in the player = Ada di pemutar
+#. a recording: it went onto the SD card, as the player itself did not take it
+Saved on the card = Ada di kartu
+#: take
+#. the same where the player's own storage is meant
+Parts are missing = Ada yang hilang
+#. while something is recorded: the card is too slow, and parts of the recording are missing
+Slow card: parts lost = Kartu terlalu lambat
+#: tape_stop
+#. a recording has ended, and its last parts are written
+Saving... = Menyimpan...
+#: tape_end
+Recording cut short = Rekaman terpotong
+#. the recording stopped, and what was recorded is saved
+Storage full: saved = Penuh: disimpan
+Card full: saved = Penuh, tersimpan
+#. the same when the recording is over
+Saved, parts missing = Tersimpan sebagian
+#. the recording of the radio
+Saved in Memos = Tersimpan di Memo
+
+[bt.c]
+#: bt_name
+#. one that has not told its name
+Bluetooth device = Perangkat BT
+#: bt_awaited
+Headphones = Headset
+
+[alarm.c]
+#: clock_half
+am = am
+pm = pm
+
+[coverfind.c]
+#: tell
+#. what is in a folder that is alone on the screen: "24 songs"; so are the next ones
+_ songs = _ lagu
+_ song = _ lagu
+_ photos = _ foto
+_ photo = _ foto
+_ videos = _ video
+_ video = _ video
+_ books = _ buku
+_ book = _ buku
+_ folders = _ folder
+_ folder = _ folder
+
+[steps.c]
+#: judge
+#. the steps wished for this day are made
+Goal reached = Target tercapai
+
+[libapp.c]
+#: unknown
+#. an artist, an album or a genre whose name is not known
+Unknown = Tak dikenal
+#: still
+#. the player is still finding songs
+Still finding songs = Masih mencari lagu
+#: ours
+Artists = Artis
+Albums = Album
+Genres = Genre
+Search = Cari
+#. the songs of this artist or genre
+Play all = Putar semua
+#: scene
+#. there are too many artists or albums
+Too many to show = Tak muat semua
+Album by album = Album demi album
+letter by letter = per huruf
+
+[photos.c]
+#: why_scene
+#. first line of two, with "Copy it once more"
+Damaged photo = Foto rusak
+Copy it once more = Salin sekali lagi
+#. first line of two, with "Save it anew"
+Unusual JPEG = JPEG tak lazim
+Save it once more = Simpan ulang
+#. first line of two, with "Save it as RGB"
+For printing = Untuk dicetak
+Save it as RGB = Simpan sebagai RGB
+#. first line of two, with "Save it as JPEG"
+Rare kind of file = Jenis tak lazim
+Save it as JPEG = Simpan sebagai JPEG
+Can't read it = Tak terbaca
+Open it once more = Buka sekali lagi
+Too large = Terlalu besar
+Save it smaller = Simpan lebih kecil
+No room for it = Tidak muat
+The song has to wait while you look at it = Lagu menunggu selama kamu melihatnya
+Not while something is recorded = Tidak bisa saat merekam
+Open = Buka
+#. "3 of 25" files
+_ of _ = _ dari _
+#: menu_scene
+Zoom in = Perbesar
+#. the photo, by a quarter
+Turn = Putar
+Slideshow = Slide
+#. how long a slideshow shows it: "Each photo 5 s"
+Each photo = Tiap foto
+#. of the photos in a slideshow: Repeat, Once or Shuffle
+Order = Urutan
+Wallpaper = Wallpaper
+Delete = Hapus
+Once = Sekali
+_ s = _ dtk
+Can't save = Tak bisa simpan
+#: title
+#. the date of a photo: _ is the day, # the year. The same for the other months
+Jan _, # = _ Jan #
+Feb _, # = _ Feb #
+Mar _, # = _ Mar #
+Apr _, # = _ Apr #
+May _, # = _ Mei #
+Jun _, # = _ Jun #
+Jul _, # = _ Jul #
+Aug _, # = _ Agu #
+Sep _, # = _ Sep #
+Oct _, # = _ Okt #
+Nov _, # = _ Nov #
+Dec _, # = _ Des #
+#: around
+#. the button Back shows the whole photo again
+Whole = Utuh
+
+[videos.c]
+#: title
+Reconnecting = Menyambung
+Start over = Dari awal
+#: choices
+#. the photo, by a quarter
+Turn = Putar
+#. makes the picture smaller, so that all of it is to be seen
+Whole film = Gambar utuh
+Delete = Hapus
+#. makes the picture larger, so that it fills the display; its edges are lost
+Full screen = Layar penuh
+#: begin_film
+#. the film plays, but its sound is of a kind the player does not know
+Can't play its sound = Suaranya tak bisa
+#: load_film
+Can't read it = Tak terbaca
+#: scene
+Can't play this = Tak bisa diputar
+Make it ready on the computer first = Konversikan dulu di komputer
+#: erase
+Deleting = Menghapus
+
+[books.c]
+#: looks
+Paper = Kertas
+Night = Malam
+Dusk = Senja
+White = Putih
+Sepia = Sepia
+Mint = Mint
+#: menu
+Go to = Buka
+Chapters = Bab
+Bookmarks = Penanda
+#. of a book: Serif, as in print, or Sans, the letters of the player
+Font = Huruf
+#. of the letters in a book: Medium, Large or Small. Where the words are too long: A, A+ and A-
+Size = Ukuran
+#. the colors of a book's pages: Paper, Night, Dusk, White, Sepia, Mint, or Player for those of the player
+Colors = Warna
+#. the pages turn by themselves: Off, or after "10 s"
+Auto turn = Balik
+Delete = Hapus
+#: put_part
+#. how far one has read
+_% = _%
+#: menu_value
+Medium = Sedang
+Large = Besar
+Small = Kecil
+_ s = _ dtk
+#. the colors of the system, see Style
+Player = Pemutar
+#: place_row
+#. the place where one was before; behind it stands how far that is: "Back to 4%"
+Back to = Kembali ke
+#: row_says
+Mark this page = Tandai halaman
+Delete this mark = Hapus penanda
+#: panel_lines
+Your page is kept = Halamanmu diingat
+until you switch off = sampai dimatikan
+Page _ of _ = Halaman _ dari _
+Page _ = Halaman _
+Chapter: _ min left = Bab: sisa _ mnt
+#: scene_list
+#. no chapters
+This book has none = Tak ada di buku ini
+You find your marked pages here = Halaman yang kamu tandai ada di sini
+#: scene_panel
+Cancel = Batal
+Read = Baca
+#: scene
+Can't read it = Tak terbaca
+This page is empty = Halaman ini kosong
+Try the next page = Coba berikutnya
+#: turn
+The end = Tamat
+The beginning = Awal
+#: key_apart
+#. the title of the question whether it is to be deleted
+Bookmark = Penanda
+#. there is no room for another one
+The list is full = Daftar penuh
+
+[memos.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = Jan|Januari
+February = Feb|Februari
+March = Mar|Maret
+April = Apr|April
+May = Mei|Mei
+June = Jun|Juni
+July = Jul|Juli
+August = Agu|Agustus
+September = Sep|September
+October = Okt|Oktober
+November = Nov|November
+December = Des|Desember
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: when
+Yesterday _ = Kemarin _
+#. with a time: "Today 14:32"
+Today _ = Hari ini _
+#. the order of a date in front of a time: see "W, S D"
+S D = D S
+#: why
+Getting ready = Menyiapkan
+The card is full = Kartu penuh
+Radio is recording = Radio merekam
+#: cure
+Try another card = Coba kartu lain
+Delete some first = Kosongkan ruang
+#. the radio is recording, so the microphone cannot: it has to be stopped there
+Stop it in Radio = Hentikan di Radio
+#: below_disc
+The player is full = Pemutar penuh
+#: disc
+Record = Rekam
+#: row
+Just now = Baru saja
+In the player = Di pemutar
+On the SD card = Di kartu SD
+#: scene_menu
+#. in the menu of a recording: it is heard with another voice, and saved as a new one
+Change voice = Ubah suara
+New name = Nama baru
+Delete = Hapus
+#: scene
+One moment = Sebentar
+#. the button Play leads to the recording that plays already; as "Play"
+Show = Lihat
+#. the button Play plays this recording. It stands beside "Delete", and both have 76 pixels together
+Play = Putar
+#: find_space
+#. there is hardly any room for a recording
+Less than 1 min free = Sisa di bawah 1 mnt
+#. there is room on the card for a recording of so many minutes
+_ min free = Sisa _ mnt
+_ hours free = Sisa _ jam
+#: step
+#. the list shows only the newest recordings; the others are found in Files
+Older ones: in Files = Lainnya: di File
+#: leap
+#. a place in the recording that one wants to find again
+Mark _ = Tanda _
+#. the button Prev has led to the beginning of the recording
+Beginning = Awal
+#: stuck
+#. delete it: the storage in the player can only be changed over USB
+Needs a computer = Hanya dari PC
+
+[clockapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = Jan|Januari
+February = Feb|Februari
+March = Mar|Maret
+April = Apr|April
+May = Mei|Mei
+June = Jun|Juni
+July = Jul|Juli
+August = Agu|Agustus
+September = Sep|September
+October = Okt|Oktober
+November = Nov|November
+December = Des|Desember
+#. days of the week: the short name, and behind | the whole one
+Monday = Sen|Senin
+Tuesday = Sel|Selasa
+Wednesday = Rab|Rabu
+Thursday = Kam|Kamis
+Friday = Jum|Jumat
+Saturday = Sab|Sabtu
+Sunday = Min|Minggu
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = S S R K J S M
+#: title_next
+#. the day of the week, all of it: the title of the Clock. It is the L from above, and stays as it is
+L = L
+#: scene_clock
+Set the time = Setel waktu
+Set the date = Setel tanggal
+What time is it? = Jam berapa?
+Set the clock = Setel jam
+#. the order of a date, see above
+W, M D = W, D M
+#. the same where the day of the week stands at the top: only the day and the month
+M D = D M
+12 hours = 12 jam
+24 hours = 24 jam
+Cancel = Batal
+#. the button Play leads on from the time to the date
+Date = Tanggal
+Done = Selesai
+#: scene_alarm
+Alarm = Alarm
+#. the day on which the alarm rings: "On Monday"
+On _ = _
+#. the time until the alarm rings: "In 7 h 30 min"
+In _ h _ min = _ jam _ mnt
+In _ min = _ mnt lagi
+No alarm = Tak ada alarm
+#: scene_watch
+Stopwatch = Stopwatch
+#. of the stopwatch: "Lap 3"
+Lap _ = Lap _
+#. of the stopwatch: the button M takes the time and goes on
+Lap = Lap
+#. back to 0:00
+Reset = Reset
+Stop = Stop
+#. with what was asked about
+Go on = Lanjut
+Start = Mulai
+#: scene_timer
+Time's up = Waktu habis
+Timer = Timer
+#. the time at which the timer ends: "Until 12:30"
+Until _ = Sampai _
++1 min = +1 mnt
+#. the button M gives the timer more time, before it runs
+Longer = Plus
+#: scene_dates
+#. the title of the calendar: month and year, see above
+N Y = N Y
+Calendar = Kalender
+Earlier = Mundur
+Today = Hari ini
+Later = Maju
+
+[alarmsapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = Jan|Januari
+February = Feb|Februari
+March = Mar|Maret
+April = Apr|April
+May = Mei|Mei
+June = Jun|Juni
+July = Jul|Juli
+August = Agu|Agustus
+September = Sep|September
+October = Okt|Oktober
+November = Nov|November
+December = Des|Desember
+#. days of the week: the short name, and behind | the whole one
+Monday = Sen|Senin
+Tuesday = Sel|Selasa
+Wednesday = Rab|Rabu
+Thursday = Kam|Kamis
+Friday = Jum|Jumat
+Saturday = Sab|Sabtu
+Sunday = Min|Minggu
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = S S R K J S M
+#: tune_names
+#. the name of a tune for the alarm: the light before the sun
+First light = Fajar
+Bells = Lonceng
+#. the name of a tune for the alarm: it climbs
+Rising = Menanjak
+Beeps = Bip
+#: its_name
+#. in the place of its name: its file is not there any more, or can't be played
+Song missing = Lagu hilang
+#: until
+#. the day on which the alarm rings: "On Monday"
+On _ = _
+In _ min = _ mnt lagi
+#. the time until the alarm rings: "In 7 h 30 min"
+In _ h _ min = _ jam _ mnt
+#: which_day
+Today = Hari ini
+Tomorrow = Besok
+#: row_of_a_new_one
+New alarm = Alarm baru
+#: about_it
+#. the time at which the timer ends: "Until 12:30"
+Until _ = Sampai _
+#: scene_list
+Set the clock = Setel jam
+No alarm = Tak ada alarm
+What time is it? = Jam berapa?
+Edit = Ubah
+#: seconds
+_ s = _ dtk
+#: item_row
+#. a row with On or Off: every day another song of the folder
+New daily = Ganti lagu
+Volume = Volume
+#. a row with Off, 30 s, 1 min or 3 min: the alarm begins quietly, and so long it gets louder
+Fade in = Perlahan
+#. a row with 3 to 20 min: a button was pressed, and so much later the alarm rings again
+Snooze = Tunda
+#. a row with On or Off: the alarm does not ring the next time, but after that again
+Skip next = Lewati 1x
+Delete = Hapus
+#: scene_dial
+Alarm sound = Suara alarm
+#. this song, as the sound of the alarm
+Use it = Pakai
+OK = OK
+#: key_list
+#. there are 24 already
+No more alarms = Sudah penuh
+#: here in other words than elsewhere
+#. the battery. In Files: there is no room on the storage
+Full = Maksimal
+
+[toneapp.c]
+#: buttons
+Move = Geser
+#. without the equalizer
+Without = Tanpa
+Next = Lanjut
+Edit = Ubah
+#: foot
+#. the first of the five sliders of the equalizer: Deep bass, Warmth, Voices, Clarity, Sparkle
+Deep bass = Bas dalam
+Warmth = Hangat
+Voices = Vokal
+Clarity = Jelas
+Sparkle = Kilau
+Treble = Treble
+#: heard
+Not for the radio = Bukan untuk radio
+#: key
+Choose a sound first = Pilih suara dulu
+
+[files.c]
+#: count_text
+_ file = _ file
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ file
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = sisa _ mnt
+_ s left = sisa _ dtk
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = Jan|Januari
+February = Feb|Februari
+March = Mar|Maret
+April = Apr|April
+May = Mei|Mei
+June = Jun|Juni
+July = Jul|Juli
+August = Agu|Agustus
+September = Sep|September
+October = Okt|Oktober
+November = Nov|November
+December = Des|Desember
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: about
+Put one in = Pasang kartu
+#. there is no file system on the card, or a damaged one
+Can't be read = Tak terbaca
+Can't be changed = Tak bisa diubah
+#. first line of two, with "can copy to it": the storage inside the player
+Only a computer = Hanya komputer
+#. first line of two, with "can only be read": the card
+It is locked and = Terkunci, jadi
+It is damaged and = Rusak, jadi
+#. second line, after "Only a computer"
+can copy to it = yang bisa menulis
+#. second line, after "It is locked and"
+can't be changed = hanya bisa dibaca
+#. "7.3 GB free"
+_ free = sisa _
+#. whether steps are counted: on or off
+Counting = Menghitung
+Parts can't be read = Sebagian rusak
+#: read_folder
+Reading = Membaca
+#: stays
+Only a computer can change it: Settings, Storage, Copy files = Hanya bisa diubah dari PC: Setelan, Memori, Salin file
+#: entry
+New folder = Folder baru
+#: foot_of_entry
+#. how many files and folders are in this folder: "12 inside". There is little room
+_ inside = _ isi
+Empty = Kosong
+#: scene_folder
+Keep a copy of your files = Simpan salinan filemu
+Check the card. Copy what you can = Periksa kartu. Salin yang masih bisa
+Copy here = Salin di sini
+Move here = Pindah ke sini
+#: gauge
+#. below a number in a ring: "38%" / "full". If it is wider than 26 pixels it is left out
+full = penuh
+#: scene_first
+Copy to = Salin ke
+Move to = Pindah ke
+#. where one is told how to do it: the names of the group and of its row
+Settings, Storage = Setelan, Memori
+#: scene_store
+Open = Buka
+Check card = Periksa kartu
+Format card = Format kartu
+Insert a card to see its files = Pasang kartu untuk melihat filenya
+#. with the size of the card in it: "14.8 GB"
+Format it to use its _ here = Format agar _ bisa dipakai di sini
+A computer may help: Settings, Storage, Copy files = Coba dari PC: Setelan, Memori, Salin file
+#. the card in the slot
+It does not answer. Try it in a computer = Tak ada jawaban. Coba di komputer
+Add files: Settings, Storage, Copy files = Dari PC: Setelan, Memori, Salin file
+#: scene_menu
+Copy to... = Salin...
+Move to... = Pindah...
+New name = Nama baru
+Delete = Hapus
+Details = Rincian
+File = File
+Folder = Folder
+#: open_list
+#. none of the songs in a playlist is on the player
+Songs not found = Lagu tak ditemukan
+#: open_entry
+#. a folder has this name twice, so neither can be opened
+Two with this name = Nama kembar
+#. there are too many folders in folders
+Too many folders = Folder kebanyakan
+It is playing = Sedang diputar
+#: taping
+Radio is recording = Radio merekam
+#: choose
+#. why a folder like Music can't be moved or get another name: the player looks for it in this place. A short message
+The player needs it = Diperlukan di sini
+#: play
+Insert a card = Masukkan kartu
+#: look_first
+Can't be opened = Tak bisa dibuka
+Song = Lagu
+Photo = Foto
+Video = Video
+Book = Buku
+#. of the player's system: the title above the question whether to install it
+New version = Versi baru
+Playlist = Playlist
+#: look_inside
+Nothing in here = Kosong di sini
+#: here in other words than elsewhere
+#. the battery. In Files: there is no room on the storage
+Full = 100%
+
+[stepsapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = Jan|Januari
+February = Feb|Februari
+March = Mar|Maret
+April = Apr|April
+May = Mei|Mei
+June = Jun|Juni
+July = Jul|Juli
+August = Agu|Agustus
+September = Sep|September
+October = Okt|Oktober
+November = Nov|November
+December = Des|Desember
+#. days of the week: the short name, and behind | the whole one
+Monday = Sen|Senin
+Tuesday = Sel|Selasa
+Wednesday = Rab|Rabu
+Thursday = Kam|Kamis
+Friday = Jum|Jumat
+Saturday = Sab|Sabtu
+Sunday = Min|Minggu
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = S S R K J S M
+#: unit
+miles = mil
+km = km
+#: no_days
+#. the steps of each day are kept on one, and there is none
+Days need a card = Hari butuh kartu SD
+#: thought
+Counting is off = Tak dihitung
+#. the clock is not set, so nobody knows which day the steps belong to
+No day is kept yet = Hari belum disimpan
+#. the time at which the goal of today is reached at this pace: "18:40"
+Done at _ = Selesai jam _
+#. says the player, when nobody has walked yet today
+Take me for a walk = Ajak aku jalan kaki
+#. the steps that are left to the goal, and how long they take: "1 155 to go, 14 min"
+_ to go, _ min = _ lagi, _ mnt
+#. how far somebody has walked on this day, and how long
+_ miles, _ min = _ mil, _ mnt
+#. how far somebody has walked on this day, and how long
+_ km, _ min = _ km, _ mnt
+#. the goal was reached on all of them
+_ days in a row = Beruntun _ hari
+The best day so far = Terbaik sejauh ini
+#. so many steps are missing to the most that a day ever had
+_ to your best day = _ ke rekormu
+_ kcal = _ kkal
+#. an offer: the button VOL makes this number of steps the goal
+{VOL} Goal: _? = {VOL} Target: _?
+#. the button VOL leads to the setting of the height
+{VOL} How tall are you? = {VOL} Berapa tinggimu?
+#: scene_day
+#. so many steps a day are wished for
+Goal = Target
+Today = Hari ini
+Yesterday = Kemarin
+#. the order of a date beside the battery: W = Monday, short, L = Monday, all of it, D = 1 to 31, S = month, short, M = month in a date, N = month alone, Y = year. Other signs stay as they are
+W, S D = W, D S
+#. below the steps of a day: its goal, "of 8 000". If it is too long, the player writes "/ 8 000"
+of _ = / _
+#. so many steps on average
+You walk _ a day = Rata-rata: _
+#. the goal, below "8 000"
+steps every day = langkah per hari
+Cancel = Batal
+Done = Selesai
+_ steps = _ langkah
+#. the button Play begins to count steps; there is little room
+Turn on = Hitung
+#. the button Play leads to the setting of the clock; there is little room
+Set clock = Jam
+#. the button Play leads to the calendar with all days; there is little room
+Month = Bulan
+#. the title of the page for a walk, and of the button that leads there; there is little room
+Walk = Jalan
+#: scene_month
+#. the title of the calendar: month and year, see above
+N Y = N Y
+#. a day of the week and of the month, above the calendar: "Tue 29"
+W D = W D
+_ miles = _ mil
+_ km = _ km
+Open = Buka
+#: per_unit
+#. how long one takes: "15:20" above, "a mile" below
+per mile = / mil
+#. how long one takes: "9:30" above, "a km" below
+per km = / km
+#: record_of
+#. this walk
+Longest so far = Terjauh sejauh ini
+#. this walk
+Fastest so far = Tercepat sejauh ini
+#: scene_past
+#. how long a walk took: "42:10" above, this below
+time = waktu
+steps = langkah
+#: scene_walk
+#. says the player during a walk, while somebody stands still
+Waiting for you = Menunggumu
+Pause = Jeda
+Start = Mulai
+#. the button that ends this walk
+End = Akhiri
+#. with what was asked about
+Go on = Lanjut
+#: scene_height
+#. the title of a page after the first walk: how tall the listener is, with the number below it
+Your height = Tinggi badanmu
+_ cm = _ cm
+#: scene_goal
+Height = Tinggi
+Weight = Berat
+#. km or miles
+Units = Satuan
+#. whether steps are counted: on or off
+Counting = Hitung
+_ lb = _ lb
+_ kg = _ kg
+Nothing is counted = Tak ada hitungan
+#. when steps are counted
+All day, in a pocket = Seharian, di saku
+#. how long one is, which follows from the height
+A step: _ inches = Langkah: _ inci
+#. how long one is, which follows from the height
+A step: _ cm = Langkah: _ cm
+#. why the player asks for the weight: to work out the energy, in kcal
+for the kcal = untuk kalori
+Miles, feet, pounds = Mil, kaki, pon
+km, cm and kg = km, cm dan kg
+#: scene_none
+No sensor = Tanpa sensor
+This player can't count steps = Pemutar ini tak bisa menghitung langkah
+
+[pulseapp.c]
+#: none_free
+Delete one first = Hapus satu dulu
+#: voice_name
+#. a sound of Pulse, like the next eleven; this one is the large, low drum
+Drum = Drum
+Snare = Snare
+#. a sound of Pulse: the small closed one, very short
+Cymbal = Simbal
+#. a sound of Pulse: as if somebody knocks on wood
+Wood = Kayu
+#. a sound of Pulse: a drop of water
+Drop = Tetes
+#. a sound of Pulse: a short tone of a synthesizer
+Synth = Synth
+Guitar = Gitar
+Piano = Piano
+Bell = Lonceng
+Glass = Kaca
+#. a sound of Pulse: several soft tones at once
+Chord = Akor
+#: row_drawn
+#. in Pulse: which tones a shape plays one after the other; a picture beside it shows them
+Melody = Melodi
+#. in Pulse: an octave lower, as it is, or an octave higher
+Pitch = Nada
+#. of one shape in Pulse, unlike the volume of the player
+Loudness = Kekuatan
+Echo = Gema
+Tempo = Tempo
+#. the tones that all shapes of Pulse play in; the keys of a piano beside it show them
+Scale = Tangga nada
+Volume = Volume
+#. makes a recording of what Pulse plays; it lies with the memos
+Record 1 minute = Rekam 1 menit
+#. one of the listener's own in Pulse
+Delete pattern = Hapus pola
+#: tick
+#. whoever shakes the player gets another pattern in Pulse
+Shake for a new one = Goyang: yang baru
+
+[liquidapp.c]
+#: job
+#. "it" is the player. The program Liquid says so when it opens
+Tilt or shake it = Miringkan, goyang
+
+[radioapp.c]
+#: record_in
+The player is full = Pemutar penuh
+The card is full = Kartu penuh
+Can't save: try again = Gagal: coba lagi
+Getting ready = Menyiapkan
+#: record
+No station yet = Belum ada stasiun
+#: buttons
+#. the button Play looks for a station
+Find one = Cari satu
+List = Daftar
+#: plug
+Plug in headphones = Colokkan headset
+#: reception
+Weak signal = Sinyal lemah
+Good signal = Sinyal bagus
+#: title
+No station = Belum ada
+#: line
+#. second line, after "Plug in headphones"
+as the antenna = sebagai antena
+#. there is hardly any reception: the cable of the headphones is the antenna
+Let the cable hang = Biarkan kabel lurus
+#: menu
+Auto = Auto
+Europe = Eropa
+America = Amerika
+Japan = Jepang
+Stations = Stasiun
+Find stations = Cari stasiun
+Record = Rekam
+Stop = Berhenti
+#. the part of the world with its own radio band
+Region = Zona
+#. how well the station comes in: opens a page with a curve
+Signal = Sinyal
+#: list
+No stations yet = Tak ada stasiun
+Plug in headphones as the antenna = Colokkan headset sebagai antena
+Find them all = Cari semua
+#. the search for the names of the stations: "Names 3/12"
+Names _ = Nama _
+Find all again = Cari lagi
+Start = Mulai
+#. the radio plays each station for a moment: this one is to stay
+Stay = Tetap
+Listen = Putar
+#: options
+Remove = Hapus
+#. the station that is taken out of the list
+Can be found again = Bisa dicari lagi
+#. where a favorite station stands
+At the top of the list = Di urutan teratas
+Until you switch off = Sampai dimatikan
+#: places
+Automatic = Otomatis
+Europe, World = Eropa, dunia
+For most countries = Kebanyakan negara
+For the USA and Canada = Untuk AS dan Kanada
+76 to 95 MHz = 76 - 95 MHz
+#: chip
+#. the strength of a station: No signal, Very weak, Weak, Good, Very good
+No signal = Tanpa sinyal
+Very weak = Sangat lemah
+Weak = Lemah
+Good = Bagus
+Very good = Sangat bagus
+Paused = Dijeda
+Go where the curve is highest = Cari tempat dengan kurva tertinggi
+#. with what was asked about
+Go on = Lanjut
+#. changes the frequency by a very small step
+Fine-tune = Setel halus
+#: heaven
+Finding stations = Mencari
+_ station = _ stasiun
+_ stations = _ stasiun
+#: find
+Stop recording first = Hentikan rekaman
+#: favour
+#. there is no room for another one
+The list is full = Daftar penuh
+#: do_station
+#. the station that is taken out of the list
+It comes back with the next search = Muncul lagi di pencarian nanti
+
+[fileask.c]
+#: count_text
+_ file = _ file
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ file
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = sisa _ mnt
+_ s left = sisa _ dtk
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = Jan|Januari
+February = Feb|Februari
+March = Mar|Maret
+April = Apr|April
+May = Mei|Mei
+June = Jun|Juni
+July = Jul|Juli
+August = Agu|Agustus
+September = Sep|September
+October = Okt|Oktober
+November = Nov|November
+December = Des|Desember
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: answer
+#. of two files with the same name
+Keep both = Keduanya
+#. the other answer to "Go on"
+Not now = Nanti saja
+#. without the files that cannot be copied
+Copy the rest = Salin sisanya
+#. with what was asked about
+Go on = Lanjutkan
+#. copies only what is not there yet, and leaves the others as they are
+Only new ones = Yang baru
+#: scene_facts
+#. of the letters in a book: Medium, Large or Small. Where the words are too long: A, A+ and A-
+Size = Ukuran
+#. how many folders a folder holds: below its name, before a number
+Folders = Folder
+#. the button Play leads on from the time to the date
+Date = Tgl
+#. in which folder it lies: before the name of the folder
+In = Di
+Can't be changed = Hanya baca
+Hidden = Tersembunyi
+#: scene
+Stop = Stop
+OK = OK
+#: ask_sure
+Your radio stations = Stasiun radiomu
+Your style = Gayamu
+Your memos = Memomu
+Your favorite songs = Lagu favoritmu
+#: consider
+#. with "3 files" in it: they are left out
+_ of over 4 GB: too big for this storage = _ lebih dari 4 GB: terlalu besar untuk memori ini
+#. with "3 files" in it: they are left out
+_ with a name this storage can't hold = _ dengan nama yang tak bisa ditulis
+Not all files = Tidak semua
+Can't do it = Tak bisa
+It needs _, but only _ are free = Perlu _, tetapi hanya tersisa _
+No space left = Tak ada ruang
+The music stops = Musik berhenti
+#: count
+It is gone = Sudah tidak ada
+One of its folders can't be opened = Salah satu foldernya tak bisa dibuka
+#: open
+Copy = Salin
+Move = Pindah
+Delete = Hapus
+Details = Rincian
+The card is no longer there = Kartu sudah tidak ada
+It is playing right now. Pause the music first = Sedang diputar. Jeda musik dulu
+A folder can't go into itself = Folder tak bisa masuk ke dirinya sendiri
+It is already here = Sudah ada di sini
+#. there are too many folders in folders
+Too many folders = Folder kebanyakan
+There is a folder with this name = Sudah ada folder dengan nama ini
+There is a file with this name = Sudah ada file dengan nama ini
+
+[filejob.c]
+#: count_text
+_ file = _ file
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ file
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = sisa _ mnt
+_ s left = sisa _ dtk
+#: scene
+One moment = Tunggu
+Stop = Stop
+OK = OK
+#. "3 of 25" files
+_ of _ = _ dari _
+#: add
+#. what stands between two sentences
+_. _ = _. _
+#: not_there
+Not everything was done = Belum semuanya selesai
+#: fail
+It stopped halfway = Berhenti di tengah jalan
+You took the card out = Kartu dilepas
+Put it back in: the player repairs it = Pasang lagi: pemutar akan memperbaikinya
+Nothing can be saved there = Tak ada yang bisa disimpan di sana
+Keep a copy of your files = Simpan salinan filemu
+Not finished = Belum selesai
+#: halt
+Stopping = Berhenti
+#: say_what_was_done
+Copied = Disalin
+Moved = Dipindahkan
+Stopped = Dihentikan
+#. the storage after files were deleted
+Now _ free = Kini sisa _
+It is full = Sudah penuh
+#. with "3 files" in it
+_ deleted = _ dihapus
+#. with a size in it, as "1.42 GB", or with "3 files"
+_ copied = _ disalin
+Nothing deleted = Tak ada yang dihapus
+Nothing copied = Tak ada yang disalin
+#. with a number in it, of files
+_ could not be read = Tak terbaca: _
+#. with a number in it, of files
+_ left out = Dilewati: _
+#. with a number in it, of files
+_ were there already = Sudah ada: _
+All are in their new place = Semua sudah di tempat baru
+Nothing is lost = Tak ada yang hilang
+#: repair
+The card is fine again = Kartu sudah kembali dan rapi
+#: open
+Copying = Menyalin
+Moving = Memindahkan
+Deleting = Menghapus
+The alarm rang = Alarm berbunyi
+
+[card.c]
+#: count_text
+_ file = _ file
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ file
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = sisa _ mnt
+_ s left = sisa _ dtk
+#: result
+Check card = Periksa kartu
+Not finished = Belum selesai
+Formatted = Terformat
+#: conclude
+It holds only about _ and loses all the rest. Use another card = Isinya hanya sekitar _, sisanya hilang. Pakai kartu lain
+#. the card says that it has more room than it really has
+Fake card = Kartu palsu
+#: use
+#. the card is formatted: "FAT32, with folders for your files."
+_, with folders for your files = _, dengan folder untuk filemu
+#. the card has been formatted
+Ready = Siap
+#: turn
+Broken card = Kartu rusak
+It saves nothing new. Copy your files to another card = Tak bisa menyimpan yang baru. Salin filemu ke kartu lain
+#: format
+It loses your files. Use another card = Filemu bisa hilang. Pakai kartu lain
+#: verdict
+Fast enough, but it can't be changed = Hanya bisa dibaca, tetapi cukup cepat
+It can be read. Format it to use it here = Bisa dibaca. Format agar bisa dipakai di sini
+It is full, but fast enough = Penuh, tetapi cukup cepat
+Fast enough for everything = Cukup cepat untuk semuanya
+Bad contact = Kontak buruk
+Take the card out and put it in again = Lepas kartu, lalu pasang lagi
+Slow = Lambat
+Songs may take a moment to start = Lagu mulai agak terlambat
+#. only a little slow, and only when files are copied to it
+Slow to write = Agak lambat
+It copies slowly, but it is fine = Hanya menyalin yang lama
+The card is fine = Kartu ini baik
+#: failed
+You took it out. Put it in and start again = Kartu dilepas. Pasang lagi, lalu ulangi
+You took it out = Kartu dilepas
+#. the card was exchanged in the middle
+Another card = Kartu lain
+This is not the same card. Nothing on it was changed = Ini bukan kartu yang sama. Isinya tak diubah
+Damaged = Rusak
+It saves nothing. Use another card = Tak bisa menyimpan. Pakai kartu lain
+Copy your files to another card and use that one = Salin filemu ke kartu lain dan pakai yang itu
+#: run
+Formatting = Memformat
+Checking = Memeriksa
+#: scene_asks
+#. with what was asked about
+Go on = Lanjutkan
+#. the other answer to "Go on"
+Not now = Nanti saja
+The music stops = Musik berhenti
+#: scene_works
+Leave the card in = Jangan lepas kartu
+Writing = Menulis
+Reading = Membaca
+Stop = Stop
+#: scene_ended
+OK = OK
+#. beside Reads or Writes: "20 MB/s"
+_/s = _/s
+Writes = Tulis
+Reads = Baca
+#: begin
+#. what is on the card that is to be formatted: "3 GB of files"
+_ of files = File: _
+Can't be read here = Tak terbaca di sini
+Parts can't be read = Sebagian rusak
+Almost empty = Hampir kosong
+Delete all = Hapus semua
+#: open
+Stopped = Dihentikan
+The alarm rang = Alarm berbunyi
+Format card = Format kartu
+Locked = Terkunci
+Too small = Terlalu kecil
+It can't be changed. Old cards do that: copy your files to another card = Tak bisa diubah. Kartu tua begitu: salin filemu ke kartu lain
+This card is too small to be formatted here = Kartu ini terlalu kecil untuk diformat di sini
+
+[recapp.c]
+#: set_engine_error
+Can't save = Tak bisa simpan
+Try another card = Coba kartu lain
+Restart the player = Nyalakan ulang
+#. the card
+Put it back in = Pasang lagi
+No microphone = Tanpa mikrofon
+Too long = Kepanjangan
+#. a new recording: this one cannot become longer
+Begin a new one = Mulai yang baru
+#. first line of two, with "recordings"
+Too many = Terlalu banyak
+Delete old ones = Hapus yang lama
+Storage full = Memori penuh
+Card full = Kartu penuh
+#. by deleting something
+Delete something = Kosongkan ruang
+#. the same the other way round: the next recording goes onto the SD card
+The card has room = Muat di kartu
+#. the recording has ended because the SD card is full or broken, which stands above. The next one goes into the player itself
+The player has room = Muat di pemutar
+#: room_left
+_ min left = sisa _ mnt
+_ hours left = sisa _ jam
+Nearly full = Hampir habis
+#: headline
+Paused = Dijeda
+#: ended
+Recording stopped = Rekaman berhenti
+#. second line, after "Too many"
+recordings = rekaman
+Memo not saved = Memo tak tersimpan
+#. with the name of a recording: "Memo 7 is saved"
+_ is saved = _ disimpan
+#. of a recording whose card was pulled out: minutes and seconds
+Saved up to _ = Aman sampai _
+#. the seconds of that recording that are missing
+The last _ s are lost = _ dtk akhir hilang
+The last _ s is lost = _ dtk akhir hilang
+Back = Kembali
+#: scene
+#. in the Recorder the button Back ends and saves the recording; with "Change voice" Play saves the new one. These may be two different words
+Save = OK
+#. the button M sets a mark in the recording. Up to 32 pixels; longer ones become a small flag
+Mark = Tanda
+#: finish
+Too short, not kept = Terlalu singkat
+#. the marks of a recording, for want of room; the recording itself is saved
+Marks not saved = Tanda tak tersimpan
+Saved = Tersimpan
+#: recapp_key
+Paused: try again = Dijeda: coba lagi
+Can't set a mark = Tak bisa menandai
+
+[usbapp.c]
+#: count_text
+_ file = _ file
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ file
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = sisa _ mnt
+_ s left = sisa _ dtk
+#: stay
+#. the computer copies
+Leave the cable in = Jangan cabut kabel
+#: not_all
+Not all saved = Belum lengkap
+#: words
+#. the player, into the computer
+Plug it in = Colokkan
+One moment = Sebentar
+No computer = Tidak ada PC
+Some cables only charge: try another = Sebagian kabel hanya mengisi daya: coba yang lain
+#. a program on the computer sends the files; nothing is left to do here
+The computer is copying = Komputer sedang menyalin
+Copying = Menyalin
+Reading = Membaca
+Reconnect the player and copy the last files again = Sambungkan lagi pemutar dan salin ulang file terakhir
+#. only the drive has to be ejected
+Almost done = Hampir selesai
+#. "eject" as the computer calls it: what makes a drive safe to remove
+Eject the player on the computer, then unplug it = Keluarkan pemutar di komputer, lalu cabut
+Unplug now = Cabut sekarang
+Everything is saved = Semua tersimpan
+The last files are being saved = File terakhir sedang disimpan
+Unplugged = Sudah dicabut
+Next time, eject the player first = Lain kali, keluarkan pemutar dulu
+#. the cable was pulled out before the last file was complete
+Too early = Terlalu cepat
+The cable came out. Copy the last file once more = Kabel terlepas. Salin lagi file terakhir
+Copy songs to the folder Music = Salin lagu ke folder Music
+Copy photos to the folder Photos = Salin foto ke folder Photos
+Copy videos to the folder Videos = Salin video ke folder Videos
+Copy books to the folder Books = Salin buku ke folder Books
+#. with a size in it, as "1.42 GB", or with "3 files"
+_ copied = _ disalin
+The card is locked = Kartu terkunci
+#. the computer can only copy to that: the storage in the player cannot be changed
+Use the SD card = Pakai kartu SD
+#. the computer sees both: a song can be copied to the storage in the player or to the card
+Player or SD card = Pemutar atau kartu
+You can only copy from the player = File hanya bisa disalin dari pemutar
+#. the storage in the player cannot be read
+Insert an SD card to copy files to it = Masukkan kartu SD untuk menyalin file ke sana
+The computer says when it is done = Komputer memberi tahu jika selesai
+#. beside Reads or Writes: "20 MB/s"
+_/s = _/s
+#: scene
+#. with what was asked about
+Go on = Lanjutkan
+Stop anyway = Tetap berhenti
+#. the computer still uses the storage of the player
+Still in use = Masih dipakai
+Eject it first, or files may get lost = Keluarkan dulu, atau file bisa hilang
+OK = OK
+#. the other answer to "Go on"
+Not now = Nanti saja
+#. everything is copied, and the cable can stay
+Keep charging = Terus mengisi
+Stop = Stop
+
+[usbalarm.c]
+#: alarm_scene
+Alarm = Alarm
+Timer = Timer
+#. the alarm rings; a button puts it off for some minutes
+Any button: later = Tombol: tunda
+#. the alarm rings: this button is held, and it is switched off
+Hold {Back} Off = {Back} 2 dtk: mati
+Press any button = Tekan tombol
+
+[updateapp.c]
+#: count_text
+_ file = _ file
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ file
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = sisa _ mnt
+_ s left = sisa _ dtk
+#: with_computer
+To get a newer one, install it with a computer, like this one = Versi yang lebih baru dipasang dengan komputer, seperti yang ini
+#: tell_about
+#. the file is not newer than what the player has
+Nothing to do = Tidak perlu
+The player has version _ already = Pemutar sudah punya versi _
+#. the file of a new version, as the cable came out too early
+Not complete = Belum lengkap
+Copy the file again. Wait until the computer is done before you unplug it = Salin lagi filenya. Tunggu komputer selesai sebelum mencabut kabel
+#. the file of a new version is for another model
+Wrong player = Salah pemutar
+This file is for a different model. Nothing was changed = File ini untuk model lain. Tak ada yang diubah
+#. for the new version, as long as another one is there
+No room = Tak muat
+#. the new version cannot be installed from its file, only with a computer
+Not this way = Bukan begini
+Go back to the first version in Settings, then update from there = Di Setelan, kembali dulu ke versi pertama, lalu perbarui dari sana
+#: refused
+#. the new version: the player keeps the one it has
+Not saved = Tak tersimpan
+The player restarts to put its storage in order. Then it asks you again = Pemutar dimulai ulang untuk merapikan memorinya. Lalu ia bertanya lagi
+The player can't store it. Nothing was changed = Pemutar tak bisa menyimpannya. Tak ada yang diubah
+#: unread
+You took it out. Put it in and start again = Kartu dilepas. Pasang lagi, lalu ulangi
+#: scene_work
+#. the new version is being written; below it stands how much is done
+Updating = Memperbarui
+Restarting = Memulai ulang
+Leave the card in = Jangan lepas kartu
+One moment = Sebentar
+#: scene
+#. the other answer to "Go on"
+Not now = Nanti saja
+#. the answer that installs the new version
+Update now = Perbarui
+#. of the player's system: the title above the question whether to install it
+New version = Versi baru
+Version = Versi
+The player restarts = Akan dimulai ulang
+Charge it a little. Then it goes on by itself = Isi dayanya sedikit. Lalu akan lanjut sendiri
+#. to the version that was installed first
+Go back = Kembali
+Your songs and settings stay = Lagu dan setelan tetap ada
+#. to the version with that number, the one that was installed first
+Back to _ = Balik ke _
+Part of it is damaged. Go back, then copy its file again = Sebagian rusak. Kembalilah, lalu salin lagi filenya
+#. the one that was installed with a computer
+The first version is still there, too = Versi pertama juga masih ada
+To get a newer one, copy its file onto the player = Untuk versi lebih baru, salin filenya ke pemutar
+OK = OK
+#: open
+#. the player, to the version it had before the update
+It went back = Seperti semula
+Version _ did not start well. Nothing is lost. Wait for the next one = Versi _ tak bisa mulai dengan baik. Tak ada yang hilang. Tunggu versi berikutnya
+#: key
+#. the new version, after "Not now"
+It waits in Settings = Ada di Setelan
+
+[nameapp.c]
+#: count_text
+_ file = _ file
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ file
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = sisa _ mnt
+_ s left = sisa _ dtk
+#: change
+The name is full = Sudah penuh
+#: scene
+New name = Nama baru
+New folder = Folder baru
+#: finish
+Type a name first = Isi namanya dulu
+Windows forbids it = Dilarang Windows
+This name is taken = Nama sudah dipakai
+#: lay_out
+abcdefghijklm = abcdefghijklm
+nopqrstuvwxyz = nopqrstuvwxyz
+
+[namejob.c]
+#: count_text
+_ file = _ file
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ file
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = sisa _ mnt
+_ s left = sisa _ dtk
+#: work
+#. the card was exchanged in the middle
+Another card = Kartu lain
+This name is taken = Nama sudah dipakai
+#: scene
+Moving = Memindahkan
+New name = Nama baru
+New folder = Folder baru
+Moved = Dipindahkan
+Stopped = Dihentikan
+One moment = Sebentar
+
+[epubapp.c]
+#: scene
+Can't read it = Tak terbaca
+Copy it once more = Salin sekali lagi
+Locked = Terkunci
+Only the shop's own app can open it = Hanya aplikasi tokonya yang bisa membukanya
+#. for the new version, as long as another one is there
+No room = Tak muat
+Open it once more = Buka sekali lagi
+Too large = Terlalu besar
+Make it ready on the computer first = Konversikan dulu di komputer
+No room for it = Tidak muat
+Not while something is recorded = Tidak bisa saat merekam
+Only pictures = Hanya gambar
+There is no text in this book = Tidak ada teks di buku ini
+Getting ready = Menyiapkan
+Stop = Stop
+
+[recsetapp.c]
+#: tell
+_ MB an hour = _ MB per jam
+Voices stand out = Ucapan lebih jelas
+All sounds stay = Semua bunyi
+Can't save there = Tak bisa di sana
+Nearly full = Hampir habis
+#. there is room on the card for a recording of so many minutes
+_ min free = Sisa _ mnt
+_ hours free = Sisa _ jam
+#: name
+Quality = Kualitas
+Save to = Lokasi
+Noise filter = Filter derau
+#: value
+Best = Terbaik
+Small = Kecil
+Good = Bagus
+#. the colors of the system, see Style
+Player = Pemutar
+#: change
+The card is full = Kartu penuh
+The player is full = Pemutar penuh
+
+[aboutapp.c]
+#: look
+Processor = Prosesor
+_% at _ MHz = _% pada _ MHz
+Running for = Berjalan selama
+No fault for = Tanpa galat
+_ h _ min = _ jam _ mnt
+#: scene
+#. of the player's system: the title above the question whether to install it
+New version = Versi baru
+Version = Versi
+
+[shelf.c]
+#: large
+#. "3 of 25" files
+_ of _ = _ dari _
+#: words
+Next = Lanjut
+Can't play this = Tak bisa diputar
+
+[ringapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = Jan|Januari
+February = Feb|Februari
+March = Mar|Maret
+April = Apr|April
+May = Mei|Mei
+June = Jun|Juni
+July = Jul|Juli
+August = Agu|Agustus
+September = Sep|September
+October = Okt|Oktober
+November = Nov|November
+December = Des|Desember
+#. days of the week: the short name, and behind | the whole one
+Monday = Sen|Senin
+Tuesday = Sel|Selasa
+Wednesday = Rab|Rabu
+Thursday = Kam|Kamis
+Friday = Jum|Jumat
+Saturday = Sab|Sabtu
+Sunday = Min|Minggu
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: tune_names
+#. the name of a tune for the alarm: the light before the sun
+First light = Fajar
+Bells = Lonceng
+#. the name of a tune for the alarm: it climbs
+Rising = Menanjak
+Beeps = Bip
+#: tells_what
+Time's up = Waktu habis
+Press any button = Tekan tombol
+#. the alarm rings; a button puts it off for some minutes
+Any button: later = Tombol: tunda
+#. the alarm rings: this button is held, and it is switched off
+Hold {Back} Off = {Back} 2 dtk: mati
+#: tells_next
+Good night = Selamat malam
+Good morning = Selamat pagi
+Good day = Selamat siang
+Good evening = Selamat sore
+#. the alarm was put off for some minutes. Above it stands when, in large figures
+Rings again = Berbunyi lagi
+Keep sleeping = Tidur lagi
+#. the alarm is off, and there is another one on the same day; its time stands below
+Next alarm = Alarm berikutnya
+The alarm is off = Alarm mati
+#: scene
+Timer = Timer
+#. the order of a date beside the battery: W = Monday, short, L = Monday, all of it, D = 1 to 31, S = month, short, M = month in a date, N = month alone, Y = year. Other signs stay as they are
+W, S D = W, D S
+#. the alarm rang, and nobody was there. Its time stands above
+Missed = Terlewat
+OK = OK
+#: tune_on
+#. the memory card is too slow for a song: a tune rings instead
+Slow card = Kartu lambat
+
+[bigapp.c]
+#: unknown
+#. an artist, an album or a genre whose name is not known
+Unknown = Tak dikenal
+#: still
+The card is full = Kartu penuh
+#. the player is still finding songs
+Still finding songs = Masih mencari lagu
+#. all songs are known; their lists are being made, and so much of that is done
+Sorting: _% = Mengurutkan: _%
+#. so many songs have been found; there will be more
+Songs so far: _ = Sejauh ini _ lagu
+#: ours
+Artists = Artis
+Albums = Album
+Genres = Genre
+Search = Cari
+#. the songs of this artist or genre
+Play all = Putar semua
+#: scene
+#. there are too many artists or albums
+Too many to show = Tak muat semua
+Album by album = Album demi album
+letter by letter = per huruf
+
+[bookshelf.c]
+#: large
+#. "3 of 25" files
+_ of _ = _ dari _
+#: tell_time
+#. of a book
+_% read = _% dibaca
+#. of a book that was never opened
+New = Baru
+_ min left = sisa _ mnt
+_ h left = sisa _ jam
+_ h _ min left = sisa _ j _ mnt
+_ h _ min = _ jam _ mnt
+
+[clipapp.c]
+#: voice_name
+#. of a recording: its voice is not changed. This one and the next nine answer: how does it sound?
+Original = Suara asli
+#. a lower voice
+Deep = Berat
+#. a higher voice, like that of a child; neither a loud voice nor the height of something
+High = Tinggi
+#. a voice like that of a very large person
+Giant = Raksasa
+Robot = Robot
+#. somebody whispers
+Whisper = Berbisik
+#. a voice like that of somebody from another planet
+Alien = Alien
+#. a voice as through an old telephone
+Telephone = Telepon
+Echo = Gema
+#. a voice as in a church or in a concert hall, not in a corridor
+Hall = Aula
+#: no_song
+Can't read it = Tak terbaca
+#: full
+The player is full = Pemutar penuh
+The card is full = Kartu penuh
+#: save_begins
+Too long = Kepanjangan
+#: buttons
+#. in the Recorder the button Back ends and saves the recording; with "Change voice" Play saves the new one. These may be two different words
+Save = Simpan
+Stop = Stop
+#. the button Play plays this recording. It stands beside "Delete", and both have 76 pixels together
+Play = Putar
+#: play_key
+Choose a voice first = Pilih suara dulu
+#: key
+Stopped = Dihentikan
+
+[powermenu.c]
+#: scene_menu
+Power off = Matikan
+Lock buttons = Kunci tombol
+#. the player is not switched off
+Stay on = Tetap menyala
+#. a computer is at the cable: it is not to copy anything
+Just charge = Isi daya saja
+Computer = Komputer
+The recording is saved first = Rekaman disimpan dulu
+#. of the clock, when the player is switched off now
+The timer stops = Timer berhenti
+Hold {Play} to switch it on again = Tahan {Play} untuk menyalakannya lagi
+#: scene_goodbye
+Goodbye = Sampai jumpa
+#: cable_in
+#. the player, into the computer
+Plug it in = Colokkan
+Connect the player to the computer = Hubungkan ke komputer
+#. the other answer to "Go on"
+Not now = Nanti saja
+#: power_leave
+Restarting = Memulai ulang
+Start the installer on the computer. Unplug to go back = Jalankan pemasang di komputer. Kabel lepas: kembali
+#: taken
+The computer does the rest = Sisanya oleh komputer
+#: power_repair
+One moment = Sebentar
+The player checks its storage = Pemutar memeriksa memorinya
+
+[shell/help.c]
+#: __attribute__
+#. below the row that leads to the original system
+To come back here, switch off and on = Kembali ke sini: mati, lalu nyala
+#. below the row USB recovery
+For repairs with a computer = Untuk perbaikan dengan komputer
+Even during a song = Bahkan di tengah lagu
+When nothing plays = Bila tak ada yang diputar
+One moment = Sebentar
+Hold the button on your headphones until a light blinks = Tahan tombol di headset sampai lampu berkedip
+Nothing found. Hold the button until a light blinks = Tak ditemukan. Tahan tombol sampai berkedip
+No answer. Hold the button until a light blinks = Tak menjawab. Tahan tombol sampai berkedip
+No answer. Is it switched on? = Tak menjawab. Sudah menyala?
+Switch it on or bring it nearer = Nyalakan atau dekatkan
+#. the headphones are not in the list: the button on them
+Not in the list? Hold its button until a light blinks = Tak ada? Tahan tombol sampai berkedip
+Your songs and other files stay = Lagu dan file lain tetap ada
+To use it later, connect it again = Mau dipakai lagi? Sambungkan lagi
+No music yet = Tak ada musik
+No photos yet = Tak ada foto
+No videos yet = Tak ada video
+No books yet = Tak ada buku
+No songs here = Tak ada lagu
+It plays MP3, FLAC, M4A, OGG, WMA, APE and WAV = Memutar MP3, FLAC, M4A, OGG, WMA, APE dan WAV
+No photos here = Tak ada foto
+It shows JPEG, PNG, BMP and GIF = Menampilkan JPEG, PNG, BMP dan GIF
+No videos here = Tak ada video
+It shows AMV and AVI = Memutar AMV dan AVI
+No books here = Tak ada buku
+It opens TXT and EPUB = Membuka TXT dan EPUB
+#: say_closed
+Nothing can be saved until you switch off and on = Tak bisa menyimpan sampai dimatikan lalu dinyalakan
+Nothing can be saved until the player is charged = Tak bisa menyimpan sampai pemutar diisi daya
+Worn out: everything still plays, but nothing more can be saved = Sudah aus: semua masih bisa diputar, tetapi tak bisa menyimpan lagi
+Everything still plays, but nothing is saved until a computer repairs it = Masih bisa diputar, tetapi tak bisa menyimpan sampai diperbaiki komputer
+#: say_new
+#. the same place, when there is a file with a newer version of the player's system: it can be had behind this row. One line; "there is a new version" is as good
+A new version waits = Ada versi baru

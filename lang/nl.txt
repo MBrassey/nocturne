@@ -1,0 +1,2011 @@
+# Nocturne in Dutch: all texts on the screen
+#
+# English = translation
+#
+# _ is a place where a number or a name is put in: it has to be in the translation as well, wherever it belongs there.
+# {Back}, {Play}, {Next}, {M} and {VOL} are the signs of these buttons.
+# There is little room on the screen: short words, and rather another one than a longer one. mklang.py says what is too long.
+# After a change: python3 tools/mklang.py
+
+[shell/ways.c]
+#: go_home
+Continue the radio? = Verder met de radio?
+Continue your song? = Verder luisteren?
+
+[shell/home.c]
+#: tiles
+Music = Muziek
+Bluetooth = Bluetooth
+#. the name of a tile that shows the song itself; nobody sees it yet
+Now playing = Speelt nu
+#. the menu with photos, videos, books, recorder, clock and equalizer; in the radio: more about this station
+More = Meer
+Radio = Radio
+Settings = Instellingen
+#. the menu that switches off or locks the buttons, and the settings for battery and switching off by itself
+Power = Energie
+#: music_word
+Bad card = Fout
+No card = Geen SD
+#: now_title
+#. for the chapters
+Searching = Zoeken
+#. nothing is playing yet
+Choose a song = Kies muziek
+#: home_tile
+#. also below the sign for Bluetooth, instead of a name that is too long
+Connected = Verbonden
+#: home_play
+#. the song that is to play is on a card that was taken out
+Put the card back in = Zet de kaart terug
+
+[shell/rows.c]
+#: on_off
+On = Aan
+Off = Uit
+#: leads_to
+Switch on = Aanzetten
+Connect = Verbinden
+Try again = Probeer het weer
+#: scene_empty
+SD card = Kaart
+#. the player shows its storages to a computer as drives: the name of the setting, and the title of its pages
+Copy files = Kopiëren
+#: scene_explained
+Menu = Menu
+#: list_title
+Style = Stijl
+#. go on with headphones or speaker: the title above "Reconnect" and "Use speaker"
+Play where? = Waar spelen?
+#: scene_list
+The radio waits = De radio wacht
+The video waits = De video wacht
+The music waits = De muziek wacht
+
+[shell/music.c]
+#: enter
+Name too long = Naam te lang
+#: music_play
+Can't play file = Kan dit niet lezen
+
+[shell/choices.c]
+#: store_word
+_ TB = _ TB
+#. the size of a storage or a file
+_ GB = _ GB
+#. with the number of the check that failed
+Error _ = Fout _
+Error = Fout
+#. there is no such storage
+None = Geen
+#: store_free
+#. "7.3 of 14.8 GB free" of a storage; only the second one has a unit
+_ of _ free = _ van _ vrij
+#: group_tile
+Sound = Geluid
+Screen = Scherm
+Storage = Opslag
+#. the group of settings with version, language and resetting
+System = Systeem
+Other systems = Ander systeem
+#: repeat_name
+#. repeat all songs
+All = Alles
+#. repeat one song
+One = Eén
+#: off_name
+#. also: the screen never goes off, there is no limit, this station is no favorite
+No = Nee
+15 s = 15 s
+30 s = 30 s
+60 s = 60 s
+#: idle_name
+30 min = 30 min
+60 min = 60 min
+10 min = 10 min
+#: rows
+Shuffle = Shuffle
+Repeat = Herhaal
+Sleep = Slapen
+Equalizer = Equalizer
+#. no louder than this
+Vol. limit = Max. vol.
+Brightness = Helderheid
+Screen off = Dooft na
+#. the player switches off when it is not used
+Auto off = Uit na
+#. the row "Battery" is called so while the cable is in; and the row that says what is on the screen meanwhile: Liquid or Dark
+Charging = Laden
+Battery = Batterij
+#. when the plug of the headphones is pulled out
+Auto pause = Autopauze
+#. the ones of the player itself, when it is switched on and off
+Chimes = Signalen
+#. the storage in the player itself, unlike the SD card
+Built-in = Intern
+#. there is little room: "AΩЯ" stands in the same row, for those who cannot read the language that is set
+Language = Taal
+This player = Deze speler
+Reset settings = Herstellen
+Stay here = Hier blijven
+#. the one of the maker, which is still there
+Original system = Oud systeem
+#. a mode of the player in which a computer can install a system
+USB recovery = USB-herstel
+#. how fast the song plays, from 0.75x to 2x: a row in its menu
+Speed = Tempo
+#. a row in the menu of a song: a passage of it is to be repeated, and begins here
+Repeat part = Deel herhalen
+#. in the menu of a song, while a part of it repeats: this part is saved as a recording of its own
+Save this part = Deel bewaren
+#. opens the folder of the song that plays
+Show in folder = Toon in map
+#. this song is to wake somebody: a new alarm with it
+Use as alarm = Als wekker
+#. shows them or not while the song plays
+Lyrics = Songtekst
+Delete song = Nummer wissen
+Favorite = Favoriet
+#: choice
+#. short for Equalizer, where there is no room for it
+EQ = EQ
+#. what is on the screen while the battery charges: nothing
+Dark = Donker
+#. what is on the screen while the battery charges, and a program in More: a luminous liquid that moves when the player is tilted
+Liquid = Vloeistof
+#. the battery. In Files: there is no room on the storage
+Full = Vol
+#. the same row while the passage plays over and over
+Stop repeating = Stop herhalen
+#. the same row when the beginning is chosen: the passage ends here
+Repeat to here = Herhaal tot hier
+#. the recording that plays, in its menu
+Delete memo = Memo wissen
+Delete it = Wissen
+Yes = Ja
+#: change
+#. the button Next leads from the ready-made sounds to the single sliders
+{Next} Edit = {Next} Wijzig
+Unplug: it pauses = Stekker los: pauze
+Unplug: it plays on = Stekker los: speelt
+
+[shell/question.c]
+#: scene_ask
+#. what is deleted
+You can't get it back = Dit is definitief
+Are you sure? = Zeker weten?
+#: app_ask
+#. the first of two answers to "Delete it?"
+Keep it = Behouden
+#: ask_first
+All settings = Alle instellingen
+#. all settings: they are not reset
+Keep them = Behouden
+#. all settings
+Reset them = Herstellen
+Remove it = Verwijderen
+#: ask_over
+Settings are reset = Alles weer als nieuw
+Removed = Verwijderd
+#: ask_tape
+Recording = Opname
+It ends, and is saved = Einde, en bewaard
+Keep recording = Blijf opnemen
+Stop it = Stoppen
+
+[shell/nowplaying.c]
+#: np_step
+#. what two buttons do while a song is on the screen: its menu; another picture of its sound
+{M} Menu  {VOL} View = {M} Menu  {VOL} Beeld
+
+[shell/playing.c]
+#: set_speed
+#. the player can't decode this kind of song any faster, so the speed stays
+This song: no faster = Sneller gaat niet
+#: part_step
+#. after "Repeat part": at the end of the passage, open the menu once more with M and press Play
+At its end: {M}, {Play} = Aan het eind: {M}, {Play}
+#: delete_it
+Deleted = Gewist
+Can't delete it = Wissen mislukt
+#: goes_on
+Can't open: try again = Fout: probeer weer
+#: silence
+Card removed = Kaart eruit
+
+[shell/phones.c]
+#: away_word
+#. of the Bluetooth headphones
+Signal lost = Uit bereik
+#. for the Bluetooth headphones, which are not in reach
+Waiting = Wacht
+Connecting = Verbinden
+#: bt_word
+No answer = Geen antwoord
+#: parted
+#. the connection to Bluetooth headphones broke off
+Connection lost = Geen verbinding
+Disconnected = Losgekoppeld
+#: bt_events
+Couldn't connect = Verbinden mislukt
+#: phones_row
+Find devices = Zoeken
+#: phone_row
+Disconnect = Loskoppelen
+#: out_row
+#. go on playing without the lost headphones
+Use speaker = Luidspreker
+#. for the lost headphones
+Keep waiting = Blijf wachten
+#. to the lost headphones
+Reconnect = Opnieuw
+
+[shell/programs.c]
+#: app_begin
+Can't show this file = Onbekend bestand
+#: more_row
+#. a bar below the folders with songs; it leads to the Library, where they are listed by artist, album or name
+Find music = Zoek muziek
+Photos = Foto's
+Videos = Video's
+Books = Boeken
+Recorder = Recorder
+Clock = Klok
+Alarms = Wekkers
+Files = Mappen
+Steps = Stappen
+#. the name of the synthesizer, which plays rhythms with turning shapes; it stays as it is in languages with Latin letters
+Pulse = Pulse
+
+[shell/storages.c]
+#: card_tick
+Can't read card = Kaartfout
+Card ready = Kaart gereed
+
+[shell/rest.c]
+#: sleep_word
+_ min = _ min
+#: locked
+Hold {Back} to unlock = {Back} lang: ontgrendel
+Unlocked = Ontgrendeld
+#: wake
+#. the player does not switch itself off now
+Staying on = Blijft aan
+#. how the player is switched off from here
+Hold {Back} to switch off = {Back} lang: uitzetten
+#: sleep_tick
+#. minutes until the sleep timer, very short, at the top beside the battery: "15m"
+_m = _m
+#. the player is about to switch itself off
+Any button: stay on = Toets: blijf aan
+#: battery_tick
+Battery low = Batterij zwak
+Charge it now = Laad hem nu op
+#. the battery is nearly empty, and an alarm is on: the player needs power to ring
+Charge it: alarm set = Laden: wekker aan
+
+[shell/buttons.c]
+#: step_in_rows
+#. in a long list: this button leads to the names that begin with the next letter
+{Next} Next letter = {Next} Volgende letter
+
+[library.c]
+#: pretty_name
+#. the name of a recording: "Memo 7"
+Memo _ = Memo _
+#: or_closed
+#. why something was not saved: the storage in the player takes nothing now, and Settings, Storage says what helps. Where there is no room, "see Settings" says enough
+Built-in: see Settings = Zie Instellingen
+#: no_place
+Insert an SD card = Plaats een SD-kaart
+Card is locked = Kaart vergrendeld
+Can't write to card = Kaart is beveiligd
+#: no_save
+#. the favorites could not be written; perhaps the storage is full
+Can't save: is it full? = Opslag vol?
+#: ent_name
+All songs = Alle nummers
+All photos = Alle foto's
+All videos = Alle video's
+All books = Alle boeken
+#. songs that lie in no folder
+Others = Andere
+#. the folder with the recordings of the microphone
+Memos = Memo's
+#. the player's own playlist, among the folders of Music
+Favorites = Favorieten
+#: folder_name
+Songs = Songs
+
+[places.c]
+#: place_recall
+#. a long recording goes on where it was left, such as "From 1:23:45"
+From _ = Vanaf _
+
+[eq.c]
+#: LIST
+#. a sound of the equalizer, and the left end of its curve: the lowest tones (at the right: "Treble")
+Bass = Bas
+Rock = Rock
+#. a sound of the equalizer, for speech
+Voice = Stem
+#. a sound of the equalizer
+Clear = Helder
+#. a sound of the equalizer
+Soft = Zacht
+Pop = Pop
+Jazz = Jazz
+Classical = Klassiek
+Hip hop = Hiphop
+Dance = Dance
+#. a sound of the equalizer: the one the listener has made
+My own = Eigen
+
+[ui.c]
+#: themes
+#. the names of the nine colors the whole system can have: Teal, Blue, Purple, Pink, Red, Orange, Yellow, Green, Grey
+Teal = Turquoise
+Blue = Blauw
+Purple = Paars
+Pink = Roze
+Red = Rood
+Orange = Oranje
+Yellow = Geel
+Green = Groen
+Grey = Grijs
+#: custom_name
+#. colors from the user's own files, instead of one of the nine
+Custom = Eigen
+
+[tapes.c]
+#: place_said
+#. a recording: it went into the player itself, as the SD card did not take it
+Saved in the player = Staat in de speler
+#. a recording: it went onto the SD card, as the player itself did not take it
+Saved on the card = Staat op de kaart
+#: take
+#. the same where the player's own storage is meant
+Parts are missing = Er ontbreekt iets
+#. while something is recorded: the card is too slow, and parts of the recording are missing
+Slow card: parts lost = Trage kaart: gaten
+#: tape_stop
+#. a recording has ended, and its last parts are written
+Saving... = Bewaart...
+#: tape_end
+Recording cut short = Opname afgekapt
+#. the recording stopped, and what was recorded is saved
+Storage full: saved = Vol, maar bewaard
+Card full: saved = Kaart vol: bewaard
+#. the same when the recording is over
+Saved, parts missing = Bewaard met gaten
+#. the recording of the radio
+Saved in Memos = Staat bij Memo's
+
+[bt.c]
+#: bt_name
+#. one that has not told its name
+Bluetooth device = BT-apparaat
+#: bt_awaited
+Headphones = Koptelefoon
+
+[alarm.c]
+#: clock_half
+am = am
+pm = pm
+
+[coverfind.c]
+#: tell
+#. what is in a folder that is alone on the screen: "24 songs"; so are the next ones
+_ songs = _ songs
+_ song = _ song
+_ photos = _ foto's
+_ photo = _ foto
+_ videos = _ video's
+_ video = _ video
+_ books = _ boeken
+_ book = _ boek
+_ folders = _ mappen
+_ folder = _ map
+
+[steps.c]
+#: judge
+#. the steps wished for this day are made
+Goal reached = Doel bereikt
+
+[libapp.c]
+#: unknown
+#. an artist, an album or a genre whose name is not known
+Unknown = Onbekend
+#: still
+#. the player is still finding songs
+Still finding songs = Zoekt nog nummers
+#: ours
+Artists = Artiesten
+Albums = Albums
+Genres = Genres
+Search = Zoeken
+#. the songs of this artist or genre
+Play all = Alles spelen
+#: scene
+#. there are too many artists or albums
+Too many to show = Niet alles past
+Album by album = Album voor album
+letter by letter = per letter
+
+[photos.c]
+#: why_scene
+#. first line of two, with "Copy it once more"
+Damaged photo = Defecte foto
+Copy it once more = Kopieer opnieuw
+#. first line of two, with "Save it anew"
+Unusual JPEG = Zeldzame JPEG
+Save it once more = Bewaar opnieuw
+#. first line of two, with "Save it as RGB"
+For printing = Voor drukwerk
+Save it as RGB = Bewaar als RGB
+#. first line of two, with "Save it as JPEG"
+Rare kind of file = Zeldzaam type
+Save it as JPEG = Bewaar als JPEG
+Can't read it = Niet te lezen
+Open it once more = Open opnieuw
+Too large = Te groot
+Save it smaller = Bewaar kleiner
+No room for it = Geen plaats
+The song has to wait while you look at it = Het nummer wacht zolang je kijkt
+Not while something is recorded = Niet tijdens een opname
+Open = Openen
+#. "3 of 25" files
+_ of _ = _ van _
+#: menu_scene
+Zoom in = Vergroten
+#. the photo, by a quarter
+Turn = Draaien
+Slideshow = Diashow
+#. how long a slideshow shows it: "Each photo 5 s"
+Each photo = Per foto
+#. of the photos in a slideshow: Repeat, Once or Shuffle
+Order = Modus
+Wallpaper = Wallpaper
+Delete = Wissen
+Once = 1 keer
+_ s = _ s
+Can't save = Niet bewaard
+#: title
+#. the date of a photo: _ is the day, # the year. The same for the other months
+Jan _, # = _ jan #
+Feb _, # = _ feb #
+Mar _, # = _ mrt #
+Apr _, # = _ apr #
+May _, # = _ mei #
+Jun _, # = _ jun #
+Jul _, # = _ jul #
+Aug _, # = _ aug #
+Sep _, # = _ sep #
+Oct _, # = _ okt #
+Nov _, # = _ nov #
+Dec _, # = _ dec #
+#: around
+#. the button Back shows the whole photo again
+Whole = Geheel
+
+[videos.c]
+#: title
+Reconnecting = Verbindt weer
+Start over = Van het begin
+#: choices
+#. the photo, by a quarter
+Turn = Draaien
+#. makes the picture smaller, so that all of it is to be seen
+Whole film = Heel beeld
+Delete = Wissen
+#. makes the picture larger, so that it fills the display; its edges are lost
+Full screen = Volledig scherm
+#: begin_film
+#. the film plays, but its sound is of a kind the player does not know
+Can't play its sound = Geluid speelt niet af
+#: load_film
+Can't read it = Niet te lezen
+#: scene
+Can't play this = Speelt niet af
+Make it ready on the computer first = Zet hem eerst om op een computer
+#: erase
+Deleting = Wist
+
+[books.c]
+#: looks
+Paper = Papier
+Night = Nacht
+Dusk = Avond
+White = Wit
+Sepia = Sepia
+Mint = Mint
+#: menu
+Go to = Ga naar
+Chapters = Inhoud
+Bookmarks = Bladwijzers
+#. of a book: Serif, as in print, or Sans, the letters of the player
+Font = Letters
+#. of the letters in a book: Medium, Large or Small. Where the words are too long: A, A+ and A-
+Size = Grootte
+#. the colors of a book's pages: Paper, Night, Dusk, White, Sepia, Mint, or Player for those of the player
+Colors = Kleur
+#. the pages turn by themselves: Off, or after "10 s"
+Auto turn = Bladeren
+Delete = Wissen
+#: put_part
+#. how far one has read
+_% = _%
+#: menu_value
+Medium = Middel
+Large = Groot
+Small = Klein
+_ s = _ s
+#. the colors of the system, see Style
+Player = Speler
+#: place_row
+#. the place where one was before; behind it stands how far that is: "Back to 4%"
+Back to = Terug naar
+#: row_says
+Mark this page = Pagina markeren
+Delete this mark = Bladwijzer weg
+#: panel_lines
+Your page is kept = Je pagina blijft
+until you switch off = tot je uitzet
+Page _ of _ = Pagina _ van _
+Page _ = Pagina _
+Chapter: _ min left = Hoofdstuk nog _ min
+#: scene_list
+#. no chapters
+This book has none = Hier zijn er geen
+You find your marked pages here = Hier staan je bladwijzers
+#: scene_panel
+Cancel = Terug
+Read = Lezen
+#: scene
+Can't read it = Niet te lezen
+This page is empty = Deze pagina is leeg
+Try the next page = Blader verder
+#: turn
+The end = Einde
+The beginning = Begin
+#: key_apart
+#. the title of the question whether it is to be deleted
+Bookmark = Bladwijzer
+#. there is no room for another one
+The list is full = De lijst is vol
+#: here in other words than elsewhere
+#. for the chapters
+Searching = Zoekt
+
+[memos.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = jan|Januari|januari
+February = feb|Februari|februari
+March = mrt|Maart|maart
+April = apr|April|april
+May = mei|Mei|mei
+June = jun|Juni|juni
+July = jul|Juli|juli
+August = aug|Augustus|augustus
+September = sep|September|september
+October = okt|Oktober|oktober
+November = nov|November|november
+December = dec|December|december
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: when
+Yesterday _ = Gisteren _
+#. with a time: "Today 14:32"
+Today _ = Vandaag _
+#. the order of a date in front of a time: see "W, S D"
+S D = D S
+#: why
+Getting ready = Bijna klaar
+The card is full = De kaart is vol
+Radio is recording = De radio neemt op
+#: cure
+Try another card = Andere kaart nodig
+Delete some first = Maak ruimte vrij
+#. the radio is recording, so the microphone cannot: it has to be stopped there
+Stop it in Radio = Stop hem in Radio
+#: below_disc
+The player is full = De speler is vol
+#: disc
+Record = Opnemen
+#: row
+Just now = Zojuist
+In the player = In de speler
+On the SD card = Op de SD-kaart
+#: scene_menu
+#. in the menu of a recording: it is heard with another voice, and saved as a new one
+Change voice = Andere stem
+New name = Nieuwe naam
+Delete = Wissen
+#: scene
+One moment = Moment
+#. the button Play leads to the recording that plays already; as "Play"
+Show = Toon
+#. the button Play plays this recording. It stands beside "Delete", and both have 76 pixels together
+Play = Speel
+#: find_space
+#. there is hardly any room for a recording
+Less than 1 min free = Minder dan 1 min
+#. there is room on the card for a recording of so many minutes
+_ min free = _ min vrij
+_ hours free = _ uur vrij
+#: step
+#. the list shows only the newest recordings; the others are found in Files
+Older ones: in Files = Oudere: in Mappen
+#: leap
+#. a place in the recording that one wants to find again
+Mark _ = Teken _
+#. the button Prev has led to the beginning of the recording
+Beginning = Begin
+#: stuck
+#. delete it: the storage in the player can only be changed over USB
+Needs a computer = Alleen op de pc
+
+[clockapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = jan|Januari|januari
+February = feb|Februari|februari
+March = mrt|Maart|maart
+April = apr|April|april
+May = mei|Mei|mei
+June = jun|Juni|juni
+July = jul|Juli|juli
+August = aug|Augustus|augustus
+September = sep|September|september
+October = okt|Oktober|oktober
+November = nov|November|november
+December = dec|December|december
+#. days of the week: the short name, and behind | the whole one
+Monday = ma|Maandag
+Tuesday = di|Dinsdag
+Wednesday = wo|Woensdag
+Thursday = do|Donderdag
+Friday = vr|Vrijdag
+Saturday = za|Zaterdag
+Sunday = zo|Zondag
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = M D W D V Z Z
+#: title_next
+#. the day of the week, all of it: the title of the Clock. It is the L from above, and stays as it is
+L = L
+#: scene_clock
+Set the time = Tijd instellen
+Set the date = Datum instellen
+What time is it? = Hoe laat is het?
+Set the clock = Tijd instellen
+#. the order of a date, see above
+W, M D = W D M
+#. the same where the day of the week stands at the top: only the day and the month
+M D = D M
+12 hours = 12 uur
+24 hours = 24 uur
+Cancel = Terug
+#. the button Play leads on from the time to the date
+Date = Datum
+Done = Klaar
+#: scene_alarm
+Alarm = Wekker
+#. the day on which the alarm rings: "On Monday"
+On _ = _
+#. the time until the alarm rings: "In 7 h 30 min"
+In _ h _ min = Over _ u _
+In _ min = Over _ min
+No alarm = Geen wekker
+#: scene_watch
+Stopwatch = Stopwatch
+#. of the stopwatch: "Lap 3"
+Lap _ = Ronde _
+#. of the stopwatch: the button M takes the time and goes on
+Lap = Ronde
+#. back to 0:00
+Reset = Op nul
+Stop = Stop
+#. with what was asked about
+Go on = Verder
+Start = Start
+#: scene_timer
+Time's up = Tijd is om
+Timer = Timer
+#. the time at which the timer ends: "Until 12:30"
+Until _ = Tot _
++1 min = +1 min
+#. the button M gives the timer more time, before it runs
+Longer = Langer
+#: scene_dates
+#. the title of the calendar: month and year, see above
+N Y = N Y
+Calendar = Kalender
+Earlier = Eerder
+Today = Vandaag
+Later = Later
+
+[alarmsapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = jan|Januari|januari
+February = feb|Februari|februari
+March = mrt|Maart|maart
+April = apr|April|april
+May = mei|Mei|mei
+June = jun|Juni|juni
+July = jul|Juli|juli
+August = aug|Augustus|augustus
+September = sep|September|september
+October = okt|Oktober|oktober
+November = nov|November|november
+December = dec|December|december
+#. days of the week: the short name, and behind | the whole one
+Monday = ma|Maandag
+Tuesday = di|Dinsdag
+Wednesday = wo|Woensdag
+Thursday = do|Donderdag
+Friday = vr|Vrijdag
+Saturday = za|Zaterdag
+Sunday = zo|Zondag
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = M D W D V Z Z
+#: tune_names
+#. the name of a tune for the alarm: the light before the sun
+First light = Eerste licht
+Bells = Klokken
+#. the name of a tune for the alarm: it climbs
+Rising = Klimmend
+Beeps = Piepjes
+#: its_name
+#. in the place of its name: its file is not there any more, or can't be played
+Song missing = Nummer is weg
+#: until
+#. the day on which the alarm rings: "On Monday"
+On _ = _
+In _ min = Over _ min
+#. the time until the alarm rings: "In 7 h 30 min"
+In _ h _ min = Over _ u _
+#: which_day
+Today = Vandaag
+Tomorrow = Morgen
+#: row_of_a_new_one
+New alarm = Nieuwe wekker
+#: about_it
+#. the time at which the timer ends: "Until 12:30"
+Until _ = Tot _
+#: scene_list
+Set the clock = Tijd instellen
+No alarm = Geen wekker
+What time is it? = Hoe laat is het?
+Edit = Wijzig
+#: seconds
+_ s = _ s
+#: item_row
+#. a row with On or Off: every day another song of the folder
+New daily = Wisselen
+Volume = Volume
+#. a row with Off, 30 s, 1 min or 3 min: the alarm begins quietly, and so long it gets louder
+Fade in = Opbouw
+#. a row with 3 to 20 min: a button was pressed, and so much later the alarm rings again
+Snooze = Snooze
+#. a row with On or Off: the alarm does not ring the next time, but after that again
+Skip next = Overslaan
+Delete = Wissen
+#: scene_dial
+Alarm sound = Wekgeluid
+#. this song, as the sound of the alarm
+Use it = Kies
+OK = OK
+#: key_list
+#. there are 24 already
+No more alarms = Meer past niet
+#: here in other words than elsewhere
+#. the battery. In Files: there is no room on the storage
+Full = Maximaal
+
+[toneapp.c]
+#: buttons
+Move = Schuiven
+#. without the equalizer
+Without = Zonder
+Next = Volgende
+Edit = Wijzig
+#: foot
+#. the first of the five sliders of the equalizer: Deep bass, Warmth, Voices, Clarity, Sparkle
+Deep bass = Diepe bas
+Warmth = Warmte
+Voices = Stem
+Clarity = Klaarheid
+Sparkle = Glans
+Treble = Hoog
+#: heard
+Not for the radio = Niet voor de radio
+#: key
+Choose a sound first = Kies eerst iets
+
+[files.c]
+#: count_text
+_ file = _ bestand
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ bestanden
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = nog _ min
+_ s left = nog _ s
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = jan|Januari|januari
+February = feb|Februari|februari
+March = mrt|Maart|maart
+April = apr|April|april
+May = mei|Mei|mei
+June = jun|Juni|juni
+July = jul|Juli|juli
+August = aug|Augustus|augustus
+September = sep|September|september
+October = okt|Oktober|oktober
+November = nov|November|november
+December = dec|December|december
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: about
+Put one in = Plaats een kaart
+#. there is no file system on the card, or a damaged one
+Can't be read = Niet te lezen
+Can't be changed = Niet te wijzigen
+#. first line of two, with "can copy to it": the storage inside the player
+Only a computer = Alleen een pc
+#. first line of two, with "can only be read": the card
+It is locked and = Vergrendeld:
+It is damaged and = Beschadigd:
+#. second line, after "Only a computer"
+can copy to it = kopieert hierheen
+#. second line, after "It is locked and"
+can't be changed = alleen te lezen
+#. "7.3 GB free"
+_ free = _ vrij
+#. whether steps are counted: on or off
+Counting = Telt
+Parts can't be read = Deels onleesbaar
+#: read_folder
+Reading = Leest
+#: stays
+Only a computer can change it: Settings, Storage, Copy files = Alleen op de pc: Instellingen, Opslag, Kopiëren
+#: entry
+New folder = Nieuwe map
+#: foot_of_entry
+#. how many files and folders are in this folder: "12 inside". There is little room
+_ inside = _ erin
+Empty = Leeg
+#: scene_folder
+Keep a copy of your files = Bewaar een kopie van je bestanden
+Check the card. Copy what you can = Controleer de kaart. Kopieer wat je kunt
+Copy here = Kopieer hier
+Move here = Zet hier neer
+#: gauge
+#. below a number in a ring: "38%" / "full". If it is wider than 26 pixels it is left out
+full = vol
+#: scene_first
+Copy to = Kopieer naar
+Move to = Verplaats naar
+#. where one is told how to do it: the names of the group and of its row
+Settings, Storage = Instellingen, Opslag
+#: scene_store
+Open = Openen
+Check card = Kaart testen
+Format card = Formatteren
+Insert a card to see its files = Plaats er een om de bestanden te zien
+#. with the size of the card in it: "14.8 GB"
+Format it to use its _ here = Formatteer hem voor zijn _
+A computer may help: Settings, Storage, Copy files = Probeer het op de pc: Instellingen, Opslag, Kopiëren
+#. the card in the slot
+It does not answer. Try it in a computer = Hij reageert niet. Probeer hem in een computer
+Add files: Settings, Storage, Copy files = Pc: Instellingen, Opslag, Kopiëren
+#: scene_menu
+Copy to... = Kopieer...
+Move to... = Verplaats...
+New name = Nieuwe naam
+Delete = Wissen
+Details = Details
+File = Bestand
+Folder = Map
+#: open_list
+#. none of the songs in a playlist is on the player
+Songs not found = Nummers kwijt
+#: open_entry
+#. a folder has this name twice, so neither can be opened
+Two with this name = Dubbele naam
+#. there are too many folders in folders
+Too many folders = Te veel mappen
+It is playing = Speelt nu
+#: taping
+Radio is recording = De radio neemt op
+#: choose
+#. why a folder like Music can't be moved or get another name: the player looks for it in this place. A short message
+The player needs it = Dit is hier nodig
+#: play
+Insert a card = Plaats een kaart
+#: look_first
+Can't be opened = Kan niet openen
+Song = Nummer
+Photo = Foto
+Video = Video
+Book = Boek
+#. of the player's system: the title above the question whether to install it
+New version = Nieuwe versie
+Playlist = Playlist
+#: look_inside
+Nothing in here = Hier is niets
+
+[stepsapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = jan|Januari|januari
+February = feb|Februari|februari
+March = mrt|Maart|maart
+April = apr|April|april
+May = mei|Mei|mei
+June = jun|Juni|juni
+July = jul|Juli|juli
+August = aug|Augustus|augustus
+September = sep|September|september
+October = okt|Oktober|oktober
+November = nov|November|november
+December = dec|December|december
+#. days of the week: the short name, and behind | the whole one
+Monday = ma|Maandag
+Tuesday = di|Dinsdag
+Wednesday = wo|Woensdag
+Thursday = do|Donderdag
+Friday = vr|Vrijdag
+Saturday = za|Zaterdag
+Sunday = zo|Zondag
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = M D W D V Z Z
+#: unit
+miles = mijl
+km = km
+#: no_days
+#. the steps of each day are kept on one, and there is none
+Days need a card = SD-kaart is nodig
+#: thought
+Counting is off = Telt niet
+#. the clock is not set, so nobody knows which day the steps belong to
+No day is kept yet = Dagen gaan verloren
+#. the time at which the goal of today is reached at this pace: "18:40"
+Done at _ = Klaar om _
+#. says the player, when nobody has walked yet today
+Take me for a walk = Ga mee wandelen
+#. the steps that are left to the goal, and how long they take: "1 155 to go, 14 min"
+_ to go, _ min = Nog _, _ min
+#. how far somebody has walked on this day, and how long
+_ miles, _ min = _ mijl, _ min
+#. how far somebody has walked on this day, and how long
+_ km, _ min = _ km, _ min
+#. the goal was reached on all of them
+_ days in a row = _ dagen op rij
+The best day so far = Beste dag tot nu toe
+#. so many steps are missing to the most that a day ever had
+_ to your best day = Nog _ tot record
+_ kcal = _ kcal
+#. an offer: the button VOL makes this number of steps the goal
+{VOL} Goal: _? = {VOL} Doel: _?
+#. the button VOL leads to the setting of the height
+{VOL} How tall are you? = {VOL} Hoe lang ben je?
+#: scene_day
+#. so many steps a day are wished for
+Goal = Doel
+Today = Vandaag
+Yesterday = Gisteren
+#. the order of a date beside the battery: W = Monday, short, L = Monday, all of it, D = 1 to 31, S = month, short, M = month in a date, N = month alone, Y = year. Other signs stay as they are
+W, S D = W D S
+#. below the steps of a day: its goal, "of 8 000". If it is too long, the player writes "/ 8 000"
+of _ = van _
+#. so many steps on average
+You walk _ a day = Gemiddeld: _
+#. the goal, below "8 000"
+steps every day = stappen per dag
+Cancel = Terug
+Done = Klaar
+_ steps = _ stappen
+#. the button Play begins to count steps; there is little room
+Turn on = Tellen
+#. the button Play leads to the setting of the clock; there is little room
+Set clock = Tijd
+#. the button Play leads to the calendar with all days; there is little room
+Month = Maand
+#. the title of the page for a walk, and of the button that leads there; there is little room
+Walk = Lopen
+#: scene_month
+#. the title of the calendar: month and year, see above
+N Y = N Y
+#. a day of the week and of the month, above the calendar: "Tue 29"
+W D = W D
+_ miles = _ mijl
+_ km = _ km
+Open = Openen
+#: per_unit
+#. how long one takes: "15:20" above, "a mile" below
+per mile = / mijl
+#. how long one takes: "9:30" above, "a km" below
+per km = / km
+#: record_of
+#. this walk
+Longest so far = Langste tot nu toe
+#. this walk
+Fastest so far = Snelste tot nu toe
+#: scene_past
+#. how long a walk took: "42:10" above, this below
+time = tijd
+steps = stappen
+#: scene_walk
+#. says the player during a walk, while somebody stands still
+Waiting for you = Wacht op je
+Pause = Pauze
+Start = Start
+#. the button that ends this walk
+End = Einde
+#. with what was asked about
+Go on = Verder
+#: scene_height
+#. the title of a page after the first walk: how tall the listener is, with the number below it
+Your height = Je lengte
+_ cm = _ cm
+#: scene_goal
+Height = Lengte
+Weight = Gewicht
+#. km or miles
+Units = Eenheden
+#. whether steps are counted: on or off
+Counting = Tellen
+_ lb = _ lb
+_ kg = _ kg
+Nothing is counted = Er wordt niets geteld
+#. when steps are counted
+All day, in a pocket = De hele dag, op zak
+#. how long one is, which follows from the height
+A step: _ inches = Een stap: _ inch
+#. how long one is, which follows from the height
+A step: _ cm = Een stap: _ cm
+#. why the player asks for the weight: to work out the energy, in kcal
+for the kcal = voor de calorieën
+Miles, feet, pounds = Mijl, voet, pond
+km, cm and kg = km, cm en kg
+#: scene_none
+No sensor = Geen sensor
+This player can't count steps = Deze speler kan geen stappen tellen
+
+[pulseapp.c]
+#: none_free
+Delete one first = Wis er eerst één
+#: voice_name
+#. a sound of Pulse, like the next eleven; this one is the large, low drum
+Drum = Trom
+Snare = Snare
+#. a sound of Pulse: the small closed one, very short
+Cymbal = Bekken
+#. a sound of Pulse: as if somebody knocks on wood
+Wood = Hout
+#. a sound of Pulse: a drop of water
+Drop = Druppel
+#. a sound of Pulse: a short tone of a synthesizer
+Synth = Synth
+Guitar = Gitaar
+Piano = Piano
+Bell = Bel
+Glass = Glas
+#. a sound of Pulse: several soft tones at once
+Chord = Akkoord
+#: row_drawn
+#. in Pulse: which tones a shape plays one after the other; a picture beside it shows them
+Melody = Melodie
+#. in Pulse: an octave lower, as it is, or an octave higher
+Pitch = Toonhoogte
+#. of one shape in Pulse, unlike the volume of the player
+Loudness = Sterkte
+Echo = Echo
+Tempo = Tempo
+#. the tones that all shapes of Pulse play in; the keys of a piano beside it show them
+Scale = Toonladder
+Volume = Volume
+#. makes a recording of what Pulse plays; it lies with the memos
+Record 1 minute = 1 minuut opnemen
+#. one of the listener's own in Pulse
+Delete pattern = Patroon wissen
+#: tick
+#. whoever shakes the player gets another pattern in Pulse
+Shake for a new one = Schud: een nieuw
+
+[liquidapp.c]
+#: job
+#. "it" is the player. The program Liquid says so when it opens
+Tilt or shake it = Kantel of schud hem
+
+[radioapp.c]
+#: record_in
+The player is full = De speler is vol
+The card is full = De kaart is vol
+Can't save: try again = Fout: probeer weer
+Getting ready = Bijna klaar
+#: record
+No station yet = Nog geen zender
+#: buttons
+#. the button Play looks for a station
+Find one = Zoek er een
+List = Lijst
+#: plug
+Plug in headphones = Koptelefoon erin
+#: reception
+Weak signal = Zwak signaal
+Good signal = Goed signaal
+#: title
+No station = Geen zender
+#: line
+#. second line, after "Plug in headphones"
+as the antenna = als antenne
+#. there is hardly any reception: the cable of the headphones is the antenna
+Let the cable hang = Laat de kabel los
+#: menu
+Auto = Auto
+Europe = Europa
+America = Amerika
+Japan = Japan
+Stations = Zenders
+Find stations = Zenders zoeken
+Record = Opnemen
+Stop = Stop
+#. the part of the world with its own radio band
+Region = Regio
+#. how well the station comes in: opens a page with a curve
+Signal = Signaal
+#: list
+No stations yet = Geen zenders
+Plug in headphones as the antenna = Sluit koptelefoon aan als antenne
+Find them all = Zoek alles
+#. the search for the names of the stations: "Names 3/12"
+Names _ = Namen _
+Find all again = Zoek opnieuw
+Start = Start
+#. the radio plays each station for a moment: this one is to stay
+Stay = Blijf
+Listen = Luister
+#: options
+Remove = Verwijderen
+#. the station that is taken out of the list
+Can be found again = Is weer te vinden
+#. where a favorite station stands
+At the top of the list = Boven aan de lijst
+Until you switch off = Tot je uitzet
+#: places
+Automatic = Automatisch
+Europe, World = Europa, wereld
+For most countries = De meeste landen
+For the USA and Canada = Voor de VS en Canada
+76 to 95 MHz = 76 tot 95 MHz
+#: chip
+#. the strength of a station: No signal, Very weak, Weak, Good, Very good
+No signal = Geen bereik
+Very weak = Heel zwak
+Weak = Zwak
+Good = Goed
+Very good = Heel goed
+Paused = Gepauzeerd
+Go where the curve is highest = Ga waar de curve het hoogst is
+#. with what was asked about
+Go on = Verder
+#. changes the frequency by a very small step
+Fine-tune = Afstemmen
+#: heaven
+Finding stations = Zoeken
+_ station = _ zender
+_ stations = _ zenders
+#: find
+Stop recording first = Stop eerst opname
+#: favour
+#. there is no room for another one
+The list is full = De lijst is vol
+#: do_station
+#. the station that is taken out of the list
+It comes back with the next search = Hij komt terug bij de volgende zoekactie
+
+[fileask.c]
+#: count_text
+_ file = _ bestand
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ bestanden
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = nog _ min
+_ s left = nog _ s
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = jan|Januari|januari
+February = feb|Februari|februari
+March = mrt|Maart|maart
+April = apr|April|april
+May = mei|Mei|mei
+June = jun|Juni|juni
+July = jul|Juli|juli
+August = aug|Augustus|augustus
+September = sep|September|september
+October = okt|Oktober|oktober
+November = nov|November|november
+December = dec|December|december
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: answer
+#. of two files with the same name
+Keep both = Beide houden
+#. the other answer to "Go on"
+Not now = Niet nu
+#. without the files that cannot be copied
+Copy the rest = Rest kopiëren
+#. with what was asked about
+Go on = Doorgaan
+#. copies only what is not there yet, and leaves the others as they are
+Only new ones = Alleen nieuwe
+#: scene_facts
+#. of the letters in a book: Medium, Large or Small. Where the words are too long: A, A+ and A-
+Size = Grootte
+#. how many folders a folder holds: below its name, before a number
+Folders = Mappen
+#. the button Play leads on from the time to the date
+Date = Dag
+#. in which folder it lies: before the name of the folder
+In = In
+Can't be changed = Alleen lezen
+Hidden = Verborgen
+#: scene
+Stop = Stop
+OK = OK
+#: ask_sure
+Your radio stations = Je radiozenders
+Your style = Je stijl
+Your memos = Je memo's
+Your favorite songs = Je favorieten
+#: consider
+#. with "3 files" in it: they are left out
+_ of over 4 GB: too big for this storage = _ groter dan 4 GB: te groot voor deze opslag
+#. with "3 files" in it: they are left out
+_ with a name this storage can't hold = _ met een naam die hier niet kan
+Not all files = Niet alles
+Can't do it = Dat kan niet
+It needs _, but only _ are free = Nodig is _, maar vrij is _
+No space left = Geen ruimte
+The music stops = De muziek stopt
+#: count
+It is gone = Het is er niet meer
+One of its folders can't be opened = Een van de mappen erin gaat niet open
+#: open
+Copy = Kopiëren
+Move = Verplaatsen
+Delete = Wissen
+Details = Details
+The card is no longer there = De kaart is er niet meer
+It is playing right now. Pause the music first = Dit speelt nu. Zet de muziek eerst op pauze
+A folder can't go into itself = Een map past niet in zichzelf
+It is already here = Het staat hier al
+#. there are too many folders in folders
+Too many folders = Te veel mappen
+There is a folder with this name = Er is al een map met deze naam
+There is a file with this name = Er is al een bestand met deze naam
+
+[filejob.c]
+#: count_text
+_ file = _ bestand
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ bestanden
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = nog _ min
+_ s left = nog _ s
+#: scene
+One moment = Een moment
+Stop = Stop
+OK = OK
+#. "3 of 25" files
+_ of _ = _ van _
+#: add
+#. what stands between two sentences
+_. _ = _. _
+#: not_there
+Not everything was done = Niet alles is gedaan
+#: fail
+It stopped halfway = Het stopte halverwege
+You took the card out = De kaart is eruit
+Put it back in: the player repairs it = Plaats hem terug: de speler herstelt hem
+Nothing can be saved there = Daar kan niets bewaard worden
+Keep a copy of your files = Bewaar een kopie van je bestanden
+Not finished = Niet klaar
+#: halt
+Stopping = Stopt
+#: say_what_was_done
+Copied = Gekopieerd
+Moved = Verplaatst
+Stopped = Gestopt
+#. the storage after files were deleted
+Now _ free = Nu _ vrij
+It is full = Het is vol
+#. with "3 files" in it
+_ deleted = _ gewist
+#. with a size in it, as "1.42 GB", or with "3 files"
+_ copied = _ gekopieerd
+Nothing deleted = Niets gewist
+Nothing copied = Niets gekopieerd
+#. with a number in it, of files
+_ could not be read = Niet te lezen: _
+#. with a number in it, of files
+_ left out = Overgeslagen: _
+#. with a number in it, of files
+_ were there already = Al aanwezig: _
+All are in their new place = Alle staan op hun nieuwe plek
+Nothing is lost = Er is niets verloren
+#: repair
+The card is fine again = De kaart is terug en in orde
+#: open
+Copying = Kopiëren
+Moving = Verplaatsen
+Deleting = Wist
+The alarm rang = De wekker ging af
+
+[card.c]
+#: count_text
+_ file = _ bestand
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ bestanden
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = nog _ min
+_ s left = nog _ s
+#: result
+Check card = Kaart testen
+Not finished = Niet klaar
+Formatted = Geformatteerd
+#: conclude
+It holds only about _ and loses all the rest. Use another card = Er past maar zo'n _ op, de rest gaat verloren. Neem een andere
+#. the card says that it has more room than it really has
+Fake card = Nepkaart
+#: use
+#. the card is formatted: "FAT32, with folders for your files."
+_, with folders for your files = _, met mappen voor je bestanden
+#. the card has been formatted
+Ready = Klaar
+#: turn
+Broken card = Kapotte kaart
+It saves nothing new. Copy your files to another card = Hij bewaart niets nieuws. Kopieer je bestanden naar een andere kaart
+#: format
+It loses your files. Use another card = Hij raakt je bestanden kwijt. Neem een andere kaart
+#: verdict
+Fast enough, but it can't be changed = Alleen te lezen, maar snel genoeg
+It can be read. Format it to use it here = Hij is te lezen. Formatteer hem voor gebruik hier
+It is full, but fast enough = Hij is vol, maar snel genoeg
+Fast enough for everything = Snel genoeg voor alles
+Bad contact = Slecht contact
+Take the card out and put it in again = Haal de kaart eruit en plaats hem weer
+Slow = Traag
+Songs may take a moment to start = Nummers starten iets later
+#. only a little slow, and only when files are copied to it
+Slow to write = Schrijft traag
+It copies slowly, but it is fine = Alleen kopiëren duurt lang
+The card is fine = Alles in orde
+#: failed
+You took it out. Put it in and start again = De kaart is eruit. Plaats hem en begin opnieuw
+You took it out = De kaart is eruit
+#. the card was exchanged in the middle
+Another card = Andere kaart
+This is not the same card. Nothing on it was changed = Dit is niet dezelfde kaart. Er is niets op veranderd
+Damaged = Beschadigd
+It saves nothing. Use another card = Hij bewaart niets. Neem een andere kaart
+Copy your files to another card and use that one = Kopieer je bestanden naar een andere kaart en gebruik die
+#: run
+Formatting = Formatteert
+Checking = Kaart testen
+#: scene_asks
+#. with what was asked about
+Go on = Doorgaan
+#. the other answer to "Go on"
+Not now = Niet nu
+The music stops = De muziek stopt
+#: scene_works
+Leave the card in = Laat de kaart erin
+Writing = Schrijft
+Reading = Leest
+Stop = Stop
+#: scene_ended
+OK = OK
+#. beside Reads or Writes: "20 MB/s"
+_/s = _/s
+Writes = Schrijft
+Reads = Leest
+#: begin
+#. what is on the card that is to be formatted: "3 GB of files"
+_ of files = _ bestanden
+Can't be read here = Hier niet te lezen
+Parts can't be read = Deels onleesbaar
+Almost empty = Bijna leeg
+Delete all = Alles wissen
+#: open
+Stopped = Gestopt
+The alarm rang = De wekker ging af
+Format card = Formatteren
+Locked = Vergrendeld
+Too small = Te klein
+It can't be changed. Old cards do that: copy your files to another card = Niet te wijzigen. Dat doen oude kaarten: kopieer je bestanden naar een andere
+This card is too small to be formatted here = Deze kaart is te klein om hier te formatteren
+
+[recapp.c]
+#: set_engine_error
+Can't save = Niet bewaard
+Try another card = Andere kaart nodig
+Restart the player = Start hem opnieuw
+#. the card
+Put it back in = Doe hem er weer in
+No microphone = Geen microfoon
+Too long = Te lang
+#. a new recording: this one cannot become longer
+Begin a new one = Begin een nieuwe
+#. first line of two, with "recordings"
+Too many = Te veel
+Delete old ones = Wis de oude
+Storage full = Opslag vol
+Card full = Kaart vol
+#. by deleting something
+Delete something = Maak ruimte vrij
+#. the same the other way round: the next recording goes onto the SD card
+The card has room = De kaart heeft plek
+#. the recording has ended because the SD card is full or broken, which stands above. The next one goes into the player itself
+The player has room = De speler heeft plek
+#: room_left
+_ min left = nog _ min
+_ hours left = nog _ uur
+Nearly full = Bijna vol
+#: headline
+Paused = Gepauzeerd
+#: ended
+Recording stopped = Opname gestopt
+#. second line, after "Too many"
+recordings = opnamen
+Memo not saved = Memo niet bewaard
+#. with the name of a recording: "Memo 7 is saved"
+_ is saved = _ is bewaard
+#. of a recording whose card was pulled out: minutes and seconds
+Saved up to _ = Bewaard tot _
+#. the seconds of that recording that are missing
+The last _ s are lost = Laatste _ s kwijt
+The last _ s is lost = Laatste _ s kwijt
+Back = Terug
+#: scene
+#. in the Recorder the button Back ends and saves the recording; with "Change voice" Play saves the new one. These may be two different words
+Save = OK
+#. the button M sets a mark in the recording. Up to 32 pixels; longer ones become a small flag
+Mark = Teken
+#: finish
+Too short, not kept = Te kort: gewist
+#. the marks of a recording, for want of room; the recording itself is saved
+Marks not saved = Tekens zijn kwijt
+Saved = Bewaard
+#: recapp_key
+Paused: try again = Pauze: probeer weer
+Can't set a mark = Teken lukt niet
+
+[usbapp.c]
+#: count_text
+_ file = _ bestand
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ bestanden
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = nog _ min
+_ s left = nog _ s
+#: stay
+#. the computer copies
+Leave the cable in = Laat de kabel zitten
+#: not_all
+Not all saved = Niet alles is er
+#: words
+#. the player, into the computer
+Plug it in = Sluit hem aan
+One moment = Moment
+No computer = Geen computer
+Some cables only charge: try another = Sommige kabels laden alleen op: probeer een andere
+#. a program on the computer sends the files; nothing is left to do here
+The computer is copying = De computer kopieert
+Copying = Kopiëren
+Reading = Leest
+Reconnect the player and copy the last files again = Sluit hem weer aan en kopieer de laatste bestanden
+#. only the drive has to be ejected
+Almost done = Bijna klaar
+#. "eject" as the computer calls it: what makes a drive safe to remove
+Eject the player on the computer, then unplug it = Werp de speler uit op de pc en koppel hem dan los
+Unplug now = Nu loskoppelen
+Everything is saved = Alles is bewaard
+The last files are being saved = De laatste bestanden worden bewaard
+Unplugged = Losgekoppeld
+Next time, eject the player first = Werp de speler volgende keer eerst uit
+#. the cable was pulled out before the last file was complete
+Too early = Te vroeg
+The cable came out. Copy the last file once more = De kabel ging los. Kopieer het laatste bestand nog eens
+Copy songs to the folder Music = Kopieer muziek naar de map Music
+Copy photos to the folder Photos = Kopieer foto's naar de map Photos
+Copy videos to the folder Videos = Kopieer video's naar de map Videos
+Copy books to the folder Books = Kopieer boeken naar de map Books
+#. with a size in it, as "1.42 GB", or with "3 files"
+_ copied = Klaar: _
+The card is locked = Kaart vergrendeld
+#. the computer can only copy to that: the storage in the player cannot be changed
+Use the SD card = Gebruik de SD-kaart
+#. the computer sees both: a song can be copied to the storage in the player or to the card
+Player or SD card = Speler of SD-kaart
+You can only copy from the player = Bestanden zijn alleen van de speler te kopiëren
+#. the storage in the player cannot be read
+Insert an SD card to copy files to it = Plaats een SD-kaart om er bestanden op te zetten
+The computer says when it is done = De computer meldt wanneer hij klaar is
+#. beside Reads or Writes: "20 MB/s"
+_/s = _/s
+#: scene
+#. with what was asked about
+Go on = Doorgaan
+Stop anyway = Toch stoppen
+#. the computer still uses the storage of the player
+Still in use = Nog in gebruik
+Eject it first, or files may get lost = Werp uit, anders mis je bestanden
+OK = OK
+#. the other answer to "Go on"
+Not now = Niet nu
+#. everything is copied, and the cable can stay
+Keep charging = Blijf opladen
+Stop = Stop
+
+[usbalarm.c]
+#: alarm_scene
+Alarm = Wekker
+Timer = Timer
+#. the alarm rings; a button puts it off for some minutes
+Any button: later = Toets: sluimeren
+#. the alarm rings: this button is held, and it is switched off
+Hold {Back} Off = {Back} 2 s: uit
+Press any button = Druk op een toets
+
+[updateapp.c]
+#: count_text
+_ file = _ bestand
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ bestanden
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = nog _ min
+_ s left = nog _ s
+#: with_computer
+To get a newer one, install it with a computer, like this one = Een nieuwere installeer je net als deze: met een computer
+#: tell_about
+#. the file is not newer than what the player has
+Nothing to do = Niet nodig
+The player has version _ already = De speler heeft versie _ al
+#. the file of a new version, as the cable came out too early
+Not complete = Niet compleet
+Copy the file again. Wait until the computer is done before you unplug it = Kopieer het bestand opnieuw. Wacht tot de computer klaar is voor je loskoppelt
+#. the file of a new version is for another model
+Wrong player = Ander model
+This file is for a different model. Nothing was changed = Dit bestand is voor een ander model. Er is niets veranderd
+#. for the new version, as long as another one is there
+No room = Geen ruimte
+#. the new version cannot be installed from its file, only with a computer
+Not this way = Dit gaat niet
+Go back to the first version in Settings, then update from there = Ga in Instellingen terug naar de eerste versie en werk daarna bij
+#: refused
+#. the new version: the player keeps the one it has
+Not saved = Niet bewaard
+The player restarts to put its storage in order. Then it asks you again = De speler start opnieuw en ruimt zijn geheugen op. Dan vraagt hij het weer
+The player can't store it. Nothing was changed = De speler kan hem niet bewaren. Er is niets veranderd
+#: unread
+You took it out. Put it in and start again = De kaart is eruit. Plaats hem en begin opnieuw
+#: scene_work
+#. the new version is being written; below it stands how much is done
+Updating = Bijwerken
+Restarting = Start opnieuw
+Leave the card in = Laat de kaart erin
+One moment = Moment
+#: scene
+#. the other answer to "Go on"
+Not now = Niet nu
+#. the answer that installs the new version
+Update now = Nu bijwerken
+#. of the player's system: the title above the question whether to install it
+New version = Nieuwe versie
+Version = Versie
+The player restarts = Speler start opnieuw
+Charge it a little. Then it goes on by itself = Laad hem even op. Dan gaat het vanzelf verder
+#. to the version that was installed first
+Go back = Teruggaan
+Your songs and settings stay = Je nummers en instellingen blijven
+#. to the version with that number, the one that was installed first
+Back to _ = Terug: _
+Part of it is damaged. Go back, then copy its file again = Deels beschadigd. Ga terug en kopieer het bestand opnieuw
+#. the one that was installed with a computer
+The first version is still there, too = De eerste versie is er ook nog
+To get a newer one, copy its file onto the player = Wil je een nieuwere? Kopieer het bestand naar de speler
+OK = OK
+#: open
+#. the player, to the version it had before the update
+It went back = Hij ging terug
+Version _ did not start well. Nothing is lost. Wait for the next one = Versie _ startte niet goed. Er is niets kwijt. Wacht op de volgende
+#: key
+#. the new version, after "Not now"
+It waits in Settings = Zie Instellingen
+
+[nameapp.c]
+#: count_text
+_ file = _ bestand
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ bestanden
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = nog _ min
+_ s left = nog _ s
+#: change
+The name is full = Meer past er niet
+#: scene
+New name = Nieuwe naam
+New folder = Nieuwe map
+#: finish
+Type a name first = Typ eerst een naam
+Windows forbids it = Niet in Windows
+This name is taken = Naam al in gebruik
+#: lay_out
+abcdefghijklm = abcdefghijklm
+nopqrstuvwxyz = nopqrstuvwxyzéëïóöüè
+
+[namejob.c]
+#: count_text
+_ file = _ bestand
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ bestanden
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = nog _ min
+_ s left = nog _ s
+#: work
+#. the card was exchanged in the middle
+Another card = Andere kaart
+This name is taken = Naam al in gebruik
+#: scene
+Moving = Verplaatsen
+New name = Nieuwe naam
+New folder = Nieuwe map
+Moved = Verplaatst
+Stopped = Gestopt
+One moment = Moment
+
+[epubapp.c]
+#: scene
+Can't read it = Niet te lezen
+Copy it once more = Kopieer opnieuw
+Locked = Vergrendeld
+Only the shop's own app can open it = Alleen de app van de winkel kan het openen
+#. for the new version, as long as another one is there
+No room = Geen ruimte
+Open it once more = Open opnieuw
+Too large = Te groot
+Make it ready on the computer first = Zet het eerst om op een computer
+No room for it = Geen plaats
+Not while something is recorded = Niet tijdens een opname
+Only pictures = Alleen plaatjes
+There is no text in this book = Er staat geen tekst in dit boek
+Getting ready = Bijna klaar
+Stop = Stop
+
+[recsetapp.c]
+#: tell
+_ MB an hour = _ MB per uur
+Voices stand out = Heldere stemmen
+All sounds stay = Alle geluiden
+Can't save there = Kan daar niet
+Nearly full = Bijna vol
+#. there is room on the card for a recording of so many minutes
+_ min free = _ min vrij
+_ hours free = _ uur vrij
+#: name
+Quality = Kwaliteit
+Save to = Opslaan op
+Noise filter = Ruisfilter
+#: value
+Best = Beste
+Small = Klein
+Good = Goed
+#. the colors of the system, see Style
+Player = Speler
+#: change
+The card is full = De kaart is vol
+The player is full = De speler is vol
+
+[aboutapp.c]
+#: look
+Processor = Processor
+_% at _ MHz = _% bij _ MHz
+Running for = Draait al
+No fault for = Zonder fouten al
+_ h _ min = _ u _ min
+#: scene
+#. of the player's system: the title above the question whether to install it
+New version = Nieuwe versie
+Version = Versie
+
+[shelf.c]
+#: large
+#. "3 of 25" files
+_ of _ = _ van _
+#: words
+Next = Volgende
+Can't play this = Speelt niet af
+
+[ringapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = jan|Januari|januari
+February = feb|Februari|februari
+March = mrt|Maart|maart
+April = apr|April|april
+May = mei|Mei|mei
+June = jun|Juni|juni
+July = jul|Juli|juli
+August = aug|Augustus|augustus
+September = sep|September|september
+October = okt|Oktober|oktober
+November = nov|November|november
+December = dec|December|december
+#. days of the week: the short name, and behind | the whole one
+Monday = ma|Maandag
+Tuesday = di|Dinsdag
+Wednesday = wo|Woensdag
+Thursday = do|Donderdag
+Friday = vr|Vrijdag
+Saturday = za|Zaterdag
+Sunday = zo|Zondag
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: tune_names
+#. the name of a tune for the alarm: the light before the sun
+First light = Eerste licht
+Bells = Klokken
+#. the name of a tune for the alarm: it climbs
+Rising = Klimmend
+Beeps = Piepjes
+#: tells_what
+Time's up = Tijd is om
+Press any button = Druk op een toets
+#. the alarm rings; a button puts it off for some minutes
+Any button: later = Toets: sluimeren
+#. the alarm rings: this button is held, and it is switched off
+Hold {Back} Off = {Back} 2 s: uit
+#: tells_next
+Good night = Welterusten
+Good morning = Goedemorgen
+Good day = Goedemiddag
+Good evening = Goedenavond
+#. the alarm was put off for some minutes. Above it stands when, in large figures
+Rings again = Gaat weer af
+Keep sleeping = Slaap verder
+#. the alarm is off, and there is another one on the same day; its time stands below
+Next alarm = Volgende wekker
+The alarm is off = De wekker is uit
+#: scene
+Timer = Timer
+#. the order of a date beside the battery: W = Monday, short, L = Monday, all of it, D = 1 to 31, S = month, short, M = month in a date, N = month alone, Y = year. Other signs stay as they are
+W, S D = W D S
+#. the alarm rang, and nobody was there. Its time stands above
+Missed = Gemist
+OK = OK
+#: tune_on
+#. the memory card is too slow for a song: a tune rings instead
+Slow card = Trage kaart
+
+[bigapp.c]
+#: unknown
+#. an artist, an album or a genre whose name is not known
+Unknown = Onbekend
+#: still
+The card is full = De kaart is vol
+#. the player is still finding songs
+Still finding songs = Zoekt nog nummers
+#. all songs are known; their lists are being made, and so much of that is done
+Sorting: _% = Sorteert: _%
+#. so many songs have been found; there will be more
+Songs so far: _ = Al _ nummers
+#: ours
+Artists = Artiesten
+Albums = Albums
+Genres = Genres
+Search = Zoeken
+#. the songs of this artist or genre
+Play all = Alles spelen
+#: scene
+#. there are too many artists or albums
+Too many to show = Niet alles past
+Album by album = Album voor album
+letter by letter = per letter
+
+[bookshelf.c]
+#: large
+#. "3 of 25" files
+_ of _ = _ van _
+#: tell_time
+#. of a book
+_% read = _% gelezen
+#. of a book that was never opened
+New = Nieuw
+_ min left = nog _ min
+_ h left = nog _ u
+_ h _ min left = nog _ u _ min
+_ h _ min = _ u _ min
+
+[clipapp.c]
+#: voice_name
+#. of a recording: its voice is not changed. This one and the next nine answer: how does it sound?
+Original = Origineel
+#. a lower voice
+Deep = Laag
+#. a higher voice, like that of a child; neither a loud voice nor the height of something
+High = Hoog
+#. a voice like that of a very large person
+Giant = Reus
+Robot = Robot
+#. somebody whispers
+Whisper = Fluisteren
+#. a voice like that of somebody from another planet
+Alien = Alien
+#. a voice as through an old telephone
+Telephone = Telefoon
+Echo = Echo
+#. a voice as in a church or in a concert hall, not in a corridor
+Hall = Grote zaal
+#: no_song
+Can't read it = Niet te lezen
+#: full
+The player is full = De speler is vol
+The card is full = De kaart is vol
+#: save_begins
+Too long = Te lang
+#: buttons
+#. in the Recorder the button Back ends and saves the recording; with "Change voice" Play saves the new one. These may be two different words
+Save = Bewaar
+Stop = Stop
+#. the button Play plays this recording. It stands beside "Delete", and both have 76 pixels together
+Play = Speel
+#: play_key
+Choose a voice first = Kies eerst een stem
+#: key
+Stopped = Gestopt
+
+[powermenu.c]
+#: scene_menu
+Power off = Uitzetten
+Lock buttons = Toetsen op slot
+#. the player is not switched off
+Stay on = Aan laten
+#. a computer is at the cable: it is not to copy anything
+Just charge = Alleen opladen
+Computer = Computer
+The recording is saved first = De opname wordt eerst bewaard
+#. of the clock, when the player is switched off now
+The timer stops = De timer stopt
+Hold {Play} to switch it on again = Weer aanzetten: houd {Play} vast
+#: scene_goodbye
+Goodbye = Tot ziens
+#: cable_in
+#. the player, into the computer
+Plug it in = Sluit hem aan
+Connect the player to the computer = Sluit de speler aan op de computer
+#. the other answer to "Go on"
+Not now = Niet nu
+#: power_leave
+Restarting = Start opnieuw
+Start the installer on the computer. Unplug to go back = Start de installatie op de computer. Kabel los: terug
+#: taken
+The computer does the rest = De computer doet de rest
+#: power_repair
+One moment = Moment
+The player checks its storage = De speler checkt zijn geheugen
+
+[shell/help.c]
+#: __attribute__
+#. below the row that leads to the original system
+To come back here, switch off and on = Terug hierheen: zet uit en aan
+#. below the row USB recovery
+For repairs with a computer = Voor reparaties met een computer
+Even during a song = Ook tijdens een nummer
+When nothing plays = Als er niets speelt
+One moment = Moment
+Hold the button on your headphones until a light blinks = Houd de knop op je koptelefoon vast tot een lampje knippert
+Nothing found. Hold the button until a light blinks = Niets gevonden. Houd de knop vast tot hij knippert
+No answer. Hold the button until a light blinks = Geen antwoord. Houd de knop vast tot hij knippert
+No answer. Is it switched on? = Geen antwoord. Staat hij aan?
+Switch it on or bring it nearer = Zet hem aan of breng hem dichterbij
+#. the headphones are not in the list: the button on them
+Not in the list? Hold its button until a light blinks = Niet erbij? Houd de knop vast tot hij knippert
+Your songs and other files stay = Nummers en bestanden blijven
+To use it later, connect it again = Later weer nodig? Verbind het opnieuw
+No music yet = Geen muziek
+No photos yet = Geen foto's
+No videos yet = Geen video's
+No books yet = Geen boeken
+No songs here = Geen muziek
+It plays MP3, FLAC, M4A, OGG, WMA, APE and WAV = Speelt MP3, FLAC, M4A, OGG, WMA, APE en WAV
+No photos here = Geen foto's
+It shows JPEG, PNG, BMP and GIF = Toont JPEG, PNG, BMP en GIF
+No videos here = Geen video's
+It shows AMV and AVI = Toont AMV en AVI
+No books here = Geen boeken
+It opens TXT and EPUB = Opent TXT en EPUB
+#: say_closed
+Nothing can be saved until you switch off and on = Er wordt niets bewaard tot je uit- en aanzet
+Nothing can be saved until the player is charged = Er wordt niets bewaard tot de speler is geladen
+Worn out: everything still plays, but nothing more can be saved = Versleten: alles speelt nog, maar niets nieuws wordt bewaard
+Everything still plays, but nothing is saved until a computer repairs it = Alles speelt nog, maar bewaren kan pas na herstel door een computer
+#: say_new
+#. the same place, when there is a file with a newer version of the player's system: it can be had behind this row. One line; "there is a new version" is as good
+A new version waits = Nieuwe versie klaar

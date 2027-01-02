@@ -30,17 +30,22 @@ jobs:
         run: |
           git fetch --force --depth 1 origin "refs/tags/$TAG:refs/tags/$TAG"
           [ "v$(cat VERSION)" = "$TAG" ] || { echo "::error::The tag is $TAG, and VERSION says $(cat VERSION)."; exit 1; }
-          git for-each-ref --format='%(contents)' "refs/tags/$TAG" | grep -xF "$(cat dist/SHA256SUMS)" ||
-            { echo "::error::The tag does not say this checksum: $(cat dist/SHA256SUMS)"; exit 1; }
+          said=$(git for-each-ref --format='%(contents)' "refs/tags/$TAG")
+          while IFS= read -r line; do
+            grep -qxF "$line" <<<"$said" || { echo "::error::The tag does not say this checksum: $line"; exit 1; }
+          done <dist/SHA256SUMS
       - name: Notes
         run: |
           v=${TAG#v}
           {
             awk -v v="## $v" '$0 == v {p = 1; next} /^## / {p = 0} p' CHANGELOG.md
             echo
-            echo "How to install it: [README](https://github.com/$GITHUB_REPOSITORY#readme)"
+            echo "How to install it: [README](https://github.com/$GITHUB_REPOSITORY#readme). \`Nocturne-$v.nocturne\` is for players that can take a"
+            echo "new version [from one file](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/docs/MANUAL.md#a-new-version)."
             echo
-            echo "SHA-256: $(cut -c1-64 dist/SHA256SUMS). Everybody can build the same file: tools/reproduce.sh $v"
+            echo "SHA-256, and everybody can build the same files with tools/reproduce.sh $v:"
+            echo
+            sed 's/^/    /' dist/SHA256SUMS
           } >dist/notes.md
           tee -a "$GITHUB_STEP_SUMMARY" <dist/notes.md
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -48,6 +53,7 @@ jobs:
           name: release
           path: |
             dist/nocturne-*.tar.gz
+            dist/Nocturne-*.nocturne
             dist/SHA256SUMS
             dist/notes.md
           if-no-files-found: error
@@ -69,7 +75,9 @@ jobs:
       - id: attest
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: dist/nocturne-*.tar.gz
+          subject-path: |
+            dist/nocturne-*.tar.gz
+            dist/Nocturne-*.nocturne
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -78,4 +86,4 @@ jobs:
         run: |
           cp "$PROOF" "dist/nocturne-${TAG#v}.sigstore.json"
           [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" != true ] || gh release delete "$TAG" --yes # a draft of an earlier try
-          gh release create "$TAG" dist/nocturne-* dist/SHA256SUMS --draft --verify-tag --title "Nocturne ${TAG#v}" --notes-file dist/notes.md
+          gh release create "$TAG" dist/nocturne-* dist/Nocturne-* dist/SHA256SUMS --draft --verify-tag --title "Nocturne ${TAG#v}" --notes-file dist/notes.md

@@ -179,7 +179,7 @@ static void rds_group(const uint16_t *g)
 			publish(radio_name, rds.name, 8);
 			if (s && !s->name[0] && radio_name[0] && rds.pieces & 16) { /* the list keeps it, right or wrong: only what is really sure */
 				memcpy(s->name, rds.name, 8);
-				stations_new = 1;
+				stations_new |= 1;
 				radio_rev++;
 			}
 			rds.pieces = 16;
@@ -405,6 +405,31 @@ void radio_stop(void)
 	radio_rev++;
 }
 
+/* It is told to run, and a while later it hears something. Then it goes to its station, or looks for the first one of all */
+static void wakes(uint32_t now, uint32_t gone)
+{
+	if (!told) {
+		if (gone >= 50 && put(6, RUN, 0)) {
+			told = 1;
+			t0 = now;
+		} else if (gone > 3000) {
+			tape_end();
+			enter(RADIO_FAILED);
+		}
+	} else if (gone > 600) {
+		int d = wish;
+		enter(RADIO_ON);
+		if (radio_khz) {
+			radio_tune(radio_khz, 0);
+			wish = d;
+		} else {
+			radio_khz = fit(0); /* the first step leads to the lowest */
+			radio_nothing = 1;
+			radio_search(d ? d : 1);
+		}
+	}
+}
+
 void radio_poll(void)
 {
 	static const uint8_t every[] = { 0, 10, 10, 30, 10, 0 }; /* a group of RDS stays for 40 ms */
@@ -417,26 +442,7 @@ void radio_poll(void)
 			delay(1);
 	look_t = now;
 	if (radio_state == RADIO_WAKING) {
-		if (!told) {
-			if (gone >= 50 && put(6, RUN, 0)) {
-				told = 1;
-				t0 = now;
-			} else if (gone > 3000) {
-				tape_end();
-				enter(RADIO_FAILED);
-			}
-		} else if (gone > 600) {
-			int d = wish;
-			enter(RADIO_ON);
-			if (radio_khz) {
-				radio_tune(radio_khz, 0);
-				wish = d;
-			} else {
-				radio_khz = fit(0); /* the first step leads to the lowest */
-				radio_nothing = 1;
-				radio_search(d ? d : 1);
-			}
-		}
+		wakes(now, gone);
 		return;
 	}
 	/* Never ready, or nothing at all there, not even noise: it has lost its settings, as after a dip of the voltage */
@@ -478,13 +484,12 @@ void radio_poll(void)
 	}
 }
 
-const int16_t *radio_piece(int *frames)
+const int16_t *radio_piece(int *frames, int *last)
 {
-	static int last;
 	int at = playing && radio_state != RADIO_OFF ? sound_at() : -1;
-	if (at < 0 || at / RING_PIECE == last)
+	if (at < 0 || at / RING_PIECE == *last)
 		return 0;
-	last = at / RING_PIECE;
+	*last = at / RING_PIECE;
 	*frames = RING_PIECE / 4;
-	return (const int16_t *)(shared_buf + last * RING_PIECE);
+	return (const int16_t *)(shared_buf + *last * RING_PIECE);
 }

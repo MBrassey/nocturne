@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 SIM = Path(__file__).resolve().parent / "sim"
+subprocess.run(["make", "-s", "-C", SIM.parent, "sim"], check=True)
 ENV = {**os.environ, "ASAN_OPTIONS": "detect_leaks=0", "MTOOLS_SKIP_CHECK": "1"}
 SEED = int(os.environ.get("SEED", 1))
 
@@ -76,11 +77,12 @@ def put(img, files, builtin=False):
             sh(SIM, where[0], "put", *a[i:i + 2000], env=where[1])
 
 
-def own(img, files, mb=80):
-    """the built-in storage, formatted as the maker does it"""
+def own(img, files, mb=80, kb=1):
+    """the built-in storage, with sectors of 1024 bytes. The player comes with clusters of 32 KB, and a computer makes them of 4 KB or more on
+    a storage of that size: smaller ones are harder than anything that is real"""
     img.unlink(missing_ok=True)
     sh("truncate", "-s", f"{mb}M", img)
-    sh("mkfs.fat", "-F", "32", "-S", "1024", "-s", "1", img)
+    sh("mkfs.fat", "-F", "32", "-S", "1024", "-s", str(kb), img)
     if files:
         put(img, files, True)
     return img
@@ -132,12 +134,13 @@ def spoiled(r, b):
     return bytes(b)
 
 
-def settings(byte, path="", playlist="", number=0, secs=0, theme=None, pos=0, light=0):
-    """as version 0.6 left them, or, with one of the themes, in today's form; path: the song to go on with after so many seconds, at this byte of it, number: its place in the playlist, from 0 on"""
-    b = struct.pack("<I16B", 0x41303243, 4 if theme is None else 6, theme or 0, 12, 7, 0, byte, light, 0, *[0] * 6, 1, 0) + struct.pack("<II", pos, secs)
+def settings(byte, path="", playlist="", number=0, secs=0, theme=None, pos=0, light=0, look=0, speed=0):
+    """as version 0.6 left them, or, with one of the themes, in today's form; path: the song to go on with after so many seconds, at this byte of it, number: its place in the playlist, from 0 on.
+    With a theme also: the look of Now playing, and the speed"""
+    b = struct.pack("<I16B", 0x41303243, 4 if theme is None else 6, theme or 0, 12, 7, 0, byte, light, 0, 0, 0, theme is not None, 0, 0, 0, 1, 0) + struct.pack("<II", pos, secs)
     at, _, name = path.rpartition("/")
     where = at.encode() + (b"\0" + struct.pack("<H", number) + playlist.encode() if playlist else b"")
-    b += where.ljust(256, b"\0") + name.encode().ljust(256, b"\0") + bytes(0 if theme is None else 8)
+    b += where.ljust(256, b"\0") + name.encode().ljust(256, b"\0") + (b"" if theme is None else bytes([0, 0, 0, 0, 0, speed | look << 3, 0, 0]))
     h = 2166136261
     for c in b:
         h = (h ^ c) * 16777619 & 0xffffffff

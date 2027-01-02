@@ -8,13 +8,14 @@
  *
  * The photos beside the folders are a tile, too: "Others". It has the first of them, at the top from all places for photos.
  *
- * For a single song it is the picture in it, or else the cover file beside it; for a film, what coverfilm.c finds in it. */
+ * For a single song it is the picture in it, or else the cover file beside it. */
 #define OWNER
 #include "coverget.h"
 #include "settings.h"
 #include "app.h"
 #include "fs.h"
 #include "ui.h"
+#include "lang.h"
 #define exif_o art.turned
 enum { RARE = 1, PRINTING };
 #include "jpeg_head.h"
@@ -27,7 +28,6 @@ enum { GOOD = COVER_PARTS + 1, NOTHING, SAME, FAILED, LATER }; /* work() below: 
 #define MOST_SONGS 100        /* and songs in each of them */
 #define SONG 16               /* of others: 256 for each folder before, then this for the first song; below it: which name of a cover */
 #define NONE 0xffff
-#define FILM_RESTS 300        /* ms after the last button: who only passes over a film is not kept waiting for its picture */
 #define MOST_BYTES (64u << 20) /* of a JPEG */
 #define MIX 16777619u
 
@@ -37,7 +37,7 @@ static struct level {
 	uint8_t songs, some;      /* that is songs, not folders; there are any */
 } level[DEEP], *l;
 static uint8_t folders, songs, best; /* looked into; looked at in this one; the name of the best file for a cover here */
-static uint8_t alone;         /* it is for a song, or a film */
+static uint8_t alone;         /* it is for a song */
 static uint8_t others;        /* it is for the photos beside the folders: only those count, */
 static int8_t at;             /* and they are looked for in this one of the places (source() in library.h) */
 static uint8_t kind;          /* what the folder is looked at for (library.h) */
@@ -154,7 +154,8 @@ static void mpeg4(uint32_t at)
 		}
 		if (kind == TEXT4('m', 'e', 't', 'a'))
 			head = le32(b + 8) ? 8 : 12;
-		else if (kind != TEXT4('m', 'o', 'o', 'v') && kind != TEXT4('u', 'd', 't', 'a') && kind != TEXT4('i', 'l', 's', 't') && kind != TEXT4('c', 'o', 'v', 'r'))
+		else if (kind != TEXT4('m', 'o', 'o', 'v') && kind != TEXT4('u', 'd', 't', 'a') && kind != TEXT4('i', 'l', 's', 't') &&
+			kind != TEXT4('c', 'o', 'v', 'r'))
 			head = n;
 		if (head < 8)
 			return;
@@ -281,16 +282,12 @@ static int song_picture(void)
 
 /* ---------- the way to it ---------- */
 
-static int film(const struct slot *s) { return s->entry > COVER_FILM; }
-
 /* art.file is another one: nothing of it has been read */
 static void forget(void) { memset(art.piece, 0, sizeof(art.piece)); }
 
 /* Another one, then. */
 static int another(void)
 {
-	if (film(task()))
-		return NOTHING;
 	art.from = art.nth + 1;
 	art.stage = START;
 	return GO;
@@ -405,10 +402,6 @@ static int path(const char *is, uint32_t mark)
 	if (!alone)
 		return enter();
 	art.file = found;
-	if (film(task())) {
-		forget();
-		return FILM;
-	}
 	found.obj = l->dir.obj;
 	int r = enter(); /* should it have no picture */
 	return r ? r : try_song(OWN_PICTURE, mark);
@@ -503,33 +496,7 @@ static int lay_out(void)
 	float f = (float)side / (float)least;
 	org_x = ((int)(f * j.w) - side) / 2;
 	org_y = ((int)(f * j.h) - side) / 2 + 1; /* see coverdraw.h */
-	j.single = j.scan[0].n == j.ncomp && !j.progressive;
-	j.rgb = j.ncomp == 3 && !j.jfif && (j.adobe ? j.adobe == 1 : j.comp[0].id == 'R');
-	j.rows = (uint16_t)((j.h + 8 * j.vmax - 1) / (8 * j.vmax));
-	j.high = (uint32_t)(f * 524288 * j.vmax) + 1;
-	for (struct comp *c = j.comp; c < j.comp + j.ncomp; c++) {
-		c->wide = (uint16_t)((j.w * c->h + 8 * j.hmax - 1) / (8 * j.hmax));
-		c->high = (uint16_t)((j.h * c->v + 8 * j.vmax - 1) / (8 * j.vmax));
-		c->sx = (uint32_t)(f * 524288 * j.hmax / c->h) + 1;
-		c->sy = (uint32_t)(f * 524288 * j.vmax / c->v) + 1;
-		uint32_t one = c == j.comp ? 33000 : 66000; /* two for each new pixel, or for colour one */
-		c->n = c->sx <= one ? 1 : c->sx <= one * 2 ? 2 : c->sx <= one * 4 ? 4 : 8;
-	}
-	return 1;
-}
-
-/* Is all known that matters at this size? Later scans of a progressive file only make it finer. */
-static int enough(void)
-{
-	for (int c = 0; c < j.ncomp; c++) {
-		int have = -1;
-		for (int i = 0; i < j.nscan; i++)
-			for (int k = 0; k < j.scan[i].n; k++)
-				if ((j.scan[i].which[k] & 3) == c && !j.scan[i].ah && j.scan[i].ss <= have + 1 && j.scan[i].se > have)
-					have = j.scan[i].se;
-		if (have < highest(j.comp[c].n))
-			return 0;
-	}
+	new_size(f, f, 33000, 66000); /* two for each new pixel, or for colour one */
 	return 1;
 }
 
@@ -561,12 +528,7 @@ static int head(void)
 		art.stage = SKIP;
 		return GO;
 	}
-	for (struct scan *s = j.scan; s < j.scan + j.nscan; s++) {
-		int c = s->which[0] & 3;
-		s->group = (uint8_t)(s->n > 1 ? 0 : s->ss > highest(j.comp[c].n) || (s->ss && s->ah) ? 255 : c + 1);
-		memset(s->at, 0, sizeof(s->at));
-		s->at[0].at = s->data << 3;
-	}
+	scans_begin();
 	return JPEG;
 }
 
@@ -618,7 +580,8 @@ static int begin(int top)
 	if (art.list != (folder_rev ^ MINE)) {
 		art.list = folder_rev ^ MINE;
 		art.first = top;
-		art.done = art.unseen.entry = art.looked = 0;
+		art.done = 0;
+		memset(&art.unseen, 0, sizeof(art.unseen));
 	}
 	for (int n = 0; n <= 2 * CSLOTS; n++) {
 		int k = n < 2 * CSLOTS ? n % CSLOTS : CSLOTS;
@@ -657,15 +620,16 @@ static int begin(int top)
 /* So much is in the folder: songs, or what else is looked for, or if there are none, folders. */
 static void tell(char *to)
 {
-	static const char *const of[KINDS + 1] = { " songs", " photos", " videos", " books", " folders" };
+	static const char *const of[KINDS + 1][2] = {
+		{ "_ songs", "_ song" }, { "_ photos", "_ photo" }, { "_ videos", "_ video" }, { "_ books", "_ book" }, { "_ folders", "_ folder" }
+	};
 	uint32_t n = art.count[0] ? art.count[0] : art.count[1];
-	num_str(to, n);
-	char *end = to + strlen(to);
-	strcpy(end, of[art.count[0] ? browse : KINDS]);
-	if (covers.size == SMALL && g_width(&f_body, to) > BESIDE_W) /* the sign says what it is */
-		*end = 0;
-	if (n < 2) /* "1 song"; an empty one says nothing */
-		to[n * (strlen(to) - 1)] = 0;
+	char b[TR_ROOM] = ""; /* an empty one says nothing */
+	if (n)
+		tr_num(b, of[art.count[0] ? browse : KINDS][n == 1], n);
+	if ((covers.size == SMALL && g_width(&f_body, b) > BESIDE_W) || strlen(b) >= sizeof(*covers_line)) /* the sign says what it is */
+		num_str(b, n);
+	strcpy(to, b);
 }
 
 /* It is settled for this folder. */
@@ -678,7 +642,7 @@ static int settle(int how)
 		tell(covers_line[s - covers.slot]);
 	if (how == SAME) /* only a wide tile says how much is in it */
 		return ntiles < 3 || (ntiles & 1 && s->entry == ntiles) ? DRAW + s->entry - 1 : GO;
-	s->save = how == LATER ? WHEN_QUIET : how == FAILED ? AGAIN : film(s) ? 0 : SAVE;
+	s->save = how == LATER ? WHEN_QUIET : how == FAILED ? AGAIN : SAVE;
 	if (s == &art.unseen && s->save != SAVE)
 		s->save = 0; /* the next one */
 	if (how == FAILED && s->is == COVER_THERE)
@@ -704,8 +668,6 @@ static int find(void)
 		art.pieces = 1;
 		art.count[0] = art.count[1] = 0;
 		alone = i >= COVER_SONG;
-		if (film(task()) && art.from) /* its picture was no good */
-			return NOTHING;
 		kind = (uint8_t)(alone ? MUSIC : browse);
 		others = !alone && ent_kind(i) != K_DIR;
 		at = -1;
@@ -736,14 +698,8 @@ static int find(void)
 
 static int work(int top)
 {
-	if (top >= COVER_BOOK) {
-		art.begin = 1;
-		return BOOK;
-	}
 	if (!covers.job)
 		return begin(top);
-	if (film(task()) && art.stage == START && clock_ms() - hand_t < FILM_RESTS)
-		return IDLE;
 	failed = 0;
 	int r = find();
 	if (failed)

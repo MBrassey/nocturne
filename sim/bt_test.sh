@@ -19,6 +19,9 @@ BT="$ON,$SONG,expect:headphones"
 P=BTPAIRED=1
 t "connects by itself"           $P "next,play,wait:300,expect:screen=2,wait:4200,expect:bt=5,expect:sel=1"
 t "connects by itself, busy"     "$P DRAW=80000" "next,wait:300,play,wait:9000,expect:screen=2,expect:bt=5"
+for ms in 266 278 286; do # switched on, and they call before the module has said whom it knows; Play on their row, which has just come, is no second call
+	t "they call at its start, $ms"  $P "next,play,wait:4500,m,wait:200,play,wait:500,expect:bt=0,play,wait:$ms,btcall,wait:75,play,wait:2500,expect:bt=5,expect:screen=2"
+done
 t "drop pauses at once"          $P "$BT,btaway:1,wait:200,expect:quiet,expect:bt=2,expect:away=1,expect:retry=1"
 t "reconnect resumes"            $P "$BT,btdrop,wait:200,expect:quiet,wait:1000,expect:quiet,wait:3500,expect:bt=5,expect:away=0,expect:headphones"
 t "two drops in a row"           $P "$BT,btdrop,wait:4500,expect:headphones,btdrop,wait:200,expect:quiet,wait:4500,expect:headphones"

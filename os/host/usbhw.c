@@ -3,31 +3,33 @@
 #include "usbhw.h"
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 enum {
 	CTL = 0x100, ADDR = 0x104, TEST = 0x108, FRAME = 0x10c, LINE = 0x114, CX = 0x120, MASK = 0x130, MASK0 = 0x134, MASK1 = 0x138, MASK2 = 0x13c,
 	WHAT = 0x140, WHAT0 = 0x144, WHAT1 = 0x148, WHAT2 = 0x14c, EMPTY_GOT = 0x150, EMPTY_SENT = 0x154, EP_IN = 0x160, EP_OUT = 0x180,
-	EP_FIFO = 0x1a0, FIFO_EP = 0x1a8, FIFO_HOW = 0x1ac, COUNT = 0x1b0, OLD_DMA = 0x1c8, DMA = 0x300, DMA_DONE = 0x328, DMA_MASK = 0x32c, DMA_ON = 0x330,
+	EP_FIFO = 0x1a0, FIFO_EP = 0x1a8, FIFO_HOW = 0x1ac, COUNT = 0x1b0, PORTS = 0x1c0, OLD_DMA = 0x1c8, PORT = 0x1d0, DMA = 0x300, DMA_DONE = 0x328, DMA_MASK = 0x32c, DMA_ON = 0x330,
 	LPM_WHAT = 0x338, LPM_MASK = 0x33c, SIZE = 0x340
 };
 #define REGS(o) reg[(o) / 4]
 
-int uh_quirks, uh_steps, uh_hung, uh_deaf, uh_swallow, uh_complaints;
+int uh_quirks, uh_steps, uh_hung, uh_deaf, uh_dead, uh_swallow, uh_old, uh_stale, uh_complaints;
 char uh_complaint[120];
-unsigned uh_lost, uh_astray, uh_cut, uh_swallowed;
+unsigned uh_lost, uh_astray, uh_cut, uh_swallowed, uh_olds, uh_between[3];
 void (*uh_meanwhile)(void);
 
 static uint32_t reg[SIZE / 4];
 static int powered, high, address, new_address, asleep, deaf, frames; /* frames: the computer has begun to send them */
-static struct { uint8_t b[1024]; int n, at; } block[4][3];
+static struct { uint8_t b[1024], before[1024]; int n, at; } block[4][3]; /* before: what lay there before this packet came */
 static struct { int first, count, open; } fifo[4]; /* full blocks from `first` on; open: bytes in the one after them (to the computer only) */
 static int left_in[4];                /* bytes that stayed in the second half of a double FIFO: see empty_one() */
+static int leaving[4];                /* for so many steps a packet that the computer has fetched is still there. Emptying does not help */
 static struct {
 	uint8_t b[64];
 	int n, at;                        /* what lies in its FIFO */
 	int setup, busy, in, want, sent, done, stall;
-	int late;                         /* a request came before the one before it was answered: that is seen first, then the request */
+	int late;                         /* a request comes before the last one is over: that is seen first, and after so many steps of the player it is there */
 } cx;
 static uint8_t toggle_in[9], toggle_out[9];
 static uint8_t asking[9], met[9];     /* the computer asks an endpoint again and again; it has met its halt */
@@ -123,6 +125,7 @@ static void clean(void)
 	REGS(FIFO_EP) = 0x0f0f0f0f;
 	for (int f = 0; f < 4; f++)
 		empty(f);
+	memset(leaving, 0, sizeof(leaving));
 	address = new_address = 0;
 	memset(asking, 0, sizeof(asking));
 	memset(met, 0, sizeof(met));
@@ -132,11 +135,24 @@ void uh_power(int on)
 {
 	if (on == powered)
 		return;
+	if (!on && !(REGS(LINE) & 1))
+		complain("its resets come while a computer sees it");
+	if (!on && REGS(DMA_ON) & 1)
+		complain("its resets come in the middle of a transfer from memory");
+	uh_dead -= on && uh_dead;
 	powered = on;
 	high = asleep = deaf = frames = endless = given_up = uh_deaf = 0;
 	if (!(uh_quirks & UH_STUBBORN))
 		uh_hung = 0;
 	clean();
+}
+
+/* The whole chip begins afresh, as after the watchdog: that asks nobody. */
+void uh_restart(void)
+{
+	REGS(LINE) |= 1;
+	REGS(DMA_ON) = 0;
+	uh_power(0);
 }
 
 /* ---- the DMA */
@@ -301,6 +317,20 @@ static void work(void)
 	}
 }
 
+/* The worst trap. A packet from the computer is counted, but it does not get into its FIFO, and there is still what was there before: if the
+ * computer gives up on a request, or if DMA_ON goes off, while it comes. A real player got the command before once more, one time in fourteen
+ * that one came at such a moment; and in place of the first sector that was to be written it got the command. */
+static void stays_old(void)
+{
+	for (int f = 0; f < 4; f++) {
+		int b = fifo[f].first;
+		if (to_computer(f) || !fifo[f].count || block[f][b].at || rand() % 100 >= uh_old)
+			continue;
+		memcpy(block[f][b].b, block[f][b].before, sizeof(block[f][b].b));
+		uh_olds++;
+	}
+}
+
 /* ---- the registers */
 static uint32_t fifo_state(void)
 {
@@ -318,9 +348,10 @@ static uint32_t fifo_state(void)
 
 static uint32_t cx_state(void)
 {
-	uint32_t v = (cx.n == 64 ? 0x10u : 0) | (cx.n ? 0 : 0x20u);
+	int here = cx.late ? 0 : cx.n - cx.at;
+	uint32_t v = (here == 64 ? 0x10u : 0) | (here ? 0 : 0x20u) | (uint32_t)here << 24;
 	for (int f = 0; f < 4; f++) {
-		int n = fifo[f].count + (fifo[f].open != 0);
+		int n = fifo[f].count + (fifo[f].open != 0) + (leaving[f] > 0);
 		if (uh_quirks & UH_ONE_FIFO && blocks(f) > 1 && n)
 			n--;
 		v |= (uint32_t)!n << (8 + f);
@@ -340,16 +371,28 @@ int uh_irq(void)
 	return powered && REGS(CTL) & 4 && groups() & ~REGS(MASK);
 }
 
-uint32_t uh_read(uint32_t o)
+static void is_there(void) { REGS(WHAT0) |= cx.want ? 1 : 9; } /* without data: its end is there at once */
+static void step(void) /* the player has done something: so some time has gone by */
 {
 	if (uh_meanwhile)
 		uh_meanwhile();
+	if (cx.late && !--cx.late)
+		is_there();
+	for (int f = 0; f < 4; f++)
+		leaving[f] -= leaving[f] > 0;
+}
+
+uint32_t uh_read(uint32_t o)
+{
+	step();
 	if (o >= SIZE || o & 3) {
 		complain("no register %#x", o);
 		return 0;
 	}
-	if (!powered)
+	if (!powered) {
+		complain("register %#x is read while the controller is off", o);
 		return 0;
+	}
 	work();
 	switch (o) {
 	case CTL: return (REGS(CTL) & ~0x40u) | (high ? 0x40 : 0) | 0xf400; /* nobody describes those */
@@ -357,11 +400,20 @@ uint32_t uh_read(uint32_t o)
 	case WHAT: return groups();
 	case WHAT1: return fifo_state();
 	case WHAT0:
-		if (cx.late) {
-			cx.late = 0;
-			return REGS(o) & ~9u;
-		}
 		break;
+	case PORT: { /* a request, four of its eight bytes at each look */
+		uint32_t v = 0xe7e7e7e7;
+		if (!(REGS(PORTS) & 0x10) || !cx.setup)
+			complain("a request is read where there is none");
+		if (!cx.setup || cx.late)
+			return v;
+		memcpy(&v, cx.b + cx.at, 4);
+		if ((cx.at += 4) == cx.n) {
+			cx.n = cx.at = cx.setup = 0;
+			REGS(WHAT0) &= ~13u;
+		}
+		return v;
+	}
 	case COUNT: case COUNT + 4: case COUNT + 8: case COUNT + 12: {
 		int f = (int)(o - COUNT) / 4, b = fifo[f].first;
 		if (is_double(f - 1)) /* the second half of the one before it */
@@ -374,8 +426,8 @@ uint32_t uh_read(uint32_t o)
 	return REGS(o);
 }
 
-/* The worst trap. DMA_ON goes off while something from the computer waits for its channel. The channel counts it and says that it is over, but
- * nothing of it gets into memory: there is still what was there before (a real player carried out the same command twice). */
+/* A trap. DMA_ON goes off while something from the computer waits for its channel. The channel counts it and says that it is over, but nothing of
+ * it gets into memory: there is still what was there before. */
 static int swallows(int c)
 {
 	int f = c - 1;
@@ -419,8 +471,7 @@ static void channel_write(int c, uint32_t v)
 
 void uh_write(uint32_t o, uint32_t v)
 {
-	if (uh_meanwhile)
-		uh_meanwhile();
+	step();
 	if (o >= SIZE || o & 3) {
 		complain("no register %#x", o);
 		return;
@@ -468,6 +519,7 @@ void uh_write(uint32_t o, uint32_t v)
 		}
 		break;
 	case WHAT0: REGS(WHAT0) &= ~(v & 0x30); break;
+	case PORTS: REGS(o) = v; break;
 	case OLD_DMA:
 		if (v & 0x18) /* what stops the older form's DMA does nothing to these channels, but it was meant to */
 			given_up = 31;
@@ -488,6 +540,8 @@ void uh_write(uint32_t o, uint32_t v)
 					continue;
 				REGS(DMA + 8 * c) = REGS(DMA + 8 * c + 4) = 0;
 			}
+		if (REGS(o) & ~v & 1)
+			stays_old();
 		REGS(o) = v;
 		break;
 	case WHAT2: case EMPTY_GOT: case EMPTY_SENT: case DMA_DONE: case LPM_WHAT: REGS(o) &= ~v; break;
@@ -499,7 +553,12 @@ void uh_write(uint32_t o, uint32_t v)
 			return;
 		}
 		break;
-	case DMA: case DMA + 8: case DMA + 16: case DMA + 24: case DMA + 32: channel_write((int)(o - DMA) / 8, v); break;
+	case DMA: /* what goes through the control pipe takes a moment, and the computer may change its mind meanwhile */
+		if ((v & 3) == 1 && !(uh_quirks & UH_DARES)) /* it may stand still for good if the computer does so, or come much later into memory that is not its own any more */
+			complain("a request is fetched with the DMA");
+		channel_write(0, v);
+		return;
+	case DMA + 8: case DMA + 16: case DMA + 24: case DMA + 32: channel_write((int)(o - DMA) / 8, v); break;
 	case FIFO_HOW:
 		REGS(o) = v;
 		for (int f = 0; f < 4; f++)
@@ -524,7 +583,7 @@ void uh_write(uint32_t o, uint32_t v)
 }
 
 /* ---- the computer */
-int uh_plugged(void) { return powered && REGS(CTL) & 0x20 && !(REGS(LINE) & 1); }
+int uh_plugged(void) { return powered && REGS(CTL) & 0x20 && !(REGS(LINE) & 1) && !uh_dead; }
 int uh_high(void) { return high; }
 
 void uh_reset(int can_do_high)
@@ -569,18 +628,24 @@ int uh_setup(int a, const uint8_t p[8])
 	int unfinished = cx.busy;
 	if (!hears(a) || deaf || uh_deaf)
 		return UH_NONE;
-	if (unfinished)
+	REGS(WHAT0) &= ~15u;
+	if (unfinished) {
+		stays_old();
 		REGS(WHAT0) |= 0x20;
+		if (REGS(PORTS) & 0x10)
+			uh_between[cx.setup ? cx.at / 4 : 2]++;
+	}
 	if (REGS(DMA) & 1) /* what was to go out for the last one waits for ever */
 		endless |= 1;
 	memset(&cx, 0, sizeof(cx));
-	cx.late = unfinished;
 	memcpy(cx.b, p, 8);
 	cx.n = 8;
 	cx.setup = cx.busy = 1;
 	cx.want = p[6] | p[7] << 8;
 	cx.in = p[0] >> 7 && cx.want;
-	REGS(WHAT0) = (REGS(WHAT0) & ~14u) | (cx.want ? 1 : 9); /* without data: its end is there at once */
+	cx.late = unfinished ? rand() % 12 : 0;
+	if (!cx.late)
+		is_there();
 	return 0;
 }
 
@@ -674,6 +739,7 @@ int uh_in(int a, int e, int *toggle, uint8_t *to)
 		memcpy(to, block[f][b].b, (size_t)n);
 		fifo[f].first = (b + 1) % blocks(f);
 		fifo[f].count--;
+		leaving[f] = rand() % 12;
 	}
 	toggle_in[e] ^= 1;
 	if (same)
@@ -714,7 +780,11 @@ int uh_out(int a, int e, int *toggle, const uint8_t *from, int n)
 		return 0;
 	}
 	b = (fifo[f].first + fifo[f].count++) % blocks(f);
-	memcpy(block[f][b].b, from, (size_t)n);
+	memcpy(block[f][b].before, block[f][b].b, sizeof(block[f][b].b));
+	if (uh_stale)
+		uh_stale--;
+	else
+		memcpy(block[f][b].b, from, (size_t)n);
 	block[f][b].n = n;
 	block[f][b].at = 0;
 	work();

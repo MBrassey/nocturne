@@ -1,8 +1,8 @@
 /* What a JPEG file says before its data, and where that is. Shared by those who show pictures (photos.c, coverfind.c). They
  * define before, besides what is needed for jpeg.h: get(), which reads the file; failed: that did not work; ORIGIN, where the
  * picture begins in its file; exif_o: how the camera was held (4 = rows become columns, then 1 = right to left, 2 = upside down);
- * RARE and PRINTING: kinds that cannot be shown (j.odd); and where the code goes: ALSO(HEADS). If it matters when a photo was taken: DATED,
- * date(), which understands "2026:07:12", and day, for what it says. */
+ * RARE and PRINTING: kinds that cannot be shown (j.odd); remembers(): which colours are read with their corrections (jpeg_data.h); and where the code
+ * goes: ALSO(HEADS). If it matters when a photo was taken: DATED, date(), which understands "2026:07:12", and day, for what it says. */
 
 ALSO(HEADS) static uint32_t exif_num(const uint8_t *p, int n, int big_end)
 {
@@ -107,7 +107,7 @@ ALSO(HEADS) static int start_of_scan(const uint8_t *b)
 /* Looks at the next piece of the file: 1 = it was a scan, 0 = something else, -1 = there is no more. */
 ALSO(HEADS) static int segment(void)
 {
-	uint8_t b[32];
+	uint8_t b[32] = { 0 }; /* the file may end in the midst of it */
 	uint32_t at = j.pos + 4;
 	if (get(j.pos, b, 32) < 4 || (b[0] == 0xff && b[1] == 0xd9) || j.junk > 999)
 		return -1;
@@ -158,6 +158,50 @@ ALSO(HEADS) static int segment(void)
 			return start_of_frame(b + 4, b[1] & 15);
 	}
 	return 0;
+}
+
+/* How large its blocks become when it is made so much wider and higher, and from how many pixels of each that is made: as few as there have to be. Up
+ * to `one` a single one is enough, as a part of 65536 of a pixel of the new picture; and for colour, which the eye sees less sharply, up to `colour` */
+ALSO(HEADS) static void new_size(float by_x, float by_y, uint32_t one, uint32_t colour)
+{
+	j.single = j.scan[0].n == j.ncomp && !j.progressive;
+	j.rgb = j.ncomp == 3 && !j.jfif && (j.adobe ? j.adobe == 1 : j.comp[0].id == 'R');
+	j.rows = (uint16_t)((j.h + 8 * j.vmax - 1) / (8 * j.vmax));
+	j.high = (uint32_t)(by_y * 524288 * j.vmax) + 1;
+	for (struct comp *c = j.comp; c < j.comp + j.ncomp; c++, one = colour) {
+		c->wide = (uint16_t)((j.w * c->h + 8 * j.hmax - 1) / (8 * j.hmax));
+		c->high = (uint16_t)((j.h * c->v + 8 * j.vmax - 1) / (8 * j.vmax));
+		c->sx = (uint32_t)(by_x * 524288 * j.hmax / c->h) + 1;
+		c->sy = (uint32_t)(by_y * 524288 * j.vmax / c->v) + 1;
+		c->n = c->sx <= one ? 1 : c->sx <= one * 2 ? 2 : c->sx <= one * 4 ? 4 : 8;
+	}
+}
+
+/* Is all known that matters at this size? Later scans of a progressive file only make it finer. */
+__attribute__((unused)) ALSO(HEADS) static int enough(void)
+{
+	for (int c = 0; c < j.ncomp; c++) {
+		int have = -1;
+		for (int i = 0; i < j.nscan; i++)
+			for (int k = 0; k < j.scan[i].n; k++)
+				if ((j.scan[i].which[k] & 3) == c && !j.scan[i].ah && j.scan[i].ss <= have + 1 && j.scan[i].se > have)
+					have = j.scan[i].se;
+		if (have < highest(j.comp[c].n))
+			return 0;
+	}
+	return 1;
+}
+
+/* Every scan begins at its beginning. One with numbers that do not matter at this size is left out, and so is one with corrections of numbers that
+ * nobody remembers */
+ALSO(HEADS) static void scans_begin(void)
+{
+	for (struct scan *s = j.scan; s < j.scan + j.nscan; s++) {
+		int c = s->which[0] & 3;
+		s->group = (uint8_t)(s->n > 1 ? 0 : s->ss > highest(j.comp[c].n) || (s->ss && s->ah && !remembers(&j.comp[c])) ? 255 : c + 1);
+		memset(s->at, 0, sizeof(s->at));
+		s->at[0].at = s->data << 3;
+	}
 }
 
 /* Passes over the data of the last scan: 1 = here is what follows it. */

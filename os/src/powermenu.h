@@ -10,7 +10,8 @@ int powermenu(void);
 enum { P_OFF, P_LOCK, P_STAY, P_ROWS, P_COPY = P_ROWS, P_CHARGE, P_ALL };
 int power_choose(int first);
 void power_sleep(int quiet); /* switch off without asking; quiet: without lighting up a dark screen */
-void power_repair(uint32_t again); /* a new start for the sake of the built-in storage (nand.h). again: so many came before, one soon after the other */
+void store_rests(void);      /* the last thing before any restart: the built-in storage is in order */
+void power_repair(int unseen); /* a new start for the sake of the built-in storage (nand.h). unseen: nobody is looking, and it stays dark */
 int power_leave(int usb);    /* 1 = USB recovery, 0 = the original system. Returns only if it was called off (0) */
 
 #endif

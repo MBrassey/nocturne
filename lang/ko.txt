@@ -1,0 +1,2011 @@
+# Nocturne in Korean: all texts on the screen
+#
+# English = translation
+#
+# _ is a place where a number or a name is put in: it has to be in the translation as well, wherever it belongs there.
+# {Back}, {Play}, {Next}, {M} and {VOL} are the signs of these buttons.
+# There is little room on the screen: short words, and rather another one than a longer one. mklang.py says what is too long.
+# After a change: python3 tools/mklang.py
+
+[shell/ways.c]
+#: go_home
+Continue the radio? = 라디오 계속 듣기?
+Continue your song? = 노래 계속 듣기?
+
+[shell/home.c]
+#: tiles
+Music = 음악
+Bluetooth = 블루투스
+#. the name of a tile that shows the song itself; nobody sees it yet
+Now playing = 재생 중
+#. the menu with photos, videos, books, recorder, clock and equalizer; in the radio: more about this station
+More = 더보기
+Radio = 라디오
+Settings = 설정
+#. the menu that switches off or locks the buttons, and the settings for battery and switching off by itself
+Power = 전원
+#: music_word
+Bad card = 카드 오류
+No card = 카드 없음
+#: now_title
+#. for the chapters
+Searching = 검색 중
+#. nothing is playing yet
+Choose a song = 곡 선택
+#: home_tile
+#. also below the sign for Bluetooth, instead of a name that is too long
+Connected = 연결됨
+#: home_play
+#. the song that is to play is on a card that was taken out
+Put the card back in = 카드를 넣으세요
+
+[shell/rows.c]
+#: on_off
+On = 켬
+Off = 끔
+#: leads_to
+Switch on = 켜기
+Connect = 연결하기
+Try again = 다시 시도
+#: scene_empty
+SD card = SD 카드
+#. the player shows its storages to a computer as drives: the name of the setting, and the title of its pages
+Copy files = 파일 복사
+#: scene_explained
+Menu = 메뉴
+#: list_title
+Style = 스타일
+#. go on with headphones or speaker: the title above "Reconnect" and "Use speaker"
+Play where? = 재생 위치?
+#: scene_list
+The radio waits = 라디오가 기다려요
+The video waits = 동영상이 기다려요
+The music waits = 음악이 기다려요
+
+[shell/music.c]
+#: enter
+Name too long = 이름이 길어요
+#: music_play
+Can't play file = 재생할 수 없어요
+
+[shell/choices.c]
+#: store_word
+_ TB = _ TB
+#. the size of a storage or a file
+_ GB = _ GB
+#. with the number of the check that failed
+Error _ = 오류 _
+Error = 오류
+#. there is no such storage
+None = 없음
+#: store_free
+#. "7.3 of 14.8 GB free" of a storage; only the second one has a unit
+_ of _ free = _ / _ 남음
+#: group_tile
+Sound = 소리
+Screen = 화면
+Storage = 저장소
+#. the group of settings with version, language and resetting
+System = 시스템
+Other systems = 다른 시스템
+#: repeat_name
+#. repeat all songs
+All = 전체
+#. repeat one song
+One = 한 곡
+#: off_name
+#. also: the screen never goes off, there is no limit, this station is no favorite
+No = 안 함
+15 s = 15초
+30 s = 30초
+60 s = 60초
+#: idle_name
+30 min = 30분
+60 min = 60분
+10 min = 10분
+#: rows
+Shuffle = 셔플
+Repeat = 반복
+Sleep = 취침 예약
+Equalizer = 음색
+#. no louder than this
+Vol. limit = 음량 제한
+Brightness = 밝기
+Screen off = 화면 끔
+#. the player switches off when it is not used
+Auto off = 자동 끔
+#. the row "Battery" is called so while the cable is in; and the row that says what is on the screen meanwhile: Liquid or Dark
+Charging = 충전 중
+Battery = 배터리
+#. when the plug of the headphones is pulled out
+Auto pause = 자동 멈춤
+#. the ones of the player itself, when it is switched on and off
+Chimes = 전원 소리
+#. the storage in the player itself, unlike the SD card
+Built-in = 내장
+#. there is little room: "AΩЯ" stands in the same row, for those who cannot read the language that is set
+Language = 언어
+This player = 이 플레이어
+Reset settings = 설정 초기화
+Stay here = 여기 있기
+#. the one of the maker, which is still there
+Original system = 원래 시스템
+#. a mode of the player in which a computer can install a system
+USB recovery = USB 복구
+#. how fast the song plays, from 0.75x to 2x: a row in its menu
+Speed = 속도
+#. a row in the menu of a song: a passage of it is to be repeated, and begins here
+Repeat part = 구간 반복
+#. in the menu of a song, while a part of it repeats: this part is saved as a recording of its own
+Save this part = 이 구간 저장
+#. opens the folder of the song that plays
+Show in folder = 폴더에서 보기
+#. this song is to wake somebody: a new alarm with it
+Use as alarm = 알람으로 사용
+#. shows them or not while the song plays
+Lyrics = 가사
+Delete song = 곡 삭제
+Favorite = 즐겨찾기
+#: choice
+#. short for Equalizer, where there is no room for it
+EQ = EQ
+#. what is on the screen while the battery charges: nothing
+Dark = 어둡게
+#. what is on the screen while the battery charges, and a program in More: a luminous liquid that moves when the player is tilted
+Liquid = 액체
+#. the battery. In Files: there is no room on the storage
+Full = 가득 참
+#. the same row while the passage plays over and over
+Stop repeating = 반복 끝내기
+#. the same row when the beginning is chosen: the passage ends here
+Repeat to here = 여기까지 반복
+#. the recording that plays, in its menu
+Delete memo = 녹음 삭제
+Delete it = 삭제하기
+Yes = 함
+#: change
+#. the button Next leads from the ready-made sounds to the single sliders
+{Next} Edit = {Next} 편집
+Unplug: it pauses = 뽑으면 멈춤
+Unplug: it plays on = 뽑아도 계속
+
+[shell/question.c]
+#: scene_ask
+#. what is deleted
+You can't get it back = 되돌릴 수 없어요
+Are you sure? = 정말인가요?
+#: app_ask
+#. the first of two answers to "Delete it?"
+Keep it = 그대로 두기
+#: ask_first
+All settings = 모든 설정
+#. all settings: they are not reset
+Keep them = 그대로 두기
+#. all settings
+Reset them = 초기화하기
+Remove it = 기기 삭제
+#: ask_over
+Settings are reset = 초기화했어요
+Removed = 삭제했어요
+#: ask_tape
+Recording = 녹음 중
+It ends, and is saved = 끝내고 저장해요
+Keep recording = 계속 녹음
+Stop it = 멈추기
+
+[shell/nowplaying.c]
+#: np_step
+#. what two buttons do while a song is on the screen: its menu; another picture of its sound
+{M} Menu  {VOL} View = {M} 메뉴  {VOL} 보기
+
+[shell/playing.c]
+#: set_speed
+#. the player can't decode this kind of song any faster, so the speed stays
+This song: no faster = 이 곡은 최대 속도
+#: part_step
+#. after "Repeat part": at the end of the passage, open the menu once more with M and press Play
+At its end: {M}, {Play} = 끝에서: {M}, {Play}
+#: delete_it
+Deleted = 삭제했어요
+Can't delete it = 삭제할 수 없어요
+#: goes_on
+Can't open: try again = 안 열림: 다시 시도
+#: silence
+Card removed = 카드를 뺐어요
+
+[shell/phones.c]
+#: away_word
+#. of the Bluetooth headphones
+Signal lost = 신호 끊김
+#. for the Bluetooth headphones, which are not in reach
+Waiting = 대기중
+Connecting = 연결 중
+#: bt_word
+No answer = 응답 없음
+#: parted
+#. the connection to Bluetooth headphones broke off
+Connection lost = 연결이 끊겼어요
+Disconnected = 연결을 끊었어요
+#: bt_events
+Couldn't connect = 연결하지 못했어요
+#: phones_row
+Find devices = 기기 찾기
+#: phone_row
+Disconnect = 연결 끊기
+#: out_row
+#. go on playing without the lost headphones
+Use speaker = 스피커 사용
+#. for the lost headphones
+Keep waiting = 계속 기다리기
+#. to the lost headphones
+Reconnect = 다시 연결
+
+[shell/programs.c]
+#: app_begin
+Can't show this file = 표시할 수 없어요
+#: more_row
+#. a bar below the folders with songs; it leads to the Library, where they are listed by artist, album or name
+Find music = 음악 찾기
+Photos = 사진
+Videos = 동영상
+Books = 책
+Recorder = 녹음기
+Clock = 시계
+Alarms = 알람
+Files = 파일
+Steps = 만보기
+#. the name of the synthesizer, which plays rhythms with turning shapes; it stays as it is in languages with Latin letters
+Pulse = 펄스
+
+[shell/storages.c]
+#: card_tick
+Can't read card = 카드를 못 읽어요
+Card ready = 카드 준비됨
+
+[shell/rest.c]
+#: sleep_word
+_ min = _분
+#: locked
+Hold {Back} to unlock = {Back} 길게: 잠금 해제
+Unlocked = 잠금 해제됨
+#: wake
+#. the player does not switch itself off now
+Staying on = 계속 켜져 있어요
+#. how the player is switched off from here
+Hold {Back} to switch off = {Back} 길게: 끄기
+#: sleep_tick
+#. minutes until the sleep timer, very short, at the top beside the battery: "15m"
+_m = _분
+#. the player is about to switch itself off
+Any button: stay on = 버튼 누르면 계속
+#: battery_tick
+Battery low = 배터리 부족
+Charge it now = 지금 충전하세요
+#. the battery is nearly empty, and an alarm is on: the player needs power to ring
+Charge it: alarm set = 충전 필요: 알람
+
+[shell/buttons.c]
+#: step_in_rows
+#. in a long list: this button leads to the names that begin with the next letter
+{Next} Next letter = {Next} 다음 글자
+
+[library.c]
+#: pretty_name
+#. the name of a recording: "Memo 7"
+Memo _ = 녹음 _
+#: or_closed
+#. why something was not saved: the storage in the player takes nothing now, and Settings, Storage says what helps. Where there is no room, "see Settings" says enough
+Built-in: see Settings = 내장: 설정 보세요
+#: no_place
+Insert an SD card = SD 카드 넣기
+Card is locked = 카드가 잠겼어요
+Can't write to card = 카드에 못 써요
+#: no_save
+#. the favorites could not be written; perhaps the storage is full
+Can't save: is it full? = 저장 실패: 가득 참?
+#: ent_name
+All songs = 모든 곡
+All photos = 모든 사진
+All videos = 모든 동영상
+All books = 모든 책
+#. songs that lie in no folder
+Others = 기타
+#. the folder with the recordings of the microphone
+Memos = 녹음
+#. the player's own playlist, among the folders of Music
+Favorites = 즐겨찾기
+#: folder_name
+Songs = 곡
+
+[places.c]
+#: place_recall
+#. a long recording goes on where it was left, such as "From 1:23:45"
+From _ = _부터
+
+[eq.c]
+#: LIST
+#. a sound of the equalizer, and the left end of its curve: the lowest tones (at the right: "Treble")
+Bass = 저음
+Rock = 록
+#. a sound of the equalizer, for speech
+Voice = 목소리
+#. a sound of the equalizer
+Clear = 맑게
+#. a sound of the equalizer
+Soft = 부드럽게
+Pop = 팝
+Jazz = 재즈
+Classical = 클래식
+Hip hop = 힙합
+Dance = 댄스
+#. a sound of the equalizer: the one the listener has made
+My own = 내 설정
+
+[ui.c]
+#: themes
+#. the names of the nine colors the whole system can have: Teal, Blue, Purple, Pink, Red, Orange, Yellow, Green, Grey
+Teal = 청록
+Blue = 파랑
+Purple = 보라
+Pink = 분홍
+Red = 빨강
+Orange = 주황
+Yellow = 노랑
+Green = 초록
+Grey = 회색
+#: custom_name
+#. colors from the user's own files, instead of one of the nine
+Custom = 사용자
+
+[tapes.c]
+#: place_said
+#. a recording: it went into the player itself, as the SD card did not take it
+Saved in the player = 플레이어에 저장
+#. a recording: it went onto the SD card, as the player itself did not take it
+Saved on the card = 카드에 저장
+#: take
+#. the same where the player's own storage is meant
+Parts are missing = 일부가 빠졌어요
+#. while something is recorded: the card is too slow, and parts of the recording are missing
+Slow card: parts lost = 카드가 너무 느려요
+#: tape_stop
+#. a recording has ended, and its last parts are written
+Saving... = 저장 중...
+#: tape_end
+Recording cut short = 녹음이 끊겼어요
+#. the recording stopped, and what was recorded is saved
+Storage full: saved = 가득 차서 저장함
+Card full: saved = 카드 가득: 저장함
+#. the same when the recording is over
+Saved, parts missing = 저장함, 일부 누락
+#. the recording of the radio
+Saved in Memos = 녹음에 저장했어요
+
+[bt.c]
+#: bt_name
+#. one that has not told its name
+Bluetooth device = 블루투스 기기
+#: bt_awaited
+Headphones = 헤드폰
+
+[alarm.c]
+#: clock_half
+am = AM
+pm = PM
+
+[coverfind.c]
+#: tell
+#. what is in a folder that is alone on the screen: "24 songs"; so are the next ones
+_ songs = _곡
+_ song = _곡
+_ photos = 사진 _장
+_ photo = 사진 _장
+_ videos = 동영상 _
+_ video = 동영상 _
+_ books = 책 _권
+_ book = 책 _권
+_ folders = 폴더 _개
+_ folder = 폴더 _개
+
+[steps.c]
+#: judge
+#. the steps wished for this day are made
+Goal reached = 목표 달성
+
+[libapp.c]
+#: unknown
+#. an artist, an album or a genre whose name is not known
+Unknown = 알 수 없음
+#: still
+#. the player is still finding songs
+Still finding songs = 곡을 찾는 중
+#: ours
+Artists = 가수
+Albums = 앨범
+Genres = 장르
+Search = 검색
+#. the songs of this artist or genre
+Play all = 모두 재생
+#: scene
+#. there are too many artists or albums
+Too many to show = 너무 많아요
+Album by album = 앨범 순서로
+letter by letter = 한 글자씩
+
+[photos.c]
+#: why_scene
+#. first line of two, with "Copy it once more"
+Damaged photo = 손상된 사진
+Copy it once more = 다시 복사하세요
+#. first line of two, with "Save it anew"
+Unusual JPEG = 드문 JPEG
+Save it once more = 다시 저장하세요
+#. first line of two, with "Save it as RGB"
+For printing = 인쇄용 사진
+Save it as RGB = RGB로 저장하세요
+#. first line of two, with "Save it as JPEG"
+Rare kind of file = 드문 형식
+Save it as JPEG = JPEG로 저장하세요
+Can't read it = 읽을 수 없어요
+Open it once more = 다시 열어 보세요
+Too large = 너무 커요
+Save it smaller = 더 작게 저장하세요
+No room for it = 메모리 부족
+The song has to wait while you look at it = 보는 동안 곡이 잠시 멈춰요
+Not while something is recorded = 녹음 중에는 볼 수 없어요
+Open = 열기
+#. "3 of 25" files
+_ of _ = _ / _
+#: menu_scene
+Zoom in = 확대
+#. the photo, by a quarter
+Turn = 회전
+Slideshow = 슬라이드 쇼
+#. how long a slideshow shows it: "Each photo 5 s"
+Each photo = 사진마다
+#. of the photos in a slideshow: Repeat, Once or Shuffle
+Order = 순서
+Wallpaper = 배경화면
+Delete = 삭제
+Once = 한 번
+_ s = _초
+Can't save = 저장 실패
+#: title
+#. the date of a photo: _ is the day, # the year. The same for the other months
+Jan _, # = #/1/_
+Feb _, # = #/2/_
+Mar _, # = #/3/_
+Apr _, # = #/4/_
+May _, # = #/5/_
+Jun _, # = #/6/_
+Jul _, # = #/7/_
+Aug _, # = #/8/_
+Sep _, # = #/9/_
+Oct _, # = #/10/_
+Nov _, # = #/11/_
+Dec _, # = #/12/_
+#: around
+#. the button Back shows the whole photo again
+Whole = 전체
+
+[videos.c]
+#: title
+Reconnecting = 다시 연결 중
+Start over = 처음부터
+#: choices
+#. the photo, by a quarter
+Turn = 회전
+#. makes the picture smaller, so that all of it is to be seen
+Whole film = 전체 보기
+Delete = 삭제
+#. makes the picture larger, so that it fills the display; its edges are lost
+Full screen = 꽉 찬 화면
+#: begin_film
+#. the film plays, but its sound is of a kind the player does not know
+Can't play its sound = 소리는 재생 안 됨
+#: load_film
+Can't read it = 읽을 수 없어요
+#: scene
+Can't play this = 재생할 수 없음
+Make it ready on the computer first = 먼저 컴퓨터에서 변환하세요
+#: erase
+Deleting = 삭제 중
+
+[books.c]
+#: looks
+Paper = 종이
+Night = 밤
+Dusk = 해 질 녘
+White = 흰색
+Sepia = 세피아
+Mint = 민트
+#: menu
+Go to = 이동
+Chapters = 목차
+Bookmarks = 책갈피
+#. of a book: Serif, as in print, or Sans, the letters of the player
+Font = 글꼴
+#. of the letters in a book: Medium, Large or Small. Where the words are too long: A, A+ and A-
+Size = 글자 크기
+#. the colors of a book's pages: Paper, Night, Dusk, White, Sepia, Mint, or Player for those of the player
+Colors = 색
+#. the pages turn by themselves: Off, or after "10 s"
+Auto turn = 자동 넘김
+Delete = 삭제
+#: put_part
+#. how far one has read
+_% = _%
+#: menu_value
+Medium = 중간
+Large = 크게
+Small = 작게
+_ s = _초
+#. the colors of the system, see Style
+Player = 시스템 색
+#: place_row
+#. the place where one was before; behind it stands how far that is: "Back to 4%"
+Back to = 돌아가기
+#: row_says
+Mark this page = 책갈피 꽂기
+Delete this mark = 책갈피 삭제
+#: panel_lines
+Your page is kept = 끌 때까지는
+until you switch off = 쪽을 기억해요
+Page _ of _ = _ / _쪽
+Page _ = _쪽
+Chapter: _ min left = 이 장 _분 남음
+#: scene_list
+#. no chapters
+This book has none = 목차가 없어요
+You find your marked pages here = 책갈피를 꽂은 쪽이 여기에 보여요
+#: scene_panel
+Cancel = 취소
+Read = 읽기
+#: scene
+Can't read it = 읽을 수 없어요
+This page is empty = 빈 쪽이에요
+Try the next page = 다음 쪽을 보세요
+#: turn
+The end = 끝
+The beginning = 처음
+#: key_apart
+#. the title of the question whether it is to be deleted
+Bookmark = 책갈피
+#. there is no room for another one
+The list is full = 목록이 꽉 찼어요
+
+[memos.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = 1|1월|1월
+February = 2|2월|2월
+March = 3|3월|3월
+April = 4|4월|4월
+May = 5|5월|5월
+June = 6|6월|6월
+July = 7|7월|7월
+August = 8|8월|8월
+September = 9|9월|9월
+October = 10|10월|10월
+November = 11|11월|11월
+December = 12|12월|12월
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = Y/S/D
+#: when
+Yesterday _ = 어제 _
+#. with a time: "Today 14:32"
+Today _ = 오늘 _
+#. the order of a date in front of a time: see "W, S D"
+S D = S월 D일
+#: why
+Getting ready = 준비 중
+The card is full = 카드가 꽉 찼어요
+Radio is recording = 라디오 녹음 중
+#: cure
+Try another card = 다른 카드 쓰기
+Delete some first = 먼저 몇 개 지우기
+#. the radio is recording, so the microphone cannot: it has to be stopped there
+Stop it in Radio = 라디오에서 멈추기
+#: below_disc
+The player is full = 플레이어가 꽉 참
+#: disc
+Record = 녹음
+#: row
+Just now = 방금
+In the player = 플레이어에
+On the SD card = SD 카드에
+#: scene_menu
+#. in the menu of a recording: it is heard with another voice, and saved as a new one
+Change voice = 목소리 바꾸기
+New name = 새 이름
+Delete = 삭제
+#: scene
+One moment = 잠시만요
+#. the button Play leads to the recording that plays already; as "Play"
+Show = 보기
+#. the button Play plays this recording. It stands beside "Delete", and both have 76 pixels together
+Play = 재생
+#: find_space
+#. there is hardly any room for a recording
+Less than 1 min free = 1분 미만 남음
+#. there is room on the card for a recording of so many minutes
+_ min free = _분 남음
+_ hours free = _시간 남음
+#: step
+#. the list shows only the newest recordings; the others are found in Files
+Older ones: in Files = 이전 것은 파일에
+#: leap
+#. a place in the recording that one wants to find again
+Mark _ = 표시 _
+#. the button Prev has led to the beginning of the recording
+Beginning = 처음
+#: stuck
+#. delete it: the storage in the player can only be changed over USB
+Needs a computer = 컴퓨터가 필요해요
+
+[clockapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = 1|1월|1월
+February = 2|2월|2월
+March = 3|3월|3월
+April = 4|4월|4월
+May = 5|5월|5월
+June = 6|6월|6월
+July = 7|7월|7월
+August = 8|8월|8월
+September = 9|9월|9월
+October = 10|10월|10월
+November = 11|11월|11월
+December = 12|12월|12월
+#. days of the week: the short name, and behind | the whole one
+Monday = 월|월요일
+Tuesday = 화|화요일
+Wednesday = 수|수요일
+Thursday = 목|목요일
+Friday = 금|금요일
+Saturday = 토|토요일
+Sunday = 일|일요일
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = Y/S/D
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = 월 화 수 목 금 토 일
+#: title_next
+#. the day of the week, all of it: the title of the Clock. It is the L from above, and stays as it is
+L = L
+#: scene_clock
+Set the time = 시간 설정
+Set the date = 날짜 설정
+What time is it? = 지금 몇 시예요?
+Set the clock = 시계 설정
+#. the order of a date, see above
+W, M D = M D일 L
+#. the same where the day of the week stands at the top: only the day and the month
+M D = M D일
+12 hours = 12시간제
+24 hours = 24시간제
+Cancel = 취소
+#. the button Play leads on from the time to the date
+Date = 날짜
+Done = 완료
+#: scene_alarm
+Alarm = 알람
+#. the day on which the alarm rings: "On Monday"
+On _ = _ 울림
+#. the time until the alarm rings: "In 7 h 30 min"
+In _ h _ min = _시간 _분 뒤
+In _ min = _분 뒤
+No alarm = 알람 없음
+#: scene_watch
+Stopwatch = 스톱워치
+#. of the stopwatch: "Lap 3"
+Lap _ = 구간 _
+#. of the stopwatch: the button M takes the time and goes on
+Lap = 구간
+#. back to 0:00
+Reset = 초기화
+Stop = 멈춤
+#. with what was asked about
+Go on = 계속
+Start = 시작
+#: scene_timer
+Time's up = 시간이 다 됐어요
+Timer = 타이머
+#. the time at which the timer ends: "Until 12:30"
+Until _ = _까지
++1 min = +1분
+#. the button M gives the timer more time, before it runs
+Longer = 늘리기
+#: scene_dates
+#. the title of the calendar: month and year, see above
+N Y = Y년 N
+Calendar = 달력
+Earlier = 이전
+Today = 오늘
+Later = 다음
+
+[alarmsapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = 1|1월|1월
+February = 2|2월|2월
+March = 3|3월|3월
+April = 4|4월|4월
+May = 5|5월|5월
+June = 6|6월|6월
+July = 7|7월|7월
+August = 8|8월|8월
+September = 9|9월|9월
+October = 10|10월|10월
+November = 11|11월|11월
+December = 12|12월|12월
+#. days of the week: the short name, and behind | the whole one
+Monday = 월|월요일
+Tuesday = 화|화요일
+Wednesday = 수|수요일
+Thursday = 목|목요일
+Friday = 금|금요일
+Saturday = 토|토요일
+Sunday = 일|일요일
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = Y/S/D
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = 월 화 수 목 금 토 일
+#: tune_names
+#. the name of a tune for the alarm: the light before the sun
+First light = 첫 빛
+Bells = 종소리
+#. the name of a tune for the alarm: it climbs
+Rising = 상승
+Beeps = 삐 소리
+#: its_name
+#. in the place of its name: its file is not there any more, or can't be played
+Song missing = 곡이 없어요
+#: until
+#. the day on which the alarm rings: "On Monday"
+On _ = _ 울림
+In _ min = _분 뒤
+#. the time until the alarm rings: "In 7 h 30 min"
+In _ h _ min = _시간 _분 뒤
+#: which_day
+Today = 오늘
+Tomorrow = 내일
+#: row_of_a_new_one
+New alarm = 새 알람
+#: about_it
+#. the time at which the timer ends: "Until 12:30"
+Until _ = _까지
+#: scene_list
+Set the clock = 시계 설정
+No alarm = 알람 없음
+What time is it? = 지금 몇 시예요?
+Edit = 편집
+#: seconds
+_ s = _초
+#: item_row
+#. a row with On or Off: every day another song of the folder
+New daily = 매일 새 곡
+Volume = 음량
+#. a row with Off, 30 s, 1 min or 3 min: the alarm begins quietly, and so long it gets louder
+Fade in = 점점 크게
+#. a row with 3 to 20 min: a button was pressed, and so much later the alarm rings again
+Snooze = 다시 알림
+#. a row with On or Off: the alarm does not ring the next time, but after that again
+Skip next = 한 번 쉬기
+Delete = 삭제
+#: scene_dial
+Alarm sound = 알람 소리
+#. this song, as the sound of the alarm
+Use it = 사용
+OK = 확인
+#: key_list
+#. there are 24 already
+No more alarms = 더 추가할 수 없음
+#: here in other words than elsewhere
+#. the battery. In Files: there is no room on the storage
+Full = 최대
+
+[toneapp.c]
+#: buttons
+Move = 이동
+#. without the equalizer
+Without = 없음
+Next = 다음
+Edit = 편집
+#: foot
+#. the first of the five sliders of the equalizer: Deep bass, Warmth, Voices, Clarity, Sparkle
+Deep bass = 초저음
+Warmth = 따뜻함
+Voices = 목소리
+Clarity = 선명함
+Sparkle = 반짝임
+Treble = 고음
+#: heard
+Not for the radio = 라디오에는 안 됨
+#: key
+Choose a sound first = 먼저 음색 고르기
+
+[files.c]
+#: count_text
+_ file = 파일 _개
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = 파일 _개
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = _분 남음
+_ s left = _초 남음
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = 1|1월|1월
+February = 2|2월|2월
+March = 3|3월|3월
+April = 4|4월|4월
+May = 5|5월|5월
+June = 6|6월|6월
+July = 7|7월|7월
+August = 8|8월|8월
+September = 9|9월|9월
+October = 10|10월|10월
+November = 11|11월|11월
+December = 12|12월|12월
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = Y/S/D
+#: about
+Put one in = 카드를 넣으세요
+#. there is no file system on the card, or a damaged one
+Can't be read = 읽을 수 없음
+Can't be changed = 바꿀 수 없어요
+#. first line of two, with "can copy to it": the storage inside the player
+Only a computer = 컴퓨터만
+#. first line of two, with "can only be read": the card
+It is locked and = 잠겨 있어서
+It is damaged and = 손상되어서
+#. second line, after "Only a computer"
+can copy to it = 넣을 수 있음
+#. second line, after "It is locked and"
+can't be changed = 바꿀 수 없음
+#. "7.3 GB free"
+_ free = _ 남음
+#. whether steps are counted: on or off
+Counting = 세는 중
+Parts can't be read = 일부는 못 읽음
+#: read_folder
+Reading = 읽는 중
+#: stays
+Only a computer can change it: Settings, Storage, Copy files = 컴퓨터로만 바꿀 수 있어요: 설정, 저장소, 파일 복사
+#: entry
+New folder = 새 폴더
+#: foot_of_entry
+#. how many files and folders are in this folder: "12 inside". There is little room
+_ inside = _개 있음
+Empty = 비어 있음
+#: scene_folder
+Keep a copy of your files = 파일을 따로 복사해 두세요
+Check the card. Copy what you can = 카드를 확인하세요. 읽히는 파일은 복사해 두세요
+Copy here = 여기에 복사
+Move here = 여기로 이동
+#: gauge
+#. below a number in a ring: "38%" / "full". If it is wider than 26 pixels it is left out
+full = 참
+#: scene_first
+Copy to = 복사할 곳
+Move to = 이동할 곳
+#. where one is told how to do it: the names of the group and of its row
+Settings, Storage = 설정, 저장소
+#: scene_store
+Open = 열기
+Check card = 카드 검사
+Format card = 카드 포맷
+Insert a card to see its files = 카드를 넣으면 파일이 보여요
+#. with the size of the card in it: "14.8 GB"
+Format it to use its _ here = 포맷하면 여기서 _를 쓸 수 있어요
+A computer may help: Settings, Storage, Copy files = 컴퓨터로 해 보세요: 설정, 저장소, 파일 복사
+#. the card in the slot
+It does not answer. Try it in a computer = 응답이 없어요. 컴퓨터에서 확인해 보세요
+Add files: Settings, Storage, Copy files = 파일 넣기: 설정, 저장소, 파일 복사
+#: scene_menu
+Copy to... = 복사할 곳...
+Move to... = 이동할 곳...
+New name = 새 이름
+Delete = 삭제
+Details = 자세히
+File = 파일
+Folder = 폴더
+#: open_list
+#. none of the songs in a playlist is on the player
+Songs not found = 곡을 못 찾았어요
+#: open_entry
+#. a folder has this name twice, so neither can be opened
+Two with this name = 같은 이름이 둘
+#. there are too many folders in folders
+Too many folders = 폴더가 너무 많음
+It is playing = 재생 중이에요
+#: taping
+Radio is recording = 라디오 녹음 중
+#: choose
+#. why a folder like Music can't be moved or get another name: the player looks for it in this place. A short message
+The player needs it = 여기 있어야 해요
+#: play
+Insert a card = 카드를 넣으세요
+#: look_first
+Can't be opened = 열 수 없음
+Song = 곡
+Photo = 사진
+Video = 동영상
+Book = 책
+#. of the player's system: the title above the question whether to install it
+New version = 새 버전
+Playlist = 재생 목록
+#: look_inside
+Nothing in here = 비어 있어요
+
+[stepsapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = 1|1월|1월
+February = 2|2월|2월
+March = 3|3월|3월
+April = 4|4월|4월
+May = 5|5월|5월
+June = 6|6월|6월
+July = 7|7월|7월
+August = 8|8월|8월
+September = 9|9월|9월
+October = 10|10월|10월
+November = 11|11월|11월
+December = 12|12월|12월
+#. days of the week: the short name, and behind | the whole one
+Monday = 월|월요일
+Tuesday = 화|화요일
+Wednesday = 수|수요일
+Thursday = 목|목요일
+Friday = 금|금요일
+Saturday = 토|토요일
+Sunday = 일|일요일
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = Y/S/D
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = 월 화 수 목 금 토 일
+#: unit
+miles = 마일
+km = km
+#: no_days
+#. the steps of each day are kept on one, and there is none
+Days need a card = SD 카드가 필요해요
+#: thought
+Counting is off = 세기 꺼짐
+#. the clock is not set, so nobody knows which day the steps belong to
+No day is kept yet = 기록이 남지 않아요
+#. the time at which the goal of today is reached at this pace: "18:40"
+Done at _ = _에 달성
+#. says the player, when nobody has walked yet today
+Take me for a walk = 산책하러 가요
+#. the steps that are left to the goal, and how long they take: "1 155 to go, 14 min"
+_ to go, _ min = _보 남음, _분
+#. how far somebody has walked on this day, and how long
+_ miles, _ min = _마일, _분
+#. how far somebody has walked on this day, and how long
+_ km, _ min = _ km, _분
+#. the goal was reached on all of them
+_ days in a row = _일 연속
+The best day so far = 지금까지 최고
+#. so many steps are missing to the most that a day ever had
+_ to your best day = 기록까지 _보
+_ kcal = _ kcal
+#. an offer: the button VOL makes this number of steps the goal
+{VOL} Goal: _? = {VOL} 목표: _?
+#. the button VOL leads to the setting of the height
+{VOL} How tall are you? = {VOL} 키가 몇이에요?
+#: scene_day
+#. so many steps a day are wished for
+Goal = 목표
+Today = 오늘
+Yesterday = 어제
+#. the order of a date beside the battery: W = Monday, short, L = Monday, all of it, D = 1 to 31, S = month, short, M = month in a date, N = month alone, Y = year. Other signs stay as they are
+W, S D = S월 D일 (W)
+#. below the steps of a day: its goal, "of 8 000". If it is too long, the player writes "/ 8 000"
+of _ = / _
+#. so many steps on average
+You walk _ a day = 하루 평균 _보
+#. the goal, below "8 000"
+steps every day = 하루 걸음 수
+Cancel = 취소
+Done = 완료
+_ steps = _보
+#. the button Play begins to count steps; there is little room
+Turn on = 켜기
+#. the button Play leads to the setting of the clock; there is little room
+Set clock = 시계
+#. the button Play leads to the calendar with all days; there is little room
+Month = 달력
+#. the title of the page for a walk, and of the button that leads there; there is little room
+Walk = 산책
+#: scene_month
+#. the title of the calendar: month and year, see above
+N Y = Y년 N
+#. a day of the week and of the month, above the calendar: "Tue 29"
+W D = D일 (W)
+_ miles = _마일
+_ km = _ km
+Open = 열기
+#: per_unit
+#. how long one takes: "15:20" above, "a mile" below
+per mile = 마일당
+#. how long one takes: "9:30" above, "a km" below
+per km = 1km당
+#: record_of
+#. this walk
+Longest so far = 가장 긴 산책
+#. this walk
+Fastest so far = 가장 빠른 산책
+#: scene_past
+#. how long a walk took: "42:10" above, this below
+time = 시간
+steps = 걸음
+#: scene_walk
+#. says the player during a walk, while somebody stands still
+Waiting for you = 기다리는 중
+Pause = 일시 정지
+Start = 시작
+#. the button that ends this walk
+End = 끝내기
+#. with what was asked about
+Go on = 계속
+#: scene_height
+#. the title of a page after the first walk: how tall the listener is, with the number below it
+Your height = 내 키
+_ cm = _ cm
+#: scene_goal
+Height = 키
+Weight = 체중
+#. km or miles
+Units = 단위
+#. whether steps are counted: on or off
+Counting = 걸음 세기
+_ lb = _파운드
+_ kg = _ kg
+Nothing is counted = 세지 않아요
+#. when steps are counted
+All day, in a pocket = 온종일 주머니에
+#. how long one is, which follows from the height
+A step: _ inches = 한 걸음: _인치
+#. how long one is, which follows from the height
+A step: _ cm = 한 걸음: _ cm
+#. why the player asks for the weight: to work out the energy, in kcal
+for the kcal = 칼로리 계산용
+Miles, feet, pounds = 마일, 피트, 파운드
+km, cm and kg = km, cm, kg
+#: scene_none
+No sensor = 동작 센서 없음
+This player can't count steps = 이 플레이어는 걸음을 셀 수 없어요
+
+[pulseapp.c]
+#: none_free
+Delete one first = 먼저 하나 삭제
+#: voice_name
+#. a sound of Pulse, like the next eleven; this one is the large, low drum
+Drum = 드럼
+Snare = 스네어
+#. a sound of Pulse: the small closed one, very short
+Cymbal = 심벌
+#. a sound of Pulse: as if somebody knocks on wood
+Wood = 나무
+#. a sound of Pulse: a drop of water
+Drop = 물방울
+#. a sound of Pulse: a short tone of a synthesizer
+Synth = 신스
+Guitar = 기타
+Piano = 피아노
+Bell = 종
+Glass = 유리
+#. a sound of Pulse: several soft tones at once
+Chord = 화음
+#: row_drawn
+#. in Pulse: which tones a shape plays one after the other; a picture beside it shows them
+Melody = 멜로디
+#. in Pulse: an octave lower, as it is, or an octave higher
+Pitch = 음높이
+#. of one shape in Pulse, unlike the volume of the player
+Loudness = 세기
+Echo = 에코
+Tempo = 템포
+#. the tones that all shapes of Pulse play in; the keys of a piano beside it show them
+Scale = 음계
+Volume = 음량
+#. makes a recording of what Pulse plays; it lies with the memos
+Record 1 minute = 1분 녹음
+#. one of the listener's own in Pulse
+Delete pattern = 패턴 삭제
+#: tick
+#. whoever shakes the player gets another pattern in Pulse
+Shake for a new one = 흔들면 새 패턴
+#: here in other words than elsewhere
+#. a sound of the equalizer, and the left end of its curve: the lowest tones (at the right: "Treble")
+Bass = 베이스
+
+[liquidapp.c]
+#: job
+#. "it" is the player. The program Liquid says so when it opens
+Tilt or shake it = 기울이고 흔들기
+
+[radioapp.c]
+#: record_in
+The player is full = 플레이어가 꽉 참
+The card is full = 카드가 꽉 찼어요
+Can't save: try again = 저장 실패: 다시
+Getting ready = 준비 중
+#: record
+No station yet = 방송국이 없어요
+#: buttons
+#. the button Play looks for a station
+Find one = 방송 찾기
+List = 목록
+#: plug
+Plug in headphones = 헤드폰을 꽂으세요
+#: reception
+Weak signal = 신호가 약해요
+Good signal = 신호가 좋아요
+#: title
+No station = 방송 없음
+#: line
+#. second line, after "Plug in headphones"
+as the antenna = 안테나가 돼요
+#. there is hardly any reception: the cable of the headphones is the antenna
+Let the cable hang = 줄을 늘어뜨리기
+#: menu
+Auto = 자동
+Europe = 유럽
+America = 미주
+Japan = 일본
+Stations = 방송국
+Find stations = 방송 찾기
+Record = 녹음
+Stop = 멈춤
+#. the part of the world with its own radio band
+Region = 지역
+#. how well the station comes in: opens a page with a curve
+Signal = 신호
+#: list
+No stations yet = 방송국이 없어요
+Plug in headphones as the antenna = 안테나로 쓸 헤드폰을 꽂으세요
+Find them all = 모두 찾기
+#. the search for the names of the stations: "Names 3/12"
+Names _ = 이름 _
+Find all again = 모두 다시 찾기
+Start = 시작
+#. the radio plays each station for a moment: this one is to stay
+Stay = 이 방송
+Listen = 듣기
+#: options
+Remove = 목록에서 빼기
+#. the station that is taken out of the list
+Can be found again = 다시 찾을 수 있음
+#. where a favorite station stands
+At the top of the list = 목록 맨 위에
+Until you switch off = 끌 때까지
+#: places
+Automatic = 자동
+Europe, World = 유럽, 세계
+For most countries = 대부분의 나라
+For the USA and Canada = 미국과 캐나다
+76 to 95 MHz = 76 - 95 MHz
+#: chip
+#. the strength of a station: No signal, Very weak, Weak, Good, Very good
+No signal = 신호 없음
+Very weak = 매우 약함
+Weak = 약함
+Good = 좋음
+Very good = 매우 좋음
+Paused = 일시 정지됨
+Go where the curve is highest = 곡선이 가장 높은 곳으로
+#. with what was asked about
+Go on = 계속
+#. changes the frequency by a very small step
+Fine-tune = 미세 조정
+#: heaven
+Finding stations = 방송 찾는 중
+_ station = 방송 _개
+_ stations = 방송 _개
+#: find
+Stop recording first = 먼저 녹음 멈추기
+#: favour
+#. there is no room for another one
+The list is full = 목록이 꽉 찼어요
+#: do_station
+#. the station that is taken out of the list
+It comes back with the next search = 다음에 찾으면 다시 나와요
+
+[fileask.c]
+#: count_text
+_ file = 파일 _개
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = 파일 _개
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = _분 남음
+_ s left = _초 남음
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = 1|1월|1월
+February = 2|2월|2월
+March = 3|3월|3월
+April = 4|4월|4월
+May = 5|5월|5월
+June = 6|6월|6월
+July = 7|7월|7월
+August = 8|8월|8월
+September = 9|9월|9월
+October = 10|10월|10월
+November = 11|11월|11월
+December = 12|12월|12월
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = Y/S/D
+#: answer
+#. of two files with the same name
+Keep both = 둘 다 두기
+#. the other answer to "Go on"
+Not now = 나중에
+#. without the files that cannot be copied
+Copy the rest = 나머지 복사
+#. with what was asked about
+Go on = 계속
+#. copies only what is not there yet, and leaves the others as they are
+Only new ones = 새것만
+#: scene_facts
+#. of the letters in a book: Medium, Large or Small. Where the words are too long: A, A+ and A-
+Size = 크기
+#. how many folders a folder holds: below its name, before a number
+Folders = 폴더
+#. the button Play leads on from the time to the date
+Date = 날짜
+#. in which folder it lies: before the name of the folder
+In = 위치
+Can't be changed = 바꿀 수 없어요
+Hidden = 숨김
+#: scene
+Stop = 멈춤
+OK = 확인
+#: ask_sure
+Your radio stations = 내 방송국
+Your style = 내 스타일
+Your memos = 내 녹음
+Your favorite songs = 내 즐겨찾기 곡
+#: consider
+#. with "3 files" in it: they are left out
+_ of over 4 GB: too big for this storage = 4 GB 넘는 _: 이 저장소에는 너무 커요
+#. with "3 files" in it: they are left out
+_ with a name this storage can't hold = _: 이름을 여기서 쓸 수 없어요
+Not all files = 일부 파일만
+Can't do it = 할 수 없어요
+It needs _, but only _ are free = _ 필요한데 _만 남았어요
+No space left = 공간 부족
+The music stops = 음악이 멈춰요
+#: count
+It is gone = 이제 없어요
+One of its folders can't be opened = 안에 있는 폴더 하나를 열 수 없어요
+#: open
+Copy = 복사
+Move = 이동
+Delete = 삭제
+Details = 자세히
+The card is no longer there = 카드가 이제 없어요
+It is playing right now. Pause the music first = 지금 재생 중이에요. 먼저 음악을 멈추세요
+A folder can't go into itself = 폴더를 그 폴더 안에 넣을 수 없어요
+It is already here = 이미 여기 있어요
+#. there are too many folders in folders
+Too many folders = 폴더가 너무 많음
+There is a folder with this name = 같은 이름의 폴더가 있어요
+There is a file with this name = 같은 이름의 파일이 있어요
+
+[filejob.c]
+#: count_text
+_ file = 파일 _개
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = 파일 _개
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = _분 남음
+_ s left = _초 남음
+#: scene
+One moment = 잠시만요
+Stop = 멈춤
+OK = 확인
+#. "3 of 25" files
+_ of _ = _ / _
+#: add
+#. what stands between two sentences
+_. _ = _. _
+#: not_there
+Not everything was done = 다 끝나지 않았어요
+#: fail
+It stopped halfway = 중간에 멈췄어요
+You took the card out = 카드를 뺐어요
+Put it back in: the player repairs it = 다시 넣으세요: 플레이어가 고쳐요
+Nothing can be saved there = 거기에는 저장할 수 없어요
+Keep a copy of your files = 파일을 따로 복사해 두세요
+Not finished = 끝나지 않음
+#: halt
+Stopping = 멈추는 중
+#: say_what_was_done
+Copied = 복사했어요
+Moved = 옮겼어요
+Stopped = 멈췄어요
+#. the storage after files were deleted
+Now _ free = 이제 _ 남음
+It is full = 가득 찼어요
+#. with "3 files" in it
+_ deleted = _ 삭제했어요
+#. with a size in it, as "1.42 GB", or with "3 files"
+_ copied = _ 복사했어요
+Nothing deleted = 아무것도 삭제하지 않았어요
+Nothing copied = 아무것도 복사하지 않았어요
+#. with a number in it, of files
+_ could not be read = _개는 읽지 못했어요
+#. with a number in it, of files
+_ left out = _개는 뺐어요
+#. with a number in it, of files
+_ were there already = _개는 이미 있었어요
+All are in their new place = 모두 새 자리에 있어요
+Nothing is lost = 잃은 것은 없어요
+#: repair
+The card is fine again = 카드가 다시 괜찮아요
+#: open
+Copying = 복사 중
+Moving = 옮기는 중
+Deleting = 삭제 중
+The alarm rang = 알람이 울렸어요
+
+[card.c]
+#: count_text
+_ file = 파일 _개
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = 파일 _개
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = _분 남음
+_ s left = _초 남음
+#: result
+Check card = 카드 검사
+Not finished = 끝나지 않음
+Formatted = 포맷했어요
+#: conclude
+It holds only about _ and loses all the rest. Use another card = 실제 용량은 약 _뿐이고 나머지는 사라져요. 다른 카드를 쓰세요
+#. the card says that it has more room than it really has
+Fake card = 가짜 카드
+#: use
+#. the card is formatted: "FAT32, with folders for your files."
+_, with folders for your files = _, 파일용 폴더도 만들었어요
+#. the card has been formatted
+Ready = 준비됨
+#: turn
+Broken card = 고장 난 카드
+It saves nothing new. Copy your files to another card = 새로 저장이 안 돼요. 파일을 다른 카드에 복사하세요
+#: format
+It loses your files. Use another card = 파일이 사라져요. 다른 카드를 쓰세요
+#: verdict
+Fast enough, but it can't be changed = 충분히 빠르지만 바꿀 수 없어요
+It can be read. Format it to use it here = 읽을 수 있어요. 여기서 쓰려면 포맷하세요
+It is full, but fast enough = 가득 찼지만 충분히 빨라요
+Fast enough for everything = 무엇이든 하기에 충분히 빨라요
+Bad contact = 접촉 불량
+Take the card out and put it in again = 카드를 뺐다가 다시 넣으세요
+Slow = 느림
+Songs may take a moment to start = 곡이 늦게 시작될 수 있어요
+#. only a little slow, and only when files are copied to it
+Slow to write = 쓰기가 느림
+It copies slowly, but it is fine = 복사는 느리지만 괜찮아요
+The card is fine = 카드 정상
+#: failed
+You took it out. Put it in and start again = 카드를 뺐어요. 넣고 다시 시작하세요
+You took it out = 카드를 뺐어요
+#. the card was exchanged in the middle
+Another card = 다른 카드
+This is not the same card. Nothing on it was changed = 같은 카드가 아니에요. 아무것도 바꾸지 않았어요
+Damaged = 손상됨
+It saves nothing. Use another card = 저장이 안 돼요. 다른 카드를 쓰세요
+Copy your files to another card and use that one = 파일을 다른 카드에 복사하고 그 카드를 쓰세요
+#: run
+Formatting = 포맷 중
+Checking = 검사 중
+#: scene_asks
+#. with what was asked about
+Go on = 계속
+#. the other answer to "Go on"
+Not now = 나중에
+The music stops = 음악이 멈춰요
+#: scene_works
+Leave the card in = 카드 빼지 마세요
+Writing = 쓰는 중
+Reading = 읽는 중
+Stop = 멈춤
+#: scene_ended
+OK = 확인
+#. beside Reads or Writes: "20 MB/s"
+_/s = _/초
+Writes = 쓰기
+Reads = 읽기
+#: begin
+#. what is on the card that is to be formatted: "3 GB of files"
+_ of files = 파일 _
+Can't be read here = 여기서 못 읽어요
+Parts can't be read = 일부는 못 읽음
+Almost empty = 거의 비어 있음
+Delete all = 모두 삭제
+#: open
+Stopped = 멈췄어요
+The alarm rang = 알람이 울렸어요
+Format card = 카드 포맷
+Locked = 잠김
+Too small = 너무 작아요
+It can't be changed. Old cards do that: copy your files to another card = 바꿀 수 없어요. 오래된 카드는 그래요: 파일을 다른 카드에 복사하세요
+This card is too small to be formatted here = 이 카드는 너무 작아서 여기서 포맷할 수 없어요
+
+[recapp.c]
+#: set_engine_error
+Can't save = 저장할 수 없어요
+Try another card = 다른 카드 쓰기
+Restart the player = 다시 켜세요
+#. the card
+Put it back in = 다시 넣으세요
+No microphone = 마이크 없음
+Too long = 너무 길어요
+#. a new recording: this one cannot become longer
+Begin a new one = 새로 녹음하세요
+#. first line of two, with "recordings"
+Too many = 녹음이
+Delete old ones = 오래된 것 지우기
+Storage full = 저장소 가득 참
+Card full = 카드 가득 참
+#. by deleting something
+Delete something = 파일을 지우세요
+#. the same the other way round: the next recording goes onto the SD card
+The card has room = 카드 공간 있음
+#. the recording has ended because the SD card is full or broken, which stands above. The next one goes into the player itself
+The player has room = 플레이어 공간 있음
+#: room_left
+_ min left = _분 남음
+_ hours left = _시간 남음
+Nearly full = 거의 참
+#: headline
+Paused = 일시 정지됨
+#: ended
+Recording stopped = 녹음을 멈췄어요
+#. second line, after "Too many"
+recordings = 너무 많아요
+Memo not saved = 녹음 저장 안 됨
+#. with the name of a recording: "Memo 7 is saved"
+_ is saved = _ 저장함
+#. of a recording whose card was pulled out: minutes and seconds
+Saved up to _ = _까지 저장함
+#. the seconds of that recording that are missing
+The last _ s are lost = 마지막 _초 빠짐
+The last _ s is lost = 마지막 _초 빠짐
+Back = 뒤로
+#: scene
+#. in the Recorder the button Back ends and saves the recording; with "Change voice" Play saves the new one. These may be two different words
+Save = 저장
+#. the button M sets a mark in the recording. Up to 32 pixels; longer ones become a small flag
+Mark = 표시
+#: finish
+Too short, not kept = 짧아서 저장 안 함
+#. the marks of a recording, for want of room; the recording itself is saved
+Marks not saved = 표시 저장 안 됨
+Saved = 저장했어요
+#: recapp_key
+Paused: try again = 멈춤: 다시 시도
+Can't set a mark = 표시할 수 없어요
+
+[usbapp.c]
+#: count_text
+_ file = 파일 _개
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = 파일 _개
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = _분 남음
+_ s left = _초 남음
+#: stay
+#. the computer copies
+Leave the cable in = 케이블 빼지 말기
+#: not_all
+Not all saved = 일부 저장 안 됨
+#: words
+#. the player, into the computer
+Plug it in = 연결하세요
+One moment = 잠시만요
+No computer = 컴퓨터 없음
+Some cables only charge: try another = 충전만 되는 케이블도 있어요: 다른 것을 써 보세요
+#. a program on the computer sends the files; nothing is left to do here
+The computer is copying = 컴퓨터가 복사하고 있어요
+Copying = 복사 중
+Reading = 읽는 중
+Reconnect the player and copy the last files again = 플레이어를 다시 연결하고 마지막 파일을 다시 복사하세요
+#. only the drive has to be ejected
+Almost done = 거의 끝났어요
+#. "eject" as the computer calls it: what makes a drive safe to remove
+Eject the player on the computer, then unplug it = 컴퓨터에서 플레이어를 꺼낸 뒤 케이블을 빼세요
+Unplug now = 이제 빼세요
+Everything is saved = 모두 저장했어요
+The last files are being saved = 마지막 파일을 저장하고 있어요
+Unplugged = 케이블을 뺐어요
+Next time, eject the player first = 다음에는 먼저 컴퓨터에서 꺼내기를 하세요
+#. the cable was pulled out before the last file was complete
+Too early = 너무 일러요
+The cable came out. Copy the last file once more = 케이블이 빠졌어요. 마지막 파일을 한 번 더 복사하세요
+Copy songs to the folder Music = 노래는 Music 폴더에 복사하세요
+Copy photos to the folder Photos = 사진은 Photos 폴더에 복사하세요
+Copy videos to the folder Videos = 동영상은 Videos 폴더에 복사하세요
+Copy books to the folder Books = 책은 Books 폴더에 복사하세요
+#. with a size in it, as "1.42 GB", or with "3 files"
+_ copied = _ 복사함
+The card is locked = 카드가 잠겼어요
+#. the computer can only copy to that: the storage in the player cannot be changed
+Use the SD card = SD 카드를 쓰세요
+#. the computer sees both: a song can be copied to the storage in the player or to the card
+Player or SD card = 플레이어나 SD 카드
+You can only copy from the player = 플레이어에서 복사해 가는 것만 돼요
+#. the storage in the player cannot be read
+Insert an SD card to copy files to it = SD 카드를 넣으면 파일을 복사할 수 있어요
+The computer says when it is done = 끝나면 컴퓨터가 알려 줘요
+#. beside Reads or Writes: "20 MB/s"
+_/s = _/초
+#: scene
+#. with what was asked about
+Go on = 계속
+Stop anyway = 그래도 멈추기
+#. the computer still uses the storage of the player
+Still in use = 아직 사용 중
+Eject it first, or files may get lost = 먼저 꺼내지 않으면 파일을 잃어요
+OK = 확인
+#. the other answer to "Go on"
+Not now = 나중에
+#. everything is copied, and the cable can stay
+Keep charging = 계속 충전
+Stop = 멈춤
+
+[usbalarm.c]
+#: alarm_scene
+Alarm = 알람
+Timer = 타이머
+#. the alarm rings; a button puts it off for some minutes
+Any button: later = 아무 버튼: 나중에
+#. the alarm rings: this button is held, and it is switched off
+Hold {Back} Off = {Back} 길게: 끄기
+Press any button = 버튼을 누르세요
+
+[updateapp.c]
+#: count_text
+_ file = 파일 _개
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = 파일 _개
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = _분 남음
+_ s left = _초 남음
+#: with_computer
+To get a newer one, install it with a computer, like this one = 새 버전은 이 버전처럼 컴퓨터로 설치하세요
+#: tell_about
+#. the file is not newer than what the player has
+Nothing to do = 필요 없어요
+The player has version _ already = 플레이어는 이미 _ 버전이에요
+#. the file of a new version, as the cable came out too early
+Not complete = 덜 복사됨
+Copy the file again. Wait until the computer is done before you unplug it = 파일을 다시 복사하세요. 컴퓨터가 끝난 뒤에 케이블을 빼세요
+#. the file of a new version is for another model
+Wrong player = 다른 플레이어용
+This file is for a different model. Nothing was changed = 이 파일은 다른 모델용이에요. 아무것도 바꾸지 않았어요
+#. for the new version, as long as another one is there
+No room = 자리가 없어요
+#. the new version cannot be installed from its file, only with a computer
+Not this way = 이 방법은 안 됨
+Go back to the first version in Settings, then update from there = 설정에서 첫 버전으로 돌아간 다음, 거기서 업데이트하세요
+#: refused
+#. the new version: the player keeps the one it has
+Not saved = 저장 안 됨
+The player restarts to put its storage in order. Then it asks you again = 플레이어가 다시 시작해서 저장소를 정리해요. 그런 다음 다시 물어봐요
+The player can't store it. Nothing was changed = 플레이어가 저장할 수 없어요. 아무것도 바꾸지 않았어요
+#: unread
+You took it out. Put it in and start again = 카드를 뺐어요. 넣고 다시 시작하세요
+#: scene_work
+#. the new version is being written; below it stands how much is done
+Updating = 업데이트 중
+Restarting = 다시 시작 중
+Leave the card in = 카드 빼지 마세요
+One moment = 잠시만요
+#: scene
+#. the other answer to "Go on"
+Not now = 나중에
+#. the answer that installs the new version
+Update now = 지금 업데이트
+#. of the player's system: the title above the question whether to install it
+New version = 새 버전
+Version = 버전
+The player restarts = 다시 시작해요
+Charge it a little. Then it goes on by itself = 조금 충전하세요. 그러면 저절로 이어져요
+#. to the version that was installed first
+Go back = 돌아가기
+Your songs and settings stay = 노래와 설정은 그대로예요
+#. to the version with that number, the one that was installed first
+Back to _ = _ 버전으로
+Part of it is damaged. Go back, then copy its file again = 일부가 손상됐어요. 되돌아간 다음 파일을 다시 복사하세요
+#. the one that was installed with a computer
+The first version is still there, too = 첫 버전도 그대로 있어요
+To get a newer one, copy its file onto the player = 새 버전을 쓰려면 그 파일을 플레이어에 복사하세요
+OK = 확인
+#: open
+#. the player, to the version it had before the update
+It went back = 되돌아갔어요
+Version _ did not start well. Nothing is lost. Wait for the next one = _ 버전이 제대로 시작되지 않았어요. 잃은 것은 없어요. 다음 버전을 기다리세요
+#: key
+#. the new version, after "Not now"
+It waits in Settings = 설정에 있어요
+
+[nameapp.c]
+#: count_text
+_ file = 파일 _개
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = 파일 _개
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = _분 남음
+_ s left = _초 남음
+#: change
+The name is full = 더 넣을 수 없어요
+#: scene
+New name = 새 이름
+New folder = 새 폴더
+#: finish
+Type a name first = 이름을 쓰세요
+Windows forbids it = Windows에서 금지
+This name is taken = 이미 있는 이름
+#: lay_out
+abcdefghijklm = ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ
+nopqrstuvwxyz = ㅏㅑㅓㅕㅗㅛㅜㅠㅡㅣㅐㅔ
+
+[namejob.c]
+#: count_text
+_ file = 파일 _개
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = 파일 _개
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = _분 남음
+_ s left = _초 남음
+#: work
+#. the card was exchanged in the middle
+Another card = 다른 카드
+This name is taken = 이미 있는 이름
+#: scene
+Moving = 옮기는 중
+New name = 새 이름
+New folder = 새 폴더
+Moved = 옮겼어요
+Stopped = 멈췄어요
+One moment = 잠시만요
+
+[epubapp.c]
+#: scene
+Can't read it = 읽을 수 없어요
+Copy it once more = 다시 복사하세요
+Locked = 잠겨 있어요
+Only the shop's own app can open it = 구입한 서점의 앱에서만 열려요
+#. for the new version, as long as another one is there
+No room = 자리가 없어요
+Open it once more = 다시 열어 보세요
+Too large = 너무 커요
+Make it ready on the computer first = 먼저 컴퓨터에서 변환하세요
+No room for it = 메모리 부족
+Not while something is recorded = 녹음 중에는 볼 수 없어요
+Only pictures = 그림뿐이에요
+There is no text in this book = 이 책에는 글자가 없어요
+Getting ready = 준비 중
+Stop = 멈춤
+
+[recsetapp.c]
+#: tell
+_ MB an hour = 시간당 _ MB
+Voices stand out = 목소리가 또렷함
+All sounds stay = 모든 소리 그대로
+Can't save there = 거기엔 저장 불가
+Nearly full = 거의 참
+#. there is room on the card for a recording of so many minutes
+_ min free = _분 남음
+_ hours free = _시간 남음
+#: name
+Quality = 음질
+Save to = 저장소
+Noise filter = 잡음 제거
+#: value
+Best = 최고
+Small = 작게
+Good = 좋음
+#. the colors of the system, see Style
+Player = 플레이어
+#: change
+The card is full = 카드가 꽉 찼어요
+The player is full = 플레이어가 꽉 참
+
+[aboutapp.c]
+#: look
+Processor = 프로세서
+_% at _ MHz = _%, _ MHz
+Running for = 작동 시간
+No fault for = 오류 없이
+_ h _ min = _시간 _분
+#: scene
+#. of the player's system: the title above the question whether to install it
+New version = 새 버전
+Version = 버전
+
+[shelf.c]
+#: large
+#. "3 of 25" files
+_ of _ = _ / _
+#: words
+Next = 다음
+Can't play this = 재생할 수 없음
+
+[ringapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = 1|1월|1월
+February = 2|2월|2월
+March = 3|3월|3월
+April = 4|4월|4월
+May = 5|5월|5월
+June = 6|6월|6월
+July = 7|7월|7월
+August = 8|8월|8월
+September = 9|9월|9월
+October = 10|10월|10월
+November = 11|11월|11월
+December = 12|12월|12월
+#. days of the week: the short name, and behind | the whole one
+Monday = 월|월요일
+Tuesday = 화|화요일
+Wednesday = 수|수요일
+Thursday = 목|목요일
+Friday = 금|금요일
+Saturday = 토|토요일
+Sunday = 일|일요일
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = Y/S/D
+#: tune_names
+#. the name of a tune for the alarm: the light before the sun
+First light = 첫 빛
+Bells = 종소리
+#. the name of a tune for the alarm: it climbs
+Rising = 상승
+Beeps = 삐 소리
+#: tells_what
+Time's up = 시간이 다 됐어요
+Press any button = 버튼을 누르세요
+#. the alarm rings; a button puts it off for some minutes
+Any button: later = 아무 버튼: 나중에
+#. the alarm rings: this button is held, and it is switched off
+Hold {Back} Off = {Back} 길게: 끄기
+#: tells_next
+Good night = 안녕히 주무세요
+Good morning = 좋은 아침이에요
+Good day = 좋은 하루 되세요
+Good evening = 좋은 저녁이에요
+#. the alarm was put off for some minutes. Above it stands when, in large figures
+Rings again = 다시 울려요
+Keep sleeping = 더 자기
+#. the alarm is off, and there is another one on the same day; its time stands below
+Next alarm = 다음 알람
+The alarm is off = 알람을 껐어요
+#: scene
+Timer = 타이머
+#. the order of a date beside the battery: W = Monday, short, L = Monday, all of it, D = 1 to 31, S = month, short, M = month in a date, N = month alone, Y = year. Other signs stay as they are
+W, S D = S월 D일 (W)
+#. the alarm rang, and nobody was there. Its time stands above
+Missed = 놓친 알람
+OK = 확인
+#: tune_on
+#. the memory card is too slow for a song: a tune rings instead
+Slow card = 카드가 느려요
+
+[bigapp.c]
+#: unknown
+#. an artist, an album or a genre whose name is not known
+Unknown = 알 수 없음
+#: still
+The card is full = 카드가 꽉 찼어요
+#. the player is still finding songs
+Still finding songs = 곡을 찾는 중
+#. all songs are known; their lists are being made, and so much of that is done
+Sorting: _% = 정렬 중: _%
+#. so many songs have been found; there will be more
+Songs so far: _ = 지금까지 _곡
+#: ours
+Artists = 가수
+Albums = 앨범
+Genres = 장르
+Search = 검색
+#. the songs of this artist or genre
+Play all = 모두 재생
+#: scene
+#. there are too many artists or albums
+Too many to show = 너무 많아요
+Album by album = 앨범 순서로
+letter by letter = 한 글자씩
+
+[bookshelf.c]
+#: large
+#. "3 of 25" files
+_ of _ = _ / _
+#: tell_time
+#. of a book
+_% read = _% 읽음
+#. of a book that was never opened
+New = 안 읽음
+_ min left = _분 남음
+_ h left = _시간 남음
+_ h _ min left = _시간_분 남음
+_ h _ min = _시간 _분
+
+[clipapp.c]
+#: voice_name
+#. of a recording: its voice is not changed. This one and the next nine answer: how does it sound?
+Original = 원래 소리
+#. a lower voice
+Deep = 낮은 소리
+#. a higher voice, like that of a child; neither a loud voice nor the height of something
+High = 높은 소리
+#. a voice like that of a very large person
+Giant = 거인
+Robot = 로봇
+#. somebody whispers
+Whisper = 속삭임
+#. a voice like that of somebody from another planet
+Alien = 외계인
+#. a voice as through an old telephone
+Telephone = 전화기
+Echo = 메아리
+#. a voice as in a church or in a concert hall, not in a corridor
+Hall = 강당
+#: no_song
+Can't read it = 읽을 수 없어요
+#: full
+The player is full = 플레이어가 꽉 참
+The card is full = 카드가 꽉 찼어요
+#: save_begins
+Too long = 너무 길어요
+#: buttons
+#. in the Recorder the button Back ends and saves the recording; with "Change voice" Play saves the new one. These may be two different words
+Save = 저장
+Stop = 멈춤
+#. the button Play plays this recording. It stands beside "Delete", and both have 76 pixels together
+Play = 재생
+#: play_key
+Choose a voice first = 먼저 목소리 고르기
+#: key
+Stopped = 멈췄어요
+
+[powermenu.c]
+#: scene_menu
+Power off = 전원 끄기
+Lock buttons = 버튼 잠금
+#. the player is not switched off
+Stay on = 계속 켜기
+#. a computer is at the cable: it is not to copy anything
+Just charge = 충전만
+Computer = 컴퓨터
+The recording is saved first = 녹음을 먼저 저장해요
+#. of the clock, when the player is switched off now
+The timer stops = 타이머가 멈춰요
+Hold {Play} to switch it on again = 다시 켜려면 {Play} 버튼을 길게 누르세요
+#: scene_goodbye
+Goodbye = 또 만나요
+#: cable_in
+#. the player, into the computer
+Plug it in = 연결하세요
+Connect the player to the computer = 플레이어를 컴퓨터에 연결하세요
+#. the other answer to "Go on"
+Not now = 나중에
+#: power_leave
+Restarting = 다시 시작 중
+Start the installer on the computer. Unplug to go back = 컴퓨터에서 설치를 시작하세요. 빼면 돌아가요
+#: taken
+The computer does the rest = 나머지는 컴퓨터가 해요
+#: power_repair
+One moment = 잠시만요
+The player checks its storage = 플레이어가 저장소를 검사해요
+
+[shell/help.c]
+#: __attribute__
+#. below the row that leads to the original system
+To come back here, switch off and on = 여기로 돌아오려면 껐다 켜세요
+#. below the row USB recovery
+For repairs with a computer = 컴퓨터로 복구할 때
+Even during a song = 노래 중에도 꺼져요
+When nothing plays = 재생하지 않을 때
+One moment = 잠시만요
+Hold the button on your headphones until a light blinks = 불빛이 깜박일 때까지 헤드폰의 버튼을 누르세요
+Nothing found. Hold the button until a light blinks = 찾지 못했어요. 불빛이 깜박일 때까지 버튼을 누르세요
+No answer. Hold the button until a light blinks = 응답 없음. 불빛이 깜박일 때까지 버튼을 누르세요
+No answer. Is it switched on? = 응답 없음. 켜져 있나요?
+Switch it on or bring it nearer = 켜거나 더 가까이 두세요
+#. the headphones are not in the list: the button on them
+Not in the list? Hold its button until a light blinks = 목록에 없나요? 불빛이 깜박일 때까지 버튼을 누르세요
+Your songs and other files stay = 노래와 다른 파일은 그대로예요
+To use it later, connect it again = 나중에 쓰려면 다시 연결하세요
+No music yet = 음악이 없어요
+No photos yet = 사진이 없어요
+No videos yet = 동영상이 없어요
+No books yet = 책이 없어요
+No songs here = 곡이 없어요
+It plays MP3, FLAC, M4A, OGG, WMA, APE and WAV = MP3, FLAC, M4A, OGG, WMA, APE, WAV를 재생해요
+No photos here = 사진이 없어요
+It shows JPEG, PNG, BMP and GIF = JPEG, PNG, BMP, GIF를 보여 줘요
+No videos here = 동영상이 없어요
+It shows AMV and AVI = AMV와 AVI를 재생해요
+No books here = 책이 없어요
+It opens TXT and EPUB = TXT와 EPUB을 열어요
+#: say_closed
+Nothing can be saved until you switch off and on = 껐다 켤 때까지 아무것도 저장할 수 없어요
+Nothing can be saved until the player is charged = 충전할 때까지 아무것도 저장할 수 없어요
+Worn out: everything still plays, but nothing more can be saved = 수명이 다했어요. 모두 재생되지만 새로 저장할 수는 없어요
+Everything still plays, but nothing is saved until a computer repairs it = 모두 재생되지만 컴퓨터로 고칠 때까지 저장할 수 없어요
+#: say_new
+#. the same place, when there is a file with a newer version of the player's system: it can be had behind this row. One line; "there is a new version" is as good
+A new version waits = 새 버전이 있어요

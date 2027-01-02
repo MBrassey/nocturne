@@ -1,21 +1,67 @@
 # Steps
 
-- [The sensor](#the-sensor) · [How it counts](#how-it-counts) · [How that was measured](#how-that-was-measured) · [The file](#the-file) ·
-  [The goal](#the-goal) · [Memory and time](#memory-and-time) · [Recording a real walk](#recording-a-real-walk)
-- [Tests](#tests) · [Still open](#still-open)
+- [The pages](#the-pages) · [The sensor](#the-sensor) · [How it counts](#how-it-counts) · [How that was measured](#how-that-was-measured) ·
+  [The file](#the-file) · [The goal](#the-goal) · [Memory and time](#memory-and-time) · [Recording a real walk](#recording-a-real-walk)
+- [Tests](#tests) · [Still open](#still-open) · [Left out: music in step](#left-out-music-in-step)
 - What it does: [the manual](../MANUAL.md#count-your-steps)
 
 | File | |
 |---|---|
 | `os/src/steps.c`, `steps.h` | what is always there: looking at the sensor, counting, saving the day |
-| `os/src/stepsapp.c` | the program: five pages; it also wakes the sensor at every start, and reads the file |
-| `os/src/neon.h` | figures and signs of light, for `stepsapp.c` |
+| `os/src/stepsapp.c` | the program: what all its pages need. The rest are five parts that take turns in memory: |
+| `os/src/steps_day.h`, `steps_month.h`, `steps_walk.h`, `steps_goal.h` | a day with its ring of light; the month; a walk; what can be chosen |
+| `os/src/steps_file.h` | the file, the sensor, what the last days say, and what every start of the player does |
+| `os/src/neon.h`, `solid.h`, `tilt.h` | figures of light, turning bodies, and which way is down |
 | `os/src/wires.c` | `wires()`: one transfer to any chip on the two wires, for the radio and the sensor |
 | `os/src/player.c` | `player_bell`: a sound of the player's own in the middle of a song |
 | `os/host/motion_test.c` | the wires with models of both chips on them |
 | `sim/gait.py`, `sim/days.py`, `sim/steps_test.py` | made-up movements, the file's format, the tests |
 | `tools/test_motion.py` | the compiled code in an emulator: time, stack, what the sensor is told |
 | `tools/player.py motion` | two minutes of raw motion from a real player |
+
+## The pages
+
+| Page | Play | M, VOL | Next, Previous |
+|---|---|---|---|
+| A day; it opens with today | its month | the day before, the day after | a walk, the goal, and round again |
+| The month | opens the day in the light | a week back, a week on | a day on, a day back |
+| A walk | begins it, stops it, lets it go on | the walk before, the one after. M in a pause ends the walk | the goal, today |
+| The goal, and what else can be chosen | changes the row | the row above, the one below | today, the walk |
+
+There is one page for all days, so that nobody has to learn a second picture: today is just the one that moves. A week has no page of its
+own, as its seven small glasses stand below every day. Nothing has to be filled in before the first use. Height and goal are asked for in
+one line, after somebody has walked, and VOL leads there from that line.
+
+**The ring** is a tube of glass around the figure, and so much of it is full of light as there is of the goal. The light is a heavy liquid:
+`flow()` lets its middle swing like a pendulum towards what the sensor feels as down (`tilt.h`), and what is missing is a bubble at the top.
+Friction ends the swing after a second or so. On a table nothing pulls it, and it stays. Each step sends a wave from the middle to both ends
+(`wave()`). That must happen at the moment of the step, but the counter is only sure some seconds later. So `felt_step()` looks for the peak
+in the same smoothed values that the counter compares, and only while somebody walks: the figure goes up by one with the wave, and is put
+right by the counter without a jump. Nothing of what is saved comes from there.
+
+The ring is worked out once, a quarter of it (`learn_ring()`), and so are the figures in it (`keep()`): making them takes 7 ms, and the
+light around them has to be drawn 25 times a second beside a song.
+
+**The line below it** says one thing at a time, for four seconds each, and only what is true now (`thought()`): what is wrong, if anything
+is; the time at which the goal will be reached at the pace of this moment; how many steps are left, if these take less than 100 minutes;
+distance and time; the days in a row; the best day, or how much is missing to it; energy; and an offer.
+
+**A day that reached its goal** shows a body of light that turns, another one for each day of the week (`solid.h`), always the same for the
+same one. When that happens it is celebrated once: the figures fade, and only when they are gone the body opens out of the ring, turns, and
+goes to its place above them, in 4.3 seconds. The lower half of `told` in the file says for which day that is done. So it is seen once, also
+if nobody looked at the moment, or if the player was off since.
+
+**The month** has a glass for each day. The light slides to the day that is chosen, as in all lists, and the large figure is that day's. In
+all small glasses the liquid lies level, however the player is held (`lies_anew()`: at most ten times a second, and only if it shows).
+
+**A walk** needs one button. Its time is the time on the feet: when somebody stands still the counter is no longer sure, `walk_time` stops,
+and the title says so. Each step moves the road by half a bar. The body above its end is the next kilometer, or mile: it comes nearer, and
+one goes through it. A walk that is over is a page of its own, and stays: the longer the way, the richer its body.
+
+**The height** makes the distance right, and nobody looks for it in a list beforehand. So the player asks for it, once: after the result of
+the very first walk, when Back or Play leads away from that, never before. The page has the number, as large as the goal in its ring, M and
+VOL at its sides, and Play. Whichever way it is closed, the walk is there again with its new distance. `TALL` in `wish.bits` says that
+somebody was asked, or has set the height in the list: then this page never comes (`walk_key()`).
 
 ## The sensor
 
@@ -40,6 +86,9 @@ most 0.06 g wrong, which the counting does not notice.
 `steps_poll()` runs in `wdt_feed()`, so nothing else has to know of it, and it is never in the middle of a transfer of the radio's:
 `wires()` calls nothing. If the sensor does not answer at a start, `pace.there` is 0 and it is never asked again until Steps is opened. If
 it stops answering later, nothing moves any more, as far as the counter knows.
+
+Each look also notes how the player is held, for [pages that turn with it](videos.md#turning-with-the-player). If counting is switched off the sensor
+sleeps, and is awake only as long as such a page is on show: `pace.there` is `LENT` then, and nothing is counted.
 
 A player that starts anew in the middle of a transfer finds a chip that still holds the data wire. `wires_free()` turns the clock until it
 lets go, and not one time more: the chip could take a tenth bit for the beginning of something to be written. That is the first thing a
@@ -116,6 +165,13 @@ sum at its end (FNV-1a), and what has a wrong one or stands in the wrong place d
 | `date` | year, month, day, as `DATE()` puts them together |
 | `steps`, `time` | in 256ths, and in pieces of 0.64 seconds |
 | `walk_steps`, `walk_time` | the same since the walk began |
+| `goal` | the one of that day, so that an old day does not change when the goal does. 0: version 0.9.0 has written it, and the goal of today counts |
+| `told` | two days as `clock_days()` counts them: when somebody last thought about the goal, and in the lower half the last one that was celebrated |
+
+No month has a number above 12, so the places from 416 on are free: there are **the last 96 walks**, `struct kept_walk` in `steps_file.h`,
+at 416 + number modulo 96. Each has its number, when it began, how long it was with and without breaks, steps, and meters: these are those
+of its time, also if somebody changes the height later. Only the one that is still to be seen gets another distance then (`keep_walk()`).
+Version 0.9.0 passes over them, and a file of 0.9.0 is a file without walks.
 
 Place 31, where no day is, belongs to `struct wish`: goal, height, weight, what is switched on, and when the walk began or was held. Those
 that have been changed most often (`news`) are the right ones. Another card gets them as soon as Steps is opened, with a number above the
@@ -123,21 +179,39 @@ one it had, so that what was chosen last counts on every card.
 
 - **Two places, written one after the other.** `steps_day()` reads both, and then writes the first and after it the second. Whenever the
   power goes, one of them is whole. Of the wishes only one is written, each time the other.
-- **A new file is filled with zeros at once** (`steps_open()`). Otherwise it would hold what the storage had there before: on a card that
-  has been formatted, the days of somebody else.
+- **A new file is filled with zeros** (`steps_open()`). Otherwise it would hold what the storage had there before: on a card that
+  has been formatted, the days of somebody else. That is 85 writes, for which some cards need seconds, and beside a song even more. So it is
+  made a tenth of a second at a time, and nothing of it before the start sound is over: `pace.making` says that there is more to do, and
+  `battery_tick()` goes on with it once a second. Until it is complete the day counts in memory and waits, also over midnight. When the
+  player is switched off, or something is chosen in Steps, the rest is made at once.
 - **Nothing is overwritten that is not known.** If more steps are in the file than the counter believes, those are added: the clock was
   set back to a day that had begun, or this is another card. If a place cannot be read, nothing is written. `pace.kept` says how much of
   today comes from the file, so nothing is added twice, also not when a write was reported as failed and had arrived all the same.
-- **When:** `file_write()` in `settings.c` calls it wherever the settings are saved: before switching off, before USB recovery, at the end
-  of a song that had to wait. `battery_tick()` in `main.c` asks for it every five minutes and when it is midnight (`steps_late()`). If
-  nothing has changed, nothing is written.
+- **A walk** is written twice as well, one after the other (`keep_walk()`), as soon as it is over. If its page is opened again and it is
+  not there yet, as the card was missing, it is written then.
+- **When:** `file_write()` in `keep.c` calls `steps_day()` wherever the settings are saved: before switching off, before USB recovery, at
+  the end of a song that had to wait. `battery_tick()` in `shell/rest.c` asks for it every five minutes and when it is midnight
+  (`steps_late()`). If nothing has changed, nothing is written. A choice in Steps is written at once, and the day with it: its goal, and
+  `told`. Both `keep.c` and the part of Steps for the file are in memory only while they are needed, so each of them has `steps_keep.h` for
+  itself.
 - **While something else is written or read:** all of it goes through FatFs, from the main loop, with `player_fill()` only between two of
   its functions. So a song can be read from the same card, and Files can copy on it. While a computer has the storages
   [as drives](drives.md) nothing is saved, as `save_later()` says so: the day waits, also over midnight, until they are back.
-- **While Steps is open** `tick()` compares the storage that the days are from (`keeps`) with the one that is there now (`place()`): if a
-  card goes, comes or is exchanged, its file is read and all of the page is drawn, whether anybody walks or not.
+- **While Steps is open** `tick()` compares the storages that the days are from (`keeps`) with those that are there now, and whether the days
+  can be saved there (`place()`): if a card goes, comes or is exchanged, its file is read and all of the page is drawn, whether anybody walks
+  or not.
+- **Both files are read** (`load_days()`), the one in the player and the one on the card, first the one that `own_file()` names. Of a day the
+  one with more steps counts. The walks of the second file only fill what is missing before those of the first. So those on a card stay
+  when the player begins to keep everything in itself, and the card of somebody else adds none. What was chosen comes from the first
+  file, or from the second one if the first says nothing about it. Only if the player's own storage
+  [has closed](store.md#what-the-listener-reads) for good and a card has taken its place, the newer one of both counts. So whatever is in the
+  player is known also when nothing can be written there any more.
+- **If that storage has closed only for now**, as with a weak battery, nothing is saved until the next good start, not on a card either
+  ([why](storage.md#what-the-player-remembers)). Counting goes on. What was counted by then is saved after that start, if it is the same day
+  and the player had power all the time.
 - **Without a place**, or without 32 KB of room for a new file, the day and the wishes live in 64 bytes at `0x137dc0`, beside the health
-  record. They outlive a restart and a crash, but not being switched off.
+  record. They outlive a restart and a crash, but not being switched off. Below the ring stands why (`no_days()`): **Days need a
+  card** only if one would help, **Built-in: see Settings** if the player's own storage has closed, or that the card is locked.
 
 ## The goal
 
@@ -147,31 +221,46 @@ says nothing. The line on the screen is `tape_news`, which also tells how a reco
 the song ends before it was that loud, `battery_tick()` plays the chime `SND_GOAL`, but not during an alarm, the radio, or a program with
 a sound of its own. With the player's sounds switched off (`set.chime_off`) there is neither.
 
+**A goal that fits.** One that is never reached is no goal, and neither is one that is reached every day. `better_goal()` looks at the days
+of the last two weeks with more than 500 steps; those with fewer the player has spent in a drawer. If the goal was reached on a quarter of
+them or fewer, or on five of six or more, it offers their average and a tenth more, in steps of 500, from 2,000 to 20,000, if that leads in
+the right direction. Seven such days are needed, or three as long as nobody has been at the choices. The offer is one line on the page of
+today. After an answer, whichever it was, there is none for two weeks. Another line asks how tall somebody is, until they have been there.
+
 ## Memory and time
 
 | | bytes | at most |
 |---|---|---|
-| The program: code, tables, words | 9,784 | 10,752 |
-| Its variables | 13,376 | 14,000 |
-| Stack, with all that draws for it | 880 | 3,072 |
+| What all pages need: code, tables, words | 6,124 | 6,144 |
+| The part beside it: a day | 4,560 | 4,608 |
+| the month | 1,164 | 4,608 |
+| a walk | 3,028 | 4,608 |
+| what can be chosen, and the recording | 2,484 | 4,608 |
+| the file, the sensor, the start | 3,132 | 4,608 |
+| Its variables | 13,332 | 14,000 |
+| Stack, with all that draws for it | 1,056 | 3,072 |
 | Always there: code and constants, less what was made smaller elsewhere for it | 988 | 1,000 |
 | Always there: variables | 220 | 250 |
+| And for [pages that turn with the player](videos.md#turning-with-the-player), with `turned.c` | 201 | |
 
-Counted in an emulator: one look takes 0.62 ms, every sixteenth one 1.1 ms, which is 1.6 % of the time at 96 MHz. When there is nothing to
+The parts take turns in one place: `part()` loads the one that a page needs, and `HERE()` stops the simulator if one is called that is not
+there. The linker sees to it that none refers to another one.
+
+Counted in an emulator: one look takes 0.61 ms, every sixteenth one 1.08 ms, which is 1.6 % of the time at 96 MHz. When there is nothing to
 do, `steps_poll()` returns after 0.9 µs.
 
-| Drawing, ms | What changes | The whole display |
+| Drawing, ms | What moves | The whole display |
 |---|---|---|
-| Day | 27 | 35 |
-| Week | 15 to 32 | 23 to 41 |
-| Month | 38 to 47 | 46 to 56 |
-| Walk | 25 to 28 | 33 to 36 |
-| Settings | 7 | 15 |
+| A day | 12 | 21 |
+| The month | 19 | 30 |
+| A walk | 11 | 20 |
+| What can be chosen | 3 | 7 |
+| The height, after the first walk | | 16 |
 
-The more days have reached the goal, the longer it takes. All of it is drawn 20 lines at a time, and between these the music is fed. While
-somebody walks, a new picture comes every 0.64 seconds at most.
+All of it is drawn 20 lines at a time, and between these the music is fed. The ring is drawn at most 25 times a second, and only if
+something in it has moved by a sixth of a degree: with nobody walking and the player on a table there is nothing to draw.
 
-The program also wakes the sensor, in `close()`: `start()` in `main.c` loads it for that once, behind the startup picture. So what is
+The program also wakes the sensor, in `close()`: `start()` in `shell/startup.c` loads it for that once, behind the startup picture. So what is
 seldom needed stays out of the memory.
 
 ## Recording a real walk
@@ -190,12 +279,18 @@ That is how a counter that is wrong for somebody can be corrected.
 `sim/steps_test.py [part of a name]` (`SEED=N`: other walks) lets made-up people walk with the simulator: slowly, briskly, up the stairs,
 running, with the player in the hand, in a pocket and in a bag. Then nobody walks: car, bus, train, typing, a washing machine, buttons, an
 hour on a table. It goes through days, midnight, a clock set forwards and backwards, a year, damaged files, a file that is looked at after
-every sector as if the power had gone, cards that are full, locked, formatted, exchanged, or pulled out in the middle of a write, the walk,
-the goal, all pages in all themes, and random buttons. Music, also FLAC, plays without a gap meanwhile; also from the card on which the
-file is made and written, with FAT16, FAT32 and exFAT, in small and in large clusters, and while Files copies there: afterwards the card
-has to be in order for `fsck` and for `sim/fat.py`. Each partly redrawn picture is compared with a new one, also when a card goes, comes or
-is exchanged while a page is on show, and when the player has no time for the next picture for a while. Midnight also comes while a
-computer has the card.
+every sector as if the power had gone, cards that are full, locked, formatted, exchanged, or pulled out in the middle of a write, a storage in
+the player that closes, or that is written from now on, the walk, the walks before it, the goal, all pages in all themes, and random
+buttons. Everything that the line says is compared with what is true: the
+time at which the goal is reached within 100 seconds, the days in a row, the best day. The goal is celebrated once and never again, whatever
+the millisecond, also after the power was gone, and an offer that was answered stays away for two weeks. Music, also FLAC, plays without a
+gap meanwhile; also from the card on which the file is made and written, with FAT16, FAT32 and exFAT, in small and in large clusters, and
+while Files copies there: afterwards the card has to be in order for `fsck` and for `sim/fat.py`. Each partly redrawn picture is compared
+with a new one, also when a card goes, comes or is exchanged while a page is on show, and when the player has no time for the next picture
+for a while. Midnight also comes while a computer has the card.
+
+`tools/test_motion.py` runs the compiled code in an emulator: how the sensor is woken, what looking and counting cost, the recording, and
+how long each page takes to draw.
 
 In the simulator (`sim/sim.c`):
 
@@ -214,3 +309,16 @@ In the simulator (`sim/sim.c`):
 - Whether the sensor has power while the player is off. `power_off()` puts it to sleep, so that this would cost less than a thousandth of
   a milliampere.
 - Whether the transfers can be heard in the radio's sound.
+
+## Left out: music in step
+
+The idea: during a walk the song gets a little faster or slower, by 8 % at most, until its beat falls on the steps. That was measured with
+183 songs before a line of it was written, and then not written:
+
+| | |
+|---|---|
+| Is the beat found? | Yes, mostly: in half of the songs after 12 s, in nine of ten after 21 s. Two ways to look for it, a simple one as the player could do beside playing and one with 40 bands of a spectrum, agree on 85 % of the songs |
+| Is it near enough? | **No.** People walk 100 to 120 steps a minute, and two of three of these songs have 130 to 160 beats. The beat, twice or half of it, is within 8 % of the steps in 11 to 14 songs of 100 |
+| Does it sound perfect? | **No.** `tempo.c` keeps the pitch by joints; for 4 % that is about 12 a second. The two pieces that are faded into each other there differ by −6.6 dB in an average song, and at four of five joints by more than −10 dB. For a voice at 1.5x nobody minds; under music that is meant to sound as ever it is a roughness. Without joints the pitch moves with the speed, by up to 1.3 semitones |
+
+So in seven songs of eight nothing would happen, and nobody would know why.

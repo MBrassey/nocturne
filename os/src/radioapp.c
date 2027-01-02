@@ -1,5 +1,5 @@
-/* The radio's screens: its own with the visualizer, a menu, the stations, the search through the whole band, the region, and
- * what the chip reports. The radio goes on without them (radio.h); what main.c has for them is in air.h. See also app.h.
+/* The radio's screens: its own with a picture of the band (dial.c), a menu, the stations, the search through the whole band, the region, and
+ * what the chip reports. The radio goes on without them (radio.h); what the shell has for them is in air.h. See also app.h.
  *
  * The stations are kept in a text file in the player itself, a line for each, to be read and changed on a computer, too:
  *     * 101.9 ++++ NIGHT FM
@@ -11,18 +11,23 @@
 #include "tapes.h"
 #include "settings.h"
 #include "library.h"
+#include "load.h"
 #include "nand.h"
 #include "player.h"
 #include "guard.h"
 #include "codec.h" /* codec_mem */
+#ifndef SIM
+#define PLACE_CODE __attribute__((section(".radioapp_MENUS"))) /* only record() needs that */
+#endif
 #include "place.h"
 #include "style.h"
 #include "keys.h"
 #include "lcd.h" /* clock_ms() */
 #include "ui.h"
 #include "radioart.h"
+#include "dial.h"
 
-enum { V_SCREEN, V_MENU, V_LIST, V_STATION, V_FIND, V_REGION, V_CHIP };
+enum { V_SCREEN, V_MENU, V_LIST, V_STATION, V_REGION, V_FIND, V_CHIP }; /* from the menu to the region: lists */
 enum { M_LIST, M_TAPE, M_STAR, M_SLEEP, M_REGION, M_CHIP, M_ROWS };
 enum { O_LISTEN, O_STAR, O_REMOVE, O_ROWS };
 
@@ -34,6 +39,51 @@ static int secs = -1;             /* of the recording; -1 = none */
 static int phones;                /* wired headphones, the antenna, are in */
 static int touring;               /* it listens into the new stations, one after the other, for their names.. */
 static uint32_t tour_t, home;     /* ..since when into this one; the station from before */
+
+/* What draws and moves the screens are three parts of the program that take turns: its own screen, the menu with all lists, and what goes through
+ * the band or listens to the chip. Only the one for what is on show is there, see need(). Whatever leads from one to another, or works beside
+ * several, belongs to none of them. */
+enum { SCREEN, MENUS, BAND };
+static uint8_t part_in; /* the one that is there, + 1 */
+#ifdef SIM
+void sim_must(int ok, const char *what);
+int sim_part(void);
+#define PART(which) __attribute__((noinline))
+#define ALSO(which)
+static int at_work; /* so many functions of a part are running: no other may take its place meanwhile */
+static void leaves(const int *here) { at_work -= *here; }
+#define HERE(which) sim_must(part_in == which + 1, "a part of the radio that is not there"); __attribute__((cleanup(leaves), unused)) const int here_ = (at_work++, 1)
+#else
+#define PART(which) __attribute__((noinline, section(".radioapp_" #which))) /* a function that others call, */
+#define ALSO(which) __attribute__((section(".radioapp_" #which)))           /* and one for the part itself */
+#define HERE(which) (void)0
+#endif
+
+/* 0 = it cannot be read: the screens end, and the radio goes on */
+static int need(int which)
+{
+	if (part_in == which + 1)
+		return 1;
+	part_in = 0;
+	player_fill();
+#ifdef SIM
+	sim_must(!at_work, "a part of the radio goes while it is at work");
+	int ok = sim_part();
+#else
+	extern uint8_t radioapp_part[], __radioapp_part_most[];
+	static char name[] = "NOCRADI0APP";
+	name[7] = (char)('0' + which);
+	int ok = load(name, radioapp_part, (uint32_t)__radioapp_part_most) != 0;
+#endif
+	player_fill();
+	if (ok) {
+		part_in = (uint8_t)(which + 1);
+	} else {
+		app_busy = APP_OVER;
+		app_say("Can't open: try again");
+	}
+	return ok;
+}
 
 /* room for the file with the stations */
 static union { char text[4097]; uint32_t word[1024]; } page;
@@ -80,7 +130,7 @@ static void picture(const uint8_t *p, int x, int y, uint16_t c)
 static void large(int y, const char *s) { ui_center(y, &f_bold, s, T->text); }
 
 /* in the middle; what is too long moves through */
-static void middle(int y, const struct font *f, const char *s, uint16_t c)
+ALSO(SCREEN) static void middle(int y, const struct font *f, const char *s, uint16_t c)
 {
 	int w = g_width(f, s);
 	ui_text(f, w > LCD_W - 12 ? 6 : 64 - w / 2, y, LCD_W - 12, s, c, 1);
@@ -286,7 +336,7 @@ static void list_write(void)
 static int whole(const char *copy) { return copy[MARK] >= 'a' && copy[MARK] == copy[COPY - 3]; }
 
 /* Bytes read. Without such letters it was written, or changed, on a computer. */
-static UINT list_from(const char *path)
+static UINT list_from(const char *path, int ours)
 {
 	FIL f;
 	UINT n = 0;
@@ -303,12 +353,12 @@ static UINT list_from(const char *path)
 	mark = text[MARK];
 	if (r == FR_OK)
 		stations_from(text);
-	else if (r != FR_NO_FILE && path != list_file) /* nothing is written over a file that could not be read (own_file() never gives list_file) */
+	else if (r != FR_NO_FILE && ours) /* nothing is written over a file that could not be read */
 		cannot = 1;
 	return n;
 }
 
-/* The player's list comes to what is known already, or, if it has none of its own yet, one that lies on a card. */
+/* The player's list comes to what is known already, or, if there is none yet where it belongs, one from the other storage. */
 static int list_read(void) /* 1 = there may be more now */
 {
 	static uint32_t seen;
@@ -317,7 +367,7 @@ static int list_read(void) /* 1 = there may be more now */
 	seen = store_rev;
 	cannot = 0;
 	const char *path = own_file(list_file);
-	if (path && !list_from(path) && HAS(CARD) && list_from(list_file))
+	if (path && !list_from(path, 1) && list_from(other_file(path), 0))
 		stations_new = 1;
 	arrange();
 	list_write();
@@ -326,7 +376,7 @@ static int list_read(void) /* 1 = there may be more now */
 
 static void changed(void)
 {
-	stations_new = 1;
+	stations_new = 2;
 	arrange();
 	if (!tape_on) /* else tick() does it, now and then, or close() */
 		list_write();
@@ -334,16 +384,62 @@ static void changed(void)
 
 /* ---------- recording ---------- */
 
-/* 0 = it runs; else what is wrong */
-static const char *record(void)
+/* What a file can be called. A dot at its end would be lost. */
+ALSO(MENUS) static void file_letters(char *s)
+{
+	char *p = s;
+	for (const char *from = s; *from; from++)
+		if (!strchr("\"*/:<>?\\|", *from))
+			*p++ = *from;
+	while (p > s && (p[-1] == ' ' || p[-1] == '.'))
+		p--;
+	*p = 0;
+}
+
+/* What a recording of the station that is on can be called, up to 24 bytes, and the highest number among the files of that name: NAME.MP3,
+ * which is the first, NAME (2).MP3, NAME (3).MP3.. of both storages, for they are shown together. Older ones are called NAME 1.WAV, NAME 2.WAV.. */
+ALSO(MENUS) static uint32_t tape_name(char *name)
+{
+	const struct station *is = station_at(radio_khz);
+	DIR d;
+	uint32_t last = 0;
+	if (is && is->name[0]) /* many stations change the name they send all the time */
+		radio_letters(name, is->name, 8);
+	else
+		strcpy(name, radio_name);
+	file_letters(name);
+	if (!name[0])
+		khz_str(name, radio_khz);
+	for (int s = 0; s < STORES; s++) {
+		if (!HAS(s) || f_opendir(&d, s == OWN ? "1:" REC_DIR : REC_DIR) != FR_OK)
+			continue;
+		while (f_readdir(&d, &fno) == FR_OK && fno.fname[0]) {
+			uint32_t n = 0;
+			int i = 0;
+			while (name[i] && upper(name[i]) == upper(fno.fname[i]))
+				i++;
+			if (!name[i] && fno.fname[i] == ' ') {
+				i += 1 + (fno.fname[i + 1] == '(');
+				for (; fno.fname[i] >= '0' && fno.fname[i] <= '9' && n < 100000; i++)
+					n = n * 10 + (uint32_t)(fno.fname[i] - '0');
+				i += fno.fname[i] == ')';
+			} else if (!name[i]) {
+				n = 1;
+			}
+			if (n > last && fno.fname[i] == '.')
+				last = n;
+			wdt_feed();
+		}
+		f_closedir(&d);
+	}
+	return last;
+}
+
+/* 0 = it runs in this folder; else what is wrong */
+ALSO(MENUS) static const char *record_in(const char *dir)
 {
 	char name[24], path[64], *p;
-	const char *dir = rec_dir();
 	FRESULT r = FR_EXIST;
-	if (radio_state != RADIO_ON || radio_nothing)
-		return "No station yet";
-	if (!dir)
-		return no_place();
 	int own = store_of(dir) == OWN;
 	const char *full = own ? "The player is full" : "The card is full", *fails = own ? "Can't save: try again" : "Can't write to card";
 	/* What takes its time is done now, and not while it records: up to two seconds each time. What is far from being needed is
@@ -353,9 +449,8 @@ static const char *record(void)
 		ui_message_now("Getting ready");
 	while ((nand_due() || (own && clock_ms() - t0 < 4000)) && nand_tidy(own))
 		;
-	f_mkdir(dir); /* it may be there already */
-	int64_t room = place_room(dir);
-	if (!room)
+	int room = place_room(dir);
+	if (f_mkdir(dir) == FR_DENIED || !room) /* it may be there already */
 		return full;
 	uint32_t number = tape_name(name);
 	DWORD begin = place_find(dir, codec_mem);
@@ -365,31 +460,48 @@ static const char *record(void)
 			num_str(p = add(p, " ("), number);
 			p = add(p + strlen(p), ")");
 		}
-		add(p, ".WAV");
+		add(p, ".MP3");
 		r = f_open(&tape_file, path, FA_CREATE_NEW | FA_WRITE);
 	}
 	if (r != FR_OK)
 		return r == FR_DENIED ? full : fails;
-	r = tape_start(begin, own && room >= 0 && room < TAPE_MOST ? (uint32_t)room : TAPE_MOST); /* a card says itself when it is full */
-	if (r == FR_DENIED)
+	r = tape_start(begin, own && room >= 0 && room < (int)(TAPE_MOST >> 10) ? (uint32_t)room << 10 : TAPE_MOST); /* a card says itself when it is full */
+	if (r != FR_OK && r != FR_DISK_ERR) /* another card may be in then */
 		f_unlink(path);
 	return r == FR_OK ? 0 : r == FR_DENIED ? full : fails;
 }
 
+PART(MENUS) static const char *record(void)
+{
+	HERE(MENUS);
+	const char *dir = place_dir(), *wrong;
+	if (radio_state != RADIO_ON || radio_nothing)
+		return "No station yet";
+	if (!dir)
+		return no_place();
+	wrong = record_in(dir);
+	return wrong && (dir = place_else(dir)) != 0 && !record_in(dir) ? 0 : wrong; /* what one storage refuses the other one may take */
+}
+
 /* ---------- its own screen ---------- */
 
-static int hint = 1;     /* the last line says what the buttons do.. */
+static int hint = 1;     /* the lowest line says what the buttons do.. */
 static uint32_t hint_t;  /* ..for a while after a press */
 
-static void buttons(void)
+ALSO(SCREEN) static void buttons(void)
 {
 	const char *only = radio_state == RADIO_FAILED ? "Try again" : radio_khz ? 0 : "Find one";
 	if (only) {
 		ui_button(0, KEY_Y, &k_play, only);
 	} else if (have_vol() || air_paused) { /* M and Down are not needed for the volume */
-		ui_button(3, KEY_Y, &k_menu, "Menu");
-		ui_button(62, KEY_Y, air_paused ? &k_play : &k_pause, 0);
-		ui_button(-3, KEY_Y, &k_vol, "List");
+		int left = ui_button(3, KEY_Y, &k_menu, "Menu"), right = LCD_W - 23 - g_width(&f_body, "List");
+		if (right > left + 20) {
+			ui_button(right, KEY_Y, &k_vol, "List");
+		} else { /* a longer word than the English one: its sign */
+			ui_button(right = 94, KEY_Y, &k_vol, 0);
+			picture(r_list, 113, KEY_Y + 3, T->text);
+		}
+		ui_button((left + right - 16) / 2, KEY_Y, air_paused ? &k_play : &k_pause, 0);
 	} else {
 		g_icon(&s_prev, 40, 146, T->accent);
 		g_icon(&s_pause, 58, 146, T->text);
@@ -398,9 +510,9 @@ static void buttons(void)
 }
 
 /* next to nothing comes in */
-static int weak(void) { return radio_bars < 2 && (radio_state == RADIO_ON || radio_state == RADIO_SEARCHING || air_paused || radio_nothing); }
+ALSO(SCREEN) static int weak(void) { return radio_bars < 2 && (radio_state == RADIO_ON || radio_state == RADIO_SEARCHING || air_paused || radio_nothing); }
 
-static int looking(void) { return radio_state == RADIO_SEARCHING || (!radio_khz && !air_paused && radio_state != RADIO_FAILED); }
+ALSO(SCREEN) static int looking(void) { return radio_state == RADIO_SEARCHING || (!radio_khz && !air_paused && radio_state != RADIO_FAILED); }
 
 static const char plug[] = "Plug in headphones";
 
@@ -413,7 +525,7 @@ static int named(const char *name, uint32_t khz)
 
 static const char *reception(int bars) { return bars < 3 ? "Weak signal" : "Good signal"; }
 
-static const char *title(void)
+ALSO(SCREEN) static const char *title(void)
 {
 	if (radio_state == RADIO_FAILED)
 		return "No answer";
@@ -425,24 +537,22 @@ static const char *title(void)
 		return "No station";
 	if (named(radio_name, radio_khz))
 		return radio_name;
-	return radio_raw[1] ? reception(radio_bars) : ""; /* it is not known yet */
+	return radio_raw[1] && (weak() || radio_text[0]) ? reception(radio_bars) : "Radio"; /* it has sent no name, or none yet: how well it is received is here or below */
 }
 
-/* what the last line has to say; 0 = the buttons */
-static const char *line(void)
+/* the line below that. There is always one while a station is heard, or the picture would have a gap */
+ALSO(SCREEN) static const char *line(void)
 {
 	if (weak() && !phones)
 		return radio_name[0] ? plug : "as the antenna";
-	if (looking()) /* the buttons come with the station */
+	if (looking() || radio_state == RADIO_FAILED)
 		return "";
-	if (hint || air_paused || radio_state == RADIO_FAILED)
-		return 0;
-	return radio_text[0] ? radio_text : weak() ? "Let the cable hang" : 0;
+	return radio_text[0] ? radio_text : weak() ? "Let the cable hang" : radio_raw[1] ? reception(radio_bars) : ""; /* "": it is not known yet */
 }
 
-static int long_line(void) { const char *s = line(); return s && g_width(&f_body, s) > LCD_W - 12; }
+ALSO(SCREEN) static int long_line(void) { return g_width(&f_body, line()) > LCD_W - 12; }
 
-static void head(void)
+ALSO(SCREEN) static void head(void)
 {
 	char t[12];
 	if (!g_hit(0, HDR_H))
@@ -468,22 +578,24 @@ static void head(void)
 	}
 }
 
-static void own(void)
+#define NAME_Y 59
+#define TEXT_Y 75
+PART(SCREEN) static void own(void)
 {
-	char b[24];
-	air_moon();
-	large(54, mhz(b, radio_khz ? radio_khz : here()->low * FM_STEP));
+	HERE(SCREEN);
+	int says = !looking() && (hint || air_paused || radio_state == RADIO_FAILED); /* the buttons come with the station */
+	const char *s = title();
+	dial_scene(says);
 	head();
-	const char *s = title(), *more = line();
-	middle(126, s == radio_name ? &f_bold : &f_body, s, T->text); /* in bold only who is to be heard */
-	if (more)
-		middle(144, &f_body, more, T->dim);
-	else
+	middle(NAME_Y, s == radio_name ? &f_bold : &f_body, s, T->text); /* in bold only who is to be heard */
+	middle(TEXT_Y, &f_body, line(), T->dim);
+	if (says)
 		buttons();
 }
 
-static void own_tick(uint32_t now, int timer, int plug)
+PART(SCREEN) static void own_tick(uint32_t now, int timer, int plug)
 {
+	HERE(SCREEN);
 	static uint32_t rev, sum;
 	static const char *told;
 	static int scrolled;
@@ -491,20 +603,22 @@ static void own_tick(uint32_t now, int timer, int plug)
 	if (looking())
 		hint_t = now;
 	int h = now - hint_t < 6000, other = h != hint || plug || rev != radio_rev || s != told;
-	told = s;
 	if (other) {
+		told = s;
 		hint = h;
 		rev = radio_rev;
-		uint32_t is = line() ? name_sum(line(), 32) : 0;
+		uint32_t is = name_sum(line(), 32);
 		if (is != sum) /* another text begins at its beginning */
 			ui_scroll = 0;
 		sum = is;
-		app_draw(air_paused ? HDR_H : 126, LCD_H); /* while it is silent nobody else draws the frequency anew */
 	}
+	dial_tick(now, other);
+	if (other)
+		app_draw(HDR_H, DIAL_Y - HDR_H);
 	if (other || timer)
 		app_draw(0, HDR_H);
 	if (scrolled != ui_scroll && long_line())
-		app_draw(144, 16);
+		app_draw(TEXT_Y - 2, 18); /* with what some capitals have above them */
 	scrolled = ui_scroll;
 }
 
@@ -561,8 +675,13 @@ static int count(void)
 
 static void follow(void) { top = sel < top ? sel : sel >= top + fits ? sel - fits + 1 : top; }
 
+static int part_of(int v) { return v == V_SCREEN ? SCREEN : v >= V_FIND ? BAND : MENUS; }
+static int there(void) { return part_in == part_of(view) + 1; } /* else it could not be read, and all of this ends */
+
 static void look_at(int v, int row)
 {
+	if (view != v)
+		keys_anew();
 	view = v;
 	sel = row;
 	top = glide = 0;
@@ -570,13 +689,14 @@ static void look_at(int v, int row)
 	follow();
 	hint_t = clock_ms();
 	hint = 1;
-	air_view(v == V_SCREEN);
+	if (need(part_of(v)))
+		air_view(v == V_SCREEN);
 }
 
 static int row_at(int i) { return ROW_Y0 + (i - top) * ROW_H; }
 static int row_seen(int i) { return i >= top && i < top + fits && g_hit(row_at(i), 21); }
 
-static void row(int i, const struct icon *icon, const uint8_t *sign, const char *label, const char *meta)
+ALSO(MENUS) static void row(int i, const struct icon *icon, const uint8_t *sign, const char *label, const char *meta)
 {
 	static const struct icon none; /* keeps the place for the sign */
 	if (!row_seen(i))
@@ -608,10 +728,11 @@ static void move(int d)
 	draw_rows();
 }
 
-static void menu(void)
+PART(MENUS) static void menu(void)
 {
+	HERE(MENUS);
 	static const char *const where[REGIONS] = { "Auto", "Europe", "America", "Japan" };
-	char b[24];
+	char b[TR_ROOM];
 	int y = row_at(M_TAPE) + 5;
 	frame("Radio");
 	num_str(b, (uint32_t)nshown);
@@ -620,25 +741,27 @@ static void menu(void)
 	row(M_TAPE, 0, 0, secs < 0 ? "Record" : "Stop", secs < 0 ? "" : b);
 	g_rrect(12, y, 10, 10, secs < 0 ? 5 : 2, shade(M_TAPE, ui_rec()));
 	row(M_STAR, 0, r_star, "Favorite", is_favourite(radio_khz));
-	row(M_SLEEP, &s_moon, 0, "Sleep", sleep_word(b));
+	row(M_SLEEP, &s_sleep, 0, "Sleep", sleep_word(b));
 	row(M_REGION, 0, r_globe, "Region", where[set.region]);
 	row(M_CHIP, 0, 0, "Signal", "");
 	bars(12, row_at(M_CHIP) + 15, 4, 2, M_CHIP);
 }
 
-static void list(void)
+PART(MENUS) static void list(void)
 {
-	char b[24];
+	HERE(MENUS);
+	char b[TR_ROOM], at[16];
 	if (!nshown) {
 		frame("Stations");
-		ui_page(46, &i_radio, "No stations yet", phones ? "The cable of your headphones is the antenna" : "Plug in headphones as the antenna");
+		ui_page(phones ? 66 : 46, &i_radio, "No stations yet", phones ? "" : "Plug in headphones as the antenna");
 		ui_button(3, KEY_Y, &k_play, "Find them all");
 		return;
 	}
-	strcpy(b, "Stations");
-	if (touring)
-		num(add(num(add(b, "Names "), (uint32_t)sel + 1), "/"), (uint32_t)nshown);
-	frame(b);
+	if (touring) {
+		num(add(num(at, (uint32_t)sel + 1), "/"), (uint32_t)nshown);
+		tr_put(b, "Names _", at);
+	}
+	frame(touring ? b : "Stations");
 	for (int i = 0; i < nshown; i++) {
 		struct station *s = &stations[shown[i]];
 		int y = row_at(i);
@@ -657,14 +780,17 @@ static void list(void)
 	}
 	row(nshown, &s_find, 0, "Find all again", "");
 	ui_button(3, KEY_Y, &k_play, sel == nshown ? "Start" : touring ? "Stay" : "Listen");
-	if (sel < nshown)
-		ui_button(-3, KEY_Y, &k_next, "Menu");
+	if (sel < nshown) {
+		FIT_BOTH(&f_body, touring ? "Stay" : "Listen", "Menu", 78);
+		ui_button(-5, KEY_Y, &k_next, "Menu");
+	}
 }
 
 static uint32_t chosen; /* the station whose options are on show */
 
-static void options(void)
+PART(MENUS) static void options(void)
 {
+	HERE(MENUS);
 	char b[24];
 	const struct station *s = station_at(chosen);
 	int n = chosen == radio_khz && radio_state != RADIO_SEARCHING ? radio_bars : s ? strong(s) : 0, y = 108;
@@ -691,21 +817,26 @@ static void options(void)
 	}
 }
 
-static void places(void)
+PART(MENUS) static void places(void)
 {
+	HERE(MENUS);
 	static const char *const name[REGIONS] = { "Automatic", "Europe, World", "America", "Japan" };
-	static const char *const what[REGIONS] = { "The player finds the right one", "For most countries", "For the USA and Canada", "76 to 95 MHz" };
+	static const char *const what[REGIONS] = { "", "For most countries", "For the USA and Canada", "76 to 95 MHz" };
 	frame("Region");
 	for (int i = 0; i < REGIONS; i++)
 		row(i, i == set.region ? &s_check : 0, 0, name[i], "");
-	ui_below(REGIONS, 0, what[sel], 0, 0);
+	int y = ui_below(REGIONS, 0, what[sel], 0, 0);
+	if (y)
+		g_sign(&i_radio, (LCD_W - i_radio.w) / 2, y - 1 - i_radio.h / 2, T->accent); /* as far from the list as from the edge */
 }
 
 /* ---------- what the chip reports: where does the cable hang best? ---------- */
 
 #define PAST 122 /* 18 seconds */
+#define TOP  38  /* the curve is there, so high.. */
 #define DEEP 66
-#define FULL 44  /* the strength at the top: from 41 on it is very good, and more changes nothing that can be heard */
+#define FULL 44  /* ..with this strength at the top: from 41 on it is very good, and more changes nothing that can be heard */
+#define GOOD 31  /* from here on it is good */
 static uint8_t past[PAST], well;
 static int newest;
 static uint32_t past_khz; /* these three are from one moment */
@@ -722,30 +853,49 @@ static void look_now(void)
 	past_khz = radio_khz;
 }
 
-static int stands(void) { return air_paused || radio_state == RADIO_FAILED; }
-
-static void chip(void)
+/* How high the curve is above point i of its foot, in 16ths of a pixel. The points beside it count, too: so it has no steps */
+PART(BAND) static int height(int i)
 {
+	int sum = 0;
+	for (int k = -1; k < 2; k++) {
+		int at = i + k < 0 ? 0 : i + k < PAST ? i + k : PAST - 1, h = past[(newest + 1 + at) % PAST];
+		sum += (h < FULL ? h : FULL) * (16 * DEEP / FULL) << !k;
+	}
+	return sum >> 2;
+}
+
+ALSO(BAND) static int stands(void) { return air_paused || radio_state == RADIO_FAILED; }
+
+PART(BAND) static void chip(void)
+{
+	HERE(BAND);
 	static const char *const word[] = { "No signal", "Very weak", "Weak", "Good", "Very good" };
 	const char *not = air_paused ? "Paused" : stands() ? "No answer" : radio_state == RADIO_SEARCHING ? "Searching" : 0;
+	const char *say = not ? not : word[well];
+	const struct font *f = &f_bold;
 	char b[12];
 	frame(khz_str(b, stands() ? radio_khz : past_khz));
 	bars(3, 34, not ? 0 : well, 3, -1);
-	g_text(&f_bold, 26, 21, not ? not : word[well], T->text);
-	num_str(b, past[newest]);
-	if (!not)
-		g_text(&f_body, LCD_W - 3 - g_width(&f_body, b), 21, b, T->dim);
-	for (int y = 38; y < 38 + DEEP; y++) {
-		uint16_t *to = g_line(y);
-		for (int i = 0, x = 3; to && i < PAST; i++, x++) {
-			int up = 38 + DEEP - y, h = past[(newest + 1 + i) % PAST] * DEEP / FULL;
-			h = h > DEEP ? DEEP : h;
-			if (x < g_x0 || x >= g_x1)
-				continue;
-			if (up <= h)
-				to[x] = up > h - 2 ? T->glow : g_mix(to[x], T->accent, 3 + (up * 40 / DEEP + ((x ^ y) & 1) * 2 + (y & 1)) / 4);
-			else if (up == 31 * DEEP / FULL) /* from here on it is good */
-				to[x] = g_mix(to[x], T->dim, i & 2 ? 6 : 0);
+	if (g_width(f, say) > 99) {
+		f = &f_body;
+		FIT(f, say, 99);
+	}
+	g_text(f, 26, 21, say, T->text);
+	for (int i = 0, was = height(0), here = was, next; i < PAST; i++, was = here, here = next) {
+		next = height(i + 1);
+		float steep = (float)(next - was) / 32;
+		int x = 3 + i, near = (int)(256 / g_root(1 + steep * steep)); /* the shortest way to the curve is so much of the one straight down to it */
+		if (x < g_x0 || x >= g_x1)
+			continue;
+		for (int y = g_y0 > TOP ? g_y0 : TOP; y < g_y1 && y < TOP + DEEP; y++) {
+			uint16_t *to = g_line(y) + x;
+			int up = TOP + DEEP - y, over = up * 16 - 8 - here, line = 22 - (__builtin_abs(over) * near >> 8);
+			if (up == GOOD * DEEP / FULL && over > 8 && i & 2)
+				*to = g_mix(*to, T->dim, 6);
+			if (over < 8)
+				*to = g_fine(*to, T->accent, (48 + up * 160 / DEEP) * (over < -8 ? 16 : 8 - over) >> 4, x, y);
+			if (line > 0)
+				*to = g_mix(*to, T->glow, line > 16 ? 16 : line);
 		}
 	}
 	ui_lines(107, phones ? "Go where the curve is highest" : "Plug in headphones as the antenna", T->dim);
@@ -757,17 +907,18 @@ static void chip(void)
 	}
 }
 
-static void chip_tick(uint32_t now)
+PART(BAND) static void chip_tick(uint32_t now)
 {
+	HERE(BAND);
 	static uint32_t t;
 	static int part;
 	app_awake();
-	if (now - t >= 150) {
+	if (part * STRIP_H < LCD_H) { /* bit by bit: text from the station that is not fetched at once is lost. And to the end, even if a recording takes longer */
+		app_draw(STRIP_H * part++, STRIP_H);
+	} else if (now - t >= 150) {
 		t = now;
 		part = 0;
 		look_now();
-	} else if (part * STRIP_H < LCD_H) { /* bit by bit: text from the station that is not fetched at once is lost */
-		app_draw(STRIP_H * part++, STRIP_H);
 	}
 }
 
@@ -780,8 +931,8 @@ static int nfresh, begun, rounds, flash; /* flash: the star of `last` is bright 
 static uint32_t at, last;              /* looked at now; the last found */
 static uint8_t sky[LCD_W];
 
-static int spot(uint32_t khz) { return 8 + (int)((khz / FM_STEP - here()->low) * 111 / (uint32_t)(here()->high - here()->low)); }
-static void star(int cx, int cy, int r, int light)
+ALSO(BAND) static int spot(uint32_t khz) { return 8 + (int)((khz / FM_STEP - here()->low) * 111 / (uint32_t)(here()->high - here()->low)); }
+ALSO(BAND) static void star(int cx, int cy, int r, int light)
 {
 	for (int y = cy - r; y <= cy + r; y++) {
 		uint16_t *to = g_line(y);
@@ -794,9 +945,10 @@ static void star(int cx, int cy, int r, int light)
 	}
 }
 
-static void heaven(void)
+PART(BAND) static void heaven(void)
 {
-	char b[24];
+	HERE(BAND);
+	char b[TR_ROOM];
 	int beam = spot(at);
 	frame("Finding stations");
 	large(22, mhz(b, at));
@@ -806,11 +958,9 @@ static void heaven(void)
 		for (int x = g_x0 > 8 ? g_x0 : 8; to && x < 120 && x < g_x1; x++) {
 			int away = x < beam ? beam - x : x - beam, wide = 3 + up / 9;
 			if (up < sky[x])
-				to[x] = up + 1 == sky[x] ? T->glow : g_mix(to[x], T->accent, 3 + up * 10 / HIGH);
-			if (away < wide) { /* the light that wanders along; its shades are dithered */
-				int grain = ((x ^ y) & 1) << 3 | (y & 1) << 2 | ((x ^ y) & 2) | (y >> 1 & 1);
-				to[x] = g_mix(to[x], T->glow, ((wide - away) * 160 / wide * (GROUND - 8 - up) / 98 + grain) >> 4);
-			}
+				to[x] = up + 1 == sky[x] ? T->glow : g_fine(to[x], T->accent, 48 + up * 160 / HIGH, x, y);
+			if (away < wide) /* the light that wanders along */
+				to[x] = g_fine(to[x], T->glow, (wide - away) * 160 / wide * (GROUND - 8 - up) / 98, x, y);
 		}
 	}
 	g_rect(8, GROUND + 1, 112, 1, g_mix(T->bg, T->dim, 7));
@@ -823,19 +973,19 @@ static void heaven(void)
 			num_str(b, m);
 			g_text(&f_body, spot(m * 1000) - g_width(&f_body, b) / 2, GROUND + 3, b, T->dim);
 		}
-	add(num(b, (uint32_t)nfresh), nfresh == 1 ? " station" : " stations");
+	tr_num(b, nfresh == 1 ? "_ station" : "_ stations", (uint32_t)nfresh);
 	large(125, b);
 	ui_button(3, KEY_Y, &k_back, "Stop");
 }
 
-static void part(void) /* of it: the same, for gfx_box() */
+ALSO(BAND) static void part(void) /* of it: the same, for gfx_box() */
 {
 	style_backdrop(0, PLAIN);
 	heaven();
 }
 
 /* a mountain where something was heard */
-static void raise(uint32_t khz, int strength)
+ALSO(BAND) static void raise(uint32_t khz, int strength)
 {
 	int x = spot(khz), h = strength > 64 ? HIGH : strength * HIGH / 64;
 	for (int d = -4; d <= 4; d++) {
@@ -861,11 +1011,12 @@ static void find(void)
 	look_at(V_FIND, 0);
 }
 
-static int nameless(int i) { return !stations[shown[i]].name[0]; }
+ALSO(MENUS) static int nameless(int i) { return !stations[shown[i]].name[0]; }
 
 /* on to the next station without a name; without one it is over */
-static void tour_on(int from)
+PART(MENUS) static void tour_on(int from)
 {
+	HERE(MENUS);
 	while (from < nshown && !nameless(from))
 		from++;
 	touring = from < nshown;
@@ -878,8 +1029,9 @@ static void tour_on(int from)
 	app_draw(0, LCD_H);
 }
 
-static void tour_tick(uint32_t now)
+PART(MENUS) static void tour_tick(uint32_t now)
 {
+	HERE(MENUS);
 	uint32_t gone = now - tour_t;
 	app_awake();
 	if (radio_khz != khz_of(sel) || air_paused || radio_state == RADIO_FAILED) {
@@ -938,23 +1090,26 @@ static void found_all(int all)
 			}
 	if (all) {
 		look_at(V_LIST, 0);
-		tour_on(0);
+		if (there())
+			tour_on(0);
 	} else {
 		radio_tune(home, 0);
 		look_at(V_LIST, row_of(home));
 	}
 }
 
+/* How it goes on, for tick(): */
+enum { ON, OVER, WHOLE }; /* the search goes on, it is over, and the whole band was looked at */
+
 /* The whole band was looked at. Where there is next to nothing, once more: weaker ones are better than none */
-static void round_over(void)
+ALSO(BAND) static int round_over(void)
 {
 	begun = 0;
-	if (nfresh > 3 || radio_keen > 1 || guard_jack() != JACK_PHONES)
-		found_all(1);
+	return nfresh > 3 || radio_keen > 1 || guard_jack() != JACK_PHONES ? WHOLE : ON;
 }
 
 /* The light goes on to where the radio is now: 9 pixels to each side of it, before and after, have to be drawn. */
-static void wander(void)
+ALSO(BAND) static void wander(void)
 {
 	int x0 = spot(at), far;
 	if (at == radio_khz)
@@ -968,16 +1123,16 @@ static void wander(void)
 		gfx_box(part, x0 - 16, 36, 34, GROUND + 1 - 36);
 }
 
-static void find_tick(uint32_t now)
+PART(BAND) static int find_tick(uint32_t now)
 {
+	HERE(BAND);
 	static uint32_t t;
 	app_awake();
 	if (radio_state == RADIO_FAILED || radio_state == RADIO_OFF) {
-		found_all(0);
-		return;
+		return OVER;
 	}
 	if (radio_state == RADIO_WAKING)
-		return;
+		return ON;
 	if (!begun) {
 		begun = 1;
 		radio_keen = ++rounds;
@@ -985,20 +1140,18 @@ static void find_tick(uint32_t now)
 		radio_tune(here()->high * FM_STEP, 1);
 		radio_search(1);
 		wander();
-		return;
+		return ON;
 	}
 	if (radio_state == RADIO_SEARCHING) {
 		if (at != radio_khz) {
 			raise(at, RADIO_STRENGTH);
 			wander();
 			if (last && at < last && at > here()->low * FM_STEP) { /* around the end, and that was no station either */
-				round_over();
-				return;
+				return round_over();
 			}
 		}
 	} else if (radio_nothing || (radio_found && radio_found <= last)) {
-		round_over();
-		return;
+		return round_over();
 	} else {
 		int i = 0;
 		while (i < nfresh && STATION_KHZ(&fresh[i]) != radio_found)
@@ -1019,6 +1172,7 @@ static void find_tick(uint32_t now)
 		flash--;
 		gfx_box(part, spot(last) - 9, 32, 19, GROUND + 1 - 32);
 	}
+	return ON;
 }
 
 /* ---------- ---------- */
@@ -1043,42 +1197,80 @@ static void favour(uint32_t khz)
 
 static int wanted; /* a recording, as soon as there is something to be heard */
 
+static void do_menu(void)
+{
+	switch (sel) {
+	case M_LIST:
+		if (nshown)
+			look_at(V_LIST, row_of(radio_khz));
+		else
+			find();
+		break;
+	case M_TAPE:
+		if (tape_on) {
+			look_at(V_SCREEN, 0); /* first: whoever presses a button while the rest is saved has this page before them, and it is for that one */
+			if (tape_on)
+				tape_stop();
+		} else {
+			wanted = is_on();
+		}
+		break;
+	case M_STAR:
+		if (!radio_khz || radio_nothing || radio_state == RADIO_SEARCHING) {
+			app_say("No station yet");
+			break;
+		}
+		favour(radio_khz);
+		draw_rows();
+		break;
+	case M_SLEEP: sleep_step(); break;
+	case M_REGION: look_at(V_REGION, set.region); break;
+	case M_CHIP:
+		is_on();
+		look_now();
+		look_at(V_CHIP, 0);
+		break;
+	}
+}
+
+static void do_station(void)
+{
+	if (sel == O_LISTEN) {
+		listen(chosen);
+	} else if (sel == O_STAR) {
+		favour(chosen);
+		draw_rows();
+	} else {
+		static char who[24]; /* it has to stay there until the answer */
+		const struct station *s = station_at(chosen);
+		radio_letters(who, s ? s->name : "", s ? 8 : 0);
+		if (!named(who, chosen))
+			khz_str(who, chosen);
+		app_ask(&i_radio, who, "\nIt comes back with the next search", "Remove it");
+	}
+}
+
+static void take_region(uint8_t region)
+{
+	uint32_t khz = radio_khz;
+	set.region = region;
+	set.radio = 0; /* that is counted from a region's lowest channel */
+	arrange();
+	if (khz)
+		radio_tune(khz, radio_nothing);
+	if (khz == radio_khz)
+		radio_keep();
+	else if (air_paused) /* that is not a station of this region: look for the first, now or later */
+		radio_khz = 0;
+	else
+		radio_search(1);
+	settings_save();
+}
+
 static void choose(int right)
 {
 	switch (view) {
-	case V_MENU:
-		switch (sel) {
-		case M_LIST:
-			if (nshown)
-				look_at(V_LIST, row_of(radio_khz));
-			else
-				find();
-			break;
-		case M_TAPE:
-			if (tape_on) {
-				tape_end();
-				look_at(V_SCREEN, 0);
-			} else {
-				wanted = is_on();
-			}
-			break;
-		case M_STAR:
-			if (!radio_khz || radio_nothing || radio_state == RADIO_SEARCHING) {
-				app_say("No station yet");
-				break;
-			}
-			favour(radio_khz);
-			draw_rows();
-			break;
-		case M_SLEEP: sleep_step(); break;
-		case M_REGION: look_at(V_REGION, set.region); break;
-		case M_CHIP:
-			is_on();
-			look_now();
-			look_at(V_CHIP, 0);
-			break;
-		}
-		break;
+	case V_MENU: do_menu(); break;
 	case V_LIST:
 		if (sel >= nshown)
 			find();
@@ -1089,37 +1281,10 @@ static void choose(int right)
 			listen(khz_of(sel));
 		}
 		break;
-	case V_STATION:
-		if (sel == O_LISTEN) {
-			listen(chosen);
-		} else if (sel == O_STAR) {
-			favour(chosen);
-			draw_rows();
-		} else {
-			static char who[24]; /* it has to stay there until the answer */
-			const struct station *s = station_at(chosen);
-			radio_letters(who, s ? s->name : "", s ? 8 : 0);
-			if (!named(who, chosen))
-				khz_str(who, chosen);
-			app_ask(&i_radio, who, "\nIt comes back with the next search", "Remove it");
-		}
-		break;
-	case V_REGION: {
-		uint32_t khz = radio_khz;
-		set.region = (uint8_t)sel;
-		set.radio = 0; /* that is counted from a region's lowest channel */
-		arrange();
-		if (khz)
-			radio_tune(khz, radio_nothing);
-		if (khz == radio_khz)
-			radio_keep();
-		else if (air_paused) /* that is not a station of this region: look for the first, now or later */
-			radio_khz = 0;
-		else
-			radio_search(1);
-		settings_save();
+	case V_STATION: do_station(); break;
+	case V_REGION:
+		take_region((uint8_t)sel);
 		look_at(V_MENU, M_REGION);
-	}
 	}
 }
 
@@ -1201,15 +1366,18 @@ static void tick(void)
 	}
 	secs = s;
 	if (wanted && radio_state != RADIO_WAKING && radio_state != RADIO_TUNING) {
-		const char *wrong = record();
+		const char *wrong = need(MENUS) ? record() : 0;
 		wanted = 0;
-		if (wrong)
-			app_say(wrong);
-		else
+		if (!wrong) {
 			look_at(V_SCREEN, 0);
+		} else if (need(part_of(view))) { /* somebody may have gone back meanwhile */
+			app_say(wrong);
+		}
 		app_draw(0, LCD_H);
 	}
-	if (stations_new && now - saved_t > 30000) { /* a name was learned meanwhile */
+	/* A name was learned meanwhile. While something is recorded that waits, as the recording needs the storage: then only what somebody has chosen is
+	 * saved. And not while buttons are pressed: on a slow card the next one would have to wait for it */
+	if (stations_new > tape_on && now - saved_t > 30000 && now - pressed_t > 3000) {
 		saved_t = now;
 		if (!nand_due()) /* else with the next change, or when this is left */
 			list_write();
@@ -1219,6 +1387,8 @@ static void tick(void)
 		glide /= 2;
 		app_draw(row_at(sel - 1), 3 * ROW_H);
 	}
+	if (!there())
+		return;
 	switch (view) {
 	case V_SCREEN: own_tick(now, s != was, plug); break;
 	case V_MENU: /* the time of the recording, and of the sleep timer */
@@ -1233,7 +1403,12 @@ static void tick(void)
 		if (seen != radio_rev)
 			draw_rows();
 		break;
-	case V_FIND: find_tick(now); break;
+	case V_FIND: {
+		int is = find_tick(now);
+		if (is)
+			found_all(is == WHOLE);
+		break;
+	}
 	case V_CHIP:
 		if (!stands())
 			chip_tick(now);
@@ -1247,7 +1422,11 @@ static void tick(void)
 
 static void scene(void)
 {
-	static void (*const draw[])(void) = { own, menu, list, options, heaven, places, chip };
+	static void (*const draw[])(void) = { own, menu, list, options, places, heaven, chip };
+	if (!there())
+		return;
+	if (view != V_SCREEN && view <= V_REGION)
+		style_waves();
 	draw[view]();
 }
 
@@ -1257,6 +1436,7 @@ static int open(void)
 	phones = guard_jack() == JACK_PHONES;
 	arrange();
 	list_read();
+	need(SCREEN); /* if it cannot be read, tick() ends this, and says why */
 	return 1;
 }
 

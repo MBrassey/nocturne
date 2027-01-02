@@ -1,0 +1,2014 @@
+# Nocturne in Croatian: all texts on the screen
+#
+# English = translation
+#
+# _ is a place where a number or a name is put in: it has to be in the translation as well, wherever it belongs there.
+# {Back}, {Play}, {Next}, {M} and {VOL} are the signs of these buttons.
+# There is little room on the screen: short words, and rather another one than a longer one. mklang.py says what is too long.
+# After a change: python3 tools/mklang.py
+
+[shell/ways.c]
+#: go_home
+Continue the radio? = Nastaviti radio?
+Continue your song? = Nastaviti pjesmu?
+
+[shell/home.c]
+#: tiles
+Music = Glazba
+Bluetooth = Bluetooth
+#. the name of a tile that shows the song itself; nobody sees it yet
+Now playing = Sada svira
+#. the menu with photos, videos, books, recorder, clock and equalizer; in the radio: more about this station
+More = Više
+Radio = Radio
+Settings = Postavke
+#. the menu that switches off or locks the buttons, and the settings for battery and switching off by itself
+Power = Napajanje
+#: music_word
+Bad card = Greška
+No card = Bez SD
+#: now_title
+#. for the chapters
+Searching = Traženje
+#. nothing is playing yet
+Choose a song = Odaberi nešto
+#: home_tile
+#. also below the sign for Bluetooth, instead of a name that is too long
+Connected = Povezano
+#: home_play
+#. the song that is to play is on a card that was taken out
+Put the card back in = Vrati karticu
+
+[shell/rows.c]
+#: on_off
+On = Uklj
+Off = Isklj
+#: leads_to
+Switch on = Uključi
+Connect = Poveži
+Try again = Pokušaj opet
+#: scene_empty
+SD card = Kartica
+#. the player shows its storages to a computer as drives: the name of the setting, and the title of its pages
+Copy files = Kopiranje
+#: scene_explained
+Menu = Meni
+#: list_title
+Style = Stil
+#. go on with headphones or speaker: the title above "Reconnect" and "Use speaker"
+Play where? = Gdje svirati?
+#: scene_list
+The radio waits = Radio čeka
+The video waits = Video čeka
+The music waits = Glazba čeka
+
+[shell/music.c]
+#: enter
+Name too long = Ime je predugo
+#: music_play
+Can't play file = Ne može svirati
+
+[shell/choices.c]
+#: store_word
+_ TB = _ TB
+#. the size of a storage or a file
+_ GB = _ GB
+#. with the number of the check that failed
+Error _ = Kvar _
+Error = Greška
+#. there is no such storage
+None = Nema
+#: store_free
+#. "7.3 of 14.8 GB free" of a storage; only the second one has a unit
+_ of _ free = _ / _ slob.
+#: group_tile
+Sound = Zvuk
+Screen = Zaslon
+Storage = Pohrana
+#. the group of settings with version, language and resetting
+System = Sustav
+Other systems = Drugi sustavi
+#: repeat_name
+#. repeat all songs
+All = Sve
+#. repeat one song
+One = Jednu
+#: off_name
+#. also: the screen never goes off, there is no limit, this station is no favorite
+No = Ne
+15 s = 15 s
+30 s = 30 s
+60 s = 60 s
+#: idle_name
+30 min = 30 min
+60 min = 60 min
+10 min = 10 min
+#: rows
+Shuffle = Izmiješaj
+Repeat = Ponavljaj
+Sleep = San
+Equalizer = Ekvalizer
+#. no louder than this
+Vol. limit = Najv. VOL
+Brightness = Svjetlina
+Screen off = Gasi se
+#. the player switches off when it is not used
+Auto off = Miruje
+#. the row "Battery" is called so while the cable is in; and the row that says what is on the screen meanwhile: Liquid or Dark
+Charging = Puni se
+Battery = Baterija
+#. when the plug of the headphones is pulled out
+Auto pause = Autopauza
+#. the ones of the player itself, when it is switched on and off
+Chimes = Signali
+#. the storage in the player itself, unlike the SD card
+Built-in = Interno
+#. there is little room: "AΩЯ" stands in the same row, for those who cannot read the language that is set
+Language = Jezik
+This player = Ovaj uređaj
+Reset settings = Vrati postavke
+Stay here = Ostani ovdje
+#. the one of the maker, which is still there
+Original system = Izvorni sustav
+#. a mode of the player in which a computer can install a system
+USB recovery = USB način
+#. how fast the song plays, from 0.75x to 2x: a row in its menu
+Speed = Brzina
+#. a row in the menu of a song: a passage of it is to be repeated, and begins here
+Repeat part = Ponavljaj dio
+#. in the menu of a song, while a part of it repeats: this part is saved as a recording of its own
+Save this part = Spremi ovaj dio
+#. opens the folder of the song that plays
+Show in folder = Prikaži mapu
+#. this song is to wake somebody: a new alarm with it
+Use as alarm = Za budilicu
+#. shows them or not while the song plays
+Lyrics = Tekst
+Delete song = Izbriši pjesmu
+Favorite = Omiljena
+#: choice
+#. short for Equalizer, where there is no room for it
+EQ = EQ
+#. what is on the screen while the battery charges: nothing
+Dark = Tamno
+#. what is on the screen while the battery charges, and a program in More: a luminous liquid that moves when the player is tilted
+Liquid = Fluid
+#. the battery. In Files: there is no room on the storage
+Full = Puna
+#. the same row while the passage plays over and over
+Stop repeating = Ne ponavljaj
+#. the same row when the beginning is chosen: the passage ends here
+Repeat to here = Ponavljaj dovde
+#. the recording that plays, in its menu
+Delete memo = Izbriši bilješku
+Delete it = Izbriši
+Yes = Da
+#: change
+#. the button Next leads from the ready-made sounds to the single sliders
+{Next} Edit = {Next} Uredi
+Unplug: it pauses = Iskopčano: pauza
+Unplug: it plays on = Iskopčano: svira
+
+[shell/question.c]
+#: scene_ask
+#. what is deleted
+You can't get it back = Ne može se vratiti
+Are you sure? = Sigurno?
+#: app_ask
+#. the first of two answers to "Delete it?"
+Keep it = Zadrži
+#: ask_first
+All settings = Sve postavke
+#. all settings: they are not reset
+Keep them = Zadrži
+#. all settings
+Reset them = Vrati početne
+Remove it = Ukloni
+#: ask_over
+Settings are reset = Postavke kao nove
+Removed = Uklonjeno
+#: ask_tape
+Recording = Snimanje
+It ends, and is saved = Završava i sprema se
+Keep recording = Snimaj dalje
+Stop it = Zaustavi
+
+[shell/nowplaying.c]
+#: np_step
+#. what two buttons do while a song is on the screen: its menu; another picture of its sound
+{M} Menu  {VOL} View = {M} Meni  {VOL} Prikaz
+
+[shell/playing.c]
+#: set_speed
+#. the player can't decode this kind of song any faster, so the speed stays
+This song: no faster = Brže ne ide
+#: part_step
+#. after "Repeat part": at the end of the passage, open the menu once more with M and press Play
+At its end: {M}, {Play} = Na kraju: {M}, {Play}
+#: delete_it
+Deleted = Izbrisano
+Can't delete it = Ne može se izbrisati
+#: goes_on
+Can't open: try again = Greška: probaj opet
+#: silence
+Card removed = Bez kartice
+
+[shell/phones.c]
+#: away_word
+#. of the Bluetooth headphones
+Signal lost = Izgubljene
+#. for the Bluetooth headphones, which are not in reach
+Waiting = Čeka
+Connecting = Povezivanje
+#: bt_word
+No answer = Bez odgovora
+#: parted
+#. the connection to Bluetooth headphones broke off
+Connection lost = Veza prekinuta
+Disconnected = Veza prekinuta
+#: bt_events
+Couldn't connect = Veza nije uspjela
+#: phones_row
+Find devices = Traži uređaje
+#: phone_row
+Disconnect = Prekini vezu
+#: out_row
+#. go on playing without the lost headphones
+Use speaker = Na zvučnik
+#. for the lost headphones
+Keep waiting = Čekaj dalje
+#. to the lost headphones
+Reconnect = Poveži opet
+
+[shell/programs.c]
+#: app_begin
+Can't show this file = Nepoznata datoteka
+#: more_row
+#. a bar below the folders with songs; it leads to the Library, where they are listed by artist, album or name
+Find music = Nađi glazbu
+Photos = Slike
+Videos = Videi
+Books = Knjige
+Recorder = Diktafon
+Clock = Sat
+Alarms = Budilice
+Files = Datoteke
+Steps = Koraci
+#. the name of the synthesizer, which plays rhythms with turning shapes; it stays as it is in languages with Latin letters
+Pulse = Pulse
+
+[shell/storages.c]
+#: card_tick
+Can't read card = Greška kartice
+Card ready = Kartica je spremna
+
+[shell/rest.c]
+#: sleep_word
+_ min = _ min
+#: locked
+Hold {Back} to unlock = Drži {Back}: otključaj
+Unlocked = Otključano
+#: wake
+#. the player does not switch itself off now
+Staying on = Ostaje uključen
+#. how the player is switched off from here
+Hold {Back} to switch off = Drži {Back}: isključi
+#: sleep_tick
+#. minutes until the sleep timer, very short, at the top beside the battery: "15m"
+_m = _m
+#. the player is about to switch itself off
+Any button: stay on = Tipka: ostani
+#: battery_tick
+Battery low = Slaba baterija
+Charge it now = Napuni ga sada
+#. the battery is nearly empty, and an alarm is on: the player needs power to ring
+Charge it: alarm set = Napuni zbog budilice
+
+[shell/buttons.c]
+#: step_in_rows
+#. in a long list: this button leads to the names that begin with the next letter
+{Next} Next letter = {Next} Sljedeće slovo
+
+[library.c]
+#: pretty_name
+#. the name of a recording: "Memo 7"
+Memo _ = Snimka _
+#: or_closed
+#. why something was not saved: the storage in the player takes nothing now, and Settings, Storage says what helps. Where there is no room, "see Settings" says enough
+Built-in: see Settings = Vidi Postavke
+#: no_place
+Insert an SD card = Umetni SD karticu
+Card is locked = Kartica zaključana
+Can't write to card = Zaštićena kartica
+#: no_save
+#. the favorites could not be written; perhaps the storage is full
+Can't save: is it full? = Pohrana puna?
+#: ent_name
+All songs = Sve pjesme
+All photos = Sve slike
+All videos = Svi videi
+All books = Sve knjige
+#. songs that lie in no folder
+Others = Ostale
+#. the folder with the recordings of the microphone
+Memos = Bilješke
+#. the player's own playlist, among the folders of Music
+Favorites = Omiljene
+#: folder_name
+Songs = Pjesme
+
+[places.c]
+#: place_recall
+#. a long recording goes on where it was left, such as "From 1:23:45"
+From _ = Od _
+
+[eq.c]
+#: LIST
+#. a sound of the equalizer, and the left end of its curve: the lowest tones (at the right: "Treble")
+Bass = Bas
+Rock = Rock
+#. a sound of the equalizer, for speech
+Voice = Glas
+#. a sound of the equalizer
+Clear = Jasno
+#. a sound of the equalizer
+Soft = Meko
+Pop = Pop
+Jazz = Jazz
+Classical = Klasika
+Hip hop = Hip hop
+Dance = Dance
+#. a sound of the equalizer: the one the listener has made
+My own = Svoje
+
+[ui.c]
+#: themes
+#. the names of the nine colors the whole system can have: Teal, Blue, Purple, Pink, Red, Orange, Yellow, Green, Grey
+Teal = Tirkizna
+Blue = Plava
+Purple = Ljubičasta
+Pink = Ružičasta
+Red = Crvena
+Orange = Naranča
+Yellow = Žuta
+Green = Zelena
+Grey = Siva
+#: custom_name
+#. colors from the user's own files, instead of one of the nine
+Custom = Svoje
+
+[tapes.c]
+#: place_said
+#. a recording: it went into the player itself, as the SD card did not take it
+Saved in the player = U playeru je
+#. a recording: it went onto the SD card, as the player itself did not take it
+Saved on the card = Na kartici je
+#: take
+#. the same where the player's own storage is meant
+Parts are missing = Dijelovi nedostaju
+#. while something is recorded: the card is too slow, and parts of the recording are missing
+Slow card: parts lost = Spora kartica: rupe
+#: tape_stop
+#. a recording has ended, and its last parts are written
+Saving... = Sprema se...
+#: tape_end
+Recording cut short = Snimka prekinuta
+#. the recording stopped, and what was recorded is saved
+Storage full: saved = Puno, ali spremljeno
+Card full: saved = Puno, ali spremljeno
+#. the same when the recording is over
+Saved, parts missing = Spremljeno uz rupe
+#. the recording of the radio
+Saved in Memos = U Bilješkama je
+
+[bt.c]
+#: bt_name
+#. one that has not told its name
+Bluetooth device = Bluetooth uređaj
+#: bt_awaited
+Headphones = Slušalice
+
+[alarm.c]
+#: clock_half
+am = am
+pm = pm
+
+[coverfind.c]
+#: tell
+#. what is in a folder that is alone on the screen: "24 songs"; so are the next ones
+_ songs = pjesama: _
+_ song = pjesama: _
+_ photos = slika: _
+_ photo = slika: _
+_ videos = videa: _
+_ video = videa: _
+_ books = knjiga: _
+_ book = knjiga: _
+_ folders = mapa: _
+_ folder = mapa: _
+
+[steps.c]
+#: judge
+#. the steps wished for this day are made
+Goal reached = Cilj je postignut
+
+[libapp.c]
+#: unknown
+#. an artist, an album or a genre whose name is not known
+Unknown = Nepoznato
+#: still
+#. the player is still finding songs
+Still finding songs = Još traži pjesme
+#: ours
+Artists = Izvođači
+Albums = Albumi
+Genres = Žanrovi
+Search = Traži
+#. the songs of this artist or genre
+Play all = Sviraj sve
+#: scene
+#. there are too many artists or albums
+Too many to show = Ne stane sve
+Album by album = Album po album
+letter by letter = po slovima
+
+[photos.c]
+#: why_scene
+#. first line of two, with "Copy it once more"
+Damaged photo = Oštećena slika
+Copy it once more = Kopiraj je opet
+#. first line of two, with "Save it anew"
+Unusual JPEG = Rijedak JPEG
+Save it once more = Spremi je ponovno
+#. first line of two, with "Save it as RGB"
+For printing = Slika za tisak
+Save it as RGB = Spremi je kao RGB
+#. first line of two, with "Save it as JPEG"
+Rare kind of file = Rijetka vrsta
+Save it as JPEG = Spremi je kao JPEG
+Can't read it = Nečitljivo
+Open it once more = Otvori je ponovno
+Too large = Prevelika
+Save it smaller = Spremi je manju
+No room for it = Nema mjesta
+The song has to wait while you look at it = Pjesma čeka dok je gledaš
+Not while something is recorded = Ne tijekom snimanja
+Open = Otvori
+#. "3 of 25" files
+_ of _ = _ od _
+#: menu_scene
+Zoom in = Povećaj
+#. the photo, by a quarter
+Turn = Okreni
+Slideshow = Prezentacija
+#. how long a slideshow shows it: "Each photo 5 s"
+Each photo = Svaka slika
+#. of the photos in a slideshow: Repeat, Once or Shuffle
+Order = Slijed
+Wallpaper = Pozadina
+Delete = Izbriši
+Once = Jednom
+_ s = _ s
+Can't save = Nije spremljeno
+#: title
+#. the date of a photo: _ is the day, # the year. The same for the other months
+Jan _, # = _. sij #.
+Feb _, # = _. velj #.
+Mar _, # = _. ožu #.
+Apr _, # = _. tra #.
+May _, # = _. svi #.
+Jun _, # = _. lip #.
+Jul _, # = _. srp #.
+Aug _, # = _. kol #.
+Sep _, # = _. ruj #.
+Oct _, # = _. lis #.
+Nov _, # = _. stu #.
+Dec _, # = _. pro #.
+#: around
+#. the button Back shows the whole photo again
+Whole = Cijela
+
+[videos.c]
+#: title
+Reconnecting = Obnavlja vezu
+Start over = Ispočetka
+#: choices
+#. the photo, by a quarter
+Turn = Okreni
+#. makes the picture smaller, so that all of it is to be seen
+Whole film = Cijela slika
+Delete = Izbriši
+#. makes the picture larger, so that it fills the display; its edges are lost
+Full screen = Cijeli zaslon
+#: begin_film
+#. the film plays, but its sound is of a kind the player does not know
+Can't play its sound = Nema zvuka
+#: load_film
+Can't read it = Nečitljivo
+#: scene
+Can't play this = Nije podržano
+Make it ready on the computer first = Najprije ga pretvori na računalu
+#: erase
+Deleting = Brisanje
+
+[books.c]
+#: looks
+Paper = Papir
+Night = Noć
+Dusk = Suton
+White = Bijela
+Sepia = Sepija
+Mint = Menta
+#: menu
+Go to = Idi na
+Chapters = Poglavlja
+Bookmarks = Oznake
+#. of a book: Serif, as in print, or Sans, the letters of the player
+Font = Slova
+#. of the letters in a book: Medium, Large or Small. Where the words are too long: A, A+ and A-
+Size = Veličina
+#. the colors of a book's pages: Paper, Night, Dusk, White, Sepia, Mint, or Player for those of the player
+Colors = Boje
+#. the pages turn by themselves: Off, or after "10 s"
+Auto turn = Listanje
+Delete = Izbriši
+#: put_part
+#. how far one has read
+_% = _%
+#: menu_value
+Medium = Srednja
+Large = Velika
+Small = Mala
+_ s = _ s
+#. the colors of the system, see Style
+Player = Player
+#: place_row
+#. the place where one was before; behind it stands how far that is: "Back to 4%"
+Back to = Natrag na
+#: row_says
+Mark this page = Dodaj oznaku
+Delete this mark = Izbriši oznaku
+#: panel_lines
+Your page is kept = Stranica se pamti
+until you switch off = dok ne isključiš
+Page _ of _ = Stranica _ od _
+Page _ = Stranica _
+Chapter: _ min left = Poglavlje: još _ min
+#: scene_list
+#. no chapters
+This book has none = Ovdje ih nema
+You find your marked pages here = Ovdje su tvoje označene stranice
+#: scene_panel
+Cancel = Natrag
+Read = Čitaj
+#: scene
+Can't read it = Nečitljivo
+This page is empty = Stranica je prazna
+Try the next page = Pokušaj sljedeću
+#: turn
+The end = Kraj
+The beginning = Početak
+#: key_apart
+#. the title of the question whether it is to be deleted
+Bookmark = Oznaka
+#. there is no room for another one
+The list is full = Popis je pun
+#: here in other words than elsewhere
+#. for the chapters
+Searching = Traži
+
+[memos.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = sij|Siječanj|siječnja
+February = velj|Veljača|veljače
+March = ožu|Ožujak|ožujka
+April = tra|Travanj|travnja
+May = svi|Svibanj|svibnja
+June = lip|Lipanj|lipnja
+July = srp|Srpanj|srpnja
+August = kol|Kolovoz|kolovoza
+September = ruj|Rujan|rujna
+October = lis|Listopad|listopada
+November = stu|Studeni|studenoga
+December = pro|Prosinac|prosinca
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D. S Y.
+#: when
+Yesterday _ = Jučer _
+#. with a time: "Today 14:32"
+Today _ = Danas _
+#. the order of a date in front of a time: see "W, S D"
+S D = D. S
+#: why
+Getting ready = Priprema
+The card is full = Kartica puna
+Radio is recording = Radio snima
+#: cure
+Try another card = Probaj drugu karticu
+Delete some first = Prvo oslobodi mjesto
+#. the radio is recording, so the microphone cannot: it has to be stopped there
+Stop it in Radio = Zaustavi u Radiju
+#: below_disc
+The player is full = Player je pun
+#: disc
+Record = Snimaj
+#: row
+Just now = Upravo sada
+In the player = U playeru
+On the SD card = Na SD kartici
+#: scene_menu
+#. in the menu of a recording: it is heard with another voice, and saved as a new one
+Change voice = Promijeni glas
+New name = Novi naziv
+Delete = Izbriši
+#: scene
+One moment = Trenutak
+#. the button Play leads to the recording that plays already; as "Play"
+Show = Prikaži
+#. the button Play plays this recording. It stands beside "Delete", and both have 76 pixels together
+Play = Pusti
+#: find_space
+#. there is hardly any room for a recording
+Less than 1 min free = Manje od 1 min
+#. there is room on the card for a recording of so many minutes
+_ min free = _ min slobodno
+_ hours free = _ h slobodno
+#: step
+#. the list shows only the newest recordings; the others are found in Files
+Older ones: in Files = Starije: Datoteke
+#: leap
+#. a place in the recording that one wants to find again
+Mark _ = Oznaka _
+#. the button Prev has led to the beginning of the recording
+Beginning = Početak
+#: stuck
+#. delete it: the storage in the player can only be changed over USB
+Needs a computer = Može samo računalo
+
+[clockapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = sij|Siječanj|siječnja
+February = velj|Veljača|veljače
+March = ožu|Ožujak|ožujka
+April = tra|Travanj|travnja
+May = svi|Svibanj|svibnja
+June = lip|Lipanj|lipnja
+July = srp|Srpanj|srpnja
+August = kol|Kolovoz|kolovoza
+September = ruj|Rujan|rujna
+October = lis|Listopad|listopada
+November = stu|Studeni|studenoga
+December = pro|Prosinac|prosinca
+#. days of the week: the short name, and behind | the whole one
+Monday = pon|Ponedjeljak
+Tuesday = uto|Utorak
+Wednesday = sri|Srijeda
+Thursday = čet|Četvrtak
+Friday = pet|Petak
+Saturday = sub|Subota
+Sunday = ned|Nedjelja
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D. S Y.
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = P U S Č P S N
+#: title_next
+#. the day of the week, all of it: the title of the Clock. It is the L from above, and stays as it is
+L = L
+#: scene_clock
+Set the time = Namjesti sat
+Set the date = Namjesti datum
+What time is it? = Koliko je sati?
+Set the clock = Namjesti sat
+#. the order of a date, see above
+W, M D = W, D. M
+#. the same where the day of the week stands at the top: only the day and the month
+M D = D. M
+12 hours = 12 sati
+24 hours = 24 sata
+Cancel = Natrag
+#. the button Play leads on from the time to the date
+Date = Dan
+Done = OK
+#: scene_alarm
+Alarm = Budilica
+#. the day on which the alarm rings: "On Monday"
+On _ = _
+#. the time until the alarm rings: "In 7 h 30 min"
+In _ h _ min = Za _ h _ min
+In _ min = Za _ min
+No alarm = Nema budilice
+#: scene_watch
+Stopwatch = Štoperica
+#. of the stopwatch: "Lap 3"
+Lap _ = Krug _
+#. of the stopwatch: the button M takes the time and goes on
+Lap = Krug
+#. back to 0:00
+Reset = Nula
+Stop = Stani
+#. with what was asked about
+Go on = Nastavi
+Start = Kreni
+#: scene_timer
+Time's up = Vrijeme isteklo
+Timer = Odbrojavanje
+#. the time at which the timer ends: "Until 12:30"
+Until _ = Do _
++1 min = +1 min
+#. the button M gives the timer more time, before it runs
+Longer = Duže
+#: scene_dates
+#. the title of the calendar: month and year, see above
+N Y = N Y.
+Calendar = Kalendar
+Earlier = Prije
+Today = Danas
+Later = Poslije
+
+[alarmsapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = sij|Siječanj|siječnja
+February = velj|Veljača|veljače
+March = ožu|Ožujak|ožujka
+April = tra|Travanj|travnja
+May = svi|Svibanj|svibnja
+June = lip|Lipanj|lipnja
+July = srp|Srpanj|srpnja
+August = kol|Kolovoz|kolovoza
+September = ruj|Rujan|rujna
+October = lis|Listopad|listopada
+November = stu|Studeni|studenoga
+December = pro|Prosinac|prosinca
+#. days of the week: the short name, and behind | the whole one
+Monday = pon|Ponedjeljak
+Tuesday = uto|Utorak
+Wednesday = sri|Srijeda
+Thursday = čet|Četvrtak
+Friday = pet|Petak
+Saturday = sub|Subota
+Sunday = ned|Nedjelja
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D. S Y.
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = P U S Č P S N
+#: tune_names
+#. the name of a tune for the alarm: the light before the sun
+First light = Prvo svjetlo
+Bells = Zvona
+#. the name of a tune for the alarm: it climbs
+Rising = Uspon
+Beeps = Signal
+#: its_name
+#. in the place of its name: its file is not there any more, or can't be played
+Song missing = Nema pjesme
+#: until
+#. the day on which the alarm rings: "On Monday"
+On _ = _
+In _ min = Za _ min
+#. the time until the alarm rings: "In 7 h 30 min"
+In _ h _ min = Za _ h _ min
+#: which_day
+Today = Danas
+Tomorrow = Sutra
+#: row_of_a_new_one
+New alarm = Nova budilica
+#: about_it
+#. the time at which the timer ends: "Until 12:30"
+Until _ = Do _
+#: scene_list
+Set the clock = Namjesti sat
+No alarm = Nema budilice
+What time is it? = Koliko je sati?
+Edit = Uredi
+#: seconds
+_ s = _ s
+#: item_row
+#. a row with On or Off: every day another song of the folder
+New daily = Mijenjaj
+Volume = Glasnoća
+#. a row with Off, 30 s, 1 min or 3 min: the alarm begins quietly, and so long it gets louder
+Fade in = Postupno
+#. a row with 3 to 20 min: a button was pressed, and so much later the alarm rings again
+Snooze = Odgodi
+#. a row with On or Off: the alarm does not ring the next time, but after that again
+Skip next = Preskoči
+Delete = Izbriši
+#: scene_dial
+Alarm sound = Zvuk budilice
+#. this song, as the sound of the alarm
+Use it = Uzmi
+OK = OK
+#: key_list
+#. there are 24 already
+No more alarms = Nema više mjesta
+#: here in other words than elsewhere
+#. the battery. In Files: there is no room on the storage
+Full = Najglasnije
+
+[toneapp.c]
+#: buttons
+Move = Pomakni
+#. without the equalizer
+Without = Bez
+Next = Dalje
+Edit = Uredi
+#: foot
+#. the first of the five sliders of the equalizer: Deep bass, Warmth, Voices, Clarity, Sparkle
+Deep bass = Duboki bas
+Warmth = Toplina
+Voices = Glasovi
+Clarity = Jasnoća
+Sparkle = Sjaj
+Treble = Visoki
+#: heard
+Not for the radio = Ne za radio
+#: key
+Choose a sound first = Prvo odaberi zvuk
+
+[files.c]
+#: count_text
+_ file = datoteka: _
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = datoteka: _
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = još _ min
+_ s left = još _ s
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = sij|Siječanj|siječnja
+February = velj|Veljača|veljače
+March = ožu|Ožujak|ožujka
+April = tra|Travanj|travnja
+May = svi|Svibanj|svibnja
+June = lip|Lipanj|lipnja
+July = srp|Srpanj|srpnja
+August = kol|Kolovoz|kolovoza
+September = ruj|Rujan|rujna
+October = lis|Listopad|listopada
+November = stu|Studeni|studenoga
+December = pro|Prosinac|prosinca
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D. S Y.
+#: about
+Put one in = Stavi karticu
+#. there is no file system on the card, or a damaged one
+Can't be read = Nečitljivo
+Can't be changed = Ne mijenja se
+#. first line of two, with "can copy to it": the storage inside the player
+Only a computer = Samo računalo
+#. first line of two, with "can only be read": the card
+It is locked and = Zaključana je,
+It is damaged and = Oštećena je,
+#. second line, after "Only a computer"
+can copy to it = može ovamo pisati
+#. second line, after "It is locked and"
+can't be changed = samo za čitanje
+#. "7.3 GB free"
+_ free = slob. _
+#. whether steps are counted: on or off
+Counting = Broji se
+Parts can't be read = Dio je nečitljiv
+#: read_folder
+Reading = Čita se
+#: stays
+Only a computer can change it: Settings, Storage, Copy files = Mijenja se samo s PC-a: Postavke, Pohrana, Kopiranje
+#: entry
+New folder = Nova mapa
+#: foot_of_entry
+#. how many files and folders are in this folder: "12 inside". There is little room
+_ inside = unutra _
+Empty = Prazno
+#: scene_folder
+Keep a copy of your files = Čuvaj kopiju svojih datoteka
+Check the card. Copy what you can = Provjeri karticu. Kopiraj što možeš
+Copy here = Kopiraj ovdje
+Move here = Premjesti ovdje
+#: gauge
+#. below a number in a ring: "38%" / "full". If it is wider than 26 pixels it is left out
+full = puno
+#: scene_first
+Copy to = Kopiraj u
+Move to = Premjesti u
+#. where one is told how to do it: the names of the group and of its row
+Settings, Storage = Postavke, Pohrana
+#: scene_store
+Open = Otvori
+Check card = Test kartice
+Format card = Formatiraj
+Insert a card to see its files = Stavi karticu da vidiš datoteke
+#. with the size of the card in it: "14.8 GB"
+Format it to use its _ here = Formatiraj je za njezinih _
+A computer may help: Settings, Storage, Copy files = Pokušaj s PC-a: Postavke, Pohrana, Kopiranje
+#. the card in the slot
+It does not answer. Try it in a computer = Ne odgovara. Isprobaj je u računalu
+Add files: Settings, Storage, Copy files = S PC-a: Postavke, Pohrana, Kopiranje
+#: scene_menu
+Copy to... = Kopiraj...
+Move to... = Premjesti...
+New name = Novi naziv
+Delete = Izbriši
+Details = Detalji
+File = Datoteka
+Folder = Mapa
+#: open_list
+#. none of the songs in a playlist is on the player
+Songs not found = Nema tih pjesama
+#: open_entry
+#. a folder has this name twice, so neither can be opened
+Two with this name = Dva ista naziva
+#. there are too many folders in folders
+Too many folders = Previše mapa
+It is playing = Upravo svira
+#: taping
+Radio is recording = Radio snima
+#: choose
+#. why a folder like Music can't be moved or get another name: the player looks for it in this place. A short message
+The player needs it = Player to treba ovdje
+#: play
+Insert a card = Umetni karticu
+#: look_first
+Can't be opened = Ne može se otvoriti
+Song = Pjesma
+Photo = Slika
+Video = Video
+Book = Knjiga
+#. of the player's system: the title above the question whether to install it
+New version = Nova verzija
+Playlist = Popis
+#: look_inside
+Nothing in here = Ovdje nema ničega
+#: here in other words than elsewhere
+#. the battery. In Files: there is no room on the storage
+Full = 100%
+
+[stepsapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = sij|Siječanj|siječnja
+February = velj|Veljača|veljače
+March = ožu|Ožujak|ožujka
+April = tra|Travanj|travnja
+May = svi|Svibanj|svibnja
+June = lip|Lipanj|lipnja
+July = srp|Srpanj|srpnja
+August = kol|Kolovoz|kolovoza
+September = ruj|Rujan|rujna
+October = lis|Listopad|listopada
+November = stu|Studeni|studenoga
+December = pro|Prosinac|prosinca
+#. days of the week: the short name, and behind | the whole one
+Monday = pon|Ponedjeljak
+Tuesday = uto|Utorak
+Wednesday = sri|Srijeda
+Thursday = čet|Četvrtak
+Friday = pet|Petak
+Saturday = sub|Subota
+Sunday = ned|Nedjelja
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D. S Y.
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = P U S Č P S N
+#: unit
+miles = milje
+km = km
+#: no_days
+#. the steps of each day are kept on one, and there is none
+Days need a card = Treba SD kartica
+#: thought
+Counting is off = Ne broji
+#. the clock is not set, so nobody knows which day the steps belong to
+No day is kept yet = Dani se ne spremaju
+#. the time at which the goal of today is reached at this pace: "18:40"
+Done at _ = Gotovo u _
+#. says the player, when nobody has walked yet today
+Take me for a walk = Povedi me u šetnju
+#. the steps that are left to the goal, and how long they take: "1 155 to go, 14 min"
+_ to go, _ min = Još _, _ min
+#. how far somebody has walked on this day, and how long
+_ miles, _ min = _ mi, _ min
+#. how far somebody has walked on this day, and how long
+_ km, _ min = _ km, _ min
+#. the goal was reached on all of them
+_ days in a row = Dana zaredom: _
+The best day so far = Najbolji dan dosad
+#. so many steps are missing to the most that a day ever had
+_ to your best day = Do rekorda: _
+_ kcal = _ kcal
+#. an offer: the button VOL makes this number of steps the goal
+{VOL} Goal: _? = {VOL} Cilj: _?
+#. the button VOL leads to the setting of the height
+{VOL} How tall are you? = {VOL} Tvoja visina?
+#: scene_day
+#. so many steps a day are wished for
+Goal = Cilj
+Today = Danas
+Yesterday = Jučer
+#. the order of a date beside the battery: W = Monday, short, L = Monday, all of it, D = 1 to 31, S = month, short, M = month in a date, N = month alone, Y = year. Other signs stay as they are
+W, S D = W, D. S
+#. below the steps of a day: its goal, "of 8 000". If it is too long, the player writes "/ 8 000"
+of _ = od _
+#. so many steps on average
+You walk _ a day = Hodaš _ na dan
+#. the goal, below "8 000"
+steps every day = koraka na dan
+Cancel = Natrag
+Done = OK
+_ steps = Koraka: _
+#. the button Play begins to count steps; there is little room
+Turn on = Uključi
+#. the button Play leads to the setting of the clock; there is little room
+Set clock = Sat
+#. the button Play leads to the calendar with all days; there is little room
+Month = Mjesec
+#. the title of the page for a walk, and of the button that leads there; there is little room
+Walk = Šetnja
+#: scene_month
+#. the title of the calendar: month and year, see above
+N Y = N Y.
+#. a day of the week and of the month, above the calendar: "Tue 29"
+W D = W D.
+_ miles = _ mi
+_ km = _ km
+Open = Otvori
+#: per_unit
+#. how long one takes: "15:20" above, "a mile" below
+per mile = / milja
+#. how long one takes: "9:30" above, "a km" below
+per km = po km
+#: record_of
+#. this walk
+Longest so far = Dosad najduža
+#. this walk
+Fastest so far = Dosad najbrža
+#: scene_past
+#. how long a walk took: "42:10" above, this below
+time = vrijeme
+steps = koraka
+#: scene_walk
+#. says the player during a walk, while somebody stands still
+Waiting for you = Čekam te
+Pause = Pauza
+Start = Kreni
+#. the button that ends this walk
+End = Kraj
+#. with what was asked about
+Go on = Nastavi
+#: scene_height
+#. the title of a page after the first walk: how tall the listener is, with the number below it
+Your height = Tvoja visina
+_ cm = _ cm
+#: scene_goal
+Height = Visina
+Weight = Težina
+#. km or miles
+Units = Jedinice
+#. whether steps are counted: on or off
+Counting = Brojanje
+_ lb = _ lb
+_ kg = _ kg
+Nothing is counted = Ništa se ne broji
+#. when steps are counted
+All day, in a pocket = Cijeli dan, u džepu
+#. how long one is, which follows from the height
+A step: _ inches = Korak: _ inča
+#. how long one is, which follows from the height
+A step: _ cm = Korak: _ cm
+#. why the player asks for the weight: to work out the energy, in kcal
+for the kcal = za kalorije
+Miles, feet, pounds = Milje, stope, funte
+km, cm and kg = km, cm i kg
+#: scene_none
+No sensor = Nema senzora
+This player can't count steps = Ovaj uređaj ne broji korake
+
+[pulseapp.c]
+#: none_free
+Delete one first = Prvo izbriši jedan
+#: voice_name
+#. a sound of Pulse, like the next eleven; this one is the large, low drum
+Drum = Bubanj
+Snare = Doboš
+#. a sound of Pulse: the small closed one, very short
+Cymbal = Činela
+#. a sound of Pulse: as if somebody knocks on wood
+Wood = Drvo
+#. a sound of Pulse: a drop of water
+Drop = Kap
+#. a sound of Pulse: a short tone of a synthesizer
+Synth = Synth
+Guitar = Gitara
+Piano = Klavir
+Bell = Zvono
+Glass = Staklo
+#. a sound of Pulse: several soft tones at once
+Chord = Akord
+#: row_drawn
+#. in Pulse: which tones a shape plays one after the other; a picture beside it shows them
+Melody = Melodija
+#. in Pulse: an octave lower, as it is, or an octave higher
+Pitch = Visina
+#. of one shape in Pulse, unlike the volume of the player
+Loudness = Jačina
+Echo = Jeka
+Tempo = Tempo
+#. the tones that all shapes of Pulse play in; the keys of a piano beside it show them
+Scale = Ljestvica
+Volume = Glasnoća
+#. makes a recording of what Pulse plays; it lies with the memos
+Record 1 minute = Snimi 1 minutu
+#. one of the listener's own in Pulse
+Delete pattern = Izbriši uzorak
+#: tick
+#. whoever shakes the player gets another pattern in Pulse
+Shake for a new one = Protresi: novi
+
+[liquidapp.c]
+#: job
+#. "it" is the player. The program Liquid says so when it opens
+Tilt or shake it = Nagni ili protresi
+
+[radioapp.c]
+#: record_in
+The player is full = Player je pun
+The card is full = Kartica puna
+Can't save: try again = Greška: probaj opet
+Getting ready = Priprema
+#: record
+No station yet = Još nema postaje
+#: buttons
+#. the button Play looks for a station
+Find one = Nađi jednu
+List = Popis
+#: plug
+Plug in headphones = Priključi slušalice
+#: reception
+Weak signal = Slab signal
+Good signal = Dobar signal
+#: title
+No station = Nema postaje
+#: line
+#. second line, after "Plug in headphones"
+as the antenna = kao antenu
+#. there is hardly any reception: the cable of the headphones is the antenna
+Let the cable hang = Neka kabel visi
+#: menu
+Auto = Auto
+Europe = Europa
+America = Amerika
+Japan = Japan
+Stations = Postaje
+Find stations = Traži postaje
+Record = Snimaj
+Stop = Stani
+#. the part of the world with its own radio band
+Region = Zona
+#. how well the station comes in: opens a page with a curve
+Signal = Signal
+#: list
+No stations yet = Nema postaja
+Plug in headphones as the antenna = Priključi slušalice kao antenu
+Find them all = Traži sve
+#. the search for the names of the stations: "Names 3/12"
+Names _ = Imena _
+Find all again = Traži ponovno
+Start = Kreni
+#. the radio plays each station for a moment: this one is to stay
+Stay = Ostani
+Listen = Slušaj
+#: options
+Remove = Ukloni
+#. the station that is taken out of the list
+Can be found again = Može se opet naći
+#. where a favorite station stands
+At the top of the list = Na vrhu popisa
+Until you switch off = Do isključivanja
+#: places
+Automatic = Automatski
+Europe, World = Europa, svijet
+For most countries = Za većinu zemalja
+For the USA and Canada = Za SAD i Kanadu
+76 to 95 MHz = 76 do 95 MHz
+#: chip
+#. the strength of a station: No signal, Very weak, Weak, Good, Very good
+No signal = Bez signala
+Very weak = Vrlo slab
+Weak = Slab
+Good = Dobar
+Very good = Vrlo dobar
+Paused = Pauza
+Go where the curve is highest = Idi gdje je krivulja najviša
+#. with what was asked about
+Go on = Nastavi
+#. changes the frequency by a very small step
+Fine-tune = Ugodi
+#: heaven
+Finding stations = Traženje
+_ station = postaja: _
+_ stations = postaja: _
+#: find
+Stop recording first = Zaustavi snimku
+#: favour
+#. there is no room for another one
+The list is full = Popis je pun
+#: do_station
+#. the station that is taken out of the list
+It comes back with the next search = Vraća se pri sljedećem traženju
+
+[fileask.c]
+#: count_text
+_ file = datoteka: _
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = datoteka: _
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = još _ min
+_ s left = još _ s
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = sij|Siječanj|siječnja
+February = velj|Veljača|veljače
+March = ožu|Ožujak|ožujka
+April = tra|Travanj|travnja
+May = svi|Svibanj|svibnja
+June = lip|Lipanj|lipnja
+July = srp|Srpanj|srpnja
+August = kol|Kolovoz|kolovoza
+September = ruj|Rujan|rujna
+October = lis|Listopad|listopada
+November = stu|Studeni|studenoga
+December = pro|Prosinac|prosinca
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D. S Y.
+#: answer
+#. of two files with the same name
+Keep both = Zadrži oboje
+#. the other answer to "Go on"
+Not now = Ne sada
+#. without the files that cannot be copied
+Copy the rest = Kopiraj ostatak
+#. with what was asked about
+Go on = Nastavi
+#. copies only what is not there yet, and leaves the others as they are
+Only new ones = Samo nove
+#: scene_facts
+#. of the letters in a book: Medium, Large or Small. Where the words are too long: A, A+ and A-
+Size = Veličina
+#. how many folders a folder holds: below its name, before a number
+Folders = Mape
+#. the button Play leads on from the time to the date
+Date = Dan
+#. in which folder it lies: before the name of the folder
+In = U
+Can't be changed = Samo čitanje
+Hidden = Skriveno
+#: scene
+Stop = Stani
+OK = OK
+#: ask_sure
+Your radio stations = Tvoje radiopostaje
+Your style = Tvoj stil
+Your memos = Tvoje bilješke
+Your favorite songs = Omiljene pjesme
+#: consider
+#. with "3 files" in it: they are left out
+_ of over 4 GB: too big for this storage = Preko 4 GB je previše za ovu pohranu, _
+#. with "3 files" in it: they are left out
+_ with a name this storage can't hold = Ime se ne može zapisati, _
+Not all files = Ne sve
+Can't do it = Ne ide
+It needs _, but only _ are free = Treba _, a slobodno je samo _
+No space left = Nema mjesta
+The music stops = Glazba staje
+#: count
+It is gone = Toga više nema
+One of its folders can't be opened = Jedna njezina mapa se ne otvara
+#: open
+Copy = Kopiraj
+Move = Premjesti
+Delete = Izbriši
+Details = Detalji
+The card is no longer there = Kartice više nema
+It is playing right now. Pause the music first = To upravo svira. Najprije pauziraj glazbu
+A folder can't go into itself = Mapa ne stane sama u sebe
+It is already here = Već je ovdje
+#. there are too many folders in folders
+Too many folders = Previše mapa
+There is a folder with this name = Već postoji mapa s tim nazivom
+There is a file with this name = Već postoji datoteka s tim nazivom
+
+[filejob.c]
+#: count_text
+_ file = datoteka: _
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = datoteka: _
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = još _ min
+_ s left = još _ s
+#: scene
+One moment = Trenutak
+Stop = Stani
+OK = OK
+#. "3 of 25" files
+_ of _ = _ od _
+#: add
+#. what stands between two sentences
+_. _ = _. _
+#: not_there
+Not everything was done = Nije sve obavljeno
+#: fail
+It stopped halfway = Stalo je na pola puta
+You took the card out = Kartica je izvađena
+Put it back in: the player repairs it = Vrati je: player će je popraviti
+Nothing can be saved there = Tamo se ništa ne može spremiti
+Keep a copy of your files = Čuvaj kopiju svojih datoteka
+Not finished = Nedovršeno
+#: halt
+Stopping = Zaustavljanje
+#: say_what_was_done
+Copied = Kopirano
+Moved = Premješteno
+Stopped = Zaustavljeno
+#. the storage after files were deleted
+Now _ free = Sada slob. _
+It is full = Puno je
+#. with "3 files" in it
+_ deleted = Izbrisano _
+#. with a size in it, as "1.42 GB", or with "3 files"
+_ copied = Kopirano _
+Nothing deleted = Ništa nije izbrisano
+Nothing copied = Ništa nije kopirano
+#. with a number in it, of files
+_ could not be read = Nije pročitano: _
+#. with a number in it, of files
+_ left out = Preskočeno: _
+#. with a number in it, of files
+_ were there already = Već je bilo tamo: _
+All are in their new place = Sve su na novom mjestu
+Nothing is lost = Ništa nije izgubljeno
+#: repair
+The card is fine again = Kartica je opet tu i u redu
+#: open
+Copying = Kopiranje
+Moving = Premještanje
+Deleting = Brisanje
+The alarm rang = Zazvonila je budilica
+
+[card.c]
+#: count_text
+_ file = datoteka: _
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = datoteka: _
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = još _ min
+_ s left = još _ s
+#: result
+Check card = Test kartice
+Not finished = Nedovršeno
+Formatted = Formatirano
+#: conclude
+It holds only about _ and loses all the rest. Use another card = Ima samo oko _ mjesta i gubi ostalo. Uzmi drugu
+#. the card says that it has more room than it really has
+Fake card = Lažna kartica
+#: use
+#. the card is formatted: "FAT32, with folders for your files."
+_, with folders for your files = _, s mapama za tvoje datoteke
+#. the card has been formatted
+Ready = Gotovo
+#: turn
+Broken card = Neispravna
+It saves nothing new. Copy your files to another card = Ne sprema ništa novo. Kopiraj datoteke na drugu karticu
+#: format
+It loses your files. Use another card = Gubi tvoje datoteke. Uzmi drugu karticu
+#: verdict
+Fast enough, but it can't be changed = Može se samo čitati, ali dovoljno brzo
+It can be read. Format it to use it here = Može se čitati. Formatiraj je za upotrebu ovdje
+It is full, but fast enough = Puna je, ali dovoljno brza
+Fast enough for everything = Dovoljno brza za sve
+Bad contact = Loš kontakt
+Take the card out and put it in again = Izvadi karticu i stavi je opet
+Slow = Spora
+Songs may take a moment to start = Pjesme kreću malo kasnije
+#. only a little slow, and only when files are copied to it
+Slow to write = Sporo piše
+It copies slowly, but it is fine = Samo kopiranje traje dugo
+The card is fine = Sve je u redu
+#: failed
+You took it out. Put it in and start again = Kartica je izvađena. Stavi je i počni ispočetka
+You took it out = Kartica je izvađena
+#. the card was exchanged in the middle
+Another card = Druga kartica
+This is not the same card. Nothing on it was changed = Ovo nije ista kartica. Na njoj ništa nije mijenjano
+Damaged = Oštećena
+It saves nothing. Use another card = Ništa ne sprema. Uzmi drugu karticu
+Copy your files to another card and use that one = Kopiraj datoteke na drugu karticu i koristi nju
+#: run
+Formatting = Formatiranje
+Checking = Test kartice
+#: scene_asks
+#. with what was asked about
+Go on = Nastavi
+#. the other answer to "Go on"
+Not now = Ne sada
+The music stops = Glazba staje
+#: scene_works
+Leave the card in = Ne vadi karticu
+Writing = Pisanje
+Reading = Čitanje
+Stop = Stani
+#: scene_ended
+OK = OK
+#. beside Reads or Writes: "20 MB/s"
+_/s = _/s
+Writes = Pisanje
+Reads = Čitanje
+#: begin
+#. what is on the card that is to be formatted: "3 GB of files"
+_ of files = Datoteke: _
+Can't be read here = Ne može se čitati
+Parts can't be read = Dio je nečitljiv
+Almost empty = Gotovo prazna
+Delete all = Izbriši sve
+#: open
+Stopped = Zaustavljeno
+The alarm rang = Zazvonila je budilica
+Format card = Formatiraj
+Locked = Zaključana
+Too small = Premala
+It can't be changed. Old cards do that: copy your files to another card = Ne može se mijenjati. To rade stare kartice: kopiraj datoteke na drugu
+This card is too small to be formatted here = Kartica je premala da bi se ovdje formatirala
+
+[recapp.c]
+#: set_engine_error
+Can't save = Nije spremljeno
+Try another card = Probaj drugu karticu
+Restart the player = Ponovno pokreni
+#. the card
+Put it back in = Vrati je
+No microphone = Bez mikrofona
+Too long = Predugo
+#. a new recording: this one cannot become longer
+Begin a new one = Počni novu
+#. first line of two, with "recordings"
+Too many = Previše
+Delete old ones = Izbriši stare
+Storage full = Pohrana puna
+Card full = Kartica puna
+#. by deleting something
+Delete something = Oslobodi mjesto
+#. the same the other way round: the next recording goes onto the SD card
+The card has room = Kartica ima mjesta
+#. the recording has ended because the SD card is full or broken, which stands above. The next one goes into the player itself
+The player has room = Player ima mjesta
+#: room_left
+_ min left = još _ min
+_ hours left = još _ h
+Nearly full = Skoro puno
+#: headline
+Paused = Pauza
+#: ended
+Recording stopped = Snimanje stalo
+#. second line, after "Too many"
+recordings = snimaka
+Memo not saved = Nije spremljena
+#. with the name of a recording: "Memo 7 is saved"
+_ is saved = _ spremljena
+#. of a recording whose card was pulled out: minutes and seconds
+Saved up to _ = Spremljena do _
+#. the seconds of that recording that are missing
+The last _ s are lost = Manjka kraj: _ s
+The last _ s is lost = Manjka kraj: _ s
+Back = Natrag
+#: scene
+#. in the Recorder the button Back ends and saves the recording; with "Change voice" Play saves the new one. These may be two different words
+Save = Kraj
+#. the button M sets a mark in the recording. Up to 32 pixels; longer ones become a small flag
+Mark = Oznaka
+#: finish
+Too short, not kept = Prekratko, odbačeno
+#. the marks of a recording, for want of room; the recording itself is saved
+Marks not saved = Oznake izgubljene
+Saved = Spremljeno
+#: recapp_key
+Paused: try again = Pauza: pokušaj opet
+Can't set a mark = Oznaka ne uspijeva
+
+[usbapp.c]
+#: count_text
+_ file = datoteka: _
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = datoteka: _
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = još _ min
+_ s left = još _ s
+#: stay
+#. the computer copies
+Leave the cable in = Ne vadi kabel
+#: not_all
+Not all saved = Nije sve tu
+#: words
+#. the player, into the computer
+Plug it in = Priključi ga
+One moment = Trenutak
+No computer = Nema računala
+Some cables only charge: try another = Neki kabeli samo pune: probaj drugi
+#. a program on the computer sends the files; nothing is left to do here
+The computer is copying = Računalo kopira
+Copying = Kopiranje
+Reading = Čitanje
+Reconnect the player and copy the last files again = Spoji player ponovno i opet kopiraj zadnje datoteke
+#. only the drive has to be ejected
+Almost done = Skoro gotovo
+#. "eject" as the computer calls it: what makes a drive safe to remove
+Eject the player on the computer, then unplug it = Izbaci player na računalu, pa ga odspoji
+Unplug now = Sada odspoji
+Everything is saved = Sve je spremljeno
+The last files are being saved = Zadnje datoteke se spremaju
+Unplugged = Odspojeno
+Next time, eject the player first = Sljedeći put prvo izbaci player
+#. the cable was pulled out before the last file was complete
+Too early = Prerano
+The cable came out. Copy the last file once more = Kabel je izašao. Ponovno kopiraj zadnju datoteku
+Copy songs to the folder Music = Kopiraj pjesme u mapu Music
+Copy photos to the folder Photos = Kopiraj slike u mapu Photos
+Copy videos to the folder Videos = Kopiraj videe u mapu Videos
+Copy books to the folder Books = Kopiraj knjige u mapu Books
+#. with a size in it, as "1.42 GB", or with "3 files"
+_ copied = Gotovo _
+The card is locked = Kartica je zaključana
+#. the computer can only copy to that: the storage in the player cannot be changed
+Use the SD card = Koristi SD karticu
+#. the computer sees both: a song can be copied to the storage in the player or to the card
+Player or SD card = Player ili SD kartica
+You can only copy from the player = Datoteke se mogu kopirati samo s playera
+#. the storage in the player cannot be read
+Insert an SD card to copy files to it = Umetni SD karticu i na nju kopiraj datoteke
+The computer says when it is done = Računalo će javiti kad završi
+#. beside Reads or Writes: "20 MB/s"
+_/s = _/s
+#: scene
+#. with what was asked about
+Go on = Nastavi
+Stop anyway = Ipak zaustavi
+#. the computer still uses the storage of the player
+Still in use = Još se koristi
+Eject it first, or files may get lost = Prvo ga izbaci, inače gubiš datoteke
+OK = OK
+#. the other answer to "Go on"
+Not now = Ne sada
+#. everything is copied, and the cable can stay
+Keep charging = Nastavi puniti
+Stop = Stani
+
+[usbalarm.c]
+#: alarm_scene
+Alarm = Budilica
+Timer = Odbrojavanje
+#. the alarm rings; a button puts it off for some minutes
+Any button: later = Tipka: odgodi
+#. the alarm rings: this button is held, and it is switched off
+Hold {Back} Off = {Back} 2 s: isključi
+Press any button = Pritisni tipku
+
+[updateapp.c]
+#: count_text
+_ file = datoteka: _
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = datoteka: _
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = još _ min
+_ s left = još _ s
+#: with_computer
+To get a newer one, install it with a computer, like this one = Novija se instalira s računala, kao i ova
+#: tell_about
+#. the file is not newer than what the player has
+Nothing to do = Nije potrebno
+The player has version _ already = Player već ima verziju _
+#. the file of a new version, as the cable came out too early
+Not complete = Nije potpuna
+Copy the file again. Wait until the computer is done before you unplug it = Ponovno kopiraj datoteku. Kabel odspoji tek kad računalo završi
+#. the file of a new version is for another model
+Wrong player = Krivi player
+This file is for a different model. Nothing was changed = Ova je datoteka za drugi model. Ništa nije promijenjeno
+#. for the new version, as long as another one is there
+No room = Nema mjesta
+#. the new version cannot be installed from its file, only with a computer
+Not this way = Ovako ne ide
+Go back to the first version in Settings, then update from there = U Postavkama se vrati na prvu verziju, pa ažuriraj s nje
+#: refused
+#. the new version: the player keeps the one it has
+Not saved = Nespremljena
+The player restarts to put its storage in order. Then it asks you again = Player se ponovno pokreće i sređuje pohranu. Zatim opet pita
+The player can't store it. Nothing was changed = Player je ne može spremiti. Ništa nije promijenjeno
+#: unread
+You took it out. Put it in and start again = Kartica je izvađena. Stavi je i počni ispočetka
+#: scene_work
+#. the new version is being written; below it stands how much is done
+Updating = Ažuriranje
+Restarting = Pokreće se
+Leave the card in = Ne vadi karticu
+One moment = Trenutak
+#: scene
+#. the other answer to "Go on"
+Not now = Ne sada
+#. the answer that installs the new version
+Update now = Ažuriraj sada
+#. of the player's system: the title above the question whether to install it
+New version = Nova verzija
+Version = Verzija
+The player restarts = Player se pokreće
+Charge it a little. Then it goes on by itself = Malo ga napuni. Onda se nastavlja samo
+#. to the version that was installed first
+Go back = Vrati se
+Your songs and settings stay = Pjesme i postavke ostaju
+#. to the version with that number, the one that was installed first
+Back to _ = Natrag na _
+Part of it is damaged. Go back, then copy its file again = Dio je oštećen. Vrati se, pa ponovno kopiraj njezinu datoteku
+#. the one that was installed with a computer
+The first version is still there, too = I prva je verzija još uvijek tu
+To get a newer one, copy its file onto the player = Za noviju kopiraj njezinu datoteku na player
+OK = OK
+#: open
+#. the player, to the version it had before the update
+It went back = Vratio se
+Version _ did not start well. Nothing is lost. Wait for the next one = Verzija _ nije se dobro pokrenula. Ništa nije izgubljeno. Pričekaj sljedeću
+#: key
+#. the new version, after "Not now"
+It waits in Settings = Čeka u Postavkama
+
+[nameapp.c]
+#: count_text
+_ file = datoteka: _
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = datoteka: _
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = još _ min
+_ s left = još _ s
+#: change
+The name is full = Nema više mjesta
+#: scene
+New name = Novi naziv
+New folder = Nova mapa
+#: finish
+Type a name first = Upiši naziv
+Windows forbids it = Windows to brani
+This name is taken = Naziv je zauzet
+#: lay_out
+abcdefghijklm = abcčćdđefghijklm
+nopqrstuvwxyz = noprsštuvzžqwxy
+
+[namejob.c]
+#: count_text
+_ file = datoteka: _
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = datoteka: _
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = još _ min
+_ s left = još _ s
+#: work
+#. the card was exchanged in the middle
+Another card = Druga kartica
+This name is taken = Naziv je zauzet
+#: scene
+Moving = Premještanje
+New name = Novi naziv
+New folder = Nova mapa
+Moved = Premješteno
+Stopped = Zaustavljeno
+One moment = Trenutak
+
+[epubapp.c]
+#: scene
+Can't read it = Nečitljivo
+Copy it once more = Kopiraj je opet
+Locked = Zaključana
+Only the shop's own app can open it = Otvara je samo aplikacija trgovine
+#. for the new version, as long as another one is there
+No room = Nema mjesta
+Open it once more = Otvori je ponovno
+Too large = Prevelika
+Make it ready on the computer first = Najprije je pretvori na računalu
+No room for it = Nema mjesta
+Not while something is recorded = Ne tijekom snimanja
+Only pictures = Samo slike
+There is no text in this book = U ovoj knjizi nema teksta
+Getting ready = Priprema
+Stop = Stani
+
+[recsetapp.c]
+#: tell
+_ MB an hour = _ MB na sat
+Voices stand out = Glasovi su jasniji
+All sounds stay = Svi zvukovi ostaju
+Can't save there = Tamo ne ide
+Nearly full = Skoro puno
+#. there is room on the card for a recording of so many minutes
+_ min free = _ min slobodno
+_ hours free = _ h slobodno
+#: name
+Quality = Kvaliteta
+Save to = Spremi na
+Noise filter = Filtar šuma
+#: value
+Best = Najbolja
+Small = Mala
+Good = Dobra
+#. the colors of the system, see Style
+Player = Player
+#: change
+The card is full = Kartica puna
+The player is full = Player je pun
+
+[aboutapp.c]
+#: look
+Processor = Procesor
+_% at _ MHz = _% na _ MHz
+Running for = Radi već
+No fault for = Bez greške već
+_ h _ min = _ h _ min
+#: scene
+#. of the player's system: the title above the question whether to install it
+New version = Nova verzija
+Version = Verzija
+
+[shelf.c]
+#: large
+#. "3 of 25" files
+_ of _ = _ od _
+#: words
+Next = Dalje
+Can't play this = Nije podržano
+
+[ringapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = sij|Siječanj|siječnja
+February = velj|Veljača|veljače
+March = ožu|Ožujak|ožujka
+April = tra|Travanj|travnja
+May = svi|Svibanj|svibnja
+June = lip|Lipanj|lipnja
+July = srp|Srpanj|srpnja
+August = kol|Kolovoz|kolovoza
+September = ruj|Rujan|rujna
+October = lis|Listopad|listopada
+November = stu|Studeni|studenoga
+December = pro|Prosinac|prosinca
+#. days of the week: the short name, and behind | the whole one
+Monday = pon|Ponedjeljak
+Tuesday = uto|Utorak
+Wednesday = sri|Srijeda
+Thursday = čet|Četvrtak
+Friday = pet|Petak
+Saturday = sub|Subota
+Sunday = ned|Nedjelja
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D. S Y.
+#: tune_names
+#. the name of a tune for the alarm: the light before the sun
+First light = Prvo svjetlo
+Bells = Zvona
+#. the name of a tune for the alarm: it climbs
+Rising = Uspon
+Beeps = Signal
+#: tells_what
+Time's up = Vrijeme isteklo
+Press any button = Pritisni tipku
+#. the alarm rings; a button puts it off for some minutes
+Any button: later = Tipka: odgodi
+#. the alarm rings: this button is held, and it is switched off
+Hold {Back} Off = {Back} 2 s: isključi
+#: tells_next
+Good night = Laku noć
+Good morning = Dobro jutro
+Good day = Dobar dan
+Good evening = Dobra večer
+#. the alarm was put off for some minutes. Above it stands when, in large figures
+Rings again = Opet će zvoniti
+Keep sleeping = Spavaj još
+#. the alarm is off, and there is another one on the same day; its time stands below
+Next alarm = Sljedeća budilica
+The alarm is off = Budilica je isklj.
+#: scene
+Timer = Odbrojavanje
+#. the order of a date beside the battery: W = Monday, short, L = Monday, all of it, D = 1 to 31, S = month, short, M = month in a date, N = month alone, Y = year. Other signs stay as they are
+W, S D = W, D. S
+#. the alarm rang, and nobody was there. Its time stands above
+Missed = Propušten
+OK = OK
+#: tune_on
+#. the memory card is too slow for a song: a tune rings instead
+Slow card = Spora kartica
+
+[bigapp.c]
+#: unknown
+#. an artist, an album or a genre whose name is not known
+Unknown = Nepoznato
+#: still
+The card is full = Kartica puna
+#. the player is still finding songs
+Still finding songs = Još traži pjesme
+#. all songs are known; their lists are being made, and so much of that is done
+Sorting: _% = Slaže: _%
+#. so many songs have been found; there will be more
+Songs so far: _ = Pjesama dosad: _
+#: ours
+Artists = Izvođači
+Albums = Albumi
+Genres = Žanrovi
+Search = Traži
+#. the songs of this artist or genre
+Play all = Sviraj sve
+#: scene
+#. there are too many artists or albums
+Too many to show = Ne stane sve
+Album by album = Album po album
+letter by letter = po slovima
+
+[bookshelf.c]
+#: large
+#. "3 of 25" files
+_ of _ = _ od _
+#: tell_time
+#. of a book
+_% read = Pročitano _%
+#. of a book that was never opened
+New = Nova
+_ min left = još _ min
+_ h left = još _ h
+_ h _ min left = još _ h _ min
+_ h _ min = _ h _ min
+
+[clipapp.c]
+#: voice_name
+#. of a recording: its voice is not changed. This one and the next nine answer: how does it sound?
+Original = Izvorni
+#. a lower voice
+Deep = Dubok
+#. a higher voice, like that of a child; neither a loud voice nor the height of something
+High = Visok
+#. a voice like that of a very large person
+Giant = Div
+Robot = Robot
+#. somebody whispers
+Whisper = Šapat
+#. a voice like that of somebody from another planet
+Alien = Svemirac
+#. a voice as through an old telephone
+Telephone = Telefon
+Echo = Jeka
+#. a voice as in a church or in a concert hall, not in a corridor
+Hall = Dvorana
+#: no_song
+Can't read it = Nečitljivo
+#: full
+The player is full = Player je pun
+The card is full = Kartica puna
+#: save_begins
+Too long = Predugo
+#: buttons
+#. in the Recorder the button Back ends and saves the recording; with "Change voice" Play saves the new one. These may be two different words
+Save = Spremi
+Stop = Stani
+#. the button Play plays this recording. It stands beside "Delete", and both have 76 pixels together
+Play = Pusti
+#: play_key
+Choose a voice first = Prvo odaberi glas
+#: key
+Stopped = Zaustavljeno
+
+[powermenu.c]
+#: scene_menu
+Power off = Isključi
+Lock buttons = Zaključaj tipke
+#. the player is not switched off
+Stay on = Ostavi uključen
+#. a computer is at the cable: it is not to copy anything
+Just charge = Samo punjenje
+Computer = Računalo
+The recording is saved first = Snimka se najprije sprema
+#. of the clock, when the player is switched off now
+The timer stops = Odbrojavanje staje
+Hold {Play} to switch it on again = Drži {Play} za ponovno uključivanje
+#: scene_goodbye
+Goodbye = Doviđenja
+#: cable_in
+#. the player, into the computer
+Plug it in = Priključi ga
+Connect the player to the computer = Poveži player s računalom
+#. the other answer to "Go on"
+Not now = Ne sada
+#: power_leave
+Restarting = Pokreće se
+Start the installer on the computer. Unplug to go back = Pokreni instalaciju na računalu. Natrag: izvuci kabel
+#: taken
+The computer does the rest = Ostalo radi računalo
+#: power_repair
+One moment = Trenutak
+The player checks its storage = Player provjerava svoju pohranu
+
+[shell/help.c]
+#: __attribute__
+#. below the row that leads to the original system
+To come back here, switch off and on = Povratak ovamo: isključi i uključi
+#. below the row USB recovery
+For repairs with a computer = Za popravke s računalom
+Even during a song = Čak i usred pjesme
+When nothing plays = Kad ništa ne svira
+One moment = Trenutak
+Hold the button on your headphones until a light blinks = Drži tipku na slušalicama dok lampica ne zatreperi
+Nothing found. Hold the button until a light blinks = Ništa nije nađeno. Drži tipku dok lampica ne zatreperi
+No answer. Hold the button until a light blinks = Bez odgovora. Drži tipku dok lampica ne zatreperi
+No answer. Is it switched on? = Bez odgovora. Jesu li uključene?
+Switch it on or bring it nearer = Uključi ih ili ih približi
+#. the headphones are not in the list: the button on them
+Not in the list? Hold its button until a light blinks = Nema ih? Drži tipku dok lampica ne zatreperi
+Your songs and other files stay = Pjesme i druge datoteke ostaju
+To use it later, connect it again = Za kasnije korištenje opet ga poveži
+No music yet = Nema glazbe
+No photos yet = Nema slika
+No videos yet = Nema videa
+No books yet = Nema knjiga
+No songs here = Nema glazbe
+It plays MP3, FLAC, M4A, OGG, WMA, APE and WAV = Svira MP3, FLAC, M4A, OGG, WMA, APE i WAV
+No photos here = Nema slika
+It shows JPEG, PNG, BMP and GIF = Prikazuje JPEG, PNG, BMP i GIF
+No videos here = Nema videa
+It shows AMV and AVI = Prikazuje AMV i AVI
+No books here = Nema knjiga
+It opens TXT and EPUB = Otvara TXT i EPUB
+#: say_closed
+Nothing can be saved until you switch off and on = Ništa se ne sprema dok ne isključiš i uključiš
+Nothing can be saved until the player is charged = Ništa se ne sprema dok ne napuniš player
+Worn out: everything still plays, but nothing more can be saved = Istrošeno: sve još svira, ali ništa novo se ne može spremiti
+Everything still plays, but nothing is saved until a computer repairs it = Sve još svira, ali ništa se ne sprema dok ga računalo ne popravi
+#: say_new
+#. the same place, when there is a file with a newer version of the player's system: it can be had behind this row. One line; "there is a new version" is as good
+A new version waits = Nova verzija čeka

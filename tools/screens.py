@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Draws the pictures for the documentation with the simulator. All that is on them is made up here: songs, covers, photos, a
-film, a book, stations, devices and a year of steps. Needs Pillow, numpy, Noto Sans, ffmpeg and mkfs.fat.
+film, books, stations, devices and a year of steps. Needs Pillow, numpy, Noto Sans, ffmpeg and mkfs.fat.
 
-  make -C sim && tools/screens.py [-o DIRECTORY] [NAME]...
+  tools/screens.py [-o DIRECTORY] [NAME]...
 
 hero.png in docs/, or in another directory, is the row at the top of the README. Each screen of SINGLE becomes screens/NAME.png there,
 and those of a row in STRIPS become one picture side by side; themes.png has all colors but the first, with their names. Names choose
@@ -28,14 +28,20 @@ ROOT = Path(__file__).resolve().parent.parent
 SIM = ROOT / "sim/sim"
 FONT = "/usr/share/fonts/noto/NotoSans-Bold.ttf"
 sys.path.insert(0, str(ROOT / "sim"))
+import cover as bookcover  # noqa: E402
 import days  # noqa: E402
+import image  # noqa: E402
+import kept  # noqa: E402
+import mklang  # noqa: E402
 import screen  # noqa: E402
 import video  # noqa: E402
 from rows import ENTRY, IN_SONG, ROW  # noqa: E402
+from wakes import ORBIT, WEEKDAYS, alm, wake  # noqa: E402
+subprocess.run(["make", "-s", "-C", SIM.parent, "sim"], check=True)
 
 SONGS = {  # folder: kind of music, songs, and who made them: all of them, or each one
     "Neon": ("Electronic", ["Neon Harbor", "Afterglow", "Slow Motion City", "Last Exit", "Ultraviolet", "Home by Dawn"], ["Lumen Parade"]),
-    "Drift": ("Ambient", ["Event Horizon", "Pale Moons", "Signal Lost"], ["Lumen Parade"]),
+    "Drift": ("Ambient", ["Event Horizon", "Slow Gravity", "Signal Lost"], ["Lumen Parade"]),
     "Rain": ("Jazz", ["Window Seat", "Paper Boats"], ["Tin Lighthouse", "Mira Fallow"]),
     "Focus": ("Piano", ["One Thing", "Quiet Engine"], ["Mira Fallow", "Paper Comet"]),
 }
@@ -43,18 +49,19 @@ INSIDE = "Drift", "Rain"  # in the player's own storage, the others on the card
 FEW = {  # storages with only so many folders, and how many songs are in each
     "alone": {"Night Swim": 12},
     "two": {"The Long Way Home": 9, "Paper Lanterns": 11},
+    "goeson": {},  # the chapters of an audiobook instead
 }
 LONG = "Event Horizon"  # the one that is played
 LISTS = {  # beside the folders, as a computer writes them
     "Favorites": ["Drift/Event Horizon", "Neon/Afterglow", "Rain/Paper Boats", "Focus/Quiet Engine", "Neon/Home by Dawn"],
-    "Sunday": ["Neon/Slow Motion City", "Drift/Signal Lost", "Rain/Window Seat", "Neon/Last Exit", "Drift/Pale Moons", "Focus/One Thing"],
+    "Sunday": ["Neon/Slow Motion City", "Drift/Signal Lost", "Rain/Window Seat", "Neon/Last Exit", "Drift/Slow Gravity", "Focus/One Thing"],
 }
 SUNG = "Rain/Paper Boats", """[00:01.00]Fold the night in two
 [00:05.00]Paper boats at sea
 [00:09.00]Bring the morning home
 [00:13.00]Light the way for me
 """
-STATIONS = """* 88.3 +++ MOON 88
+STATIONS = """* 88.3 +++ WAVE 88
 * 101.9 ++++ NIGHT FM
 90.2 ++ HARBOR
 93.7 ++++ LANTERN
@@ -65,19 +72,21 @@ STATIONS = """* 88.3 +++ MOON 88
 RECORDED = {  # what the Recorder has already: when that was, its name, seconds, and marks in it
     "2026-11-03 09:15:00": ("MEMO0001", 134, [31, 77, 102]),
     "2026-12-30 18:07:00": ("MEMO0002", 48, []),
-    "2026-12-31 07:52:00": ("MOON 88", 215, []),
+    "2026-12-31 07:52:00": ("WAVE 88", 215, []),
 }
-PHOTOS = {"Lakes": [("First light", 3, .30), ("Noon", 8, .62), ("After sunset", 5, .12)], "Hills": [("Blue hour", 11, .16), ("The pass", 14, .45)], "Nights": [("Half moon", 21, .0), ("Stars", 24, .04)],
+WAKES = alm(wake("5:30", on=0), wake("6:45", WEEKDAYS, song=1, rise=1), wake("8:30", 96, tune=ORBIT), wake("22:45", on=0), songs=[("/Music/Neon", "Home by Dawn.mp3")])  # the alarms
+PHOTOS = {"Lakes": [("First light", 3, .30), ("Noon", 8, .62), ("After sunset", 5, .12)], "Hills": [("Blue hour", 11, .14), ("The pass", 14, .45)], "Nights": [("Far town", 21, .0), ("Stars", 24, .04)],
           "Summer": [(f"IMG_{i + 1:04}", 30 + i, sun) for i, sun in enumerate((.12, .42, .02, .8, .2, .28, .06, .55, .14, .35, .0, .7))]}  # these know their day
 WIDE = "The pass"  # the others are tall
 FILMS = {"Last ferry": (320, 180, 33, .05, .4), "Snow in April": (320, 180, 14, .5, .1), "Sunrise": (216, 270, 5, .05, .45)}  # the last one is tall, as from a telephone
+BOOKS = {"The Sea Road": ("Edda Fallow", 33, .05), "Winter Letters": ("Ines Calder", 14, .2), "A Year of Rain": ("Odo Marten", 8, .12)}  # who wrote them, and what is on their covers
 BOOK = """# The Sea Road
 #### Edda Fallow
 
 # Chapter 1
 ### The Lamp
 
-The last bus had gone, so Mara walked. The road kept close to the water, and the water kept close to the moon. Somewhere behind the dunes a bell was ringing, slowly, as if it had all night.
+The last bus had gone, so Mara walked. The road kept close to the water, and the water kept close to the dark. Somewhere behind the dunes a bell was ringing, slowly, as if it had all night.
 
 She did not mind the dark. In her pocket was the small player that her brother had given her, and on it was every song they had ever argued about.
 
@@ -99,7 +108,9 @@ RADIO = "ladder:700," + NEXT * 4 + "play,wait:15000,"  # with headphones in, unt
 LAP = "m,wait:120,"
 CONNECTED = "next,play,wait:4000,play,wait:4000,"
 READ = "wait:2500,"  # Find music, until it knows all songs
-FIND = DOWN + NEXT * 5 + OPEN + OPEN  # P, and A as the only letter that can follow
+FIND = DOWN + NEXT * 6 + OPEN + OPEN  # P, and A as the only letter that can follow
+FASTER = PLAYING + "wait:5000,m,wait:300," + DOWN * IN_SONG["speed"] + "play,wait:300,play,wait:900,"
+PART = LATER + "m,wait:300," + DOWN * IN_SONG["part"] + "play,wait:19000,m,wait:300,play,wait:6000,"  # a part of the song repeats
 ASKED = "pc:in,until:text=Just charge$,"
 DRIVES = ASKED + "play,until:text=Connected$,"
 
@@ -110,15 +121,16 @@ SCREENS = {  # name: steps from Home on
     "folders": "play,wait:4000,",
     "songs": "play,wait:3000," + NEXT * 2 + "play,wait:900,",
     "playing": LATER + "wait:4600,",
+    "view": LATER + "down,wait:4600,",
     "song": PLAYING + "wait:5000,m,wait:900,",
     "heart": MUSIC + "wait:600,",
     "favorites": MUSIC + THIRD + "wait:3000,back,wait:900,",
     "marked": MUSIC + THIRD + "wait:3000,m,wait:300," + DOWN * IN_SONG["favourite"] + "wait:900,",
-    "lyrics": MUSIC + THIRD + "wait:5900,",
+    "lyrics": MUSIC + THIRD + "wait:4700,",  # a line that has room
     "btfind": "next,play,wait:3000,",
     "btok": CONNECTED,
     "lost": CONNECTED + BACK + "prev,wait:120," + PLAYING + "wait:3000,btaway:1,wait:700,play,wait:500,",
-    "radio": RADIO + "wait:6000,back,wait:300,play,wait:6800,",  # opened again it says for 6 seconds what the buttons do, then the text begins
+    "radio": RADIO + "wait:6000,back,wait:300,play,wait:13500,",  # for 6 seconds it says what the buttons do; later its text is at the beginning again
     "stations": RADIO + "down,wait:600,",
     "radiomenu": RADIO + "m,wait:600,",
     "reception": RADIO + "m,wait:200,m,wait:200,play," + "".join(f"fm:{n},wait:150," for n in CABLE),
@@ -129,70 +141,101 @@ SCREENS = {  # name: steps from Home on
     "alone": "play,wait:4000,",
     "two": "play,wait:4000,",
     "cover": "play,wait:3000," + NEXT + OPEN + "play,wait:3000,m,wait:900,",
+    "speed": FASTER,
+    "fast": FASTER + "back,wait:3000,",
+    "part": PART,
+    "clip": PART + "m,wait:300," + DOWN + "play,wait:2900,",
+    "goeson": "play,wait:3000," + OPEN + "play,wait:600," + "fwd,wait:60," * 148 + "wait:1000,next,wait:900,back,wait:300,m,wait:200,play,wait:900,",
     "asked": ASKED + "wait:600,",
     "drives": DRIVES + "wait:1200,",
     "coming": DRIVES + "pc:card={new},until:text=Copying$,wait:4000,",
     "unplug": DRIVES + "pc:card={new},until:text=Eject the player on,wait:500,pc:eject,until:text=Unplug now$,wait:600,",
     "off": "power,wait:600,",
+    **{name: f"hold:0,usb:1,battery:{raw},next,wait:{ms}," for name, raw, ms in (("low", 690, 17600), ("half", 765, 16400), ("full", 835, 14700), ("rests", 835, 27400))},  # while it charges
 }
+NEW_NAME = OPEN + DOWN + OPEN + "next,wait:300," + DOWN * 3 + OPEN  # for the first folder in Music
+NIGHT = DOWN * 2 + NEXT + "play,wait:120,m,wait:120," + NEXT + "play,wait:120," + "prev,wait:120," * 2 + "play,wait:120," + NEXT + "play,wait:120," + DOWN * 2 + "play,wait:120,"
+VOICE = DOWN * 2 + "next,wait:300,play,wait:2400,"  # the newest memo in another voice
 PROGRAMS = {  # those of More: what is pressed in them until there is something to see, and more pictures of the same
     "photos": {"photos": "wait:3000,", "grid": DOWN + NEXT + "play,wait:6000," + NEXT + DOWN + "wait:3000,", "photo": "play,wait:600,play,wait:4000,", "named": "play,wait:600,play,wait:4000,m,wait:600,back,wait:900,", "photomenu": "play,wait:600,play,wait:1500,m,wait:600,",
                "wide": "play,wait:600," + DOWN + "play,wait:4000,", "turned": "play,wait:600," + DOWN + "play,wait:4000,down,wait:4000,"},
-    "videos": {"videos": "wait:600,", "film": "play,wait:3400,", "filmmenu": "play,wait:5200,m,wait:900,", "video": DOWN * 2 + "play,wait:6500,play,wait:400,play,wait:900,"},
+    "videos": {"videos": "wait:600,", "hold": "play,wait:1000,", "follows": "play,until:text=Next$,wait:2800,", "film": "play,wait:3400,", "filmmenu": "play,wait:5200,m,wait:900,", "video": DOWN * 2 + "play,wait:6500,play,wait:400,play,wait:900,"},
     "books": {"books": DOWN + "play,wait:2500," + "down,wait:900," * 3 + "back,wait:2500,", "title": DOWN + "play,wait:2500,", "book": DOWN + "play,wait:2500,down,wait:900,", "bookmenu": DOWN + "play,wait:2500,down,wait:900,play,wait:900,"},
     "library": {"library": READ, "artists": READ + OPEN, "artist": READ + OPEN * 2, "letters": READ + "m,wait:120," + OPEN + "wait:900,",
                 "search": READ + "m,wait:120," + OPEN + FIND, "albums": READ + DOWN + OPEN},
-    "recorder": {"ready": "wait:3000,", "recorder": "play,wait:84300," + LAP + "wait:1700,", "saved": "play,wait:84300," + LAP + "wait:22700,back,wait:3000,"},
-    "clock": {"clock": "wait:600,", "hands": "m,wait:600,", "alarm": NEXT + "wait:600,",
+    "recorder": {"ready": "wait:3000,", "how": "next,wait:600," + DOWN * 2 + "play,wait:1500,", "recorder": "play,wait:84100,voldn,wait:200," + LAP + "wait:1740,", "saved": "play,wait:84100,voldn,wait:200," + LAP + "wait:22700,back,wait:3000,",
+                 "deep": VOICE, "robot": VOICE + DOWN * 3 + "wait:2400,", "keeps": VOICE + DOWN * 3 + "play,wait:34000,"},  # voldn: only lights the screen
+    "clock": {"clock": "wait:600,", "hands": "m,wait:600,", "bell": NEXT + "wait:600,",
               "stopwatch": NEXT * 2 + "play,wait:25410," + LAP + "wait:24870," + LAP + "wait:26020," + LAP + "wait:12340,",
               "timer": NEXT * 3 + "m,wait:120," * 3 + "play,wait:250000,", "calendar": NEXT * 4 + "wait:600,"},
-    "files": {"files": "wait:600,", "filemenu": OPEN + DOWN + "next,wait:600,", "copying": DOWN + OPEN * 2 + "next,wait:600," + DOWN + OPEN + "play,wait:1700,",
-              "checked": "next,wait:600," + DOWN + "play,wait:15000,"},
-    "steps": {"steps": "prev,wait:200," * 3 + "wait:900,", "week": "prev,wait:200," * 2 + "wait:900,", "month": "prev,wait:900,", "walk": "walk:112,play,wait:4300,"},  # it opens at the walk
+    "alarms": {"alarms": "wait:600,", "alarm": NEXT + "wait:600,", "wakesong": NEXT + DOWN * 2 + OPEN * 2 + "wait:3500,", "loudness": NEXT + DOWN * 4 + "play,wait:900,"},
+    "files": {"files": "wait:600,", "filemenu": OPEN + DOWN + OPEN + "next,wait:600,",
+              "copying": DOWN + OPEN * 2 + "next,wait:600," + DOWN + OPEN + "play,wait:1700,",
+              "checked": "next,wait:600," + DOWN + "play,wait:15000,", "oldname": NEW_NAME + "wait:600,", "newname": NEW_NAME + NIGHT + "wait:600,", "newfolder": OPEN + DOWN + OPEN + "m,wait:600,"},
+    "steps": {"steps": "prev,wait:1700,", "month": "prev,wait:200,m,wait:200,play,wait:900,", "walk": "walk:112,play,wait:4300,", "walked": "m,wait:4300,"},  # it opens at the walk
+    "liquid": {"pours": "", "calm": "wait:7000,", "tilted": "wait:5000,hold:32,wait:1500,", "splashes": "wait:5000,shake:700,wait:350,"},
+    "pulse": {"pulse": "wait:5416,", "pattern": NEXT * 6 + "wait:4240,", "corners": NEXT * 2 + "m,wait:120," * 3 + NEXT * 2 + "wait:3900,", "voices": NEXT * 2 + "m,wait:120," * 2 + DOWN * 3 + "wait:900,"},
 }
 SONG_AND = PLAYING + "wait:2000," + BACK * 3 + "wait:300,"  # Home, while a song plays
 for entry in ENTRY:
     for name, steps in PROGRAMS.get(entry, {}).items():
-        SCREENS[name] = NEXT * 3 + OPEN + NEXT * ENTRY[entry] + "play,wait:600," + steps
+        SCREENS[name] = "hold:0," * (entry == "liquid") + NEXT * 3 + OPEN + NEXT * ENTRY[entry] + "play,wait:600," + steps
 SCREENS["equalizer"] = SONG_AND + NEXT * 3 + OPEN + NEXT * ENTRY["tone"] + "play,wait:600," + DOWN * 2 + "wait:4700,"
 SCREENS["handles"] = SCREENS["equalizer"] + NEXT * 2 + "m,wait:120," * 2 + "wait:2300,"
 for i, name in enumerate(("sound", "screen", "power", "storage", "system")):  # the tiles of Settings
     SCREENS[name] = SETTINGS + NEXT * i + OPEN
-SCREENS["ring"] = "wait:4000,"
+SCREENS["ring"] = "until:clock=06:45,wait:3000,"
+HOOD = SETTINGS + DOWN * ROW["about"] + "play,wait:2500,"  # This player
+SCREENS.update({"opens": SETTINGS + DOWN * ROW["about"] + "wait:1300,", "charge": HOOD, "room": HOOD + DOWN + "wait:1500,", "busy": SONG_AND + HOOD + DOWN * 3 + "wait:3000,"})
+FOREIGN = "th"  # this way is shown in a language that few can read: from Home to the list of languages, and up to English
+ABROAD = {"gear": NEXT * 5, "wrench": SETTINGS + NEXT * 4, "globe": SETTINGS + NEXT * 4 + OPEN,
+          "english": SETTINGS + NEXT * 4 + OPEN * 2 + "m,wait:120," * ([*mklang.NAMES].index(FOREIGN) - [*mklang.NAMES].index("en"))}
+SCREENS.update((name, steps + "wait:900,") for name, steps in ABROAD.items())
 COLORS = []  # name and accent of each theme, from os/src/ui.c: name, bg, surface, text, dim, accent
 for name, colors in re.findall(r'^\t\{ "(\w+)", (RGB.*)', re.search(r"themes\[NTHEMES\] = .*?^\};", (ROOT / "os/src/ui.c").read_text(), re.M | re.S)[0], re.M):
     COLORS.append((name, np.array([int(c, 0) for c in re.findall(r"RGB\((\w+), (\w+), (\w+)\)", colors)[4]], float)))
 THEMES = [f"theme{n}" for n in range(1, len(COLORS))]  # all others show the first
 for n, name in enumerate(THEMES, 1):
     SCREENS[name] = LATER + BACK * 3 + "wait:300," + SETTINGS + DOWN * ROW["style"] + OPEN + DOWN * n + OPEN + BACK * 2 + "wait:100,back,wait:200," + NEXT * 2 + "wait:3000,"
-ALWAYS = {"CLOCK": "2026-12-31 22:08:24 07:30 10", "BTNAMES": "My headphones|Kitchen speaker|A phone", "MIC": "2", "DRAW": "300", "WALK": "1"}
-BESIDE = {"boot": {"CLOCK": ""}, "coming": {"WRITE": "200"}, "ring": {"CLOCK": "2026-12-31 07:29:55 07:30 6"}, "copying": {"WRITE": "120"}, "checked": {"WRITE": "120"}}  # what else the simulator is told
-SIDEWAYS = "film", "filmmenu"  # the player is held with its buttons to the right
+ALWAYS = {"CLOCK": "2026-12-31 22:08:24", "BTNAMES": "My headphones|Kitchen speaker|A phone", "MIC": "2", "DRAW": "300", "WALK": "1", "BUILTIN_WRITE": "0"}
+BESIDE = {"boot": {"CLOCK": ""}, "coming": {"WRITE": "200"}, "ring": {"CLOCK": "2026-12-31 06:44:50"}, "copying": {"WRITE": "120"}, "checked": {"WRITE": "120"}}  # what else the simulator is told
+SIDEWAYS = "film", "filmmenu", "follows"  # the player is held with its buttons to the right
 USED = {"card.img": .62, "own.img": .38}  # so much of the storages looks used in Files
 
 SINGLE = ["installing"]
+EARLY = {"boot": 300}  # ms after the start; for all others Home is there first
 STRIPS = {
-    "music": ["folders", "songs", "playing", "song"],
+    "music": ["folders", "songs", "playing", "view", "song"],
     "covers": ["alone", "two", "cover"],
     "cable": ["asked", "drives", "coming", "unplug"],
+    "charging": ["low", "half", "full", "rests"],
     "chosen": ["heart", "favorites", "marked", "lyrics"],
+    "speeds": ["speed", "fast", "part", "goeson"],
     "bluetooth": ["btfind", "btok", "lost"],
     "tones": ["equalizer", "handles"],
     "fm": ["radio", "radiomenu", "stations", "reception"],
-    "time": ["clock", "hands", "alarm", "ring"],
+    "time": ["clock", "hands", "bell"],
+    "waking": ["alarms", "alarm", "wakesong", "loudness", "ring"],
     "watches": ["stopwatch", "timer", "calendar"],
-    "walking": ["steps", "week", "month", "walk"],
+    "walking": ["steps", "month", "walk", "walked"],
+    "pulsing": ["pulse", "pattern", "corners", "voices"],
+    "splashing": ["pours", "calm", "tilted", "splashes"],
     "reading": ["books", "title", "book", "bookmenu"],
-    "memos": ["ready", "recorder", "saved"],
+    "memos": ["ready", "how", "recorder", "saved"],
+    "speaking": ["deep", "robot", "keeps", "clip"],
     "finding": ["library", "artist", "letters", "search"],
     "looking": ["grid", "named", "photomenu", "wide", "turned"],
-    "watching": ["videos", "film", "filmmenu"],
+    "watching": ["videos", "hold", "film", "follows"],
     "filing": ["files", "filemenu", "copying", "checked"],
+    "naming": ["oldname", "newname", "newfolder"],
     "lists": ["tiles", "sound", "screen", "power", "storage", "system"],
+    "hood": ["opens", "charge", "room", "busy"],
     "menus": ["home", "more", "settings"],
+    "language": [*ABROAD],
     "themes": THEMES,
 }
 ACROSS = {"lists": 3}  # so many in a row; all of them where nothing else is said
+ALARMED = {name for strip in ("charging", "time", "waking") for name in STRIPS[strip]}  # with alarms. In all others no bell stands at the top
 HERO = {"home": "Home", "folders": "Music", "playing": "A song", "radio": "Radio", "clock": "Clock", "steps": "Steps"}  # and what stands below them
 
 
@@ -221,7 +264,7 @@ def photo(path, *how, day):
 
 
 def landscape(w, h, seed, sun):
-    """hills behind a lake. sun: how high it stands, 0 = night, 1 = noon"""
+    """hills behind a lake. sun: how high it stands, 0 = night, 1 = noon. It shows itself once no hill is in front of it any more: half of it would be a crescent"""
     rng = np.random.default_rng(seed)
     y, x = np.mgrid[0:h, 0:w].astype(float) / h
     hours = np.array([0, .1, .25, .45, 1])
@@ -231,14 +274,11 @@ def landscape(w, h, seed, sun):
     pic = np.stack([a + (b - a) * np.clip(y / shore, 0, 1) ** 1.5 for a, b in zip(top, low)], -1)
     stars = rng.random((h, w)) > .9985
     pic += (stars * rng.uniform(60, 230, (h, w)) * max(0, 1 - sun * 7) * (y < shore))[..., None]
-    at, high = w / h * rng.uniform(.3, .7), shore - .1 - sun * .55 if sun > .08 else .2  # by night it is the moon
+    at, high = w / h * rng.uniform(.3, .7), shore - .1 - sun * .55
     away = np.hypot(x - at, y - high)
-    disc = np.clip((.045 - away) * h / 2, 0, 1)
-    if sun <= .08:
-        disc *= np.clip((np.hypot(x - at + .022, y - high + .012) - .043) * h / 2, 0, 1)
+    disc, hidden = np.clip((.045 - away) * h / 2, 0, 1) * (sun > .08), 0  # by night there is only a glow behind the hills
     light = np.array([255, 236, 214])
     pic += (np.exp(-away * 9) * (.75 if sun > .08 else .3))[..., None] * (light - pic) * .8
-    pic += disc[..., None] * (light - pic)
     for k in range(5):  # from the farthest hill to the nearest
         up = sum(np.sin(x[0] * f * 6.3 + rng.uniform(0, 6)) / f ** .9 for f in rng.uniform(.6, 9, 9)) * (.034 - .004 * k)
         line = shore - .16 + .036 * k - up
@@ -246,13 +286,26 @@ def landscape(w, h, seed, sun):
             tip = (x[0] * 34 + rng.uniform(0, 1)) % 1
             line = shore - .012 - .5 * up - (.5 - np.abs(tip - .5)) * rng.uniform(.02, .11, 80)[(x[0] * 34).astype(int)]
         haze = np.array(low) * (1 - k / 4) * .62 + np.array([10, 9, 24]) * (k / 4 + .25)
-        pic += np.clip((y - line) * h, 0, 1)[..., None] * (haze - pic)
+        hill = np.clip((y - line) * h, 0, 1)
+        hidden += (hill * disc).sum()
+        pic += hill[..., None] * (haze - pic)
+    pic += (disc * (not hidden))[..., None] * (light - pic)
     first = int(shore * h)
     for row in range(first, h):  # the lake shows all that upside down, darker towards us
         deep = (row - first) / (h - first)
         mirror = np.roll(pic[max(0, int(first - 1 - (row - first) * 1.4 - 3 * math.sin(row * .9)))], int(6 * math.sin(row * .35) * deep * w / 400), axis=0)
         pic[row] = mirror * (.8 - .42 * deep) + np.array([8, 6, 22]) * deep * .5
     return Image.fromarray(np.clip(pic, 0, 255).astype("u1"))
+
+
+def jacket(path, title, writer, *how):
+    """the cover of a book, as tools/book.py lays it beside that: a landscape, and in its sky what is told of the book"""
+    im = landscape(512, 720, *how)
+    d = ImageDraw.Draw(im)
+    for i, (words, size, at) in enumerate(((title, 74, 122), (writer, 40, 210))):
+        d.text((256, at), words, font=ImageFont.truetype(FONT, size if d.textlength(words, ImageFont.truetype(FONT, size)) < 470 else size * 4 // 5), fill=(255, 244, 230), anchor="mm")
+    im.save(path.with_suffix(".png"))
+    path.write_bytes(bookcover.beside(bookcover.blocks(bookcover.pixels(path.with_suffix(".png").read_bytes()))))
 
 
 def film(path, w, h, seed, sun, rises):
@@ -278,14 +331,20 @@ def song(path, title, i, **tags):
                     *[x for name, what in tags.items() for x in ("-metadata", f"{name}={what}")], "-metadata", f"title={title}", str(path)], input=pcm, check=True)
 
 
+def chapter(path, long):
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-stream_loop", "-1", "-i", str(long), "-t", "960", "-map_metadata", "-1", "-ac", "1", "-c:a", "aac", "-b:a", "48k", "-vn", "-f", "mp4", str(path)], check=True)
+
+
 def memo(path, secs):
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"anoisesrc=r=24000:a=.05:d={secs}", "-ac", "1", "-c:a", "pcm_s16le", str(path)], check=True)
 
 
 def steps(path):
-    """a year of them, and a walk of three quarters of an hour that is held"""
+    """a year of them, some walks, and one of three quarters of an hour that is held"""
     today = datetime.date(2026, 12, 31)
-    path.write_bytes(days.made(*days.year(today, 6, 3400, 11800)[1], (days.place(today, 0), days.day(today, 6845)),
+    walks = [(days.walk_place(n, 0), days.walk(n, days.number(today - datetime.timedelta(8 - 2 * n)) * 86400 + 61200, secs + 90, steps, secs, steps * 7 // 10))
+             for n, (secs, steps) in enumerate(((960, 1700), (1810, 3300), (1390, 2600)), 1)]
+    path.write_bytes(days.made(*days.year(today, 6, 3400, 11800)[1], *walks, (days.place(today, 0), days.day(today, 6845)),
                                (days.WISHES, days.wish(5, bits=8, held=2537, steps=4730, secs=2520))))
 
 
@@ -310,8 +369,9 @@ def files(t, pool):
             make(f"{name}.jpg", f"/Photos/{folder}/{name}.jpg", photo, make, *size, *how, day=how[0] - 25 if folder == "Summer" else 0)
     for name, how in FILMS.items():
         make(f"{name}.avi", f"/Videos/{name}.avi", film, make, *how)
-    for name in "The Sea Road", "Winter Letters", "A Year of Rain":
-        make("book.txt", f"/Books/{name}.txt", lambda path: path.write_text(BOOK), make)
+    for name, (writer, *how) in BOOKS.items():
+        make(f"{name}.txt", f"/Books/{name}.txt", lambda path, name, writer: path.write_text(BOOK.replace("The Sea Road", name).replace("Edda Fallow", writer)), make, name, writer)
+        make(f"{name}.cvr", f"/Books/{name}.cvr", jacket, make, name, writer, *how)
     make("A02OS.STP", "/A02OS.STP", steps, make)
     for name, secs, marks in RECORDED.values():
         jobs.append(pool.submit(memo, t / f"{name}.wav", secs))
@@ -324,6 +384,9 @@ def files(t, pool):
     new += [(t / "long.mp3", f"/Music/Slow Tides/{name}.mp3") for name in ("2 Undertow", "3 Salt", "4 High Water")]
     for j in jobs:
         j.result()
+    make("chapter.m4b", "/Music/The Sea Road/1 The Lamp.m4b", chapter, make, t / "long.mp3", to=few["goeson"])
+    jobs[-1].result()
+    few["goeson"].append((t / "chapter.m4b", "/Music/The Sea Road/2 The Letter.m4b"))
     return card, own, new, few
 
 
@@ -471,6 +534,7 @@ def main():
         t = Path(t)
         card, own, new, few = files(t, pool)
         (t / "stations.txt").write_text(STATIONS)
+        (t / "A02OS.ALM").write_bytes(WAKES)
         storage(t / "card.img", 32_000_000_000, card, env)
         storage(t / "own.img", 67_000_000_000, own, env)
         for name, puts in few.items():
@@ -480,6 +544,11 @@ def main():
         put(t / "new.img", new, env)
         for img, part in USED.items():
             look_used(t / img, part)
+        if not {"system", "opens", *ABROAD}.isdisjoint(needed):
+            (t / "texts").write_bytes(mklang.small_image({"NOCLANG BIN": mklang.make(mklang.Texts())[0], "NOCLETTRART": (ROOT / "os/art/letters.art").read_bytes()}))
+            (t / "foreign").write_bytes(struct.pack("<4I", *kept.pack({"vol": 12, "look": kept.LEVELS - 1, "language": image.LANGUAGES.index(FOREIGN)}, kept.NEWEST)))
+            BESIDE.update(dict.fromkeys(ABROAD, {"SYSTEM": str(t / "texts"), "KEPT": str(t / "foreign")}))
+            BESIDE["system"] = BESIDE["opens"] = {"SYSTEM": str(t / "texts")}  # the row Language has Greek and Cyrillic letters
 
         def shoot(name):
             if name == "installing":
@@ -491,11 +560,13 @@ def main():
                 subprocess.run(["cp", "--sparse=always", t / what, mine / there], check=True)
             if name in STRIPS["fm"]:
                 put(mine / "card.img", [(t / "stations.txt", "/Radio.txt")], env)
-            if name in STRIPS["memos"]:
+            if name in ALARMED:
+                put(mine / "own.img", [(t / "A02OS.ALM", "/A02OS.ALM")], env)
+            if name in STRIPS["memos"] + STRIPS["speaking"]:
                 for when, (memo, _, marks) in RECORDED.items():
                     some = [(t / f"{memo}.wav", f"/REC/{memo}.WAV")] + ([(t / f"{memo}.mrk", f"/REC/{memo}.MRK")] if marks else [])
                     put(mine / "card.img", some, {**env, "CLOCK": when})
-            r = subprocess.run([SIM, mine / "card.img", f"wait:{900 if name == 'boot' else 3500},{SCREENS[name].replace('{new}', str(t / 'new.img'))}shot:{ppm}"],
+            r = subprocess.run([SIM, mine / "card.img", f"wait:{EARLY.get(name, 3500)},{SCREENS[name].replace('{new}', str(t / 'new.img'))}until:whole,shot:{ppm}"],
                                env={**env, "BUILTIN": str(mine / "own.img"), **({"CARDS": "none"} if name in FEW else {}), **BESIDE.get(name, {})}, capture_output=True, text=True)
             shutil.rmtree(mine)
             if not ppm.exists():

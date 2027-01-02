@@ -17,13 +17,14 @@ import sys
 import tempfile
 import threading
 import time
-import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from fractions import Fraction
 from functools import lru_cache
+from html import unescape
 from pathlib import Path
 
+from storage import legal, numbered, plain
 from usb import Problem, how_to_install, reason
 
 try:
@@ -50,6 +51,12 @@ NEVER = set("avisynth vapoursynth tty bin xbin adf idf txd sdp rtp rtsp sap lavf
 PATIENCE = 600          # seconds without a new picture: then it hangs
 RATES = 8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000
 MARK = b"NOCT"          # the chunk in the head of a file that says what it was made from
+LETTERS = 12            # pixels: the height of a line of subtitles. Smaller ones cannot be read, of larger ones there is no room for enough
+LANGUAGES = {two: (set(three.split("/")), name) for two, three, name in (x.split() for x in (
+    "ar ara Arabic;bg bul Bulgarian;ca cat Catalan;cs cze/ces Czech;da dan Danish;de ger/deu German;el gre/ell Greek;en eng English;es spa Spanish;et est Estonian;fa per/fas Persian;"
+    "fi fin Finnish;fr fre/fra French;he heb Hebrew;hi hin Hindi;hr hrv Croatian;hu hun Hungarian;id ind Indonesian;it ita Italian;ja jpn Japanese;ko kor Korean;lt lit Lithuanian;"
+    "lv lav Latvian;nl dut/nld Dutch;no nor/nob/nno Norwegian;pl pol Polish;pt por Portuguese;ro rum/ron Romanian;ru rus Russian;sk slo/slk Slovak;sl slv Slovenian;sr srp Serbian;"
+    "sv swe Swedish;th tha Thai;tr tur Turkish;uk ukr Ukrainian;vi vie Vietnamese;zh chi/zho Chinese").split(";"))}
 
 
 class Full(Problem):
@@ -157,8 +164,8 @@ def protected(path):
     return sum(x[0] & 0x30 > 0 for x in parts) > len(parts) / 4
 
 
-def look(path, sound=None):
-    """What there is to see and hear in a file"""
+def look(path, sound=None, subtitles=None):
+    """What there is to see, to hear and to read in a file"""
     if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
         raise Problem(how_to_install("ffmpeg"))
     if path.is_dir():
@@ -195,12 +202,13 @@ def look(path, sound=None):
         if not fit:
             raise Problem(f"{path.name} has no sound {sound}. " + ("It has " + ", ".join(f"{i + 1} ({l})" for i, l in enumerate(language)) + "." if sounds else "It is silent."))
         a = fit[0]
+    text, more = texts(path, [s for s in streams if s.get("codec_type") == "subtitle"], a and spoken(language_of(a)), subtitles)
     turns = [d["rotation"] for d in v.get("side_data_list", []) if "rotation" in d] or [v.get("tags", {}).get("rotate", 0)]
     w, h = v["width"], v["height"]
     pixel = fraction(v.get("sample_aspect_ratio", "").replace(":", "/")) or 1
     if round(float(turns[0])) % 180:  # ffmpeg turns it upright by itself
         w, h, pixel = h, w, 1 / pixel
-    return {"path": path, "video": v, "sound": a, "sounds": sounds, "size": (w, h), "pixel": pixel, "seconds": float(v.get("duration") or form.get("duration") or 0),
+    return {"path": path, "video": v, "sound": a, "sounds": sounds, "text": text, "more": more, "size": (w, h), "pixel": pixel, "seconds": float(v.get("duration") or form.get("duration") or 0),
             "sure": not re.search("mpeg|h26|hevc", form.get("format_name", ""))}  # those do not say how long they are: that is a guess
 
 
@@ -209,8 +217,109 @@ def head_of(path, n):
         return f.read(n)
 
 
-def language_of(sound):
-    return sound.get("tags", {}).get("language", "?").lower()
+def language_of(stream):
+    return stream.get("tags", {}).get("language", "?").lower()
+
+
+# ---------- subtitles ----------
+
+def spoken(name):
+    """"eng", "English" and "en-US" are "en"; what is no language stays as it is."""
+    first = re.split(r"[^a-z]", name.lower().strip(), maxsplit=1)[0]
+    return next((two for two, (three, name) in LANGUAGES.items() if first in (two, *three, name.lower())), first)
+
+
+def ours():
+    """The language of this computer"""
+    return spoken(next((os.environ[x] for x in ("LC_ALL", "LC_MESSAGES", "LANG") if os.environ.get(x)), "en"))
+
+
+def beside(path):
+    """Subtitles that lie beside a film: Film.srt, Film.en.srt. {file: its language, or ""}"""
+    found, name = {}, path.stem.lower()
+    for f in sorted(path.parent.iterdir()):
+        rest = f.stem.lower()[len(name):]
+        if f.suffix.lower()[1:] in ("srt", "ass", "ssa", "vtt") and f.stem.lower().startswith(name) and (not rest or rest[0] in ". _-" and spoken(rest[1:]) in LANGUAGES) and f.is_file():
+            found[f] = rest and spoken(rest[1:])
+    return found
+
+
+def texts(path, streams, sound, wanted):
+    """Which subtitles get into the picture: {"from": a file beside the film, or their number in it, "language"}, or None. And in which languages there
+    are some in the film that do not. A file beside it is meant so; those in the film come if somebody asks for them. Only what translates single
+    sentences, in films that are spoken in the language of those who watch them, always does."""
+    drawn = [s for s in streams if re.search("dvd|pgs|dvb|xsub", s.get("codec_name", ""))]  # pictures of text, for a large screen
+    inside = [s for s in streams if s not in drawn and s.get("codec_name") in known()]
+    forced = [s for s in inside if s.get("disposition", {}).get("forced")]
+    full = sorted((s for s in inside if s not in forced), key=lambda s: s.get("disposition", {}).get("hearing_impaired", 0))
+    those = [{"from": f, "language": language} for f, language in beside(path).items()] + [{"from": s["index"], "language": spoken(language_of(s))} for s in full]
+    first = lambda *languages: next((t for language in languages for t in those if t["language"] == language), None)
+    if wanted == "no":
+        return None, []
+    if wanted:
+        one = those[int(wanted) - 1] if wanted.isdigit() and 0 < int(wanted) <= len(those) else first(spoken(wanted))
+        if one:
+            return one, []
+        raise Problem(f"{path.name} has no subtitles {wanted}. " + ("It has " + ", ".join(f"{i + 1} ({t['language'] or t['from'].name})" for i, t in enumerate(those)) + "." if those else
+                      "Its subtitles are pictures of text, too small for this display." if drawn else f"A file {path.stem}.srt beside it would do."))
+    if any(isinstance(t["from"], Path) for t in those):
+        those = [t for t in those if isinstance(t["from"], Path)]
+        return first("", ours(), "en") or those[0], []
+    more = list(dict.fromkeys(t["language"] for t in those))
+    return next(({"from": s["index"], "language": sound} for s in forced if sound and spoken(language_of(s)) == sound), None), more
+
+
+def hint(films):
+    """One line about the subtitles in these films that were not wanted, or None"""
+    films = [f for f in films if f["more"]]
+    if not films:
+        return None
+    there = list(dict.fromkeys(language for f in films for language in f["more"]))
+    there.sort(key=lambda x: x not in (ours(), "en"))
+    names = [LANGUAGES[x][1] for x in there if x in LANGUAGES]
+    last = names[2:] and [names[2] if len(names) == 3 else f"{len(names) - 2} more"]
+    those = " and ".join([", ".join((names[:2] + last)[:-1]), (names[:2] + last)[-1]] if len(names) > 1 else names) + " " if names else ""
+    return (f"{films[0]['path'].name} has" if len(films) == 1 else f"{len(films)} films have") + f" {those}subtitles: --subtitles {there[0] if names else 1} adds them to the picture."
+
+
+def sentences(film):
+    """What the subtitles say: [(from, to, text)], in seconds"""
+    at = film["text"]["from"]
+    if isinstance(at, Path):
+        import book  # it knows how the letters of a file may be written
+        kind = {"vtt": "webvtt", "ssa": "ass"}.get(at.suffix.lower()[1:], at.suffix.lower()[1:])
+        r = ff("ffmpeg", "-v", "error", "-f", kind, "-i", "pipe:0", "-f", "srt", "pipe:1", data=book.decoded(at.read_bytes()).encode())
+    else:
+        r = ff("ffmpeg", "-v", "error", *file(film["path"]), "-map", f"0:{at}", "-f", "srt", "pipe:1")
+    found, time = [], r"(\d+):(\d\d):(\d\d),(\d{3})"
+    for m in re.finditer(rf"(?ms)^{time} --> {time}[^\n]*\n(.*?)(?=\n\s*\n\d+\n\d+:|\s*\Z)", r.stdout.replace("\r", "")):
+        h, m1, s, ms, h2, m2, s2, ms2 = map(int, m.groups()[:8])
+        text = one_text(m[9])
+        if text:
+            found.append((h * 3600 + m1 * 60 + s + ms / 1000, h2 * 3600 + m2 * 60 + s2 + ms2 / 1000, text))
+    return found
+
+
+def one_text(s):
+    """In lines that ffmpeg breaks itself: there is room for 26 letters, not for the 40 that they were made for. But each who speaks has a new one."""
+    top = re.search(r"\{\\an[789]\}", s)
+    s = unescape(re.sub(r"\{[^}]*\}|<(?!/?i>)[^>]*>", "", s)).replace("\\", "/").replace("{", "(").replace("}", ")")
+    if re.match(r"\s*m -?\d+", s):  # a drawing
+        return ""
+    lines = [" ".join(x.split()) for x in s.split("\n") if x.strip()]
+    s = "".join(x if not i else (r"\N" if re.match("(<i>)?[-‐–—♪]", x) else "" if x[0] > "\u2e80" else " ") + x for i, x in enumerate(lines))
+    s = s.replace("<i>", r"{\i1}").replace("</i>", r"{\i0}")
+    return s and (r"{\an8}" if top else "") + s
+
+
+def script(said, w, h):
+    """The same for ffmpeg, as large as the picture is: white, with a dark edge"""
+    time = lambda s: f"{int(s // 3600)}:{int(s // 60 % 60):02d}:{int(s % 60):02d}.{int(s * 100) % 100:02d}"
+    style = {"Name": "Default", "Fontname": "Arial", "Fontsize": LETTERS, "PrimaryColour": "&H00FFFFFF", "OutlineColour": "&H00000000", "Bold": -1, "BorderStyle": 1, "Outline": 1, "Shadow": 0,
+             "Alignment": 2, "MarginL": 3, "MarginR": 3, "MarginV": 3, "Encoding": 1}
+    return "\n".join(["[Script Info]", "ScriptType: v4.00+", f"PlayResX: {w}", f"PlayResY: {h}", "WrapStyle: 0", "ScaledBorderAndShadow: yes", "", "[V4+ Styles]",
+                      "Format: " + ", ".join(style), "Style: " + ",".join(map(str, style.values())), "", "[Events]", "Format: Layer, Start, End, Style, Text",
+                      *(f"Dialogue: 0,{time(a)},{time(b)},Default,{text}" for a, b, text in said), ""])
 
 
 def fraction(s):
@@ -234,7 +343,8 @@ def even(film):
     as there is room, in the same shape as before"""
     (w, h), pixel = film["size"], float(film["pixel"])
     same, wider = f"eq(iw,{w})*eq(ih,{h})", f"dar/{w * pixel / h:.6f}"
-    return f"scale=w='if({same},{w},max(16,round({w}*min(1,{wider}))))':h='if({same},{h},max(16,round({h}/max(1,{wider}))))',pad={w}:{h}:(ow-iw)/2:(oh-ih)/2"
+    room = f"{w + w % 2}:{h + h % 2}"  # of 359 lines pad would make 358, as two of them share their colors, and then say that the picture is too high for that
+    return f"scale=w='if({same},{w},max(16,round({w}*min(1,{wider}))))':h='if({same},{h},max(16,round({h}/max(1,{wider}))))',pad={room}:(ow-iw)/2:(oh-ih)/2"
 
 
 def without_bars(film):
@@ -286,13 +396,15 @@ def parts(film, sizes):
     return int(room(film, sizes) * 1.1 // MOST) + 1 if film["seconds"] and len(sizes) == 1 else 1
 
 
-def filters(film, inside, sizes):
-    """What happens to the pictures, for ffmpeg. inside: the part without bars. Those of each size come out as [size0], [size1]."""
+def filters(film, inside, sizes, scripts=()):
+    """What happens to the pictures, for ffmpeg. inside: the part without bars; scripts: files with the subtitles for each size. Those of each size
+    come out as [size0], [size1]."""
     first = [f"fps={rate(film['video'])}", even(film), f"split={len(sizes)}"]
     if film["video"].get("field_order", "progressive") not in ("progressive", "unknown"):
         first.insert(0, "bwdif=mode=send_frame:deint=interlaced")
     begin = f"[0:{film['video']['index']}]{','.join(first)}" + "".join(f"[all{i}]" for i in range(len(sizes)))
-    return ";".join([begin] + [f"[all{i}]{resized(film, inside, size)}[size{i}]" for i, size in enumerate(sizes)])
+    drawn = [",subtitles=filename=" + re.sub(r"([\\'\[\],;])", r"\\\1", re.sub(r"([\\':])", r"\\\1", str(f))) for f in scripts] or [""] * len(sizes)  # what stands for itself does so twice
+    return ";".join([begin] + [f"[all{i}]{resized(film, inside, size)}{text}[size{i}]" for i, (size, text) in enumerate(zip(sizes, drawn))])
 
 
 def resized(film, inside, size):
@@ -322,12 +434,7 @@ def resized(film, inside, size):
 
 def new_file(path, folder, end=""):
     """A name that every card takes and the display can show, and that is not there yet"""
-    name = unicodedata.normalize("NFC", path.stem.encode("utf-8", "replace").decode())
-    name = re.sub(r'[\x00-\x1f\x7f<>:"/\\|?*]', "_", name).strip(" .")
-    while len((name + end).encode()) > 110:
-        name = name[:-1].rstrip(" .")
-    names = (folder / f"{name or 'Video'}{end}{f' ({n})' if n > 1 else ''}.avi" for n in range(1, 10000))
-    return next(f for f in names if not f.exists())
+    return folder / numbered((legal(path.stem, 110 - len(end)) or "Video") + end, ".avi", {plain(f.name) for f in folder.iterdir()})
 
 
 class Avi:
@@ -492,7 +599,7 @@ def time_of(seconds):
     return f"{m // 60} h {m % 60} min" if m >= 60 else f"{m} min" if seconds >= 100 else f"{max(1, round(seconds))} s"
 
 
-def attempt(film, sound, inside, sizes, another, progress, mark):
+def attempt(film, sound, inside, sizes, another, progress, mark, scripts=()):
     """All the work of ffmpeg, in two steps. The first brings pictures and sound into one form, whatever changes in the middle: it may
     begin anew there as often as it likes. The second has all that must not begin anew: the rate, the loudness, the time that both
     have in common. Returns the films and, if that is all it could do, why."""
@@ -503,7 +610,7 @@ def attempt(film, sound, inside, sizes, another, progress, mark):
         first = ["-map", f"0:{sound['index']}", "-af", f"aformat=sample_fmts=flt:sample_rates={hz}:channel_layouts=stereo", "-c:a", "pcm_f32le"]
         second = ["-map", "0:a", "-af", f"aresample=async=1000:first_pts=0,aformat=channel_layouts=stereo,loudnorm=I={LOUD}:TP=-1.5:LRA=11", *SOUND]
     rest = ["-map_metadata", "-1", "-map_chapters", "-1", "-max_muxing_queue_size", 8000]
-    first = [*file(path), "-filter_complex", filters(film, inside, sizes), "-map", "[size0]", *first, *(["-map", "[size1]"] if more else []), "-c:v", "rawvideo", *rest, "-f", "nut", "pipe:1"]
+    first = [*file(path), "-filter_complex", filters(film, inside, sizes, scripts), "-map", "[size0]", *first, *(["-map", "[size1]"] if more else []), "-c:v", "rawvideo", *rest, "-f", "nut", "pipe:1"]
     second = ["-f", "nut", "-i", "pipe:0", "-map", "0:v:0", *second, *(["-map", "0:v:1", "-metadata:s:v:1", "title=Whole film"] if more else []),
               "-vf", f"fps={r}:start_time=0,setparams=range=pc,unsharp=3:3:0.5:3:3:0,setsar=1,format=yuvj420p", *VIDEO, *rest, "-audio_preload", f"{AHEAD * 1e6:.0f}", "-f", "avi", "pipe:1"]
 
@@ -525,9 +632,17 @@ def make(film, folder, progress=None, how=None, mark=b""):
     path, progress, sound, opened, notes, new = film["path"], progress or (lambda done: None), film["sound"], [], [], []
     inside = without_bars(film)
     sizes = fitting(film, how, inside)
+    said, scripts = sentences(film) if film["text"] else [], tempfile.TemporaryDirectory(prefix="nocturne-")
+    if film["text"] and not said:
+        notes.append("Its subtitles can't be read, so it has none.")
+    elif said and " subtitles " not in ff("ffmpeg", "-filters").stdout:
+        said = notes.append("It has no subtitles: the ffmpeg on this computer can't draw text. Install a complete one, with libass.")
+    files = [Path(scripts.name, f"{i}.ass") for i in range(len(sizes))] if said else []
+    for f, size in zip(files, sizes):
+        f.write_text(script(said, *size), "utf-8")
 
     def another():
-        opened.append(open(folder / f".{len(opened)}.{path.stem[:40]}.part", "wb"))
+        opened.append(open(folder / f".{len(opened)}.{legal(path.stem, 40)}.part", "wb"))
         return opened[-1]
 
     def away():
@@ -545,7 +660,7 @@ def make(film, folder, progress=None, how=None, mark=b""):
                 if needs * (1 if len(sizes) > 1 else 0.6) > free:  # quiet pictures take less
                     raise Full(f"There is not enough room in {folder}: {path.name} needs about {needs / 1e6:.0f} MB.")
                 progress(0)
-                films, problem = attempt(film, sound, inside, sizes, another, progress, mark)
+                films, problem = attempt(film, sound, inside, sizes, another, progress, mark, files[:len(sizes)])
             except (Full, OSError) as e:
                 if isinstance(e, OSError) and e.errno not in (errno.ENOSPC, errno.EDQUOT):
                     raise
@@ -583,6 +698,7 @@ def make(film, folder, progress=None, how=None, mark=b""):
         raise
     finally:
         away()
+        scripts.cleanup()
 
 
 def picture(b, w, h):
@@ -679,10 +795,10 @@ def mark_of(b):
     return (b[at + 8:at + 24], b[at + 24], b[at + 25]) if b[8:12] == b"AVI " and at > 0 and len(b) >= at + 26 else None
 
 
-def convert(path, out_dir=".", progress=None, how=None, sound=None):
+def convert(path, out_dir=".", progress=None, how=None, sound=None, subtitles=None):
     """look() and make() for one video, into the folder out_dir. how: "whole" = only with the bars; sound: number or language, if there
-    are several. Returns where the new file is (the first one, if it had to be several)."""
-    return make(look(Path(path), sound), a_folder(out_dir), progress, how)[0][0]
+    are several; subtitles: the same, or "no". Returns where the new file is (the first one, if it had to be several)."""
+    return make(look(Path(path), sound, subtitles), a_folder(out_dir), progress, how)[0][0]
 
 
 def a_folder(path):
@@ -719,10 +835,11 @@ def main():
     try:
         for f in a.files:
             try:
-                new, notes = make(look(Path(f), a.sound), a_folder(a.o), shown(Path(f).name), a.how)
+                film = look(Path(f), a.sound, a.subtitles)
+                new, notes = make(film, a_folder(a.o), shown(Path(f).name), a.how)
                 for n in new:
                     print(f"  {n}  ({n.stat().st_size / 1e6:.0f} MB)")
-                for n in notes:
+                for n in notes + ([hint([film])] if film["more"] else []):
                     print(f"  {n}")
             except (Problem, OSError) as e:
                 bad += 1
@@ -742,6 +859,7 @@ def choices(p):
     how.add_argument("--whole", action="store_const", const="whole", dest="how", help="only the whole pictures, with bars (otherwise they fill the display, and the menu on the player shows the whole film)")
     how.add_argument("--fill", action="store_const", const=None, dest="how", help=argparse.SUPPRESS)  # that is so now without it
     p.add_argument("--sound", metavar="N", help="if there are several: the first, second, ... or a language (eng, ger, ...)")
+    p.add_argument("--subtitles", metavar="N", help="those that are in the film get into the picture: the first, second, ... or a language (en, de, ...). A file beside it, like Film.srt or Film.en.srt, is taken without this; no = none at all")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,9 @@
 /* Photos: what is not JPEG: which kind of file it is, and the rows of BMP, as the file has them: the last one mostly comes first, which
  * exif_o says then. */
 
+/* An image in a GIF: a few kilobytes can stand for more pixels than that, and these would take a minute or longer. */
+static ALWAYS uint32_t too_many(uint32_t wide, uint32_t high) { return wide * high >> 26; }
+
 PART(MORE) static void other_kind(void)
 {
 	HERE(MORE);
@@ -10,7 +13,11 @@ PART(MORE) static void other_kind(void)
 	int got = get(0, b, 72) > 9;
 	memset(&j, 0, sizeof(j));
 	kind = MORE;
-	if (le32(b) == TEXT4('G', 'I', 'F', '8')) {
+	if (le32(b) == TEXT4(0x89, 'P', 'N', 'G') && le32(b + 4) == TEXT4('\r', '\n', 26, '\n')) {
+		kind = PNG;
+		stage = CHUNKS;
+		return;
+	} else if (le32(b) == TEXT4('G', 'I', 'F', '8')) {
 		w = le32(b + 6) & 0xffff;
 		h = le32(b + 8) & 0xffff;
 		other.is_gif = 1;
@@ -42,6 +49,8 @@ PART(MORE) static void other_kind(void)
 	full_h = (uint16_t)h;
 	if (!w || !h || w > 65535 || h > 65535)
 		fail(got ? UNKNOWN : DAMAGED);
+	else if (other.is_gif && too_many(w, h))
+		fail(LARGE);
 	else
 		stage = READY;
 }

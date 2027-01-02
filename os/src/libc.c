@@ -6,15 +6,37 @@
  * the function they are in: -fno-tree-loop-distribute-patterns in the Makefile. */
 typedef uint32_t __attribute__((aligned(1), may_alias)) word;
 
-void *memcpy(void *d, const void *s, size_t n)
+/* In assembler: eight words at a time if both addresses are multiples of four, which makes 360 cycles for a sector; one by one they are 830. Then words,
+ * then bytes. */
+__attribute__((naked, used)) void *memcpy(void *d __attribute__((unused)), const void *s __attribute__((unused)), size_t n __attribute__((unused)))
 {
-	uint8_t *to = d;
-	const uint8_t *from = s;
-	for (; n >= 4; n -= 4, to += 4, from += 4)
-		*(word *)to = *(const word *)from;
-	while (n--)
-		*to++ = *from++;
-	return d;
+	__asm__ volatile(
+		"orr	r3, r0, r1\n"
+		"	mov	ip, r0\n" /* d is what it returns */
+		"	lsls	r3, r3, #30\n"
+		"	bne	2f\n"
+		"	subs	r2, #32\n"
+		"	blo	1f\n"
+		"	push	{r4-r10}\n"
+		"0:	ldmia	r1!, {r3-r10}\n"
+		"	stmia	ip!, {r3-r10}\n"
+		"	subs	r2, #32\n"
+		"	bhs	0b\n"
+		"	pop	{r4-r10}\n"
+		"1:	adds	r2, #32\n"
+		"2:	subs	r2, #4\n"
+		"	blo	4f\n"
+		"3:	ldr	r3, [r1], #4\n"
+		"	str	r3, [ip], #4\n"
+		"	subs	r2, #4\n"
+		"	bhs	3b\n"
+		"4:	adds	r2, #4\n"
+		"	beq	6f\n"
+		"5:	ldrb	r3, [r1], #1\n"
+		"	strb	r3, [ip], #1\n"
+		"	subs	r2, #1\n"
+		"	bne	5b\n"
+		"6:	bx	lr");
 }
 
 void *memmove(void *d, const void *s, size_t n)

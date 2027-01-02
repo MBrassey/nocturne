@@ -5,6 +5,7 @@ simulator while songs play. JOBS (4) at a time; ONLY=text: just those tests with
 import base64
 import io
 import os
+import random
 import re
 import shutil
 import struct
@@ -25,6 +26,7 @@ from pictures import bmp, exif, jpeg, noise, png, scene, seen, wanted
 from rows import ENTRY
 
 ART = Path(__file__).resolve().parent / "art"
+subprocess.run(["make", "-s", "-C", ART.parent, "art", "sim"], check=True)
 ENV = cards.ENV
 SEED = cards.SEED
 
@@ -124,7 +126,7 @@ def none_at_all():
     odd = {"cmyk.jpg": cmyk.getvalue(), "empty.jpg": b"", "one.jpg": b"\xff", "text.jpg": b"a cover" * 900, "start.jpg": b[:2], "head.jpg": b[:400], "half.jpg": b[:len(b) // 2],
            "zeros.jpg": bytes(100000), "12.jpg": b.replace(b"\xff\xc0\0\x11\x08", b"\xff\xc0\0\x11\x0c"), "arithmetic.jpg": b.replace(b"\xff\xc0", b"\xff\xc9"),
            "no-size.jpg": re.sub(rb"(\xff\xc0\0\x11\x08)....", rb"\1\0\0\0\0", b, flags=re.S), "line.jpg": jpeg(scene(2000, 8)), "half.png": p[:len(p) // 2], "head.png": p[:40],
-           "size.png": p[:16] + b"\0\1\0\0\0\1\0\0" + p[24:], "kind.png": p[:25] + b"\5" + p[26:], "line.png": png(scene(8, 2000))[0], "wide.png": png(scene(9400, 100).convert("RGB"), 0, 8)[0],
+           "size.png": p[:16] + b"\0\1\0\0\0\1\0\0" + p[24:], "kind.png": p[:25] + b"\5" + p[26:], "line.png": png(scene(8, 2000))[0], "wide.png": png(scene(13817, 100).convert("RGB"), 0, 8)[0],
            "head.bmp": bmp(im)[:60], "half.bmp": bmp(im)[:100000], "bits.bmp": bmp(im)[:28] + b"\x08" + bmp(im)[29:], "gif.png": b"GIF89a" + bytes(500)}
     for name, x in odd.items():
         try:
@@ -140,12 +142,37 @@ def much_in_exif():
     return compare("cover.jpg", b[:2] + b"\xff\xe1" + struct.pack(">H", len(head) + 2) + head + b[2:] + bytes(3 << 20), seen(b))
 
 
+def tables_at_a_border():
+    """A file is read 4 KB at a time, and the tables of a JPEG anew whenever somebody has drawn meanwhile. If they lie across such a border, both pieces are
+    needed for that, but each of them only once: in one of ten pictures they do"""
+    pic, reads, want = jpeg(scene(400, 400, 5), 80), [], None
+    first, data = pic.index(b"\xff\xc4"), pic.index(b"\xff\xda")
+    for before in [-2048, *range(0, data - first, 40)]:  # so many bytes of them lie in front of the border; at the beginning all are far behind one
+        n = 8192 - before - first - 4
+        got, out = cover(48, {"cover.jpg": pic[:2] + b"\xff\xfe" + struct.pack(">H", n + 2) + bytes(n) + pic[2:]}, DRAWN=1, SEED=SEED)
+        want = got if want is None else want
+        assert np.array_equal(got, want), f"another picture with {before} of them"
+        reads.append(int(re.search(r"(\d+) reads", out)[1]))
+    assert max(reads) < 1.7 * reads[0], reads
+    return f"{reads[0]} to {max(reads)} readings"
+
+
 def broken_off():
     """As a download that ended early: nearly all of it is there, and so is the cover"""
     for b, name in (jpeg(scene(500, 500)), "cover.jpg"), (png(scene(500, 500))[0], "cover.png"):
         got, out = cover(48, {name: b[:len(b) * 97 // 100]})
         assert got is not None, name + out
         assert noise(got[:40], wanted(np.asarray(scene(500, 500)), 48)[:, :40])[0] > 28, name
+
+
+def never_written():
+    """As from a card that was pulled out while it was copied: behind its first part is what an erased card has. All that is not gone through"""
+    b = jpeg(scene(500, 500))
+    got, out = cover(48, {"cover.jpg": b[:len(b) * 97 // 100] + b"\xff" * (3 << 20)})
+    sectors = int(re.search(r"(\d+) sectors", out)[1])
+    assert got is not None and noise(got[:40], wanted(np.asarray(scene(500, 500)), 48)[:, :40])[0] > 28, out
+    assert sectors < len(b) // 512 + 200, f"{sectors} sectors read"
+    return f"{sectors} sectors read"
 
 
 def large():
@@ -165,6 +192,12 @@ def pngs(name):
     for size, how in ((420, 420), {}), ((421, 300), dict(laced=1)), ((160, 420), dict(level=1, idat=77)):
         said.append(compare("cover.png", *png(im.resize(size, Image.LANCZOS), **k, **how), sizes=(48,)))
     return "; ".join(said)
+
+
+def widest_png():
+    """Its rows just fit into the memory there is for one of them. One pixel more is in none_at_all()"""
+    im = scene(13816, 200)
+    return compare("cover.png", png(im.convert("RGB"), 0, 8)[0], im.convert("L").convert("RGB"), sizes=(48,))
 
 
 def packed_pngs():
@@ -194,6 +227,14 @@ def bmps():
         compare("cover.bmp", b, im)
     small = scene(96, 96, 4)
     return compare("cover.bmp", bmp(small), small)
+
+
+def flat_colours():
+    """Stripes of two plain colours, so that each block has both. All three of red, green and blue differ, and it adds up to nothing."""
+    for pair in ((235, 124, 4), (181, 50, 151)), ((191, 53, 25), (58, 113, 98)), ((243, 102, 17), (9, 221, 129)), ((0, 83, 218), (242, 37, 14)):
+        im = Image.fromarray(np.asarray(pair, np.uint8)[np.arange(96) // 2 % 2][None].repeat(96, 0))
+        said = compare("cover.bmp", bmp(im), im, sizes=(96,))
+    return said
 
 
 # ---- the picture inside a song: it has to be found, and then the cover is the same as from a file of its own
@@ -469,7 +510,10 @@ def tile(shot, i, n, top, bar=True):
 def what(t):
     """a cover, a sign (even in the light and with the artwork behind it that is one colour, brighter and darker), or nothing"""
     n = len(np.unique(t[3:-3, 3:-3].reshape(-1, 3).astype(int) >> 5, axis=0))
-    return "cover" if n > 50 else "sign" if n > 3 else "plain"
+    return "cover" if n > 57 else "sign" if n > 3 else "plain"  # seen: signs up to 51, covers from 64 on
+
+
+GONE = object()  # somebody has deleted something in that folder: whatever it shows
 
 
 def right(shots, want, partly=False, least=26, bar=True):
@@ -478,12 +522,15 @@ def right(shots, want, partly=False, least=26, bar=True):
     for shot, first in shots:
         for k in range(min(4, len(want) - first)):
             w, i = want[first + k], first + k
+            if w is GONE:
+                continue
             t = tile(shot, i, len(want), first, bar)
             is_ = what(t)
             assert is_ == ("sign" if w is None else "cover") or (partly and is_ == "sign"), f"folder {i}: {is_}"
             there += is_ == "cover"
             if w is not None and is_ == "cover":
-                worst = min(worst, d := noise(t[4:44, 4:28], w[:, 4:44, 4:28])[0])
+                # partly: the picture may have been taken while it came, from above
+                worst = min(worst, d := max(noise(t[4:n, 4:28], w[:, 4:n, 4:28])[0] for n in (range(44, 11, -4) if partly else (44,))))
                 assert d > least, f"folder {i}: {d:.0f} dB"
     return f"{there} covers, {worst:.0f} dB"
 
@@ -538,13 +585,15 @@ def while_playing(kind, speed):
     want = [None] + [None if "png" in k else w for k, w in zip(KINDS, want)]
     img = card(D / "card.img", {f"/Music/00 Long/song.{kind}": cards.hard(kind, 90)} | files, "fat32", 280)
     env, hardest = SLOW[speed], (kind, speed) == ("flac", "slow card")  # this leaves next to nothing: not all are there in time
-    steps, shots = browse(len(want), "tiles", "wait:8000," if hardest else "until:covers,", PLAY + "back,wait:100,back,wait:50,")
+    play = PLAY.replace("wait:3500", "wait:9000")  # by then the sound of the start is over on the slowest one, too: the song would cut it off somewhere
+    steps, shots = browse(len(want), "tiles", "wait:8000," if hardest else "until:covers,", play + "back,wait:100,back,wait:50,")
     if speed == "worn storage":  # a page of the system: three for each part, and some for each drawing. Of a song that needs so much a second there is little in memory
         env = dict(SYSREAD=60000 if kind == "flac" else 150000)
     else:
         env = env | dict(REDRAW=1)  # draws all the time, and drawing takes the memory away that covers are made in
+    sh("cp", "--sparse=always", img, D / "fresh.img")  # with the covers of the first time on it the song would begin earlier, and cut the sound of the start short
     out = run(img, steps + "gaps:0", PCM=D / "with", **env)
-    run(img, PLAY + "wait:20000,gaps:0", PCM=D / "alone", **env)
+    run(D / "fresh.img", play + "wait:20000,gaps:0", PCM=D / "alone", **env)
     a, b = (D / "with").read_bytes(), (D / "alone").read_bytes()
     n = min(len(a), len(b))
     assert n > 1 << 20 and a[:n] == b[:n], f"another sound, {n} bytes"
@@ -699,6 +748,29 @@ def exchanged():
     return f"{len(odd)} files of covers"
 
 
+WITH_PNGS = "Cover.png album.png folder.png cover.jpg mp3 none front.png".split()
+
+
+def any_keys(n):
+    """Any key at any moment while covers are made, and what can happen beside that: the card is pulled out or cannot be read, Bluetooth, the cable, the computer,
+    an empty battery. Then the player starts with what this has left on the card, and every tile shows its cover"""
+    r = random.Random(f"{SEED} {n}")
+    files, want = albums(KINDS if n % 2 else WITH_PNGS, 1)
+    img = card(D / "card.img", {f"/Music/00 Long/song.{k}": cards.hard(k, 60) for k in ("mp3", "flac")} | files, "fat32", 280)
+    song, more = r.choice(["play,wait:2000,play,wait:300,play,wait:3000,back,wait:200,back,wait:200,", "play,", "next,wait:200,play,"]), {}
+    if r.random() < .3:
+        more["SECTOR"] = r.choice([5000, 40000])
+    if r.random() < .2:
+        more["PC"] = 1
+    run(img, f"wait:3500,{song}rand:{r.choice([100, 300, 600])},wait:3000", SEED=SEED * 100 + n, REDRAW=1, EVENTS=1, BTPAIRED=n % 3, KEPT=D / "kept",
+        KEYS=r.choice(["1,2,3,3,4,4,4,5,5,6,6,6,7,8,10", "3,4,4,4,4,5,6,6", "3,4,4,4,3,5,6,10"]), **more)
+    subprocess.run(["mdel", "-i", img, "::/A02OS.CFG"], capture_output=True)  # else Play on Home would go on with the song
+    gone = {int(f.split("/")[2][:2]) for f in files.keys() - {e.path for e in fat.Volume(fat.Sparse(img)).tree()}}  # the menu of a song can do that
+    steps, shots = browse(len(want) + 1, "tiles")
+    run(img, steps + "wait:300")
+    return right(shots, [None] + [GONE if i in gone else w for i, w in enumerate(want, 1)])
+
+
 def changed():
     """A computer has changed something: another picture, none any more, one that is new, a song in front of the others"""
     old, want = albums("cover.jpg cover.jpg mp3 none folders mp3".split())
@@ -762,7 +834,7 @@ def in_colour(theme):
 
 
 def one_folder():
-    """A folder that is alone has a large picture, or its sign in a moon; below its name is the bar"""
+    """A folder that is alone has a large picture, or its sign in a disc of light; below its name is the bar"""
     im = scene(700, 700, 3)
     b = jpeg(im, 90)
     for files, see in ({"cover.jpg": b}, seen(b)), ({"a.mp3": id3.tag(3, "TIT2", T, "APIC", apic(b))}, seen(b)), ({"cover.png": png(im)[0]}, im), ({"a.mp3": tone()}, None):
@@ -862,23 +934,24 @@ def next_song():
 
 
 def told():
-    """On the song's own screen what is told for a moment and the volume are read on a dark ground, with the rest of the cover below"""
+    """In the menu of a song what is told for a moment and the volume are read on a dark ground, with the rest of the cover below"""
     b = jpeg(scene(500, 500, 1), 88)
     img = card(D / "card.img", {"/Music/A/a.mp3": id3.tag(3, "TIT2", T, "APIC", apic(b)) + tone(30), "/Music/B/b.mp3": tone()}, "fat32")
-    run(img, PLAY + "m,until:covers,wait:300," + "".join(f"{k},wait:200,shot:{D / k},wait:3000," for k in ("next", "volup")) + f"shot:{D / 'later'},gaps:0", REDRAW=1)
+    tone_ = "m,until:covers,wait:300," + "down,wait:200," * 3
+    run(img, PLAY + tone_ + "".join(f"{k},wait:200,shot:{D / k},wait:3000," for k in ("play", "volup")) + f"shot:{D / 'later'},gaps:0", REDRAW=1)
     want_ = wanted(seen(b), 48)
-    for k, rows in (("next", 20), ("volup", 20), ("later", 4)):
+    for k, rows in (("play", 24), ("volup", 20), ("later", 4)):
         t = np.asarray(Image.open(D / k), np.float32)
         assert noise(t[1 + rows:45, 7:47], want_[:, rows:44, 4:44])[0] > 26, k
-        assert t[:19].max() > 200 and (t[:4].max() < 60) == (rows > 9), k  # what is told, and a veil over the cover above it
+        assert t[:19].max() > 200 and (t[:4, :40].max() < 60) == (rows > 9), k  # what is told, and a veil over the cover above it
 
 
 def png_later():
     """While a song plays PNG shows the sign, and as soon as it is over the cover, without a key. (The song is in the last folder, so that none follows
-    it, and the card with the others comes only once it plays.)"""
+    it, and the card with the others comes only once it plays; it is looked for when nobody has pressed a button for a moment.)"""
     files, want = albums("none none none none cover.png mp3 folder.png album.png none none".split())
     late = card(D / "card.img", files, "fat32")
-    run(card(D / "empty.img", {"/notes.txt": b"1"}, "fat32"), "wait:3500,play,wait:200,play,wait:300,play,wait:500," + f"card:{late},wait:1500,back,wait:200,back,wait:300," + "m,wait:50," * 3 +
+    run(card(D / "empty.img", {"/notes.txt": b"1"}, "fat32"), "wait:3500,play,wait:200,play,wait:300,play,wait:500," + f"card:{late},wait:1500,back,wait:200,back,wait:1700," + "m,wait:50," * 3 +
         f"expect:nent=11,until:covers,expect:playing=1,shot:{D / 'a'},wait:9000,expect:playing=0,until:covers,shot:{D / 'b'},gaps:0", REDRAW=1, BUILTIN=card(D / "own.img", {"/Music/99 Z/a.mp3": cards.song(1, 9)}, "fat32"))
     right([(D / "a", 4)], [None] * 5 + [want[5]] + [None] * 5)
     right([(D / "b", 4)], want + [None])
@@ -1086,12 +1159,12 @@ def comes_to_an_end(what, most):
 
 
 if __name__ == "__main__":
-    every([(jpegs, n) for n in JPEGS] + [(small_ones, (1, 1), (2, 3), (16, 16), (48, 48)), (small_ones, (9, 8), (50, 47), (96, 96), (100, 128)), (third_size,), (none_at_all,), (much_in_exif,), (broken_off,), (large,)] + [(pngs, n) for n in PNGS] +
-          [(packed_pngs,), (bmps,)] + [(songs, n) for n in SONGS] + [(ends_of_ogg,), (songs_broken_off,), (far_apart,), (sizes_that_cannot_be,), (png_in_songs,)] + [(damaged, n) for n in range(4)] + [(order, n) for n in ORDER] + [(order_of_photos,), (order_of_a_song,)] +
+    every([(jpegs, n) for n in JPEGS] + [(small_ones, (1, 1), (2, 3), (16, 16), (48, 48)), (small_ones, (9, 8), (50, 47), (96, 96), (100, 128)), (third_size,), (none_at_all,), (much_in_exif,), (tables_at_a_border,), (broken_off,), (never_written,), (large,)] + [(pngs, n) for n in PNGS] +
+          [(widest_png,), (packed_pngs,), (bmps,), (flat_colours,)] + [(songs, n) for n in SONGS] + [(ends_of_ogg,), (songs_broken_off,), (far_apart,), (sizes_that_cannot_be,), (png_in_songs,)] + [(damaged, n) for n in range(4)] + [(order, n) for n in ORDER] + [(order_of_photos,), (order_of_a_song,)] +
           [(storages, k) for k in ("exfat", "fat32", "fat16", "only read", "writable")] + [(while_playing, k, v) for k in ("flac", "mp3") for v in SLOW] + [(far_away, us) for us in (1000, 2000)] +
           [(same_card, *x) for x in (("fat16", 1024, 63), ("fat16", 32768, 200), ("fat32", 512, 100), ("fat32", 32768, 2200), ("exfat", 512, 64), ("exfat", 131072, 200))] +
           [(power_lost, k) for k in ("exfat", "fat32", "fat16")] + [(pulled_writing, k) for k in ("exfat", "fat32", "fat16")] + [(pulled_reading, "usual"), (pulled_reading, "slow card")] +
-          [(exchanged,), (changed,)] + [(no_room, k) for k in ("full", "unknown", "read-only")] +
+          [(exchanged,), (changed,)] + [(any_keys, n) for n in range(12)] + [(no_room, k) for k in ("full", "unknown", "read-only")] +
           [(thousands, k) for k in ("mp3", "flac")] + [(in_colour, n) for n in range(9)] + [(one_folder,), (alone_or_not,), (next_song,), (told,), (png_later,), (after_a_program,), (of_photos,)] + [(beside_folders, n) for n in ("is on the other storage", "is damaged", "is a film", "has a namesake")] +
           [(comes_to_an_end, k, n) for k in NO_PHOTO for n in (1, 300)] +
           [(counted,), (rests, "winter concert records", 1), (rests, "Antonín Dvořák, Symphony No. 9", 5)] + [(lines, n) for n in LINES] + [(way, n) for n in (1, 2, 3, 4, 5, 8)] + [(to_and_fro, n) for n in (1, 2, 3, 5)] + [(into_one_and_back, ms) for ms in (900, 1700, 2500)] + [(of_the_song, k) for k in ("mp3", "flac", "m4a")] + [(short_list, n) for n in (1, 2, 3, 4)])

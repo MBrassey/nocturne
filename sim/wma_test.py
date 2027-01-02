@@ -5,7 +5,7 @@ must only be heard where it is, and what cannot be played be refused.   wma_test
 import array, math, os, random, struct, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-import asf
+import asf, edges
 HERE = Path(__file__).resolve().parent
 ONLY, JOBS = sys.argv[1] if len(sys.argv) > 1 else "", int(os.environ.get("JOBS", 4))
 NAMES = ("Ünï — 🎵 Title", "Some Artist")
@@ -57,7 +57,7 @@ def streams(d, f, k):
     sound = asf.Sound(*k)
     f.write_bytes(asf.asf(sound.units(1.6, k[3]), sound, per=1 if sound.reservoir else 1 + k[3] % 5))
     a, said = pcm(f)
-    b = ffmpeg(f, sound)
+    b = edges.slope(ffmpeg(f, sound))
     n = len(b)
     off = [x - max(-32768, min(32767, y)) for x, y in zip(a, b)]
     peak = max(map(abs, b), default=0) * (1 if sound.options & 1 else 50)  # a curve has sharp points, where the last digit counts
@@ -174,7 +174,7 @@ def places(d, f, k):
         k = whole_bytes.find(a[i * 9216:(i + 1) * 9216].tobytes()[lead:], max(0, at + lead - 6 * sound.hz * roughly), at + 6 * sound.hz * roughly + 18432)
         off.append(abs(k - lead - at) // 4 if k >= 0 else 10 ** 9)
     reads, t = int(told.split()[0]) if told.endswith("reads") else 10 ** 9, to[9]
-    good = max(off) <= 1.5 * sound.hz * roughly and len(a) == 9216 * (len(to) + 1) and reads < 40 * len(to) and (roughly or pcm(f, t)[0] == whole[2 * t * sound.hz:])
+    good = max(off) <= 1.5 * sound.hz * roughly and len(a) == 9216 * (len(to) + 1) and reads < 40 * len(to) and (roughly or pcm(f, t)[0] == edges.slope(whole[2 * t * sound.hz:]))
     yield result(good, f"{what}: {len(to)} places in {secs} s, off by {max(off)} samples at most, {reads / len(to):.1f} reads for each")
 
 

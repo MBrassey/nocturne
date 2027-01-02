@@ -14,18 +14,21 @@ import subprocess
 import sys
 import tempfile
 import traceback
+from array import array
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 import fat
 from rows import APPS, ENTRY, IN_SONG, ROW, names
+from wakes import chip
 
 SIM = Path(__file__).resolve().parent / "sim"
+subprocess.run(["make", "-s", "-C", SIM.parent, "sim"], check=True)
 FULL = os.environ.get("FULL", "0") != "0"
 TO_FILES = "wait:3000," + "next,wait:60," * 3 + "play,wait:300,expect:screen=11," + "next,wait:60," * ENTRY["files"] + "play,wait:300,expect:screen=12,"
 TO_SETTINGS = "wait:3000," + "next,wait:60," * 5 + "play,wait:300,expect:screen=6,"
 PROGRAM = {n.lower(): i for i, n in enumerate(names(APPS, "APP"))}  # also those that are not in More
 CARD, OWN = 0, 1
-KEPT = {"/A02OS.CFG", "/A02OS.CLK", "/A02OS.PIC", "/A02OS.VID", "/A02OS.STP", "/A02BOOKS.CFG", "/LIBRARY.IDX"}  # what the player writes by itself..
+KEPT = {"/A02OS.CFG", "/A02OS.CLK", "/A02OS.ALM", "/A02OS.PIC", "/A02OS.PLC", "/A02OS.PUL", "/A02OS.VID", "/A02OS.STP", "/A02BOOKS.CFG", "/LIBRARY.IDX"}  # what the player writes by itself..
 OURS = set(KEPT)  # ..and is no matter of Files
 
 
@@ -47,7 +50,19 @@ def make(path, kind, mb, cluster=None, sector=512, start=2048, gpt=False, name=N
     assert not r.returncode, r.stdout + r.stderr
     if start:
         n = (mb << 11) - start
-        subprocess.run(["dd", f"if={part}", f"of={path}", "bs=1M", f"seek={start * 512}", "oflag=seek_bytes", "conv=notrunc,sparse", "status=none"], check=True)
+        with open(part, "rb") as old, open(path, "r+b") as new:  # only where something is: of 2 TB nearly nothing is
+            at, end = 0, os.path.getsize(part)
+            while at < end:
+                try:
+                    at = os.lseek(old.fileno(), at, os.SEEK_DATA)
+                except OSError:  # nothing more
+                    break
+                hole = os.lseek(old.fileno(), at, os.SEEK_HOLE)
+                while at < hole:
+                    piece = os.pread(old.fileno(), min(hole - at, 1 << 20), at)
+                    if any(piece):
+                        new.seek(start * 512 + at), new.write(piece)
+                    at += len(piece)
         with open(path, "r+b") as f:
             f.seek(446)
             if gpt:
@@ -84,6 +99,13 @@ def tree(rnd=None):
             "/Music/Other": None, "/Music/Other/x.wav": b(2600), "/Photos": None, "/Photos/Å 漢字 \U0001f3b5.jpg": b(1500), "/Zebra.txt": b(9000), "/NOTES.TXT": b(33)}
 
 
+def largest(what, files):
+    """The folder with most in it, and all files. One that is to be moved is not called Music: that stays in its place (FIXED)"""
+    if what != "move":
+        return "/Music", files
+    return "/Mine", {p.replace("/Music", "/Mine", 1): c for p, c in files.items()}
+
+
 # ---- the way there
 
 def order(names):
@@ -101,11 +123,31 @@ def up(p):
     return p.rsplit("/", 1)[0] or "/"
 
 
-KNOWN = (".mp3", ".m3u", ".m3u8", ".pls", ".wav", ".flac", ".ogg", ".wma", ".ape", ".m4a", ".jpg", ".txt", ".avi", ".amv")
+KNOWN = (".mp3", ".m3u", ".m3u8", ".pls", ".wav", ".flac", ".ogg", ".wma", ".ape", ".m4a", ".jpg", ".bmp", ".txt", ".epub", ".avi", ".amv")
 UNKNOWN = ("cover.bmp", "cover.jpg", "folder.jpg", "radio.txt", "theme.txt")  # neither photos nor books: is_kind()
 W = "wait:60,"
 ENDS = {"copy": "Copied$", "move": "Moved$", "delete": "Deleted$"}
 SEEN = "wait:2700,"  # it says so for two seconds
+
+
+MENU = ["open", "copy", "move", "name", "delete", "details"]  # of a file or folder that can be opened, on a storage that can be written
+# What the player finds only under its name and in its place: it is neither moved nor called otherwise
+FIXED = ["/Music", "/Photos", "/Videos", "/Books", "/REC", "/Style", "/Radio.txt", "/Music/Favorites.m3u8", "/Style/theme.txt", "/Style/wallpaper.bmp", "/Style/wallpaper before.bmp", "/Style/boot.bmp"]
+
+
+def can_open(path, c):
+    """Does its menu begin with Open? c: what is in the file, None = it is a folder"""
+    name = path.rsplit("/", 1)[1].lower()
+    return c is None or name.endswith(KNOWN) and name not in UNKNOWN
+
+
+def in_menu(what):
+    return "next,wait:200," + ("down," + W) * MENU.index(what) + "play,"
+
+
+def downs(n):
+    """So many rows down. More than twelve quick steps on end are taken for a button that is held, and the list goes faster then"""
+    return "".join("down," + W + "wait:200," * (i % 12 == 11) for i in range(n))
 
 
 class Pilot:
@@ -125,16 +167,14 @@ class Pilot:
         s += "play,wait:200,"
         folder = "/"
         for name in path.strip("/").split("/")[:-1]:
-            s += ("down," + W) * self.rows(store, folder).index(name) + "play,wait:200,"
+            s += downs(self.rows(store, folder).index(name)) + "play,wait:200,"
             folder = folder.rstrip("/") + "/" + name
         self.folder, self.path = folder, path
-        return s + ("down," + W) * self.rows(store, folder).index(path.rsplit("/", 1)[1])
+        return s + downs(self.rows(store, folder).index(path.rsplit("/", 1)[1]))
 
     def menu(self, what):
-        c = self.files[self.store][self.path]
-        name = self.path.rsplit("/", 1)[1].lower()
-        rows = ["open"] * (c is None or name.endswith(KNOWN) and name not in UNKNOWN) + ["copy"] * any(self.writable) + ["move", "delete"] * self.writable[self.store] + ["details"]
-        return "next,wait:150," + ("down," + W) * rows.index(what) + "play,wait:300,"
+        can = {**dict.fromkeys(MENU, self.writable[self.store]), "open": can_open(self.path, self.files[self.store][self.path]), "copy": any(self.writable), "details": True}
+        return "next,wait:150," + ("down," + W) * [m for m in MENU if can[m]].index(what) + "play,wait:300,"
 
     def pick(self, what, store, folder):
         """The target: first the storage, the other one is proposed for a copy; then it begins in the same folder there"""
@@ -153,8 +193,8 @@ class Pilot:
             here = here.rstrip("/") + "/" + name
         return s + "play,wait:400,"
 
-    def do(self, what, store, path, to=None, folder="/", end=None, taken=None):
-        """taken: the answer if there is something of that name"""
+    def do(self, what, store, path, to=None, folder="/", end=None, taken=None, called=None):
+        """taken: the answer if there is something of that name; called: what it is said to be called there, at the end"""
         s = self.into(store, path) + self.menu(what)
         if what in ("copy", "move"):
             s += self.pick(what, to, folder)
@@ -165,7 +205,7 @@ class Pilot:
                 return s + "wait:1500,expect:screen=12,"
         if what == "delete":
             s += "until:text=Keep it$,wait:100,down," + W + "play,"
-        return s + f"until:text={end or ENDS[what]},{SEEN}expect:screen=12,"
+        return s + f"until:text={end or ENDS[what]}," + (f"expect:text={called}$," if called else "") + f"{SEEN}expect:screen=12,"
 
 
 def before(steps):
@@ -311,7 +351,7 @@ JOBS = {
     "move on the card": ("move", CARD, "/Music/Album", CARD, "/Photos"),
     "move one file": ("move", CARD, "/Zebra.txt", CARD, "/Music"),
     "move to the player": ("move", CARD, "/Music/Album", OWN, "/"),
-    "move to the card": ("move", OWN, "/Photos", CARD, "/Music"),
+    "move to the card": ("move", OWN, "/Photos/Å 漢字 \U0001f3b5.jpg", CARD, "/Music"),
     "move in the player": ("move", OWN, "/Music/Album", OWN, "/"),
     "delete on the card": ("delete", CARD, "/Music/Album"),
     "delete one file": ("delete", CARD, "/Zebra.txt"),
@@ -452,7 +492,7 @@ def no_program(d):
         r.go(TO_FILES.replace("expect:screen=12,", "") + steps + gone + again, NOPART=1 + nth)
     for nth in 3, 4:  # coming back from another program
         r.go(TO_FILES + "play,wait:300,next,wait:300,m,wait:100,play,wait:600,expect:text=Details$,back," + gone + again, NOPART=nth)
-    r.go(TO_FILES + "play,wait:300,cardout,wait:3300," + gone.replace("wait:300,", "", 1) + "play,wait:600,expect:text=No card$", NOPART=3)
+    r.go(TO_FILES + "play,wait:300,cardout,wait:4200," + gone.replace("wait:300,", "", 1) + "play,wait:600,expect:text=No card$", NOPART=3)
     p = lambda *job: Pilot(*files).do(*job)
     r.go(TO_FILES + p("delete", CARD, "/Zebra.txt").split("until:")[0] + "expect:text=Can't open: try again,wait:1500,expect:screen=12,expect:text=Zebra", NOPROGRAM=10 + PROGRAM["fileask"])
     r.go(TO_FILES + before(p("delete", CARD, "/Zebra.txt")) + "until:text=Can't open: try again,wait:1500,expect:screen=12,expect:text=Zebra", NOPROGRAM=10 + PROGRAM["filejob"])
@@ -469,7 +509,7 @@ def no_program(d):
 
 # ---- the alarm and the radio
 
-COMES = "clock:2026-12-29 06:59:59 07:00 2,"  # in a second
+COMES = "clock:2026-12-29 06:59:59" + chip("2026-12-29 07:00", 0) + ","  # in a second
 RINGS = COMES + "until:rings=1,wait:1500,"
 SILENT = "ladder:560,wait:1300,ladder:837,until:rings=0,wait:3500,expect:screen=12,"  # Back held: it is off, and what was open comes again
 
@@ -499,7 +539,7 @@ def alarm(d):
     r.check(files)
     # work, at some moments
     n = 0
-    for job in ("copy", CARD, "/Long.txt", OWN, "/"), ("copy", OWN, "/Music", CARD, "/Photos"), ("move", CARD, "/Music", OWN, "/Photos"), ("delete", CARD, "/Music"):
+    for job in ("copy", CARD, "/Long.txt", OWN, "/"), ("copy", OWN, "/Music", CARD, "/Photos"), ("move", CARD, "/Music/Album", OWN, "/Photos"), ("delete", CARD, "/Music"):
         what, at, to = job[0], job[1], job[3] if len(job) > 3 else None
         steps = before(Pilot(*files).do(*job))
         last = steps.rindex("play,")  # that begins it
@@ -516,7 +556,7 @@ def alarm(d):
     # a card that is checked, and one that is formatted: that is not cut short
     r.back(keep)
     slow = {"SECTOR": 9000, "WRITE": 1000}
-    r.go(CHECK + "wait:900," + ring + "expect:text=Stopped$,expect:text=The alarm rang.,back,wait:500,expect:text=Check card$,back,wait:300,expect:text=Files$", **slow)
+    r.go(CHECK + "wait:900," + ring + "expect:text=Stopped$,expect:text=The alarm rang$,back,wait:500,expect:text=Check card$,back,wait:300,expect:text=Files$", **slow)
     r.check(files)
     r.go(to_format(True) + FORMAT + COMES + "wait:3000,expect:rings=0,expect:notext=Ready$,until:text=Ready$,until:rings=1,wait:1500," + SILENT + "expect:text=Check card$,expect:notext=Stopped$", **slow)
     r.check([{f: None for f in ("/Books", "/Music", "/Photos", "/Videos")}, files[OWN]])
@@ -559,7 +599,8 @@ def taping(d):
         fill(r.v[OWN], tree(random.Random(6)))
         files = r.files()
         p = Pilot(*files)
-        s = p.into(to, "/Music/Album") + "".join(p.menu(what) + no + "back,wait:200," for what in ("copy", "move", "delete"))
+        s = p.into(to, "/Music/Album") + "".join(p.menu(what) + no + "back,wait:200," for what in ("copy", "move", "name", "delete"))
+        s += "m," + W + "expect:text=New folder$,play,wait:200," + no + "expect:notext=New name,down," + W
         s += p.menu("details") + "wait:500,expect:text=Files$,expect:text=4$,expect:text=Folders$,expect:text=2$,back,wait:300," + "back,wait:200," * 2 + "expect:text=Files$,"
         if to == CARD:
             s += "next,wait:200,down,wait:60,play,wait:300," + no + "down,wait:60,play,wait:300," + no + "back,wait:300,"
@@ -591,6 +632,8 @@ def allowed(have, files, want, what, store, to):
             assert p in have[s], f"{('card', 'built-in')[s]}: {p} is gone"
     if what == "move" and store == to:
         assert have == files or have == want, "moved in part"
+    if what == "name":  # first the name, then what follows it
+        assert have == files or all(h is None or h.keys() == w.keys() for h, w in zip(have, want)), "neither the old name nor the new one"
     if what == "move" and files[store].keys() - have[store].keys():
         assert have[to] == want[to], "deleted here, but not all of it is there"
 
@@ -821,7 +864,7 @@ def odd_names(d):
         keep, files, rest = r.keep(), r.files(), {"/To/Odd": None, "/To/Odd/ab": b"1", "/To/Odd/zz.mp3": b"8"}
         for what in "copy", "move":
             steps = before(Pilot(*files).do(what, CARD, "/Odd", OWN, "/To"))
-            r.go(TO_FILES + steps + "until:text=Not all files,wait:200,expect:text=6 files with a,play,until:text=2 files copied. 6 left,wait:200" + (",expect:text=out. Nothing is lost.$" if what == "move" else ""))
+            r.go(TO_FILES + steps + "until:text=Not all files,wait:200,expect:text=6 files with a,play,until:text=2 files copied. 6 left,wait:200" + (",expect:text=out. Nothing is lost$" if what == "move" else ""))
             r.check([files[CARD], {**files[OWN], **rest}])
             r.back(keep)
         for job in ("move", CARD, "/Odd", CARD, "/Other"), ("delete", CARD, "/Odd"), ("delete", CARD, "/Alone/x:y.dat"):
@@ -879,7 +922,7 @@ def move_stopped(d):
     fill(r.v[CARD], {"/To": None})
     keep, files, job = r.keep(), r.files(), ("move", OWN, "/Album", CARD, "/To")
     steps, want = before(Pilot(*files).do(*job)), expected(files, *job)
-    for percent, says in (50, "Nothing is lost."), (96, "All are in their new place."), (98, "All are in their new place."):
+    for percent, says in (50, "Nothing is lost"), (96, "All are in their new place"), (98, "All are in their new place"):
         r.back(keep)
         r.go(TO_FILES + steps + f"until:text={percent}%,back,until:text=Stopped$,wait:300,expect:text=that is all", ok=False, FLASHWRITE=200000)
         r.check()
@@ -907,8 +950,8 @@ def own_date(d):
 def twins(d):
     """Keep both, or add what is missing; numbers that are taken as well; a name that has no room for one"""
     long = "N" * 251 + ".mp3"
-    a = {"/Album": None, "/Album/1.mp3": b"one", "/Album/2.mp3": b"two", "/Album/5.mp3": b"five", "/Album/6.txt": b"", "/Album/7.mp3": b"seven", "/Album/In": None, "/Album/In/3.mp3": b"three", "/one.mp3": b"111", "/noend": b"222", "/" + long: b"333"}
-    b = {"/Album": None, "/Album/1.mp3": b"ONE, another", "/Album/5.mp3": b"", "/Album/6.txt": b"", "/Album/In": None, "/Album/In/4.mp3": b"four", "/one.mp3": b"999", "/one (2).mp3": b"99", "/noend": b"9", "/" + long: b"99"}
+    a = {"/Album": None, "/Album/1.mp3": b"one", "/Album/2.mp3": b"two", "/Album/5.mp3": b"five", "/Album/6.txt": b"", "/Album/7.mp3": b"seven", "/Album/In": None, "/Album/In/3.mp3": b"three", "/one.mp3": b"111", "/noend": b"222", "/" + long: b"333", "/Mix": None, "/Mix/a.mp3": b"aa"}
+    b = {"/Album": None, "/Album/1.mp3": b"ONE, another", "/Album/5.mp3": b"", "/Album/6.txt": b"", "/Album/In": None, "/Album/In/4.mp3": b"four", "/one.mp3": b"999", "/one (2).mp3": b"99", "/noend": b"9", "/" + long: b"99", "/Mix": None, "/Mix/b.mp3": b"bb"}
     r = Run(d, "fat32")
     fill(r.v[CARD], a)
     fill(r.v[OWN], b)
@@ -918,7 +961,7 @@ def twins(d):
 
     def run(what, path, answer, name=None, add=None, end=None):
         nonlocal files
-        steps = Pilot(*files).do(what, CARD, path, OWN, "/", taken=answer, end=end)
+        steps = Pilot(*files).do(what, CARD, path, OWN, "/", taken=answer, end=end, called=end and (name or path[1:])[:127])  # more of it is not kept
         files = expected(files, what, CARD, path, OWN, "/", name=name) if name else files
         for p, c in (add or {}).items():
             files[OWN][p] = c
@@ -931,6 +974,7 @@ def twins(d):
     run("copy", "/" + long, "Keep both", "N" * 247 + " (2).mp3", end="Copied$")
     run("copy", "/Album", "Only new ones", add={"/Album/2.mp3": b"two", "/Album/5.mp3": b"five", "/Album/In/3.mp3": b"three"}, end="Copied$")  # an empty one is what is left of a song
     run("copy", "/Album", "Only new ones", end="Copied$")  # nothing is
+    run("copy", "/Mix", "Only new ones", add={"/Mix/a.mp3": b"aa"}, end="Copied$")  # all of them are
     run("move", "/one.mp3", "Keep both", "one (4).mp3", end="Moved$")
     # in the same folder: a second one
     r.go(TO_FILES + Pilot(*files).do("copy", CARD, "/Album", CARD, "/", taken="Keep both", end="Copied$"))
@@ -964,20 +1008,59 @@ def case_twins(d):
 
 
 RECORDED = {"/REC": None, "/REC/MEMO0001.WAV": b"\1" * 20000, "/REC/MEMO0001.MRK": b"0:00:05 MARK 1\n", "/REC/MEMO0001.txt": b"mine", "/REC/MEMO0002.WAV": b"\2" * 20000,
-            "/REC/MEMO0003.wav": b"\3" * 300, "/REC/MEMO0003.mrk": b"0:00:00 MARK 1\n" * 90, "/REC/MEMO0010.MRK": b"0:00:09 MARK 1\n", "/To": None, "/Song.mp3": b"song", "/Song.MRK": b"another"}
+            "/REC/MEMO0003.wav": b"\3" * 300, "/REC/MEMO0003.mrk": b"0:00:00 MARK 1\n" * 90, "/REC/MEMO0010.MRK": b"0:00:09 MARK 1\n", "/To": None,
+            "/REC/Tale.epub": b"PK" * 7000, "/REC/Tale.A02": b"# A Tale\n" * 900, "/REC/Tale.txt": b"mine as well", "/REC/Tale.MRK": b"and this", "/REC/Tale.cvr": b"blue" * 3000, "/REC/Gone.cvr": b"left", "/REC/New.cvr": b"red", "/REC/New.EPUB": b"PK", "/REC/Gone.A02": b"left", "/REC/MEMO0002.A02": b"of a book", "/Song.mp3": b"song", "/Song.MRK": b"another",
+            "/REC/Talk.mp3": b"\4" * 9000, "/REC/Talk.MRK": b"0:00:01 MARK 1\n", "/MEMO0004.MP3": b"\5" * 9000, "/MEMO0004.MRK": b"0:00:02 MARK 1\n"}
 WAYS = [("copy", CARD, OWN), ("copy", OWN, CARD), ("copy", CARD, CARD), ("move", CARD, OWN), ("move", OWN, CARD), ("move", CARD, CARD), ("move", OWN, OWN), ("delete", CARD), ("delete", OWN)]
 
 
 def with_marks(files, what, store, path, to=None, folder="/", name=None):
-    """What should be there afterwards: they are called like the recording, wherever it is now"""
+    """What should be there afterwards: they are called like the recording, wherever it is now. And so it is with the text that Books has made of an EPUB, and with the cover of a text"""
     new = expected(files, what, store, path, to, folder, name)
-    marks = next((p for p in files[store] if p[:-4] == path[:-4] and p[-4:].upper() == ".MRK"), None)
-    if marks and path[-4:].upper() == ".WAV":
-        new = expected(new, what, store, marks, to, folder, (name or path.rsplit("/", 1)[1])[:-4] + ".MRK")
-    return new
+    where, was = path.rsplit("/", 1)
+    name = name or was
+    if was[-4:].upper() == ".WAV" or was[-4:].upper() == ".MP3" and path != "/Song.mp3":
+        along, name = next((p for p in files[store] if p[:-4] == path[:-4] and p[-4:].upper() == ".MRK"), None), name[:-4]
+    else:
+        along, name = (f"{where}/{was[:-5]}.A02", name[:-5]) if was[-5:].upper() == ".EPUB" else (f"{where}/{was[:-4]}.cvr", name[:-4]) if was.endswith(".txt") else (None, "")
+    return expected(new, what, store, along, to, folder, name + along[-4:]) if along in files[store] else new
 
 
-@check("a recording and its marks")
+@check("a song and its lyrics")
+def lyrics_along(d):
+    """They go wherever the song goes, and nobody is told. They are somebody's own file, though: they stay where they are if another song there needs them
+    as well, or if some of that name are there already, if the song gets a number, and if it is deleted"""
+    a = "/Music/A"
+    songs = {f"{a}/{p}": p.encode() * 900 for p in ("One.mp3", "One.lrc", "One more.lrc", "Two.flac", "Two.LRC", "Three.wav", "Three.lrc", "Both.mp3", "Both.ogg", "Both.lrc",
+             "Taken.mp3", "Taken.lrc", "Text.txt", "Text.lrc", "Numbered.mp3", "Numbered.lrc", "Dr. No.mp3", "Dr. No.lrc", "Dr.mp3")}
+    along = {"One.mp3": "One.lrc", "Two.flac": "Two.LRC", "Three.wav": "Three.lrc", "Both.mp3": "Both.lrc", "Dr. No.mp3": "Dr. No.lrc"}
+    n = 0
+    for kind in "fat16", "exfat":
+        r = Run(d, kind)
+        for v in r.v:
+            fill(v, {"/Music": None, a: None, **songs, "/To": None, "/To/Taken.lrc": b"of Taken.flac", "/To/Numbered.mp3": b"another"})
+        files, keep = r.files(), r.keep()
+        for what, store, *to in WAYS:
+            for name in "One.mp3", "Two.flac", "Three.wav", "Both.mp3", "Taken.mp3", "Text.txt", "Numbered.mp3", "Dr. No.mp3", "Dr.mp3", "One.lrc":
+                r.back(keep)
+                job = (what, store, f"{a}/{name}", *([to[0], "/To"] if to else []))
+                number = {"name": "Numbered (2).mp3"} if to and name == "Numbered.mp3" else {}
+                r.go(TO_FILES + Pilot(*files).do(*job, taken="Keep both" if number else None) + "expect:notext=2 files")
+                want = expected(files, *job, **number)
+                if to and name in along and not (what == "move" and name == "Both.mp3"):
+                    want = expected(want, what, store, f"{a}/{along[name]}", *job[3:])
+                r.check(want)
+                n += 1
+    for job in ("move", CARD, f"{a}/One.mp3", OWN, "/To"), ("move", CARD, f"{a}/One.mp3", CARD, "/To"), ("copy", OWN, f"{a}/One.mp3", CARD, "/To"):
+        r = Run(d, "fat16")
+        for v in r.v:
+            fill(v, {"/Music": None, a: None, **{p: songs[p] for p in (f"{a}/One.mp3", f"{a}/One.lrc")}, "/To": None})
+        files = r.files()
+        cuts = cut(r, files, expected(expected(files, *job), job[0], job[1], f"{a}/One.lrc", *job[3:]), job, Pilot(*files).do(*job))
+    return f"{n} jobs; the last one: {cuts}"
+
+
+@check("a recording and its marks, a book and its text, a text and its cover")
 def marks(d):
     """Nothing is said about that file, and it goes wherever the recording goes. That of another one stays, whoever is chosen"""
     for kind in "fat16", "fat32", "exfat":
@@ -986,20 +1069,22 @@ def marks(d):
             fill(v, RECORDED)
         files, keep = r.files(), r.keep()
         for what, store, *to in WAYS:
-            for path in "/REC/MEMO0001.WAV", "/REC/MEMO0002.WAV", "/REC/MEMO0003.wav", "/REC/MEMO0010.MRK", "/Song.mp3":
+            for path in "/REC/MEMO0001.WAV", "/REC/MEMO0002.WAV", "/REC/MEMO0003.wav", "/REC/MEMO0010.MRK", "/Song.mp3", "/REC/Tale.epub", "/REC/New.EPUB", "/REC/Tale.txt", "/REC/Talk.mp3", "/MEMO0004.MP3":
                 r.back(keep)
                 job = (what, store, path, *([to[0], "/To"] if to else []))
                 r.go(TO_FILES + Pilot(*files).do(*job).replace("until:text=Keep it$,", "until:text=Keep it$,expect:notext=2 files,") + "expect:notext=2 files")
                 r.check(with_marks(files, *job))
     # some of that name are there already: with a recording of their own, or left from one that is gone
-    for there, name in ((("MEMO0001.WAV", "MEMO0001.MRK"), "MEMO0001 (2).WAV"), (("MEMO0001.WAV",), "MEMO0001 (2).WAV"), (("MEMO0001.MRK",), None)):
+    for path, there, name in (("/REC/MEMO0001.WAV", ("MEMO0001.WAV", "MEMO0001.MRK"), "MEMO0001 (2).WAV"), ("/REC/MEMO0001.WAV", ("MEMO0001.WAV",), "MEMO0001 (2).WAV"),
+                              ("/REC/MEMO0001.WAV", ("MEMO0001.MRK",), None), ("/REC/Tale.epub", ("Tale.epub", "Tale.A02"), "Tale (2).epub"), ("/REC/Tale.epub", ("Tale.A02",), None),
+                              ("/REC/Tale.txt", ("Tale.txt", "Tale.cvr"), "Tale (2).txt"), ("/REC/Tale.txt", ("Tale.cvr",), None)):
         for what in "copy", "move":
             for store in CARD, OWN:
                 r = Run(d, "fat32")
                 fill(r.v[store], RECORDED)
                 fill(r.v[1 - store], {"/REC": None, **{f"/REC/{n}": b"0:00:59 MARK 1\n" for n in there}})
                 files = r.files()
-                job = (what, store, "/REC/MEMO0001.WAV", 1 - store, "/REC")
+                job = (what, store, path, 1 - store, "/REC")
                 r.go(TO_FILES + Pilot(*files).do(*job, taken=name and "Keep both"))
                 r.check(with_marks(files, *job, name=name))
     # one that cannot be read: nothing comes to the other end, and nothing goes here
@@ -1041,7 +1126,7 @@ def refusals(d):
     fill(r.v[OWN], tree())
     files = r.files()
     pilot = lambda: Pilot(*files)
-    for job, text in ((("move", CARD, "/Music/Album", CARD, "/Music"), "It is already"), (("move", CARD, "/Music", CARD, "/Music/Album"), "A folder can't"),
+    for job, text in ((("move", CARD, "/Music/Album", CARD, "/Music"), "It is already"), (("move", CARD, "/Music/Album", CARD, "/Music/Album/Inside"), "A folder can't"),
                       (("copy", CARD, "/Music", CARD, "/Music/Album/Inside"), "A folder can't")):
         r.go(TO_FILES + pilot().do(*job, end=text))
         r.check(files)
@@ -1079,7 +1164,7 @@ def own_files(d):
 def not_shown(d):
     """Nobody sees it in a list, neither on the card nor in the player, and it is not counted. Nor what computers leave everywhere, and the
     maker's system at the top of the player. What only has a similar name is there."""
-    own = ["/A02OS.CFG", "/A02OS.CLK", "/A02OS.VID", "/A02OS.STP", "/A02BOOKS.CFG", "/LIBRARY.IDX", "/Music/.queue.m3u8", "/Backup/A02OS.CFG", "/Backup/LIBRARY.IDX", "/._song.mp3", "/Music/._song.txt"]
+    own = ["/A02OS.CFG", "/A02OS.CLK", "/A02OS.ALM", "/A02OS.PLC", "/A02OS.VID", "/A02OS.STP", "/A02OS.PUL", "/A02BOOKS.CFG", "/LIBRARY.IDX", "/Music/.queue.m3u8", "/Backup/A02OS.CFG", "/Backup/LIBRARY.IDX", "/._song.mp3", "/Music/._song.txt"]
     folders = ["/System Volume Information", "/$RECYCLE.BIN", "/FOUND.000", "/FOUND.001", "/.Trash-1000", "/.Trashes", "/.Spotlight-V100", "/.fseventsd", "/Backup/System Volume Information", "/Backup/.Trash-1000"]
     left = {p: None for p in folders} | {p + "/x.txt": b"x" for p in folders}
     lists = {f"/{n}.LIB": b"L" * 3000 for n in ("AUDIBLE", "EBOOK", "M3U", "MUSIC", "Photo")}
@@ -1094,18 +1179,18 @@ def not_shown(d):
     for store in CARD, OWN:
         for path, c in seen[store].items():  # each is where it should be, and there is no more in between
             r.go(way(store, path) + "wait:300," + none + ("" if path in lists or path.startswith("/Lists/") or store == CARD else "expect:notext=MUSIC.LIB,expect:notext=Customize Playlist$,")
-                 + f"next,wait:200,expect:text={path.rsplit('/', 1)[1][:9]},expect:text={'Folder' if c is None else 'File'}$")
+                 + f"next,wait:200,expect:text={path.rsplit('/', 1)[1][:9]}," + ("" if can_open(path, c) else "expect:text=File$"))
         for path, inside in ("/Music", "1 inside$"), ("/Backup", "Empty$"), ("/Lists", "1 inside$"):
             r.go(way(store, path) + f"wait:700,expect:text={inside}," + none)
-        r.go(way(store, "/Backup") + "play,wait:300,expect:text=Empty$,expect:text=Choose files in$," + none + "back,wait:200,"
-             + "next,wait:200," + ("down," + W) * 4 + "play,wait:900,expect:text=Files$,expect:text=4$")  # there they are counted
+        r.go(way(store, "/Backup") + "play,wait:300,expect:text=Empty$," + none + "back,wait:200,"
+             + in_menu("details") + "wait:900,expect:text=Files$,expect:text=4$")  # there they are counted
     # where to: no place for anything either
     r.go(way(CARD, "/Music/song.txt") + "next,wait:200,down,wait:60,play,wait:300,play,wait:300,back,wait:300,expect:text=Built-in$,expect:text=Built-in: ,expect:text=Music$," + (none + "expect:notext=Customize Playlist$,down," + W) * 9)
     r.check()
     # with something in it, it is somebody's
     r.v[OWN].add("/Customize Playlist/a.m3u8", b"#")
     r.v[OWN].settle()
-    r.go(TO_FILES + Pilot(t, {**t, "/Customize Playlist": None, "/Customize Playlist/a.m3u8": b"#"}).into(OWN, "/Customize Playlist") + "wait:700,expect:text=1 inside$,expect:text=Customize Playlist$,expect:notext=MUSIC.LIB,next,wait:200,expect:text=Customize Playl,expect:text=Folder$")
+    r.go(TO_FILES + Pilot(t, {**t, "/Customize Playlist": None, "/Customize Playlist/a.m3u8": b"#"}).into(OWN, "/Customize Playlist") + "wait:700,expect:text=1 inside$,expect:text=Customize Playlist$,expect:notext=MUSIC.LIB,next,wait:200,expect:text=Open$,expect:text=Customize Playl")
 
 
 @check("a card with a name")
@@ -1149,10 +1234,13 @@ def short_lists(d):
     fill(r.v[OWN], {"/Music": None, "/Music/1.mp3": b"1"})
     files = r.files()
     way = lambda path: TO_FILES + Pilot(*files).into(CARD, path)
-    r.go(way("/A/In") + says("One of them.txt", "Two of them.txt", "Three of them.txt", "Four of them.txt", "Five of them.txt", "6 inside") + "expect:notext=Six,expect:notext=A02OS,expect:notext=.Trash")
-    r.go(way("/B/None") + says("Nothing in here", "Empty") + "down," + says("Song.mp3", "More", "2 inside") + "expect:notext=Nothing,m," + says("Nothing in here") + "expect:notext=Song.mp3")
+    first, nobody = [f"{n} of them.txt" for n in ("One", "Two", "Three", "Four")], "expect:notext=Six,expect:notext=A02OS,expect:notext=.Trash"
+    r.go(way("/A/In") + says("New folder", *first, "6 inside") + "expect:notext=Five," + nobody)
+    locked = "readonly:2,cardout,wait:2000,cardin,"  # there is one row less then
+    r.go(locked + way("/A/In") + says(*first, "Five of them.txt", "6 inside") + "expect:notext=New folder," + nobody)
+    r.go(locked + way("/B/None") + says("Nothing in here", "Empty") + "down," + says("Song.mp3", "More", "2 inside") + "expect:notext=Nothing,m," + says("Nothing in here") + "expect:notext=Song.mp3")
     for name, kind in kinds.items():
-        r.go(way(f"/C/{name[0]}/{name}") + says(name, kind, "1 Sep 2025", "1 B"))
+        r.go(way(f"/C/{name[0]}/{name}") + says(name, kind, "Sep 1, 2025", "1 B"))
     r.go(way("/C") + "play,wait:600,expect:text=1 inside$,expect:notext=a.mp3")  # the list is long
     copy = Pilot(*files)
     r.go(TO_FILES + copy.into(CARD, "/B/Some") + copy.menu("copy") + "play," + says("Copy here", "+ Some") + "down," + says("Music", "1.mp3") + "expect:notext=+ Some")
@@ -1160,10 +1248,10 @@ def short_lists(d):
     v.change(next(e for e in v.tree() if e.path == "/A/In"), start=0xFFFFF0)  # far behind the end
     r.go(way("/A/In") + says("Can't be read") + "expect:notext=inside,play," + says("Can't be read", "Check the card."))
     r.go(TO_FILES + "down,play,wait:300,play,wait:300,back,wait:300,back,wait:300,play,wait:300,play,wait:300,back,wait:300,expect:text=Music$")
-    # nothing in it, and how to change that
+    # nothing in it
     r.v = [small(r.img, "fat32"), small(r.own, "own")]
-    r.go(TO_FILES + "play," + says("Empty", "Choose files in", "another folder:", "Menu, Copy to...") + "expect:text=SD card: ,back,wait:300,down,play," + says("Empty", "Choose files in"))
-    r.go(TO_FILES + "down,play," + says("Empty", "Only a computer") + "expect:text=Built-in: ", BUILTIN_WRITE="")
+    r.go(TO_FILES + "play," + says("Empty") + "expect:text=SD card: ,back,wait:300,down,play," + says("Empty"))
+    r.go(TO_FILES + "down,play," + says("Empty", "Only a computer can") + "expect:text=Built-in: ", BUILTIN_WRITE="")
 
 
 @check("the pages of the storages")
@@ -1175,12 +1263,12 @@ def store_pages(d):
     left, card = room(r.v[CARD]).split(" of ")[0] + " MB free", "SD card"
     r.go(TO_FILES + "next," + says(card, whole, "FAT32", "MUSIC", left, "Open", "Check card", "Format card") + "back,wait:300,down,next," + says("Built-in", own, "Add files: Settings,", "Storage, Copy files", "Open") + "expect:notext=Check card,expect:notext=MUSIC$")
     r.go("readonly:2,cardout,wait:2000,cardin," + TO_FILES + "next," + says(card, whole, "MUSIC", "Can't be changed") + "expect:notext=" + left)
-    r.go(TO_FILES + "next,wait:600,cardout,wait:3300," + says(card, "No card", "Insert a card to see", "its files.") + "play,wait:200,down,wait:200,play,wait:300,cardin,wait:3000," + says(whole, left, "Open"))
+    r.go(TO_FILES + "next,wait:600,cardout,wait:4200," + says(card, "No card", "Insert a card to see", "its files") + "play,wait:200,down,wait:200,play,wait:300,cardin,wait:3000," + says(whole, left, "Open"))
     # it goes while a folder on it is seen, and comes back
-    r.go(TO_FILES + "play,wait:300,play,wait:300,expect:text=1.mp3$,cardout,wait:3300," + says(card, "No card", "Insert a card to see") + "cardin,wait:3000," + says(whole, "Open") + "play,wait:300,expect:text=Music$,back,wait:300,back,wait:300,expect:screen=11")
+    r.go(TO_FILES + "play,wait:300,play,wait:300,expect:text=1.mp3$,cardout,wait:4200," + says(card, "No card", "Insert a card to see") + "cardin,wait:3000," + says(whole, "Open") + "play,wait:300,expect:text=Music$,back,wait:300,back,wait:300,expect:screen=11")
     rubbish(r.img, 200000)
     size = Path(r.img).stat().st_size
-    r.go(TO_FILES + "m,wait:200,next," + says(card, "Can't be read", "Format it to use its", f"{size / 1e6:.0f} MB here.", "Check card", "Format card") + "expect:notext=Open$")
+    r.go(TO_FILES + "m,wait:200,next," + says(card, "Can't be read", "Format it to use its", f"{size / 1e6:.0f} MB here", "Check card", "Format card") + "expect:notext=Open$")
 
 
 @check("how much is free")
@@ -1248,7 +1336,7 @@ def rings(d):
         pilot = Pilot(*files)
         r.go(TO_FILES + pilot.into(s, "/Short.txt") + pilot.menu(what) + shot(what))
     r.go(TO_FILES + before(Pilot(*files).do("copy", CARD, "/Short.txt", CARD, "/A")) + "until:text=5%,"  + shot("far"), WRITE=9000)
-    for name, x, y, size in ("card-small", 101, 42, 12), ("own-small", 101, 102, 12), ("card", 30, 43, 15), ("own", 30, 47, 15), ("far", 63, 58, 22):
+    for name, x, y, size in ("card-small", 101, 42, 10), ("own-small", 101, 102, 10), ("card", 30, 43, 15), ("own", 30, 47, 15), ("far", 63, 58, 22):
         there = {(i, k) for i, k in ink(f"{d}/{name}.ppm", x - size, y - size, x + size + 1, y + size + 1) if (i - x) ** 2 + (k - y) ** 2 <= size * size}
         middle = [(min(p[i] for p in there) + max(p[i] for p in there)) / 2 for i in (0, 1)]
         assert abs(middle[0] - x) <= 1.5 and abs(middle[1] - y) <= .5, f"{name}: in the middle of {x}, {y}: {middle}"
@@ -1269,10 +1357,26 @@ def free_room(d):
     left = all_of_it.split(" of ")[0] + " MB free"
     r.v[CARD].put(r.v[CARD].ss + 488, b"\xff" * 4)
     here = pilot.into(CARD, "/Music/1.mp3") + pilot.menu("copy")
-    for way, now, then in (("", "Counting...$", all_of_it), ("next,wait:200,", "Counting...$", left), ("play,wait:200,play,wait:200,", "SD card: Counting...$", f"SD card: {left}$"),
-                           (here, "Counting...$", all_of_it), (here + "down,wait:200,play,wait:200,", "SD card: Counting...$", f"SD card: {left}$")):
-        before, after = {"": ("expect:text=FAT32$,expect:notext=3,", ",expect:text=34% full$"), "next,wait:200,": ("expect:notext=full$,", ",expect:text=34%$,expect:text=full$")}.get(way, ("", ""))
+    for way, now, then in (("", "Counting$", all_of_it), ("next,wait:200,", "Counting$", left), ("play,wait:200,play,wait:200,", "SD card: Counting$", f"SD card: {left}$"),
+                           (here, "Counting$", all_of_it), (here + "down,wait:200,play,wait:200,", "SD card: Counting$", f"SD card: {left}$")):
+        before, after = {"": ("expect:notext=FAT,expect:notext=3,", ",expect:notext=full"), "next,wait:200,": ("expect:notext=full$,", ",expect:text=34%$,expect:text=full$")}.get(way, ("", ""))
         r.go(TO_FILES + way + f"expect:text={now},{before}wait:20000,expect:light,expect:text={then}{after}", SECTOR=12000)  # "until" would wake it, and all would be drawn anew
+
+
+@check("how full it is when that cannot be read")
+def not_counted(d):
+    """A bad contact just then, or a damaged table: no number is right then, and there is none. Not in the ring, not below a folder, and least of all where
+    all on the card is about to be deleted"""
+    bad, none = "expect:text=Parts can't be read$,", "expect:notext=%,expect:notext= free,expect:notext=Counting,"
+    last = "play,wait:300,expect:screen=12,"
+    for kind, mb, cluster in ("fat12", 100, 32768), ("fat16", 100, 4096), ("fat32", 100, 1024), ("exfat", 100, 32768), ("fat32", 900, 1024):
+        r = Run(d, lambda p: make(p, kind, mb, cluster), None)
+        fill(r.v[CARD], {"/Empty": None, "/Music": None, "/Music/1.mp3": b"1"})
+        if kind == "fat32":
+            r.v[CARD].put(r.v[CARD].ss + 488, b"\xff" * 4)  # it does not say itself how much is free
+        r.go(TO_FILES.removesuffix(last) + ("err:1," + last if mb < 900 else last + "expect:text=Counting$,wait:1500,err:1,") + "wait:4000," + bad  # of the large one some has been counted
+             + "down,wait:200,m,wait:400," + bad + none + "next,wait:400," + bad + none + "back,wait:300,err:0,play,wait:300,play,wait:900,expect:text=New folder$,expect:text=SD card$," + none
+             + "back,wait:300,back,wait:300,next,wait:300," + "down,wait:60," * 2 + "play,wait:300,expect:text=Are you sure?$," + bad + "expect:notext=Almost empty,expect:notext=of files,back", SECTOR=12000)
 
 
 @check("the bar beside a list")
@@ -1282,7 +1386,7 @@ def beside(d):
     fill(r.v[CARD], {"/Music": None, **{f"/Music/Song {i}.mp3": b"m" for i in range(9)}, **{f"/Folder {i}": None for i in range(8)}})
     in_files, songs = TO_FILES + "play,wait:300,", "wait:3500,play,wait:600,play,wait:900,expect:text=Song 0$,"
     for steps, n in (in_files, 0), (in_files, 1), (in_files, 5), (in_files, 8), (songs, 0), (songs, 3):
-        r.go(steps + ("down," + W) * n + f"wait:300,shot:{d}/bar.ppm")
+        r.go(steps + ("down," + W) * n + f"wait:300,shot:{d}/bar.ppm", NOART="1")  # the waves of the artwork are not the same on both sides
         b = Path(f"{d}/bar.ppm").read_bytes()[-128 * 160 * 3:]
         at = lambda x, y: b[(y * 128 + x) * 3:][:3]
         near = lambda p, q: all(abs(i - j) < 24 for i, j in zip(p, q))
@@ -1299,10 +1403,10 @@ def beside(d):
 def idle(d):
     """Nothing is drawn while nothing happens: that would only empty the battery. And nothing is said of a folder that cannot be read."""
     r = Run(d)
-    fill(r.v[CARD], {"/Music": None, "/Music/1.txt": b"1", "/a.txt": b"2"})
-    fill(r.v[OWN], {"/Music": None})
+    fill(r.v[CARD], {"/Songs": None, "/Songs/1.txt": b"1", "/a.txt": b"2"})
+    fill(r.v[OWN], {"/Songs": None})
     pages = {"both": "", "the card": "next,", "a folder": "play,", "a file": "play,down,", "a menu": "play,next,", "where to": "play,next,down,play,", "where to, there": "play,next,down,play,wait:200,play,",
-             "a question": "play,next," + ("down," + W) * 3 + "play,", "details": "play,next," + ("down," + W) * 4 + "play,"}
+             "a question": "play," + in_menu("delete"), "details": "play," + in_menu("details")}  # the page for a name has a cursor that blinks
     for name, steps in pages.items():
         drawn = []
         for ms in 2500, 9500:
@@ -1310,8 +1414,8 @@ def idle(d):
             drawn.append(int(re.search(r"(\d+) blits", r.out)[1]))
         assert drawn[0] == drawn[1], f"{name}: {drawn[1] - drawn[0]} times in seven seconds"
     v = r.v[CARD]
-    v.change(next(e for e in v.tree() if e.path == "/Music"), start=0xFFFFF0)  # far behind the end
-    r.go(TO_FILES + "play,wait:900,expect:text=Music$,expect:notext=Empty,expect:notext=0 inside")
+    v.change(next(e for e in v.tree() if e.path == "/Songs"), start=0xFFFFF0)  # far behind the end
+    r.go(TO_FILES + "play,wait:900,expect:text=Songs$,expect:notext=Empty,expect:notext=0 inside")
 
 
 def room(v):
@@ -1364,13 +1468,13 @@ def where_to(d):
     r.go("readonly:2,cardout,wait:2000,cardin," + asked(CARD, "/Music/Album", **only) + why + "down,wait:300,play,wait:300,expect:text=Can't be changed$,down,wait:300,play,wait:300,expect:text=Built-in: ")
     # no card, one that comes, and one that goes: with what was to be copied, or without
     others = asked(OWN, "/Music/Others")
-    r.go(others + "cardout,wait:3300,expect:text=Copy to$,expect:text=No card$,expect:text=Put one in$,play,wait:300,expect:text=Insert a card$,wait:2500,cardin,wait:3000,"
+    r.go(others + "cardout,wait:4200,expect:text=Copy to$,expect:text=No card$,expect:text=Put one in$,play,wait:300,expect:text=Insert a card$,wait:2500,cardin,wait:3000,"
          + f"expect:text=Copy to$,expect:text={room(r.v[CARD])},play,wait:300,expect:text=SD card: ,expect:text=Album$")
-    r.go(others + "play,wait:300,expect:text=SD card: ,cardout,wait:3300,expect:text=Copy to$,expect:text=No card$,cardin,wait:3000,play,wait:300,expect:text=Album$,m,wait:100,down,wait:100,play,until:text=Copied$," + SEEN)
+    r.go(others + "play,wait:300,expect:text=SD card: ,cardout,wait:4200,expect:text=Copy to$,expect:text=No card$,cardin,wait:3000,play,wait:300,expect:text=Album$,m,wait:100,down,wait:100,play,until:text=Copied$," + SEEN)
     r.check(expected(files, "copy", OWN, "/Music/Others", CARD, "/Music"))
     r.back(keep)
-    r.go(album + "cardout,wait:3300,expect:text=Files$,expect:text=No card$,back,wait:300,expect:screen=11")
-    r.go(album + "play,wait:300,cardout,wait:3300,expect:text=Files$,expect:text=No card$,back,wait:300,expect:screen=11")
+    r.go(album + "cardout,wait:4200,expect:text=Files$,expect:text=No card$,back,wait:300,expect:screen=11")
+    r.go(album + "play,wait:300,cardout,wait:4200,expect:text=Files$,expect:text=No card$,back,wait:300,expect:screen=11")
     r.check(files)
     rubbish(r.img, 200000)
     r.go(others.replace(TO_FILES + "wait:300,down,", TO_FILES + "wait:300,") + "expect:text=Can't be read$,m,wait:300,play,wait:300,expect:text=Can't be read$")
@@ -1436,7 +1540,7 @@ def opens(d):
         go(to("c.txt") + "play,wait:1500,expect:text=\u034fOnce upon,back,wait:500," + at("c.txt") + home)
         go(to("d.avi") + "play,wait:1500,expect:screen=12,expect:notext=Mix$,expect:text=0:09$,expect:speaker,back,wait:500,expect:quiet," + at("d.avi") + home)
         go(to("dd.avi") + "play,wait:900,expect:screen=12,expect:text=Can't play this$,back,wait:500," + at("dd.avi") + home)
-        go(to("dd.avi") + "play,wait:900,prev,wait:1500,expect:speaker,back,wait:500," + at("d.avi") + home)  # the one before
+        go(to("dd.avi") + "play,wait:900,prev,wait:900,next,wait:900,expect:quiet,back,wait:500," + at("dd.avi") + home)  # it is not left for another one
         go(to("e.pdf") + "play,wait:300,expect:text=File$,expect:text=Copy to...$,expect:notext=Open$,back,wait:300," + home)  # nothing opens it: its menu comes
         go(to("1 Song.mp3") + "play,wait:1500,back,wait:400," + "down," + W + "down," + W + "down," + W + "down," + W + "down," + W
              + "play,wait:1500,expect:text=0:09$,expect:speaker,back,wait:500,expect:notext=Continue your song?," + at("d.avi") + "back,wait:400,back,wait:400,expect:screen=12,back,wait:400,expect:screen=11,expect:notext=Continue your song?,back,wait:400,expect:screen=0,expect:text=Continue your song?")
@@ -1550,7 +1654,7 @@ def says_full(d):
             r.go(setting("off", 1) + "wait:3000")
             v = fat.Volume(v.card)
             there = v.files()
-            assert len(there["/A02OS.CFG"]) >= 1024 and len(there["/REC/MEMO0001.WAV"]) > 90000, {p: c and len(c) for p, c in there.items()}
+            assert len(there["/A02OS.CFG"]) >= 1024 and len(there["/REC/MEMO0001.MP3"]) > 40000, {p: c and len(c) for p, c in there.items()}
             assert not v.check(), v.check()
 
 
@@ -1608,13 +1712,13 @@ def pulled(d):
     n_all = 0
     for kind, what, at, to in ("fat32", "copy", OWN, CARD), ("exfat", "copy", OWN, CARD), ("fat16", "copy", CARD, CARD), ("exfat", "move", CARD, OWN), ("fat32", "delete", CARD, None), ("fat32", "copy", CARD, OWN):
         r = Run(d, kind)
-        t = tree()
+        top, t = largest(what, tree())
         fill(r.v[at], t)
         if to != at:
             fill(r.v[not at], {"/Zebra.txt": b"already", "/Empty": None})
         keep = r.keep()
         files = r.files()
-        job = (what, at, "/Music") + ((to, "/Photos" if to == at else "/Empty") if to is not None else ())
+        job = (what, at, top) + ((to, "/Photos" if to == at else "/Empty") if to is not None else ())
         steps = Pilot(*files).do(*job)
         steps = steps[:steps.rindex("until:")]
         steps = steps[:steps.rindex("play,")]
@@ -1653,10 +1757,11 @@ def pulled_late(d):
     n_all = 0
     for kind, what, at, to in ("fat32", "move", OWN, CARD), ("exfat", "move", OWN, CARD), ("fat16", "move", OWN, CARD), ("exfat", "copy", OWN, CARD), ("fat32", "delete", CARD, None), ("exfat", "move", CARD, OWN):
         r = Run(d, kind)
-        fill(r.v[at], tree())
+        top, t = largest(what, tree())
+        fill(r.v[at], t)
         fill(r.v[not at], {"/Empty": None})
         keep, files = r.keep(), r.files()
-        job = (what, at, "/Music") + ((to, "/Empty") if to is not None else ())
+        job = (what, at, top) + ((to, "/Empty") if to is not None else ())
         steps = Pilot(*files).do(*job)
         last = steps.rindex("play,", 0, steps.rindex("until:"))
         r.go(TO_FILES + steps[:last] + "pull:1000000," + steps[last:])
@@ -1692,6 +1797,19 @@ def contact(d):
                 allowed(r.files(), files, expected(files, *job), what, CARD, CARD)
 
 
+@check("a card takes nothing any more, and music")
+def worn(d):
+    """It can still be read: the song goes on, and it is not said that the card was taken out. To put it back in would help nobody"""
+    r = with_music(d, "mp3", CARD, "fat32")
+    files, keep = r.files(), r.keep()
+    for what, moments in ("copy", (0, 60, 130, 250, 470, 730)), ("move", (0, 60, 130, 250)):
+        steps = calmly(PLAYING + GO_ON + before(Pilot(*files).do(what, CARD, "/Work", CARD, "/To")))
+        last = steps.rindex("play,")
+        for t in moments:
+            r.back(keep)
+            r.go(steps[:last] + f"play,wait:{t},readonly:1,until:text=Not finished$,wait:300,expect:notext=You took the card,wait:3000,expect:playing=1", WRITE=4000)
+
+
 @check("a jolt moves the card")
 def jolt(d):
     """The contact is lost for a moment while a song plays from the card: it goes on. If the card stays out, that is said"""
@@ -1712,11 +1830,12 @@ def pulled_and_used(d):
     for kind, what, at, to in ("fat32", "copy", OWN, CARD), ("exfat", "copy", OWN, CARD), ("fat16", "move", CARD, CARD), ("fat32", "move", CARD, CARD), ("exfat", "delete", CARD, None), ("fat32", "delete", CARD, None):
         r = Run(d, kind)
         rnd = random.Random(9)
-        fill(r.v[at], {"/Music": None, "/Photos": None, **{f"/Music/{i}.mp3": song(d, "short")[:20000 + 997 * i] for i in range(5)}})
+        top, t = largest(what, {"/Music": None, "/Photos": None, **{f"/Music/{i}.mp3": song(d, "short")[:20000 + 997 * i] for i in range(5)}})
+        fill(r.v[at], t)
         if to != at:
             fill(r.v[not at], {"/Zebra.txt": b"already", "/Empty": None})
         keep, files = r.keep(), r.files()
-        job = (what, at, "/Music") + ((to, "/Photos" if to == at else "/Empty") if to is not None else ())
+        job = (what, at, top) + ((to, "/Photos" if to == at else "/Empty") if to is not None else ())
         steps = before(Pilot(*files, writable=(True, False)).do(*job))
         steps, go = steps[:steps.rindex("play,")], "play,wait:3500,"
         r.go(TO_FILES + steps + "pull:1000000," + go, BUILTIN_WRITE="")
@@ -1774,12 +1893,13 @@ def failing(d):
     said = 0
     for kind, what, at, to in ("fat32", "copy", OWN, CARD), ("exfat", "copy", CARD, CARD), ("exfat", "move", CARD, OWN), ("fat32", "delete", CARD, None), ("fat32", "copy", CARD, OWN):
         r = Run(d, kind)
-        fill(r.v[at], tree())
+        top, t = largest(what, tree())
+        fill(r.v[at], t)
         if to != at:
             fill(r.v[not at], {"/Zebra.txt": b"already", "/Empty": None})
         keep = r.keep()
         files = r.files()
-        job = (what, at, "/Music") + ((to, "/Photos" if to == at else "/Empty") if to is not None else ())
+        job = (what, at, top) + ((to, "/Photos" if to == at else "/Empty") if to is not None else ())
         steps = Pilot(*files).do(*job)
         steps = steps[:steps.rindex("until:")]
         steps, end = steps[:steps.rindex("play,")], "play,wait:5000,texts,back,wait:2500,back,wait:300"
@@ -1789,7 +1909,7 @@ def failing(d):
             r.go(TO_FILES + steps + how + end, **env)
             words = " ".join(r.out.replace("|", " ").split())
             assert env or "Keep a copy" not in words, words[-600:]
-            said += "It stopped halfway. Not everything was done." in words
+            said += "It stopped halfway. Not everything was done" in words
             if env:  # it was closed: what is left to do there comes with the next start
                 r.go("wait:3000")
             r.check()
@@ -1811,7 +1931,7 @@ def each_transfer(d, kind, what):
         r.check()
         allowed(r.files(), files, expected(files, *job), what, CARD, CARD if what != "delete" else None)
         said = " ".join(r.out.replace("|", " ").split())
-        ends |= {e for e in (ENDS[what].strip("$"), "It stopped halfway.", "Keep a copy") if e in said}
+        ends |= {e for e in (ENDS[what].strip("$"), "It stopped halfway", "Keep a copy") if e in said}
         if "still to fail" in r.out:
             break
         nth += 2
@@ -1831,8 +1951,8 @@ def failing_again(d):
         r = Run(d, kind)
         fill(r.v[CARD], {**tree(), "/Empty": None})
         was, so_far = r.keep(), TO_FILES
-        for to, fails, words in (("/Photos", 1, "It stopped halfway. Not everything was done."), ("/Photos", 1, "Nothing can be saved there. Keep a copy of your files."),
-                                 ("/Photos", 0, "Copied"), ("/Empty", 1, "It stopped halfway.")):
+        for to, fails, words in (("/Photos", 1, "It stopped halfway. Not everything was done"), ("/Photos", 1, "Nothing can be saved there. Keep a copy of your files"),
+                                 ("/Photos", 0, "Copied"), ("/Empty", 1, "It stopped halfway")):
             steps = before(Pilot(*r.files()).do("copy", CARD, "/Music", CARD, to))
             at = steps.rindex("play,")
             for nth in range(40, 200, 7) if fails else (0,):  # many of them only look for something, and are tried again
@@ -2010,14 +2130,14 @@ def song(d, kind):
     return path.read_bytes()
 
 
-def with_music(d, kind, at, card="exfat"):
+def with_music(d, kind, at, card="exfat", folder="/Music"):
     """The only song there is, on one of the storages, and a folder to copy on both"""
     r = Run(d, lambda p: make(p, card, 64, 4096 if card == "exfat" else 512), lambda p: make(p, "fat32", 128, 1024, 1024, 0))
     rnd = random.Random(4)
     for s in CARD, OWN:
         t = {"/Work": None, "/Work/a.txt": rnd.randbytes(90000), "/Work/b.txt": rnd.randbytes(300), "/Work/In": None, "/Work/In/c.txt": rnd.randbytes(200000), "/To": None}
         if s == at:
-            t = {"/Music": None, f"/Music/song.{kind}": song(d, kind), **t}
+            t = {folder: None, f"{folder}/song.{kind}": song(d, kind), **t}
         fill(r.v[s], t)
     return r
 
@@ -2173,9 +2293,9 @@ HOME = "back,wait:800," * 3 + "expect:screen=0,"
 def stays(d):
     """It is neither deleted nor moved, nor is a folder with it. Another folder may go, and a song that is only paused."""
     for at, card in (CARD, "exfat"), (OWN, "fat32"):
-        r = with_music(d, "mp3", at, card)
+        r = with_music(d, "mp3", at, card, "/Songs")
         files, keep = r.files(), r.keep()
-        for job in ("delete", at, "/Music/song.mp3"), ("delete", at, "/Music"), ("move", at, "/Music/song.mp3", at, "/To"), ("move", at, "/Music", at, "/To"), ("move", at, "/Music", 1 - at, "/To"):
+        for job in ("delete", at, "/Songs/song.mp3"), ("delete", at, "/Songs"), ("move", at, "/Songs/song.mp3", at, "/To"), ("move", at, "/Songs", at, "/To"), ("move", at, "/Songs", 1 - at, "/To"):
             r.back(keep)
             steps = before(Pilot(*files).do(*job)).replace("until:text=Keep it$,wait:100,down," + W + "play,", "")
             r.go(calmly(PLAYING + GO_ON + steps + "until:text=It is playing,play,wait:1000,") + "gaps:0,state,back,wait:500,expect:screen=12")
@@ -2190,12 +2310,52 @@ def stays(d):
                 steps = "expect:notext=music stops,".join(["", steps])
             if at not in job[3:]:  # that takes long: when it is over, the volume may stand where it says so, as `until` wakes the display with it
                 steps = steps.replace("until:text=Moved$", "until:text=Menu$")
-            out = HOME if job[2] == "/Music" else "back,wait:800," + HOME
+            out = HOME if job[2] == "/Songs" else "back,wait:800," + HOME
             r.go(calmly(PAUSED + "state," + GO_ON + steps + out) + ("expect:text=Choose a song" if job[0] == "delete" else "expect:playing=0,play,wait:3000,state,gaps:0"))
             r.check(expected(files, *job))
             if job[0] == "move":
                 m = [int(x) for x in re.findall(r"(\d+) of \d+ s, card", r.out)]
                 assert playing(r) and m[0] <= m[1] <= m[0] + 5, f"it goes on at {m[1]} s instead of {m[0]}"
+
+
+@check("a song that a list knows in other letters")
+def other_letters(d):
+    """A list may have its path in capitals, and the storages do not care. It is the same song all the same: neither deleted nor moved while it plays."""
+    r = Run(d, lambda p: make(p, "exfat", 64, 4096))
+    fill(r.v[CARD], {"/Music": None, "/Music/Abba": None, "/Music/Abba/Song.mp3": song(d, "mp3"), "/Lists": None, "/Lists/a.m3u": b"/MUSIC/ABBA/SONG.MP3\n", "/To": None})
+    files, keep = r.files(), r.keep()
+    plays = TO_FILES + Pilot(*files).into(CARD, "/Lists/a.m3u") + "play,wait:3000,expect:playing=1," + "back,wait:800," * 4 + "expect:screen=11,play,wait:800,expect:screen=12,"
+    for job in ("delete", CARD, "/Music/Abba/Song.mp3"), ("delete", CARD, "/Music"), ("move", CARD, "/Music/Abba", CARD, "/To"):
+        r.back(keep)
+        steps = before(Pilot(*files).do(*job)).replace("until:text=Keep it$,wait:100,down," + W + "play,", "")
+        r.go(calmly(plays + steps) + "until:text=It is playing,play,wait:800,gaps:0,expect:playing=1")
+        r.check(files, note=False)
+
+
+@check("the longest folder, twice")
+def longest_twice(d):
+    """A folder whose path just fits is copied or moved to where there is one of that name: with its number it has to fit as well, or what is in it
+    would go somewhere else, and nobody could open it"""
+    top, name = "/" + "D" * 150, "L" * 103
+    for kind in "fat32", "exfat":
+        r = Run(d, lambda p: make(p, kind, 40, {"fat32": 512}.get(kind, 4096)))
+        fill(r.v[CARD], {top: None, f"{top}/{name}": None, f"{top}/{name}/a.txt": b"a" * 700, "/To": None, "/To/" + top[1:]: None, f"/To/{name}": None})
+        files, keep = r.files(), r.keep()
+        new = f"{top}/{name[:99]} (2)"
+        r.go(TO_FILES + Pilot(*files).do("copy", CARD, f"{top}/{name}", CARD, top, taken="Keep both"))
+        r.check([{**files[CARD], new: None, new + "/a.txt": b"a" * 700}, files[OWN]])
+        r.back(keep)
+        r.go(TO_FILES + Pilot(*files).do("move", CARD, f"/To/{name}", CARD, top, taken="Keep both"))
+        want = {**files[CARD], new: None}
+        del want[f"/To/{name}"]
+        r.check([want, files[OWN]])
+        for what, to, taken in ("copy", "/Deep/" + "E" * 200, None), ("move", "/Deep/" + "E" * 200, None), ("copy", "/" + "G" * 245, "Keep both"):
+            r = Run(d, lambda p: make(p, kind, 40, {"fat32": 512}.get(kind, 4096)))  # no room for it, not even with fewer letters: that is said before anything is done
+            at = f"/{'L' * 60}" if not taken else "/abcde"
+            fill(r.v[CARD], {"/Deep": None, to: None, at: None, at + "/a.txt": b"a", **({to + "/abcde": None} if taken else {})})
+            files = r.files()
+            r.go(TO_FILES + before(Pilot(*files).do(what, CARD, at, CARD, to)) + "until:text=Too many folders$,wait:300,play,wait:900,expect:screen=12")
+            r.check(files)
 
 
 @check("the music stops for the built-in storage")
@@ -2256,22 +2416,23 @@ def many(d):
         r = Run(d, lambda p: make(p, kind, mb, cluster))
         fill(r.v[CARD], {"/Many": None, **{f"/Many/{x}": x.encode() for x in mixed}, "/To": None})
         at, steps, times = 0, "", 0
-        look = lambda: f"wait:500,next,wait:300,expect:text={names[at][:6]},back,wait:300,"
+        its_row = "wait:300,expect:text=New folder$,expect:text=SD card: ,"  # behind the last file, and one Back leads to it from its page
+        look = lambda: "wait:200," + (f"wait:300,next,wait:300,expect:text={names[at][:6]},back,wait:300," if at < n else its_row + "next,wait:300,expect:notext=SD card,back," + its_row)
 
         def press(k, count):
             nonlocal at, steps, times
             for i in range(count):
                 times = i
                 to = at + (1 if k == "down" else -1) * (6 if times > 12 else 1)
-                if times > 12 and not 0 <= to < n and at not in (0, n - 1):
-                    to = 0 if to < 0 else n - 1
-                at = 0 if to >= n else n - 1 if to < 0 else to
+                if times > 12 and not 0 <= to <= n and at not in (0, n):
+                    to = 0 if to < 0 else n
+                at = 0 if to > n else n if to < 0 else to
                 steps += f"{k},wait:20,"
             steps += look()
 
         for k, count in ("m", 1), ("down", 1), ("down", 40), ("m", 70), ("down", 3), ("down", 600), ("m", 200), ("down", 9):
             press(k, count)
-        r.go(TO_FILES + "play,wait:300,state,play,until:text=0000 -,state," + steps + "next,wait:200," + "down,wait:60," * 3 + "play,until:text=Keep it$,down,wait:60,play,until:text=Deleted$,wait:3000,next,wait:300,"
+        r.go(TO_FILES + "play,wait:300,state,play,until:text=0000 -,state," + steps + in_menu("delete") + "until:text=Keep it$,down,wait:60,play,until:text=Deleted$,wait:3000,next,wait:300,"
              + f"expect:text={names[at + 1][:6]}")
         t = [int(x) for x in re.findall(r"(\d+) ms: +\d+ of", r.out)]
         assert t[1] - t[0] < 1500, f"opened in {t[1] - t[0]} ms"
@@ -2301,7 +2462,7 @@ def giants(d):
     was, mine, keep = there(), own(), r.keep()
     to = lambda path: Pilot({p: None if e.endswith("/") else b"" for p, e in {"/Films": "/", "/Films/a.avi": "", "/Films/b.avi": "", "/Films/c.txt": "", "/To": "/"}.items()}, mine).into(CARD, path)
     menu = lambda n: "next,wait:200," + "down,wait:60," * n + "play,"
-    r.go(TO_FILES + to("/Films/a.avi") + menu(4) + "wait:800,expect:text=5.4 GB$")
+    r.go(TO_FILES + to("/Films/a.avi") + menu(5) + "wait:800,expect:text=5.4 GB$")
     r.go(TO_FILES + to("/Films/a.avi") + menu(1) + "wait:400,play,wait:300,play,wait:1500,expect:text=Can't do it,back,wait:500,expect:screen=12")
     assert there() == was and own() == mine
     r.go(TO_FILES + to("/Films") + menu(1) + "wait:400,play,wait:300,play,wait:1500,expect:text=Not all files,play,until:text=1 file copied. 2,wait:300,back,wait:300")
@@ -2311,7 +2472,7 @@ def giants(d):
     r.go(TO_FILES + to("/Films") + menu(2) + "wait:400,play,wait:300,down,wait:60,down,wait:60,play,wait:300,play,until:text=Moved$," + SEEN)
     assert there() == {p.replace("/Films", "/To/Films"): e for p, e in was.items()}
     r.back(keep)
-    r.go(TO_FILES + to("/Films") + menu(3) + "until:text=Keep it$,down,wait:60,play,until:text=Deleted$," + SEEN)
+    r.go(TO_FILES + to("/Films") + menu(4) + "until:text=Keep it$,down,wait:60,play,until:text=Deleted$," + SEEN)
     assert there() == {"/To": was["/To"]}
 
 
@@ -2408,7 +2569,7 @@ def longer(d):
     assert r.v[OWN].check() == ["/REC/MEMO0001.WAV: 6144 clusters instead of 98"]
     try:
         fat.Volume.longer = True
-        for job in ("copy", OWN, "/REC/MEMO0001.WAV", CARD, "/"), ("move", OWN, "/REC/MEMO0001.WAV", OWN, "/Music"), ("move", OWN, "/REC", CARD, "/"), ("delete", OWN, "/REC/MEMO0001.WAV"):
+        for job in ("copy", OWN, "/REC/MEMO0001.WAV", CARD, "/"), ("move", OWN, "/REC/MEMO0001.WAV", OWN, "/Music"), ("move", OWN, "/REC/MEMO0001.WAV", CARD, "/"), ("delete", OWN, "/REC/MEMO0001.WAV"):
             r.back(keep)
             want = expected(files, *job)
             results.append(cut(r, files, want, job, Pilot(*files).do(*job), every=1 if FULL else 29))
@@ -2461,7 +2622,7 @@ def random_keys(d):
                 subprocess.run([SIM, r.img, "mend"], check=True, capture_output=True, env={**os.environ, "ASAN_OPTIONS": "detect_leaks=0", "BUILTIN": r.own, "BUILTIN_WRITE": "0"})
                 r.check(taped=pieces)  # they find the recorder, too
                 for i, v in enumerate(r.files()):
-                    bad = [p for p, c in v.items() if c not in ok and not p.startswith("/REC/") and not re.search(r"/(A02OS|A02BOOKS|LIBRARY|\.queue|Radio)( .\d+.)*\.(CFG|CLK|VID|IDX|m3u8|txt)$", p)]
+                    bad = [p for p, c in v.items() if c not in ok and not p.startswith("/REC/") and not p.endswith(".MRK") and not re.search(r"/(A02OS|A02BOOKS|LIBRARY|\.queue|Radio)( .\d+.)*\.(CFG|CLK|PIC|PLC|PUL|STP|VID|IDX|m3u8|txt)$", p)]  # the marks of a recording can be moved like any file
                     assert not bad, f"{('card', 'built-in')[i]}: {bad[:3]}"
             except AssertionError as e:
                 raise AssertionError(f"SEED={seed * 10 + part}: {e}")
@@ -2477,12 +2638,12 @@ def setting(row, presses):
             + "prev,wait:60," * 2 + GO_ON.removeprefix("next,wait:60," * 3))
 
 
-def one_file(d, size, to=OWN):
-    """A file of that size on the card, and the way to have it copied. The built-in storage has clusters as large as the real one's."""
+def one_file(d, size, to=OWN, what="copy"):
+    """A file of that size on the card, and the way to have it copied or moved. The built-in storage has clusters as large as the real one's."""
     r = Run(d, lambda p: make(p, "exfat", 40, 4096), lambda p: make(p, "fat32", 1100, 16384, 1024, 0))
     fill(r.v[CARD], {"/big.txt": random.Random(8).randbytes(size), "/To": None})
     fill(r.v[OWN], {"/To": None})
-    files, job = r.files(), ("copy", CARD, "/big.txt", to, "/To")
+    files, job = r.files(), (what, CARD, "/big.txt", to, "/To")
     return r, files, job, before(Pilot(*files).do(*job))
 
 
@@ -2514,13 +2675,14 @@ def slow_writes(d):
 @check("in the dark")
 def in_the_dark(d):
     """It goes on for longer than an idle player stays on, says so when the light is on again, and only then the time begins"""
-    r, files, job, steps = one_file(d, 6000000, CARD)
-    keep = r.keep()
     idle = setting("idle", 3)  # ten minutes
-    r.go(idle + steps + "wait:120000,expect:dark,until:light,wait:60,expect:text=Copied$,wait:20000,expect:light,wait:300000,expect:dark,m,wait:300,expect:text=Copied$,wait:3000,"
-         "expect:screen=12,expect:text=Menu$,wait:500000,expect:dark,wait:200000", WRITE=60000)
-    assert "POWER OFF" in r.out, "it stays on"
-    r.check(expected(files, *job))
+    for what, to, says in ("move", OWN, "Moved$"), ("copy", CARD, "Copied$"):
+        r, files, job, steps = one_file(d, 6000000, to, what)
+        keep = r.keep()
+        r.go(idle + steps + f"wait:120000,expect:dark,until:light,wait:60,expect:text={says},wait:20000,expect:light,wait:300000,expect:dark,m,wait:300,expect:text={says},wait:3000,"
+             "expect:screen=12,expect:text=SD card$,wait:500000,expect:dark,wait:200000", WRITE=60000, FLASHWRITE=1200000)
+        assert "POWER OFF" in r.out, "it stays on"
+        r.check(expected(files, *job))
     r.back(keep)
     r.go(setting("sleep", 1) + steps + "wait:1000000", WRITE=90000)
     assert "POWER OFF" in r.out, "the sleep timer does nothing"
@@ -2557,7 +2719,7 @@ def counting(d):
 @check("the built-in storage closes meanwhile")
 def storage_closes(d):
     """Something could not be saved, shortly before the work begins or in the middle of it. The player starts anew because of that, but not before all
-    is done, and nothing is to be heard any more. Four songs: for up to three the player looks for a cover, and writes down what it has found."""
+    is done and it lies in the dark, and not as long as a song waits to go on. Four songs: for up to three the player looks for a cover, and writes down what it has found."""
     r = Run(d, lambda p: make(p, "exfat", 60, 4096), lambda p: make(p, "fat32", 72, 1024, 1024, 0))
     songs = {f"/Music/{n}.mp3": song(d, "short") for n in "abcd"}
     fill(r.v[CARD], {"/Music": None, **songs, "/big.txt": random.Random(8).randbytes(1500000), "/To": None})
@@ -2570,12 +2732,12 @@ def storage_closes(d):
             begun, still = Path(f"{d}/begun.ppm"), Path(f"{d}/still.ppm")
             begun.unlink(missing_ok=True), still.unlink(missing_ok=True)
             r.go((PLAYING + GO_ON if music else TO_FILES) + steps[:last] + f"battery:650,until:text=Battery low,{begin}battery:800,{steps[last:]}wait:500,shot:{begun}," + go +
-                 "until:text=Copied$," + (f"wait:9000,expect:playing=1,shot:{still}," + "back,wait:300," * 9 + "expect:screen=0," + "prev,wait:60," * 3 + "play,wait:800," * 3 + "expect:screen=100,play," if music else "") +
-                 "wait:20000", BUILTIN_WRITE=0, WRITE=1500)
+                 "until:text=Copied$," + (f"wait:9000,expect:playing=1,shot:{still}," + "back,wait:300," * 9 + "expect:screen=0," + "prev,wait:60," * 3 + "play,wait:800," * 3 + "expect:screen=100,play," if music else "wait:500," + "back,wait:300," * 9 + "expect:screen=0,") +
+                 "wait:60000", BUILTIN_WRITE=0, WRITE=1500)
             assert begun.exists(), f"{name} {music}: the player did not wait for the message"
             assert r.files([CARD]) == expected(files, *job)[:1], f"{name} {music}: it was cut short"
             assert still.exists() or not music, f"{name}: it did not wait for the end of the music"
-            assert "RESTART" in r.out, f"{name} {music}: no new start"
+            assert ("for the storage, in the dark" in r.out) != bool(music), f"{name} {music}: when is the new start?"
 
 
 @check("something is to be saved while a new card is filled")
@@ -2602,11 +2764,12 @@ def power_menu(d):
     n = 0
     for what, at, to in ("copy", CARD, OWN), ("copy", OWN, CARD), ("move", CARD, OWN), ("move", CARD, CARD), ("delete", CARD, None), ("delete", OWN, None):
         r = Run(d)
-        fill(r.v[at], tree())
+        top, t = largest(what, tree())
+        fill(r.v[at], t)
         if to not in (at, None):
             fill(r.v[to], {"/Empty": None})
         files, keep = r.files(), r.keep()
-        job = (what, at, "/Music") + ((to, "/Photos" if to == at else "/Empty") if to is not None else ())
+        job = (what, at, top) + ((to, "/Photos" if to == at else "/Empty") if to is not None else ())
         steps = Pilot(*files).do(*job)
         for wait in 1, 300, 700, 1200, 2000, 3100, 4500, 6000:
             r.back(keep)
@@ -2804,7 +2967,7 @@ def format_swapped(d):
 def format_bad(d):
     r = plain(d)
     before = Path(r.img).read_bytes()
-    for steps, text in ("lost:0,", "Broken card"), ("lost:12000,", "Broken card"), ("lost:8192,", "Broken card"), ("once:120,", "Damaged"), ("readonly:1,", "Damaged"):
+    for steps, text in ("lost:0,", "Broken card"), ("lost:12000,", "Fake card"), ("lost:8192,", "Fake card"), ("once:120,", "Damaged"), ("readonly:1,", "Damaged"):
         Path(r.img).write_bytes(before)
         r.go(to_format(True) + steps + FORMAT + f"until:text={text},wait:300,shot:{d}/x.ppm,play,wait:400", **FAST)
         if steps in ("lost:0,", "readonly:1,"):
@@ -2844,13 +3007,99 @@ def check_card(d):
         assert spread > .85, f"only {spread:.2f} of the card"
 
 
+def tested(d, r, before):
+    """What a test wrote to the card, from its log: single sectors have what they had before, and everything else is where no file is. Returns
+    how many of both there were. The card may be shorter than it says: the log has the places where it really came to"""
+    b = Path(f"{d}/log").read_bytes()
+    at = {struct.unpack_from("<I", b, i)[0] for i in range(0, len(b), 516)}
+    v = fat.Volume(fat.opened(r.img))
+    single, free = 0, lambda c: c >= 2 and not (v.bit(c) if v.ex else v.fat(c))
+    with open(r.img, "rb") as now, open(before, "rb") as then:
+        for x in at:
+            if x - 1 not in at and x + 1 not in at:
+                now.seek(x * 512), then.seek(x * 512)
+                assert now.read(512) == then.read(512), f"sector {x} is not what it was"
+                single += 1
+            else:
+                assert free((x - v.base // 512 - v.data_at) // v.spc + 2), f"sector {x}"
+    return single, len(at) - single
+
+
+REAL = {"WRITE": 60, "SECTOR": 285, "SECTORS": 44, "EACH": 500, "CPU": 140, "STARE": 1}  # the times of a real card, at the slower of its two clocks
+SAID = r"\|It holds only about\|\|([\d.]+)[^\d.]*(MB|GB|TB)"
+
+
+@check("check, cards that hold less than they say")
+def check_fake(d):
+    # (which, its size and that of a cluster, what it really has; begins anew after, loses behind (sectors); how much it still has in its memory)
+    for kind, mb, cluster, anew, lost, env in (("exfat", 100000, 131072, 1 << 26, 0, {}), ("exfat", 100000, 131072, 0, 58593750, {"KEEP": 2048}), ("exfat", 100000, 131072, 1 << 26, 40000000, {"KEEP": 2048}),
+                                               ("exfat", 100000, 131072, 1 << 26, 0, {"HIDE": 1}), ("exfat", 2000000, 262144, 0, 250000000, {}), ("exfat", 2000000, 262144, 0, 3000000000, {}), ("exfat", 2000000, 262144, 1 << 28, 0, {}),
+                                               ("fat32", 7800, 4096, 0, 1950000, {}), ("fat32", 7800, 32768, 1 << 20, 0, {"HIDE": 1}), ("fat16", 512, 16384, 1 << 17, 0, {}), ("fat16", 512, 16384, 0, 200000, {})):
+        r = Run(d, lambda p: make(p, kind, mb, cluster), None)
+        fill(r.v[CARD], tree())
+        files, before = r.files(), r.keep()[0][1]
+        r.go(CHECK.removesuffix("play,") + (f"fake:{anew}," if anew else "") + (f"lost:{lost}," if lost else "") + "forget,play,until:text=Fake card,took:it,wait:300,texts,play,wait:300,expect:text=Check card", BOTHLOG=f"{d}/log", **REAL, **env)
+        has, t = lost or anew, int(re.findall(r"^it: (\d+) ms", r.out, re.M)[-1])
+        is_ = re.search(SAID, r.out)
+        n = float(is_[1]) * {"MB": 1e6, "GB": 1e9, "TB": 1e12}[is_[2]] / 512
+        assert .85 < n / has < 1.04 and t < 60000, f"{kind}, {mb} MB, {anew}, {lost}, {env}: {is_[0]} after {t} ms"
+        r.check(files)
+        single, others = tested(d, r, before)
+        assert others < 80000, others
+    # one that has what it says, almost to its end
+    r = Run(d, lambda p: make(p, "exfat", 2000000, 131072), None)
+    fill(r.v[CARD], tree())
+    files, before = r.files(), r.keep()[0][1]
+    r.go(CHECK + "until:text=The card is fine,wait:300", BOTHLOG=f"{d}/log", **REAL)
+    r.check(files)
+    single, others = tested(d, r, before)
+    assert single >= 12 and others > 40000, (single, others)  # nothing comes where its own tables are
+    # one with FAT32 that is almost full: only few places are free, and all of them near its end
+    r = Run(d, lambda p: make(p, "fat32", 500000, 65536), None)
+    fill(r.v[CARD], tree())
+    files, v = r.files(), r.v[CARD]
+    with open(r.img, "r+b") as f:
+        b = os.pread(f.fileno(), 512, v.base)
+        reserved, copies, length = *struct.unpack_from("<HB", b, 14), struct.unpack_from("<I", b, 36)[0]
+        for i in range(copies):
+            at = v.base + (reserved + i * length) * 512
+            old = os.pread(f.fileno(), length * 512, at)
+            words = array("I", old)
+            for c in range(len(words) - 700):
+                words[c] = words[c] or 0x0fffffff
+            os.pwrite(f.fileno(), words.tobytes(), at)
+    r.go(CHECK + "forget,until:text=The card is fine,took:it,wait:300", BOTHLOG=f"{d}/log", **REAL)
+    assert int(re.findall(r"^it: (\d+) ms", r.out, re.M)[-1]) < 60000, r.out[-300:]
+    assert r.files() == files
+    r = Run(d, lambda p: make(p, "exfat", 2000000, 131072), None)
+    fill(r.v[CARD], tree())
+    files, before = r.files(), r.keep()[0][1]
+    # it is stopped at any time
+    for t in 1000, 1100, 1200, 3000, 9000, 13000, 14000:
+        r.back([(r.img, before)])
+        r.go(CHECK + f"wait:{t},back,wait:300,expect:text=Check card", BOTHLOG=f"{d}/log", **REAL)
+        r.check(files)
+        tested(d, r, before)
+
+
+@check("format, cards that hold less than they say")
+def format_fake(d):
+    for mb, anew, lost, env in (100000, 1 << 26, 0, {}), (100000, 0, 58593750, {"KEEP": 2048}), (2000000, 0, 250000000, {}), (4000, 1 << 21, 1500000, {"HIDE": 1}):
+        r = Run(d, lambda p: make(p, "exfat", mb, 131072), None)
+        fill(r.v[CARD], tree())
+        r.go(to_format(True) + (f"fake:{anew}," if anew else "") + (f"lost:{lost}," if lost else "") + "forget," + FORMAT + "until:text=Fake card,took:it,wait:300,texts", **REAL, **env)
+        is_, t = re.search(SAID, r.out), int(re.findall(r"^it: (\d+) ms", r.out, re.M)[-1])
+        n = float(is_[1]) * {"MB": 1e6, "GB": 1e9, "TB": 1e12}[is_[2]] / 512
+        assert .85 < n / (lost or anew) < 1.04 and t < 60000, f"{mb} MB, {anew}, {lost}, {env}: {is_[0]} after {t} ms"
+
+
 @check("check, bad and slow cards")
 def check_bad(d):
     r = plain(d)
     files = r.files()
     back = ",wait:300,play,wait:400,expect:text=Check card"
     size = os.path.getsize(r.img) // 512
-    for steps, text, env in (("", "The card is fine", {}), ("lost:100000,", "Damaged", {}), (f"lost:{size - 3000},", "Damaged", {}), ("fake:65536,", "Fake card", {}), ("err:90,", "Damaged", {}), ("readonly:1,", "Damaged", {}),
+    for steps, text, env in (("", "The card is fine", {}), ("lost:100000,", "Fake card", {}), (f"lost:{size - 3000},", "Fake card", {}), ("fake:65536,", "Fake card", {}), ("err:90,", "Damaged", {}), ("readonly:1,", "Damaged", {}),
                              ("", "Slow$", {"SECTOR": 20000}), ("", "Slow to write", {"WRITE": 5000})):
         s = CHECK.removesuffix("play,") + steps + f"play,until:text={text}" + (back if steps != "err:90," else ",err:0,wait:3000,play,wait:2500")
         if steps.startswith("fake"):  # only what is in its first part can be on it
@@ -2895,24 +3144,29 @@ def tour(d, style, shot):
     r.v[CARD].settle()
     fill(r.v[OWN], {"/Music": None, "/Music/Demo.mp3": b"m" * 400000, "/Beach.jpg": b"", "/Empty": None})
     files = r.files()
-    down, menu = "down," + W, lambda k: "next,wait:400," + ("down," + W) * k + "play,"
+    down = "down," + W
 
     def go(steps, **env):
         r.go(TO_FILES + "wait:900," + steps, REDRAW=1, **env)
 
-    to = lambda store, path: Pilot(*files).into(store, path) + "wait:400,"
+    def to(store, path, what=""):
+        """to where that is highlighted, and on to what its menu has of this name"""
+        pilot = Pilot(*files)
+        return pilot.into(store, path) + "wait:400," + (pilot.menu(what) if what else "")
+
     for write in "0", "":  # without writing to the player itself it is noted on the card
         r.go(TO_SETTINGS + down * ROW["style"] + "play,wait:300,expect:screen=5," + down * style + "play,wait:900,back,wait:300,back,wait:300,back,wait:3000,expect:screen=0", BUILTIN_WRITE=write)
     go(shot("first") + "down,wait:400," + shot("first-own") + "next,wait:900," + shot("own") + "back,wait:300,m,wait:300,next,wait:900," + shot("card") + "down,wait:300,down,wait:300," + shot("card-format"))
     go("play,wait:900," + shot("list") + (down * 7 + "wait:400,") + shot("list-files") + "next,wait:400," + shot("menu") + "back,wait:300," + "m,wait:60," * 5 + "next,wait:400," + shot("menu-folder"))
     go(to(OWN, "/Empty") + "wait:500,expect:text=Empty$," + shot("folder-empty-chosen") + "down,wait:300," + shot("short-folder") + "down,wait:300," + shot("short-file") + "m,wait:200,m,wait:300,play,wait:400," + shot("empty"))
-    go(to(CARD, "/Summer in Sweden.mp3") + menu(4) + "wait:900," + shot("details"))
-    go(to(CARD, "/Music") + menu(4) + "wait:900," + shot("details-folder") + "back,wait:400," + menu(1) + "wait:500," + shot("where") + "play,wait:500," + shot("where-there"))
-    go(to(CARD, "/Music") + menu(1) + "wait:500," + shot("where-one") + "down,wait:300," + shot("where-one-other"), BUILTIN_WRITE="")
-    go(to(CARD, "/Music") + menu(1) + "wait:400,play,wait:300,play,until:text=There is a,wait:900," + shot("twin") + "play,wait:2500," + shot("copying") + "wait:3000,back,wait:300," + shot("stopping") + "until:text=Stopped$,wait:300," + shot("stopped") + "back,wait:900,expect:screen=12")
-    go(to(CARD, "/Letter.pdf") + menu(0) + "wait:400,play,wait:300,play,until:text=Copied$,wait:200," + shot("copied-soon") + "wait:600," + shot("copied"))
-    go(to(CARD, "/Music") + menu(3) + "until:text=Keep it$,wait:900," + shot("delete") + down + "wait:400," + shot("delete-second") + "play,until:text=Deleted$,wait:800," + shot("deleted"))
-    go(to(OWN, "/Music") + menu(2) + "wait:400,play,wait:300,down,wait:60,play,wait:300,play,wait:900," + shot("moved"))
+    go(to(CARD, "/Summer in Sweden.mp3", "details") + "wait:900," + shot("details"))
+    go(to(CARD, "/Music", "details") + "wait:900," + shot("details-folder"))
+    go(to(CARD, "/Music", "copy") + "wait:500," + shot("where") + "play,wait:500," + shot("where-there"))
+    go(to(CARD, "/Music", "copy") + "wait:500," + shot("where-one") + "down,wait:300," + shot("where-one-other"), BUILTIN_WRITE="")
+    go(to(CARD, "/Music", "copy") + "wait:400,play,wait:300,play,until:text=There is a,wait:900," + shot("twin") + "play,wait:2500," + shot("copying") + "wait:3000,back,wait:300," + shot("stopping") + "until:text=Stopped$,wait:300," + shot("stopped") + "back,wait:900,expect:screen=12")
+    go(to(CARD, "/Letter.pdf", "copy") + "wait:400,play,wait:300,play,until:text=Copied$,wait:200," + shot("copied-soon") + "wait:600," + shot("copied"))
+    go(to(CARD, "/Music", "delete") + "until:text=Keep it$,wait:900," + shot("delete") + down + "wait:400," + shot("delete-second") + "play,until:text=Deleted$,wait:800," + shot("deleted"))
+    go(before(Pilot(*files).do("move", OWN, "/Music/Demo.mp3", OWN, "/Empty")) + "until:text=Moved$,wait:900," + shot("moved"))
     go("cardout,wait:3000," + shot("no-card") + "next,wait:600," + shot("no-card-page"))
     go("next,wait:300,down," + W + "play,wait:1000," + shot("checking") + "until:text=The card is fine$,wait:900," + shot("checked"), **FAST)
     ask = "next,wait:300," + down * 2 + "play,wait:900," + shot("format")
@@ -2952,12 +3206,16 @@ def one(name, top):
             return name, False, traceback.format_exc()[-2000:]
 
 
-if __name__ == "__main__":
-    wanted = [n for n in CHECKS if not sys.argv[1:] or any(a in n for a in sys.argv[1:])]
+def main(words, short="files."):
+    wanted = [n for n in CHECKS if not words or any(a in n for a in words)]
     bad = 0
-    with tempfile.TemporaryDirectory(prefix="files.") as top, ProcessPoolExecutor(int(os.environ.get("JOBS", 4))) as pool:
+    with tempfile.TemporaryDirectory(prefix=short) as top, ProcessPoolExecutor(int(os.environ.get("JOBS", 4))) as pool:
         for name, ok, text in pool.map(one, wanted, [top] * len(wanted)):
             bad += not ok
             print(f"{'ok   ' if ok else 'FAIL '} {name:42} {text}" if ok else f"FAIL  {name}\n      {text}", flush=True)
     print(f"{len(wanted)} checks, {bad} failed")
     sys.exit(bad > 0 or not wanted)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

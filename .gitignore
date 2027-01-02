@@ -10,6 +10,7 @@ os/*.map
 os/host/*_test
 os/host/*.elf
 sim/sim
+sim/voices
 sim/build/
 tools/actions_flash/
 assets/source/nocturne-sheet.png
@@ -22,8 +23,14 @@ os/boot/*.elf
 *.lfi
 sim/fuzz
 sim/names
+sim/encoder
+sim/filter
 sim/pages
 sim/photo
 sim/art
 sim/letters
+sim/volume
+sim/claim
 fuzz-bad.bin
+sim/places_fuzz
+sim/epub

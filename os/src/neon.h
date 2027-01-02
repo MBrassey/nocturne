@@ -35,7 +35,6 @@ enum { COLON = 10, SIGNS };
 struct line { int x, y, ax, ay, bx, by, r, length; };
 
 static __attribute__((noinline)) int root(int x) { return (int)g_root((float)x); }
-static __attribute__((noinline)) void mix(uint16_t *p, uint16_t c, int k) { *p = g_mix(*p, c, k); }
 
 /* Good to a thousandth. A turn is 65536, and 16384 is 1. */
 static int sine(int t)
@@ -74,8 +73,13 @@ static int distance(const struct line *l, int x, int y)
 
 #define HALO 80
 
-/* n lines as one shape in a box of pixels, `wide` from the middle to the edge. shine: with a light around it, and moonlight on
- * its lower half */
+/* n lines as one shape in a box of pixels, `wide` from the middle to the edge. shine: with a light around it, and some of that on its
+ * lower half. With NEON_DRAWN the program has its own */
+#ifdef NEON_DRAWN
+static void draw(const struct line *l, int n, int left, int top, int w, int h, int wide, uint16_t c, int shine);
+#else
+static __attribute__((noinline)) void mix(uint16_t *p, uint16_t c, int k) { *p = g_mix(*p, c, k); }
+
 static void draw(const struct line *l, int n, int left, int top, int w, int h, int wide, uint16_t c, int shine)
 {
 	shine >>= paper;
@@ -97,6 +101,7 @@ static void draw(const struct line *l, int n, int left, int top, int w, int h, i
 		}
 	}
 }
+#endif
 
 /* x and y in 16ths of a pixel, u: one of its 32 parts in 256ths */
 static void sign(int which, int x, int y, int u, int wide, uint16_t c, int shine)
@@ -120,10 +125,11 @@ static void sign(int which, int x, int y, int u, int wide, uint16_t c, int shine
 	draw(l, m - l, x >> 4, y >> 4, u >> 3, which < SIGNS ? u >> 2 : u >> 3, wide, c, shine);
 }
 
+#if !defined(NEON_DRAWN) || defined(NEON_POINT)
 /* "0:17" or "12 345", its middle at (x, y): as high as it can be, but not more than `high` nor wider than `wide` */
-static void figures(const char *s, int x, int y, int high, int wide, uint16_t c, int shine)
+static void neon_figures(const char *s, int x, int y, int high, int wide, uint16_t c, int shine)
 {
-#define ADVANCE(c) ((c) == ':' ? 18 : (c) == ' ' ? 14 : 43) /* a figure's width, and what is between two */
+#define ADVANCE(c) ((c) == ':' || (c) == '.' ? 18 : (c) == ' ' ? 14 : 43) /* a figure's width, and what is between two */
 	int all = -11, u = high * 4;
 #ifdef SIM
 	sim_note(s);
@@ -133,8 +139,14 @@ static void figures(const char *s, int x, int y, int high, int wide, uint16_t c,
 	if (all * u > wide * 256)
 		u = wide * 256 / all;
 	for (x = x * 16 - (all * u >> 5); *s; x += ADVANCE(*s) * u >> 4, s++)
+#ifdef NEON_POINT /* a sign of the program's own, a dot at the foot of its 32 by 32 */
+		if (*s == '.')
+			sign(NEON_POINT, x, y * 16, u, 9 + u / 10, c, shine);
+		else
+#endif
 		if (*s != ' ')
 			sign(*s == ':' ? COLON : *s - '0', x, y * 16 - 2 * u, u, 9 + u / 10, c, shine);
 }
+#endif
 
 #endif

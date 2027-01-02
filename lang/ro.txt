@@ -1,0 +1,2016 @@
+# Nocturne in Romanian: all texts on the screen
+#
+# English = translation
+#
+# _ is a place where a number or a name is put in: it has to be in the translation as well, wherever it belongs there.
+# {Back}, {Play}, {Next}, {M} and {VOL} are the signs of these buttons.
+# There is little room on the screen: short words, and rather another one than a longer one. mklang.py says what is too long.
+# After a change: python3 tools/mklang.py
+
+[shell/ways.c]
+#: go_home
+Continue the radio? = Continui radioul?
+Continue your song? = Continui piesa?
+
+[shell/home.c]
+#: tiles
+Music = Muzică
+Bluetooth = Bluetooth
+#. the name of a tile that shows the song itself; nobody sees it yet
+Now playing = Acum cântă
+#. the menu with photos, videos, books, recorder, clock and equalizer; in the radio: more about this station
+More = Mai mult
+Radio = Radio
+Settings = Setări
+#. the menu that switches off or locks the buttons, and the settings for battery and switching off by itself
+Power = Energie
+#: music_word
+Bad card = Eroare
+No card = Fără SD
+#: now_title
+#. for the chapters
+Searching = Caută
+#. nothing is playing yet
+Choose a song = Alege o piesă
+#: home_tile
+#. also below the sign for Bluetooth, instead of a name that is too long
+Connected = Conectat
+#: home_play
+#. the song that is to play is on a card that was taken out
+Put the card back in = Pune cardul la loc
+
+[shell/rows.c]
+#: on_off
+On = Da
+Off = Nu
+#: leads_to
+Switch on = Pornește
+Connect = Conectează
+Try again = Reîncearcă
+#: scene_empty
+SD card = Card SD
+#. the player shows its storages to a computer as drives: the name of the setting, and the title of its pages
+Copy files = Copiază fișiere
+#: scene_explained
+Menu = Meniu
+#: list_title
+Style = Stil
+#. go on with headphones or speaker: the title above "Reconnect" and "Use speaker"
+Play where? = Unde redau?
+#: scene_list
+The radio waits = Radioul așteaptă
+The video waits = Clipul așteaptă
+The music waits = Muzica așteaptă
+
+[shell/music.c]
+#: enter
+Name too long = Nume prea lung
+#: music_play
+Can't play file = Nu se poate reda
+
+[shell/choices.c]
+#: store_word
+_ TB = _ TB
+#. the size of a storage or a file
+_ GB = _ GB
+#. with the number of the check that failed
+Error _ = Eroare _
+Error = Eroare
+#. there is no such storage
+None = Nu
+#: store_free
+#. "7.3 of 14.8 GB free" of a storage; only the second one has a unit
+_ of _ free = _ / _ liberi
+#: group_tile
+Sound = Sunet
+Screen = Ecran
+Storage = Stocare
+#. the group of settings with version, language and resetting
+System = Sistem
+Other systems = Alte sisteme
+#: repeat_name
+#. repeat all songs
+All = Toate
+#. repeat one song
+One = Una
+#: off_name
+#. also: the screen never goes off, there is no limit, this station is no favorite
+No = Nu
+15 s = 15 s
+30 s = 30 s
+60 s = 60 s
+#: idle_name
+30 min = 30 min
+60 min = 60 min
+10 min = 10 min
+#: rows
+Shuffle = Aleator
+Repeat = Repetă
+Sleep = Somn
+Equalizer = Egalizator
+#. no louder than this
+Vol. limit = Vol. max.
+Brightness = Lumină
+Screen off = Se stinge
+#. the player switches off when it is not used
+Auto off = Inactiv
+#. the row "Battery" is called so while the cable is in; and the row that says what is on the screen meanwhile: Liquid or Dark
+Charging = Încarcă
+Battery = Baterie
+#. when the plug of the headphones is pulled out
+Auto pause = Autopauză
+#. the ones of the player itself, when it is switched on and off
+Chimes = Semnale
+#. the storage in the player itself, unlike the SD card
+Built-in = Intern
+#. there is little room: "AΩЯ" stands in the same row, for those who cannot read the language that is set
+Language = Limbă
+This player = Acest player
+Reset settings = Resetează
+Stay here = Rămâi aici
+#. the one of the maker, which is still there
+Original system = Sistemul inițial
+#. a mode of the player in which a computer can install a system
+USB recovery = Mod USB
+#. how fast the song plays, from 0.75x to 2x: a row in its menu
+Speed = Viteză
+#. a row in the menu of a song: a passage of it is to be repeated, and begins here
+Repeat part = Repetă o parte
+#. in the menu of a song, while a part of it repeats: this part is saved as a recording of its own
+Save this part = Salvează partea
+#. opens the folder of the song that plays
+Show in folder = Arată dosarul
+#. this song is to wake somebody: a new alarm with it
+Use as alarm = Ca alarmă
+#. shows them or not while the song plays
+Lyrics = Versuri
+Delete song = Șterge piesa
+Favorite = Favorită
+#: choice
+#. short for Equalizer, where there is no room for it
+EQ = EQ
+#. what is on the screen while the battery charges: nothing
+Dark = Stins
+#. what is on the screen while the battery charges, and a program in More: a luminous liquid that moves when the player is tilted
+Liquid = Lichid
+#. the battery. In Files: there is no room on the storage
+Full = Plină
+#. the same row while the passage plays over and over
+Stop repeating = Nu mai repeta
+#. the same row when the beginning is chosen: the passage ends here
+Repeat to here = Până aici
+#. the recording that plays, in its menu
+Delete memo = Șterge nota
+Delete it = Șterge
+Yes = Da
+#: change
+#. the button Next leads from the ready-made sounds to the single sliders
+{Next} Edit = {Next} Modifică
+Unplug: it pauses = La scoatere: pauză
+Unplug: it plays on = La scoatere: cântă
+
+[shell/question.c]
+#: scene_ask
+#. what is deleted
+You can't get it back = Nu se poate reface
+Are you sure? = Sigur?
+#: app_ask
+#. the first of two answers to "Delete it?"
+Keep it = Păstrează
+#: ask_first
+All settings = Toate setările
+#. all settings: they are not reset
+Keep them = Păstrează
+#. all settings
+Reset them = Resetează
+Remove it = Scoate
+#: ask_over
+Settings are reset = Setări inițiale
+Removed = Eliminat
+#: ask_tape
+Recording = Înregistrare
+It ends, and is saved = Se termină, salvată
+Keep recording = Continuă
+Stop it = Oprește
+
+[shell/nowplaying.c]
+#: np_step
+#. what two buttons do while a song is on the screen: its menu; another picture of its sound
+{M} Menu  {VOL} View = {M} Meniu {VOL} Aspect
+
+[shell/playing.c]
+#: set_speed
+#. the player can't decode this kind of song any faster, so the speed stays
+This song: no faster = Nu merge mai iute
+#: part_step
+#. after "Repeat part": at the end of the passage, open the menu once more with M and press Play
+At its end: {M}, {Play} = La final: {M}, {Play}
+#: delete_it
+Deleted = Șters
+Can't delete it = Nu se poate șterge
+#: goes_on
+Can't open: try again = Eroare: reîncearcă
+#: silence
+Card removed = Card scos
+
+[shell/phones.c]
+#: away_word
+#. of the Bluetooth headphones
+Signal lost = Pierdute
+#. for the Bluetooth headphones, which are not in reach
+Waiting = Aștept
+Connecting = Conectare
+#: bt_word
+No answer = Niciun răspuns
+#: parted
+#. the connection to Bluetooth headphones broke off
+Connection lost = Conexiune pierdută
+Disconnected = Deconectat
+#: bt_events
+Couldn't connect = Conectare eșuată
+#: phones_row
+Find devices = Caută
+#: phone_row
+Disconnect = Deconectează
+#: out_row
+#. go on playing without the lost headphones
+Use speaker = Pe difuzor
+#. for the lost headphones
+Keep waiting = Mai așteaptă
+#. to the lost headphones
+Reconnect = Reconectează
+
+[shell/programs.c]
+#: app_begin
+Can't show this file = Fișier nesuportat
+#: more_row
+#. a bar below the folders with songs; it leads to the Library, where they are listed by artist, album or name
+Find music = Muzica ta
+Photos = Fotografii
+Videos = Clipuri
+Books = Cărți
+Recorder = Dictafon
+Clock = Ceas
+Alarms = Alarme
+Files = Fișiere
+Steps = Pași
+#. the name of the synthesizer, which plays rhythms with turning shapes; it stays as it is in languages with Latin letters
+Pulse = Pulse
+
+[shell/storages.c]
+#: card_tick
+Can't read card = Eroare la card
+Card ready = Card pregătit
+
+[shell/rest.c]
+#: sleep_word
+_ min = _ min
+#: locked
+Hold {Back} to unlock = Ține {Back}: deblocare
+Unlocked = Deblocat
+#: wake
+#. the player does not switch itself off now
+Staying on = Rămâne pornit
+#. how the player is switched off from here
+Hold {Back} to switch off = Ține {Back}: oprește
+#: sleep_tick
+#. minutes until the sleep timer, very short, at the top beside the battery: "15m"
+_m = _m
+#. the player is about to switch itself off
+Any button: stay on = O tastă: rămâne
+#: battery_tick
+Battery low = Baterie slabă
+Charge it now = Încarcă-l acum
+#. the battery is nearly empty, and an alarm is on: the player needs power to ring
+Charge it: alarm set = Încarcă: ai alarmă
+
+[shell/buttons.c]
+#: step_in_rows
+#. in a long list: this button leads to the names that begin with the next letter
+{Next} Next letter = {Next} Litera următoare
+
+[library.c]
+#: pretty_name
+#. the name of a recording: "Memo 7"
+Memo _ = Notă _
+#: or_closed
+#. why something was not saved: the storage in the player takes nothing now, and Settings, Storage says what helps. Where there is no room, "see Settings" says enough
+Built-in: see Settings = Intern: vezi Setări
+#: no_place
+Insert an SD card = Introdu un card SD
+Card is locked = Cardul e blocat
+Can't write to card = Card protejat
+#: no_save
+#. the favorites could not be written; perhaps the storage is full
+Can't save: is it full? = Memorie plină?
+#: ent_name
+All songs = Toate piesele
+All photos = Toate pozele
+All videos = Toate clipurile
+All books = Toate cărțile
+#. songs that lie in no folder
+Others = Altele
+#. the folder with the recordings of the microphone
+Memos = Note
+#. the player's own playlist, among the folders of Music
+Favorites = Favorite
+#: folder_name
+Songs = Piese
+
+[places.c]
+#: place_recall
+#. a long recording goes on where it was left, such as "From 1:23:45"
+From _ = De la _
+
+[eq.c]
+#: LIST
+#. a sound of the equalizer, and the left end of its curve: the lowest tones (at the right: "Treble")
+Bass = Bas
+Rock = Rock
+#. a sound of the equalizer, for speech
+Voice = Voce
+#. a sound of the equalizer
+Clear = Clar
+#. a sound of the equalizer
+Soft = Moale
+Pop = Pop
+Jazz = Jazz
+Classical = Clasică
+Hip hop = Hip hop
+Dance = Dance
+#. a sound of the equalizer: the one the listener has made
+My own = Propriu
+
+[ui.c]
+#: themes
+#. the names of the nine colors the whole system can have: Teal, Blue, Purple, Pink, Red, Orange, Yellow, Green, Grey
+Teal = Turcoaz
+Blue = Albastru
+Purple = Mov
+Pink = Roz
+Red = Roșu
+Orange = Portocaliu
+Yellow = Galben
+Green = Verde
+Grey = Gri
+#: custom_name
+#. colors from the user's own files, instead of one of the nine
+Custom = Propriu
+
+[tapes.c]
+#: place_said
+#. a recording: it went into the player itself, as the SD card did not take it
+Saved in the player = Salvat în player
+#. a recording: it went onto the SD card, as the player itself did not take it
+Saved on the card = Salvat pe card
+#: take
+#. the same where the player's own storage is meant
+Parts are missing = Lipsesc părți
+#. while something is recorded: the card is too slow, and parts of the recording are missing
+Slow card: parts lost = Card lent: goluri
+#: tape_stop
+#. a recording has ended, and its last parts are written
+Saving... = Se salvează...
+#: tape_end
+Recording cut short = Înregistrare tăiată
+#. the recording stopped, and what was recorded is saved
+Storage full: saved = Plin, dar salvat
+Card full: saved = Card plin: salvat
+#. the same when the recording is over
+Saved, parts missing = Salvat cu goluri
+#. the recording of the radio
+Saved in Memos = Salvat în Note
+
+[bt.c]
+#: bt_name
+#. one that has not told its name
+Bluetooth device = Aparat Bluetooth
+#: bt_awaited
+Headphones = Căști
+
+[alarm.c]
+#: clock_half
+am = am
+pm = pm
+
+[coverfind.c]
+#: tell
+#. what is in a folder that is alone on the screen: "24 songs"; so are the next ones
+_ songs = _ piese
+_ song = _ piesă
+_ photos = _ poze
+_ photo = _ poză
+_ videos = _ clipuri
+_ video = _ clip
+_ books = _ cărți
+_ book = _ carte
+_ folders = _ dosare
+_ folder = _ dosar
+
+[steps.c]
+#: judge
+#. the steps wished for this day are made
+Goal reached = Obiectiv atins
+
+[libapp.c]
+#: unknown
+#. an artist, an album or a genre whose name is not known
+Unknown = Necunoscut
+#: still
+#. the player is still finding songs
+Still finding songs = Încă se caută piese
+#: ours
+Artists = Artiști
+Albums = Albume
+Genres = Genuri
+Search = Caută
+#. the songs of this artist or genre
+Play all = Redă tot
+#: scene
+#. there are too many artists or albums
+Too many to show = Nu încap toate
+Album by album = Album cu album
+letter by letter = după literă
+
+[photos.c]
+#: why_scene
+#. first line of two, with "Copy it once more"
+Damaged photo = Poză stricată
+Copy it once more = Copiaz-o din nou
+#. first line of two, with "Save it anew"
+Unusual JPEG = JPEG neobișnuit
+Save it once more = Salveaz-o din nou
+#. first line of two, with "Save it as RGB"
+For printing = Pentru tipar
+Save it as RGB = Salveaz-o în RGB
+#. first line of two, with "Save it as JPEG"
+Rare kind of file = Format rar
+Save it as JPEG = Salveaz-o în JPEG
+Can't read it = Nu se poate citi
+Open it once more = Deschide-o din nou
+Too large = Prea mare
+Save it smaller = Salveaz-o mai mică
+No room for it = Nu are loc
+The song has to wait while you look at it = Piesa așteaptă cât timp o privești
+Not while something is recorded = Nu în timpul înregistrării
+Open = Deschide
+#. "3 of 25" files
+_ of _ = _ din _
+#: menu_scene
+Zoom in = Mărește
+#. the photo, by a quarter
+Turn = Rotește
+Slideshow = Prezentare
+#. how long a slideshow shows it: "Each photo 5 s"
+Each photo = O poză
+#. of the photos in a slideshow: Repeat, Once or Shuffle
+Order = Ordine
+Wallpaper = Fundal
+Delete = Șterge
+Once = O dată
+_ s = _ s
+Can't save = Nu se salvează
+#: title
+#. the date of a photo: _ is the day, # the year. The same for the other months
+Jan _, # = _ ian #
+Feb _, # = _ feb #
+Mar _, # = _ mar #
+Apr _, # = _ apr #
+May _, # = _ mai #
+Jun _, # = _ iun #
+Jul _, # = _ iul #
+Aug _, # = _ aug #
+Sep _, # = _ sept #
+Oct _, # = _ oct #
+Nov _, # = _ noi #
+Dec _, # = _ dec #
+#: around
+#. the button Back shows the whole photo again
+Whole = Întreagă
+
+[videos.c]
+#: title
+Reconnecting = Se reconectează
+Start over = De la început
+#: choices
+#. the photo, by a quarter
+Turn = Rotește
+#. makes the picture smaller, so that all of it is to be seen
+Whole film = Toată imaginea
+Delete = Șterge
+#. makes the picture larger, so that it fills the display; its edges are lost
+Full screen = Tot ecranul
+#: begin_film
+#. the film plays, but its sound is of a kind the player does not know
+Can't play its sound = Sunetul nu merge
+#: load_film
+Can't read it = Nu se poate citi
+#: scene
+Can't play this = Nu se redă
+Make it ready on the computer first = Convertește-l întâi pe un computer
+#: erase
+Deleting = Se șterge
+
+[books.c]
+#: looks
+Paper = Hârtie
+Night = Noapte
+Dusk = Amurg
+White = Alb
+Sepia = Sepia
+Mint = Mentă
+#: menu
+Go to = Mergi la
+Chapters = Capitole
+Bookmarks = Semne
+#. of a book: Serif, as in print, or Sans, the letters of the player
+Font = Font
+#. of the letters in a book: Medium, Large or Small. Where the words are too long: A, A+ and A-
+Size = Mărime
+#. the colors of a book's pages: Paper, Night, Dusk, White, Sepia, Mint, or Player for those of the player
+Colors = Culori
+#. the pages turn by themselves: Off, or after "10 s"
+Auto turn = Avans
+Delete = Șterge
+#: put_part
+#. how far one has read
+_% = _%
+#: menu_value
+Medium = Medie
+Large = Mare
+Small = Mică
+_ s = _ s
+#. the colors of the system, see Style
+Player = Player
+#: place_row
+#. the place where one was before; behind it stands how far that is: "Back to 4%"
+Back to = Înapoi la
+#: row_says
+Mark this page = Pune un semn
+Delete this mark = Șterge semnul
+#: panel_lines
+Your page is kept = Pagina rămâne
+until you switch off = până la oprire
+Page _ of _ = Pagina _ din _
+Page _ = Pagina _
+Chapter: _ min left = Capitol: încă _ min
+#: scene_list
+#. no chapters
+This book has none = Nu sunt în carte
+You find your marked pages here = Aici găsești paginile marcate
+#: scene_panel
+Cancel = Înapoi
+Read = Citește
+#: scene
+Can't read it = Nu se poate citi
+This page is empty = Pagina e goală
+Try the next page = Vezi următoarea
+#: turn
+The end = Sfârșit
+The beginning = Început
+#: key_apart
+#. the title of the question whether it is to be deleted
+Bookmark = Semn de carte
+#. there is no room for another one
+The list is full = Lista e plină
+
+[memos.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = ian|Ianuarie|ianuarie
+February = feb|Februarie|februarie
+March = mar|Martie|martie
+April = apr|Aprilie|aprilie
+May = mai|Mai|mai
+June = iun|Iunie|iunie
+July = iul|Iulie|iulie
+August = aug|August|august
+September = sept|Septembrie|septembrie
+October = oct|Octombrie|octombrie
+November = noi|Noiembrie|noiembrie
+December = dec|Decembrie|decembrie
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: when
+Yesterday _ = Ieri _
+#. with a time: "Today 14:32"
+Today _ = Azi _
+#. the order of a date in front of a time: see "W, S D"
+S D = D S
+#: why
+Getting ready = Se pregătește
+The card is full = Cardul e plin
+Radio is recording = Radio înregistrează
+#: cure
+Try another card = Încearcă alt card
+Delete some first = Eliberează spațiu
+#. the radio is recording, so the microphone cannot: it has to be stopped there
+Stop it in Radio = Oprește-l în Radio
+#: below_disc
+The player is full = Playerul e plin
+#: disc
+Record = Înregistrează
+#: row
+Just now = Chiar acum
+In the player = În player
+On the SD card = Pe cardul SD
+#: scene_menu
+#. in the menu of a recording: it is heard with another voice, and saved as a new one
+Change voice = Schimbă vocea
+New name = Nume nou
+Delete = Șterge
+#: scene
+One moment = Un moment
+#. the button Play leads to the recording that plays already; as "Play"
+Show = Arată
+#. the button Play plays this recording. It stands beside "Delete", and both have 76 pixels together
+Play = Redă
+#: find_space
+#. there is hardly any room for a recording
+Less than 1 min free = Sub 1 min liber
+#. there is room on the card for a recording of so many minutes
+_ min free = _ min libere
+_ hours free = _ ore libere
+#: step
+#. the list shows only the newest recordings; the others are found in Files
+Older ones: in Files = Mai vechi: Fișiere
+#: leap
+#. a place in the recording that one wants to find again
+Mark _ = Semn _
+#. the button Prev has led to the beginning of the recording
+Beginning = Început
+#: stuck
+#. delete it: the storage in the player can only be changed over USB
+Needs a computer = Doar un computer
+
+[clockapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = ian|Ianuarie|ianuarie
+February = feb|Februarie|februarie
+March = mar|Martie|martie
+April = apr|Aprilie|aprilie
+May = mai|Mai|mai
+June = iun|Iunie|iunie
+July = iul|Iulie|iulie
+August = aug|August|august
+September = sept|Septembrie|septembrie
+October = oct|Octombrie|octombrie
+November = noi|Noiembrie|noiembrie
+December = dec|Decembrie|decembrie
+#. days of the week: the short name, and behind | the whole one
+Monday = lun|Luni
+Tuesday = mar|Marți
+Wednesday = mie|Miercuri
+Thursday = joi|Joi
+Friday = vin|Vineri
+Saturday = sâm|Sâmbătă
+Sunday = dum|Duminică
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = L M M J V S D
+#: title_next
+#. the day of the week, all of it: the title of the Clock. It is the L from above, and stays as it is
+L = L
+#: scene_clock
+Set the time = Setează ora
+Set the date = Setează data
+What time is it? = Cât e ceasul?
+Set the clock = Setează ora
+#. the order of a date, see above
+W, M D = W, D M
+#. the same where the day of the week stands at the top: only the day and the month
+M D = D M
+12 hours = 12 ore
+24 hours = 24 de ore
+Cancel = Înapoi
+#. the button Play leads on from the time to the date
+Date = Data
+Done = Gata
+#: scene_alarm
+Alarm = Alarmă
+#. the day on which the alarm rings: "On Monday"
+On _ = _
+#. the time until the alarm rings: "In 7 h 30 min"
+In _ h _ min = În _ h _ min
+In _ min = În _ min
+No alarm = Nicio alarmă
+#: scene_watch
+Stopwatch = Cronometru
+#. of the stopwatch: "Lap 3"
+Lap _ = Tura _
+#. of the stopwatch: the button M takes the time and goes on
+Lap = Tură
+#. back to 0:00
+Reset = La zero
+Stop = Stop
+#. with what was asked about
+Go on = Reia
+Start = Start
+#: scene_timer
+Time's up = Timpul a trecut
+Timer = Timer
+#. the time at which the timer ends: "Until 12:30"
+Until _ = Până la _
++1 min = +1 min
+#. the button M gives the timer more time, before it runs
+Longer = Plus
+#: scene_dates
+#. the title of the calendar: month and year, see above
+N Y = N Y
+Calendar = Calendar
+Earlier = Înainte
+Today = Azi
+Later = După
+
+[alarmsapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = ian|Ianuarie|ianuarie
+February = feb|Februarie|februarie
+March = mar|Martie|martie
+April = apr|Aprilie|aprilie
+May = mai|Mai|mai
+June = iun|Iunie|iunie
+July = iul|Iulie|iulie
+August = aug|August|august
+September = sept|Septembrie|septembrie
+October = oct|Octombrie|octombrie
+November = noi|Noiembrie|noiembrie
+December = dec|Decembrie|decembrie
+#. days of the week: the short name, and behind | the whole one
+Monday = lun|Luni
+Tuesday = mar|Marți
+Wednesday = mie|Miercuri
+Thursday = joi|Joi
+Friday = vin|Vineri
+Saturday = sâm|Sâmbătă
+Sunday = dum|Duminică
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = L M M J V S D
+#: tune_names
+#. the name of a tune for the alarm: the light before the sun
+First light = În zori
+Bells = Clopote
+#. the name of a tune for the alarm: it climbs
+Rising = Urcare
+Beeps = Bipuri
+#: its_name
+#. in the place of its name: its file is not there any more, or can't be played
+Song missing = Piesa lipsește
+#: until
+#. the day on which the alarm rings: "On Monday"
+On _ = _
+In _ min = În _ min
+#. the time until the alarm rings: "In 7 h 30 min"
+In _ h _ min = În _ h _ min
+#: which_day
+Today = Azi
+Tomorrow = Mâine
+#: row_of_a_new_one
+New alarm = Alarmă nouă
+#: about_it
+#. the time at which the timer ends: "Until 12:30"
+Until _ = Până la _
+#: scene_list
+Set the clock = Setează ora
+No alarm = Nicio alarmă
+What time is it? = Cât e ceasul?
+Edit = Modifică
+#: seconds
+_ s = _ s
+#: item_row
+#. a row with On or Off: every day another song of the folder
+New daily = Zilnic alta
+Volume = Volum
+#. a row with Off, 30 s, 1 min or 3 min: the alarm begins quietly, and so long it gets louder
+Fade in = Treptat
+#. a row with 3 to 20 min: a button was pressed, and so much later the alarm rings again
+Snooze = Amână
+#. a row with On or Off: the alarm does not ring the next time, but after that again
+Skip next = Sari una
+Delete = Șterge
+#: scene_dial
+Alarm sound = Sunet alarmă
+#. this song, as the sound of the alarm
+Use it = Alege
+OK = OK
+#: key_list
+#. there are 24 already
+No more alarms = Nu mai încap
+#: here in other words than elsewhere
+#. the battery. In Files: there is no room on the storage
+Full = La maxim
+
+[toneapp.c]
+#: buttons
+Move = Mută
+#. without the equalizer
+Without = Fără
+Next = Următor
+Edit = Modifică
+#: foot
+#. the first of the five sliders of the equalizer: Deep bass, Warmth, Voices, Clarity, Sparkle
+Deep bass = Bas adânc
+Warmth = Căldură
+Voices = Voci
+Clarity = Claritate
+Sparkle = Strălucire
+Treble = Înalte
+#: heard
+Not for the radio = Nu pentru radio
+#: key
+Choose a sound first = Alege întâi un sunet
+
+[files.c]
+#: count_text
+_ file = _ fișier
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ fișiere
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = încă _ min
+_ s left = încă _ s
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = ian|Ianuarie|ianuarie
+February = feb|Februarie|februarie
+March = mar|Martie|martie
+April = apr|Aprilie|aprilie
+May = mai|Mai|mai
+June = iun|Iunie|iunie
+July = iul|Iulie|iulie
+August = aug|August|august
+September = sept|Septembrie|septembrie
+October = oct|Octombrie|octombrie
+November = noi|Noiembrie|noiembrie
+December = dec|Decembrie|decembrie
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: about
+Put one in = Pune un card
+#. there is no file system on the card, or a damaged one
+Can't be read = Nu se citește
+Can't be changed = Nu se modifică
+#. first line of two, with "can copy to it": the storage inside the player
+Only a computer = Doar un computer
+#. first line of two, with "can only be read": the card
+It is locked and = E blocat și
+It is damaged and = E defect și
+#. second line, after "Only a computer"
+can copy to it = poate copia aici
+#. second line, after "It is locked and"
+can't be changed = se poate doar citi
+#. "7.3 GB free"
+_ free = _ liberi
+#. whether steps are counted: on or off
+Counting = Se numără
+Parts can't be read = Parțial ilizibil
+#: read_folder
+Reading = Se citește
+#: stays
+Only a computer can change it: Settings, Storage, Copy files = Doar de pe PC: Setări, Stocare, Copiază fișiere
+#: entry
+New folder = Dosar nou
+#: foot_of_entry
+#. how many files and folders are in this folder: "12 inside". There is little room
+_ inside = _ în el
+Empty = Gol
+#: scene_folder
+Keep a copy of your files = Păstrează o copie a fișierelor
+Check the card. Copy what you can = Verifică cardul. Copiază ce poți
+Copy here = Copiază aici
+Move here = Mută aici
+#: gauge
+#. below a number in a ring: "38%" / "full". If it is wider than 26 pixels it is left out
+full = plin
+#: scene_first
+Copy to = Copiază în
+Move to = Mută în
+#. where one is told how to do it: the names of the group and of its row
+Settings, Storage = Setări, Stocare
+#: scene_store
+Open = Deschide
+Check card = Test card
+Format card = Formatează
+Insert a card to see its files = Pune un card ca să-i vezi fișierele
+#. with the size of the card in it: "14.8 GB"
+Format it to use its _ here = Formatează-l ca să folosești aici cei _
+A computer may help: Settings, Storage, Copy files = Încearcă de pe PC: Setări, Stocare, Copiază fișiere
+#. the card in the slot
+It does not answer. Try it in a computer = Nu răspunde. Încearcă-l într-un computer
+Add files: Settings, Storage, Copy files = De pe PC: Setări, Stocare
+#: scene_menu
+Copy to... = Copiază...
+Move to... = Mută...
+New name = Nume nou
+Delete = Șterge
+Details = Detalii
+File = Fișier
+Folder = Dosar
+#: open_list
+#. none of the songs in a playlist is on the player
+Songs not found = Piese negăsite
+#: open_entry
+#. a folder has this name twice, so neither can be opened
+Two with this name = Nume dublu
+#. there are too many folders in folders
+Too many folders = Prea multe dosare
+It is playing = Se redă acum
+#: taping
+Radio is recording = Radio înregistrează
+#: choose
+#. why a folder like Music can't be moved or get another name: the player looks for it in this place. A short message
+The player needs it = Playerul îl caută aici
+#: play
+Insert a card = Introdu un card
+#: look_first
+Can't be opened = Nu se deschide
+Song = Piesă
+Photo = Fotografie
+Video = Clip video
+Book = Carte
+#. of the player's system: the title above the question whether to install it
+New version = Versiune nouă
+Playlist = Playlist
+#: look_inside
+Nothing in here = Nu e nimic aici
+#: here in other words than elsewhere
+#. the battery. In Files: there is no room on the storage
+Full = Plin
+
+[stepsapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = ian|Ianuarie|ianuarie
+February = feb|Februarie|februarie
+March = mar|Martie|martie
+April = apr|Aprilie|aprilie
+May = mai|Mai|mai
+June = iun|Iunie|iunie
+July = iul|Iulie|iulie
+August = aug|August|august
+September = sept|Septembrie|septembrie
+October = oct|Octombrie|octombrie
+November = noi|Noiembrie|noiembrie
+December = dec|Decembrie|decembrie
+#. days of the week: the short name, and behind | the whole one
+Monday = lun|Luni
+Tuesday = mar|Marți
+Wednesday = mie|Miercuri
+Thursday = joi|Joi
+Friday = vin|Vineri
+Saturday = sâm|Sâmbătă
+Sunday = dum|Duminică
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: put_initial
+#. the head of the calendar: seven signs of one or two letters from Monday to Sunday, with spaces between them
+M T W T F S S = L M M J V S D
+#: unit
+miles = mile
+km = km
+#: no_days
+#. the steps of each day are kept on one, and there is none
+Days need a card = E nevoie de card SD
+#: thought
+Counting is off = Nu numără
+#. the clock is not set, so nobody knows which day the steps belong to
+No day is kept yet = Zilele se pierd
+#. the time at which the goal of today is reached at this pace: "18:40"
+Done at _ = Gata la _
+#. says the player, when nobody has walked yet today
+Take me for a walk = Hai la plimbare
+#. the steps that are left to the goal, and how long they take: "1 155 to go, 14 min"
+_ to go, _ min = Încă _, _ min
+#. how far somebody has walked on this day, and how long
+_ miles, _ min = _ mile, _ min
+#. how far somebody has walked on this day, and how long
+_ km, _ min = _ km, _ min
+#. the goal was reached on all of them
+_ days in a row = Zile la rând: _
+The best day so far = Cea mai bună zi
+#. so many steps are missing to the most that a day ever had
+_ to your best day = _ până la record
+_ kcal = _ kcal
+#. an offer: the button VOL makes this number of steps the goal
+{VOL} Goal: _? = {VOL} Obiectiv: _?
+#. the button VOL leads to the setting of the height
+{VOL} How tall are you? = {VOL} Ce înălțime ai?
+#: scene_day
+#. so many steps a day are wished for
+Goal = Obiectiv
+Today = Azi
+Yesterday = Ieri
+#. the order of a date beside the battery: W = Monday, short, L = Monday, all of it, D = 1 to 31, S = month, short, M = month in a date, N = month alone, Y = year. Other signs stay as they are
+W, S D = W, D S
+#. below the steps of a day: its goal, "of 8 000". If it is too long, the player writes "/ 8 000"
+of _ = din _
+#. so many steps on average
+You walk _ a day = Faci _ pe zi
+#. the goal, below "8 000"
+steps every day = pași pe zi
+Cancel = Înapoi
+Done = Gata
+_ steps = Pași: _
+#. the button Play begins to count steps; there is little room
+Turn on = Numără
+#. the button Play leads to the setting of the clock; there is little room
+Set clock = Ora
+#. the button Play leads to the calendar with all days; there is little room
+Month = Lună
+#. the title of the page for a walk, and of the button that leads there; there is little room
+Walk = Mers
+#: scene_month
+#. the title of the calendar: month and year, see above
+N Y = N Y
+#. a day of the week and of the month, above the calendar: "Tue 29"
+W D = W D
+_ miles = _ mile
+_ km = _ km
+Open = Deschide
+#: per_unit
+#. how long one takes: "15:20" above, "a mile" below
+per mile = pe milă
+#. how long one takes: "9:30" above, "a km" below
+per km = pe km
+#: record_of
+#. this walk
+Longest so far = Cel mai lung
+#. this walk
+Fastest so far = Cel mai rapid
+#: scene_past
+#. how long a walk took: "42:10" above, this below
+time = timp
+steps = pași
+#: scene_walk
+#. says the player during a walk, while somebody stands still
+Waiting for you = Te aștept
+Pause = Pauză
+Start = Start
+#. the button that ends this walk
+End = Gata
+#. with what was asked about
+Go on = Reia
+#: scene_height
+#. the title of a page after the first walk: how tall the listener is, with the number below it
+Your height = Înălțimea ta
+_ cm = _ cm
+#: scene_goal
+Height = Înălțime
+Weight = Greutate
+#. km or miles
+Units = Unități
+#. whether steps are counted: on or off
+Counting = Numărare
+_ lb = _ lb
+_ kg = _ kg
+Nothing is counted = Nu se numără nimic
+#. when steps are counted
+All day, in a pocket = Mereu în buzunar
+#. how long one is, which follows from the height
+A step: _ inches = Un pas: _ inci
+#. how long one is, which follows from the height
+A step: _ cm = Un pas: _ cm
+#. why the player asks for the weight: to work out the energy, in kcal
+for the kcal = pentru calorii
+Miles, feet, pounds = Mile, picioare, livre
+km, cm and kg = km, cm și kg
+#: scene_none
+No sensor = Fără senzor
+This player can't count steps = Acest player nu numără pașii
+
+[pulseapp.c]
+#: none_free
+Delete one first = Șterge întâi unul
+#: voice_name
+#. a sound of Pulse, like the next eleven; this one is the large, low drum
+Drum = Tobă
+Snare = Snare
+#. a sound of Pulse: the small closed one, very short
+Cymbal = Cinel
+#. a sound of Pulse: as if somebody knocks on wood
+Wood = Lemn
+#. a sound of Pulse: a drop of water
+Drop = Picătură
+#. a sound of Pulse: a short tone of a synthesizer
+Synth = Synth
+Guitar = Chitară
+Piano = Pian
+Bell = Clopot
+Glass = Sticlă
+#. a sound of Pulse: several soft tones at once
+Chord = Acord
+#: row_drawn
+#. in Pulse: which tones a shape plays one after the other; a picture beside it shows them
+Melody = Melodie
+#. in Pulse: an octave lower, as it is, or an octave higher
+Pitch = Înălțime
+#. of one shape in Pulse, unlike the volume of the player
+Loudness = Intensitate
+Echo = Ecou
+Tempo = Tempo
+#. the tones that all shapes of Pulse play in; the keys of a piano beside it show them
+Scale = Gamă
+Volume = Volum
+#. makes a recording of what Pulse plays; it lies with the memos
+Record 1 minute = Înregistrează 1 min
+#. one of the listener's own in Pulse
+Delete pattern = Șterge modelul
+#: tick
+#. whoever shakes the player gets another pattern in Pulse
+Shake for a new one = Scutură: unul nou
+
+[liquidapp.c]
+#: job
+#. "it" is the player. The program Liquid says so when it opens
+Tilt or shake it = Înclină sau scutură
+
+[radioapp.c]
+#: record_in
+The player is full = Playerul e plin
+The card is full = Cardul e plin
+Can't save: try again = Eroare: reîncearcă
+Getting ready = Se pregătește
+#: record
+No station yet = Nicio stație încă
+#: buttons
+#. the button Play looks for a station
+Find one = Caută una
+List = Listă
+#: plug
+Plug in headphones = Conectează căștile
+#: reception
+Weak signal = Semnal slab
+Good signal = Semnal bun
+#: title
+No station = Fără stație
+#: line
+#. second line, after "Plug in headphones"
+as the antenna = ca antenă
+#. there is hardly any reception: the cable of the headphones is the antenna
+Let the cable hang = Lasă cablul liber
+#: menu
+Auto = Auto
+Europe = Europa
+America = America
+Japan = Japonia
+Stations = Stații
+Find stations = Caută stații
+Record = Înregistrează
+Stop = Stop
+#. the part of the world with its own radio band
+Region = Zonă
+#. how well the station comes in: opens a page with a curve
+Signal = Semnal
+#: list
+No stations yet = Nicio stație
+Plug in headphones as the antenna = Conectează căștile ca antenă
+Find them all = Caută toate
+#. the search for the names of the stations: "Names 3/12"
+Names _ = Nume _
+Find all again = Caută din nou
+Start = Start
+#. the radio plays each station for a moment: this one is to stay
+Stay = Rămâi
+Listen = Redă
+#: options
+Remove = Elimină
+#. the station that is taken out of the list
+Can be found again = Se poate regăsi
+#. where a favorite station stands
+At the top of the list = În capul listei
+Until you switch off = Până la oprire
+#: places
+Automatic = Automat
+Europe, World = Europa, lume
+For most countries = Majoritatea țărilor
+For the USA and Canada = Pentru SUA și Canada
+76 to 95 MHz = 76 - 95 MHz
+#: chip
+#. the strength of a station: No signal, Very weak, Weak, Good, Very good
+No signal = Fără semnal
+Very weak = Foarte slab
+Weak = Slab
+Good = Bun
+Very good = Foarte bun
+Paused = În pauză
+Go where the curve is highest = Mergi unde curba e cea mai înaltă
+#. with what was asked about
+Go on = Reia
+#. changes the frequency by a very small step
+Fine-tune = Reglează
+#: heaven
+Finding stations = Caută stații
+_ station = _ stație
+_ stations = _ stații
+#: find
+Stop recording first = Se înregistrează
+#: favour
+#. there is no room for another one
+The list is full = Lista e plină
+#: do_station
+#. the station that is taken out of the list
+It comes back with the next search = Revine la următoarea căutare
+#: here in other words than elsewhere
+Removed = Eliminată
+
+[fileask.c]
+#: count_text
+_ file = _ fișier
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ fișiere
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = încă _ min
+_ s left = încă _ s
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = ian|Ianuarie|ianuarie
+February = feb|Februarie|februarie
+March = mar|Martie|martie
+April = apr|Aprilie|aprilie
+May = mai|Mai|mai
+June = iun|Iunie|iunie
+July = iul|Iulie|iulie
+August = aug|August|august
+September = sept|Septembrie|septembrie
+October = oct|Octombrie|octombrie
+November = noi|Noiembrie|noiembrie
+December = dec|Decembrie|decembrie
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: answer
+#. of two files with the same name
+Keep both = Lasă ambele
+#. the other answer to "Go on"
+Not now = Nu acum
+#. without the files that cannot be copied
+Copy the rest = Copiază restul
+#. with what was asked about
+Go on = Continuă
+#. copies only what is not there yet, and leaves the others as they are
+Only new ones = Doar cele noi
+#: scene_facts
+#. of the letters in a book: Medium, Large or Small. Where the words are too long: A, A+ and A-
+Size = Mărime
+#. how many folders a folder holds: below its name, before a number
+Folders = Dosare
+#. the button Play leads on from the time to the date
+Date = Data
+#. in which folder it lies: before the name of the folder
+In = În
+Can't be changed = Doar citire
+Hidden = Ascuns
+#: scene
+Stop = Stop
+OK = OK
+#: ask_sure
+Your radio stations = Stațiile tale radio
+Your style = Stilul tău
+Your memos = Notele tale
+Your favorite songs = Piesele tale favorite
+#: consider
+#. with "3 files" in it: they are left out
+_ of over 4 GB: too big for this storage = _ de peste 4 GB: prea mare pentru memoria asta
+#. with "3 files" in it: they are left out
+_ with a name this storage can't hold = _ cu un nume care nu se poate scrie
+Not all files = Nu toate
+Can't do it = Nu se poate
+It needs _, but only _ are free = Trebuie _, dar liberi sunt doar _
+No space left = Nu e loc
+The music stops = Muzica se oprește
+#: count
+It is gone = Nu mai e acolo
+One of its folders can't be opened = Unul din dosarele sale nu se deschide
+#: open
+Copy = Copiază
+Move = Mută
+Delete = Șterge
+Details = Detalii
+The card is no longer there = Cardul nu mai e acolo
+It is playing right now. Pause the music first = Se redă chiar acum. Pune întâi pauză
+A folder can't go into itself = Un dosar nu încape în el însuși
+It is already here = E deja aici
+#. there are too many folders in folders
+Too many folders = Prea multe dosare
+There is a folder with this name = Există deja un dosar cu acest nume
+There is a file with this name = Există deja un fișier cu acest nume
+
+[filejob.c]
+#: count_text
+_ file = _ fișier
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ fișiere
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = încă _ min
+_ s left = încă _ s
+#: scene
+One moment = O clipă
+Stop = Stop
+OK = OK
+#. "3 of 25" files
+_ of _ = _ din _
+#: add
+#. what stands between two sentences
+_. _ = _. _
+#: not_there
+Not everything was done = Nu s-a făcut totul
+#: fail
+It stopped halfway = S-a oprit la jumătate
+You took the card out = Cardul a fost scos
+Put it back in: the player repairs it = Pune-l la loc: playerul îl repară
+Nothing can be saved there = Acolo nu se poate salva nimic
+Keep a copy of your files = Păstrează o copie a fișierelor
+Not finished = Neterminat
+#: halt
+Stopping = Se oprește
+#: say_what_was_done
+Copied = Copiat
+Moved = Mutat
+Stopped = Oprit
+#. the storage after files were deleted
+Now _ free = Acum _ liberi
+It is full = E plin
+#. with "3 files" in it
+_ deleted = Șterse: _
+#. with a size in it, as "1.42 GB", or with "3 files"
+_ copied = Copiate: _
+Nothing deleted = Nimic șters
+Nothing copied = Nimic copiat
+#. with a number in it, of files
+_ could not be read = Necitite: _
+#. with a number in it, of files
+_ left out = Omise: _
+#. with a number in it, of files
+_ were there already = Existau deja: _
+All are in their new place = Toate sunt la locul nou
+Nothing is lost = Nimic nu s-a pierdut
+#: repair
+The card is fine again = Cardul e la loc și în ordine
+#: open
+Copying = Se copiază
+Moving = Se mută
+Deleting = Se șterge
+The alarm rang = A sunat alarma
+
+[card.c]
+#: count_text
+_ file = _ fișier
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ fișiere
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = încă _ min
+_ s left = încă _ s
+#: result
+Check card = Test card
+Not finished = Neterminat
+Formatted = Formatat
+#: conclude
+It holds only about _ and loses all the rest. Use another card = Încap doar circa _ și pierde restul. Folosește alt card
+#. the card says that it has more room than it really has
+Fake card = Card fals
+#: use
+#. the card is formatted: "FAT32, with folders for your files."
+_, with folders for your files = _, cu dosare pentru fișierele tale
+#. the card has been formatted
+Ready = Gata
+#: turn
+Broken card = Card defect
+It saves nothing new. Copy your files to another card = Nu salvează nimic nou. Copiază-ți fișierele pe alt card
+#: format
+It loses your files. Use another card = Îți pierde fișierele. Folosește alt card
+#: verdict
+Fast enough, but it can't be changed = Se poate doar citi, dar destul de repede
+It can be read. Format it to use it here = Se poate citi. Formatează-l ca să-l folosești aici
+It is full, but fast enough = E plin, dar destul de rapid
+Fast enough for everything = Destul de rapid pentru tot
+Bad contact = Contact slab
+Take the card out and put it in again = Scoate cardul și pune-l din nou
+Slow = Lent
+Songs may take a moment to start = Piesele pornesc puțin mai târziu
+#. only a little slow, and only when files are copied to it
+Slow to write = Scrie lent
+It copies slowly, but it is fine = Doar copierea durează
+The card is fine = Cardul e bun
+#: failed
+You took it out. Put it in and start again = Cardul a fost scos. Pune-l și ia-o de la capăt
+You took it out = Cardul a fost scos
+#. the card was exchanged in the middle
+Another card = Alt card
+This is not the same card. Nothing on it was changed = Nu e același card. Nimic de pe el nu s-a schimbat
+Damaged = Deteriorat
+It saves nothing. Use another card = Nu salvează nimic. Folosește alt card
+Copy your files to another card and use that one = Copiază-ți fișierele pe alt card și folosește-l pe acela
+#: run
+Formatting = Formatare
+Checking = Testare
+#: scene_asks
+#. with what was asked about
+Go on = Continuă
+#. the other answer to "Go on"
+Not now = Nu acum
+The music stops = Muzica se oprește
+#: scene_works
+Leave the card in = Nu scoate cardul
+Writing = Scriere
+Reading = Citire
+Stop = Stop
+#: scene_ended
+OK = OK
+#. beside Reads or Writes: "20 MB/s"
+_/s = _/s
+Writes = Scriere
+Reads = Citire
+#: begin
+#. what is on the card that is to be formatted: "3 GB of files"
+_ of files = _ de fișiere
+Can't be read here = Nu se citește aici
+Parts can't be read = Parțial ilizibil
+Almost empty = Aproape gol
+Delete all = Șterge tot
+#: open
+Stopped = Oprit
+The alarm rang = A sunat alarma
+Format card = Formatează
+Locked = Blocat
+Too small = Prea mic
+It can't be changed. Old cards do that: copy your files to another card = Nu se poate modifica. Așa fac cardurile vechi: copiază-ți fișierele pe altul
+This card is too small to be formatted here = Cardul e prea mic ca să fie formatat aici
+
+[recapp.c]
+#: set_engine_error
+Can't save = Nu se salvează
+Try another card = Încearcă alt card
+Restart the player = Repornește playerul
+#. the card
+Put it back in = Pune-l la loc
+No microphone = Fără microfon
+Too long = Prea lungă
+#. a new recording: this one cannot become longer
+Begin a new one = Începe alta nouă
+#. first line of two, with "recordings"
+Too many = Prea multe
+Delete old ones = Șterge din cele vechi
+Storage full = Memorie plină
+Card full = Card plin
+#. by deleting something
+Delete something = Eliberează spațiu
+#. the same the other way round: the next recording goes onto the SD card
+The card has room = E loc pe card
+#. the recording has ended because the SD card is full or broken, which stands above. The next one goes into the player itself
+The player has room = E loc în player
+#: room_left
+_ min left = încă _ min
+_ hours left = încă _ h
+Nearly full = Aproape plin
+#: headline
+Paused = În pauză
+#: ended
+Recording stopped = Înregistrare oprită
+#. second line, after "Too many"
+recordings = înregistrări
+Memo not saved = Nota nu e salvată
+#. with the name of a recording: "Memo 7 is saved"
+_ is saved = _ e salvată
+#. of a recording whose card was pulled out: minutes and seconds
+Saved up to _ = Salvată până la _
+#. the seconds of that recording that are missing
+The last _ s are lost = Lipsesc ultimele _ s
+The last _ s is lost = Lipsește ultima _ s
+Back = Înapoi
+#: scene
+#. in the Recorder the button Back ends and saves the recording; with "Change voice" Play saves the new one. These may be two different words
+Save = Gata
+#. the button M sets a mark in the recording. Up to 32 pixels; longer ones become a small flag
+Mark = Semn
+#: finish
+Too short, not kept = Prea scurt, șters
+#. the marks of a recording, for want of room; the recording itself is saved
+Marks not saved = Semne nesalvate
+Saved = Salvat
+#: recapp_key
+Paused: try again = Pauză: reîncearcă
+Can't set a mark = Semnul nu merge
+
+[usbapp.c]
+#: count_text
+_ file = _ fișier
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ fișiere
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = încă _ min
+_ s left = încă _ s
+#: stay
+#. the computer copies
+Leave the cable in = Lasă cablul conectat
+#: not_all
+Not all saved = Lipsește ceva
+#: words
+#. the player, into the computer
+Plug it in = Conectează-l
+One moment = Un moment
+No computer = Niciun PC
+Some cables only charge: try another = Unele cabluri doar încarcă: încearcă altul
+#. a program on the computer sends the files; nothing is left to do here
+The computer is copying = Computerul copiază
+Copying = Se copiază
+Reading = Citire
+Reconnect the player and copy the last files again = Reconectează playerul și copiază iar ultimele fișiere
+#. only the drive has to be ejected
+Almost done = Aproape gata
+#. "eject" as the computer calls it: what makes a drive safe to remove
+Eject the player on the computer, then unplug it = Ejectează playerul pe computer, apoi scoate cablul
+Unplug now = Scoate cablul
+Everything is saved = Totul e salvat
+The last files are being saved = Se salvează ultimele fișiere
+Unplugged = Deconectat
+Next time, eject the player first = Data viitoare, ejectează întâi playerul
+#. the cable was pulled out before the last file was complete
+Too early = Prea devreme
+The cable came out. Copy the last file once more = Cablul a ieșit. Copiază din nou ultimul fișier
+Copy songs to the folder Music = Copiază muzica în folderul Music
+Copy photos to the folder Photos = Copiază pozele în folderul Photos
+Copy videos to the folder Videos = Copiază clipurile în folderul Videos
+Copy books to the folder Books = Copiază cărțile în folderul Books
+#. with a size in it, as "1.42 GB", or with "3 files"
+_ copied = Copiate: _
+The card is locked = Cardul e blocat
+#. the computer can only copy to that: the storage in the player cannot be changed
+Use the SD card = Folosește cardul SD
+#. the computer sees both: a song can be copied to the storage in the player or to the card
+Player or SD card = Player sau card SD
+You can only copy from the player = Fișierele se pot doar copia de pe player
+#. the storage in the player cannot be read
+Insert an SD card to copy files to it = Introdu un card SD ca să copiezi fișiere pe el
+The computer says when it is done = Computerul anunță când termină
+#. beside Reads or Writes: "20 MB/s"
+_/s = _/s
+#: scene
+#. with what was asked about
+Go on = Continuă
+Stop anyway = Oprește oricum
+#. the computer still uses the storage of the player
+Still in use = Încă e folosit
+Eject it first, or files may get lost = Ejectează-l întâi, altfel pierzi fișiere
+OK = OK
+#. the other answer to "Go on"
+Not now = Nu acum
+#. everything is copied, and the cable can stay
+Keep charging = Lasă la încărcat
+Stop = Stop
+#: here in other words than elsewhere
+#. the player shows its storages to a computer as drives: the name of the setting, and the title of its pages
+Copy files = Copiere
+
+[usbalarm.c]
+#: alarm_scene
+Alarm = Alarmă
+Timer = Timer
+#. the alarm rings; a button puts it off for some minutes
+Any button: later = O tastă: amână
+#. the alarm rings: this button is held, and it is switched off
+Hold {Back} Off = {Back} 2 s: oprește
+Press any button = Apasă o tastă
+
+[updateapp.c]
+#: count_text
+_ file = _ fișier
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ fișiere
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = încă _ min
+_ s left = încă _ s
+#: with_computer
+To get a newer one, install it with a computer, like this one = Una mai nouă se instalează cu un computer, la fel ca aceasta
+#: tell_about
+#. the file is not newer than what the player has
+Nothing to do = Nu e nevoie
+The player has version _ already = Playerul are deja versiunea _
+#. the file of a new version, as the cable came out too early
+Not complete = Incomplet
+Copy the file again. Wait until the computer is done before you unplug it = Copiază din nou fișierul. Așteaptă să termine computerul înainte să scoți cablul
+#. the file of a new version is for another model
+Wrong player = Alt player
+This file is for a different model. Nothing was changed = Fișierul e pentru alt model. Nu s-a schimbat nimic
+#. for the new version, as long as another one is there
+No room = Nu e loc
+#. the new version cannot be installed from its file, only with a computer
+Not this way = Așa nu merge
+Go back to the first version in Settings, then update from there = În Setări, revino la prima versiune, apoi actualizează de acolo
+#: refused
+#. the new version: the player keeps the one it has
+Not saved = Nu s-a salvat
+The player restarts to put its storage in order. Then it asks you again = Playerul repornește ca să-și pună memoria în ordine. Apoi întreabă din nou
+The player can't store it. Nothing was changed = Playerul nu o poate salva. Nu s-a schimbat nimic
+#: unread
+You took it out. Put it in and start again = Cardul a fost scos. Pune-l și ia-o de la capăt
+#: scene_work
+#. the new version is being written; below it stands how much is done
+Updating = Se actualizează
+Restarting = Repornire
+Leave the card in = Nu scoate cardul
+One moment = Un moment
+#: scene
+#. the other answer to "Go on"
+Not now = Nu acum
+#. the answer that installs the new version
+Update now = Actualizează
+#. of the player's system: the title above the question whether to install it
+New version = Versiune nouă
+Version = Versiune
+The player restarts = Playerul repornește
+Charge it a little. Then it goes on by itself = Încarcă-l puțin. Apoi continuă singur
+#. to the version that was installed first
+Go back = Revino
+Your songs and settings stay = Piesele și setările rămân
+#. to the version with that number, the one that was installed first
+Back to _ = Înapoi la _
+Part of it is damaged. Go back, then copy its file again = O parte din ea e deteriorată. Revino, apoi copiază-i din nou fișierul
+#. the one that was installed with a computer
+The first version is still there, too = Prima versiune e și ea tot acolo
+To get a newer one, copy its file onto the player = Pentru una mai nouă, copiază-i fișierul pe player
+OK = OK
+#: open
+#. the player, to the version it had before the update
+It went back = A revenit
+Version _ did not start well. Nothing is lost. Wait for the next one = Versiunea _ nu a pornit bine. Nu s-a pierdut nimic. Așteapt-o pe următoarea
+#: key
+#. the new version, after "Not now"
+It waits in Settings = Așteaptă în Setări
+
+[nameapp.c]
+#: count_text
+_ file = _ fișier
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ fișiere
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = încă _ min
+_ s left = încă _ s
+#: change
+The name is full = Nu mai încape
+#: scene
+New name = Nume nou
+New folder = Dosar nou
+#: finish
+Type a name first = Scrie un nume
+Windows forbids it = Windows o interzice
+This name is taken = Numele e ocupat
+#: lay_out
+abcdefghijklm = aăâbcdefghiîjklm
+nopqrstuvwxyz = nopqrsștțuvwxyz
+
+[namejob.c]
+#: count_text
+_ file = _ fișier
+#. also within a sentence: "With _, _.", "_ deleted." and "_ copied." get this
+_ files = _ fișiere
+#: amount
+_ B = _ B
+_ KB = _ KB
+_ MB = _ MB
+#: percent
+#. how far one has read
+_% = _%
+#: time_left
+_ min left = încă _ min
+_ s left = încă _ s
+#: work
+#. the card was exchanged in the middle
+Another card = Alt card
+This name is taken = Numele e ocupat
+#: scene
+Moving = Se mută
+New name = Nume nou
+New folder = Dosar nou
+Moved = Mutat
+Stopped = Oprit
+One moment = Un moment
+
+[epubapp.c]
+#: scene
+Can't read it = Nu se poate citi
+Copy it once more = Copiaz-o din nou
+Locked = Blocată
+Only the shop's own app can open it = O deschide doar aplicația magazinului
+#. for the new version, as long as another one is there
+No room = Nu e loc
+Open it once more = Deschide-o din nou
+Too large = Prea mare
+Make it ready on the computer first = Convertește-o întâi pe un computer
+No room for it = Nu are loc
+Not while something is recorded = Nu în timpul înregistrării
+Only pictures = Doar imagini
+There is no text in this book = În această carte nu e text
+Getting ready = Se pregătește
+Stop = Stop
+
+[recsetapp.c]
+#: tell
+_ MB an hour = _ MB pe oră
+Voices stand out = Voci mai clare
+All sounds stay = Toate sunetele
+Can't save there = Acolo nu se poate
+Nearly full = Aproape plin
+#. there is room on the card for a recording of so many minutes
+_ min free = _ min libere
+_ hours free = _ ore libere
+#: name
+Quality = Calitate
+Save to = Loc
+Noise filter = Filtru zgomot
+#: value
+Best = Maximă
+Small = Mică
+Good = Bună
+#. the colors of the system, see Style
+Player = Player
+#: change
+The card is full = Cardul e plin
+The player is full = Playerul e plin
+
+[aboutapp.c]
+#: look
+Processor = Procesor
+_% at _ MHz = _% la _ MHz
+Running for = Merge de
+No fault for = Fără erori de
+_ h _ min = _ h _ min
+#: scene
+#. of the player's system: the title above the question whether to install it
+New version = Versiune nouă
+Version = Versiune
+
+[shelf.c]
+#: large
+#. "3 of 25" files
+_ of _ = _ din _
+#: words
+Next = Următor
+Can't play this = Nu se redă
+
+[ringapp.c]
+#: names
+#. months: three letters or so; behind | the name alone; and behind another | , as it stands in a date, if that is different: мар|Март|марта
+January = ian|Ianuarie|ianuarie
+February = feb|Februarie|februarie
+March = mar|Martie|martie
+April = apr|Aprilie|aprilie
+May = mai|Mai|mai
+June = iun|Iunie|iunie
+July = iul|Iulie|iulie
+August = aug|August|august
+September = sept|Septembrie|septembrie
+October = oct|Octombrie|octombrie
+November = noi|Noiembrie|noiembrie
+December = dec|Decembrie|decembrie
+#. days of the week: the short name, and behind | the whole one
+Monday = lun|Luni
+Tuesday = mar|Marți
+Wednesday = mie|Miercuri
+Thursday = joi|Joi
+Friday = vin|Vineri
+Saturday = sâm|Sâmbătă
+Sunday = dum|Duminică
+#: date_text
+#. the order of a date with the year: see "W, S D"
+S D, Y = D S Y
+#: tune_names
+#. the name of a tune for the alarm: the light before the sun
+First light = În zori
+Bells = Clopote
+#. the name of a tune for the alarm: it climbs
+Rising = Urcare
+Beeps = Bipuri
+#: tells_what
+Time's up = Timpul a trecut
+Press any button = Apasă o tastă
+#. the alarm rings; a button puts it off for some minutes
+Any button: later = O tastă: amână
+#. the alarm rings: this button is held, and it is switched off
+Hold {Back} Off = {Back} 2 s: oprește
+#: tells_next
+Good night = Noapte bună
+Good morning = Bună dimineața
+Good day = Bună ziua
+Good evening = Bună seara
+#. the alarm was put off for some minutes. Above it stands when, in large figures
+Rings again = Sună din nou
+Keep sleeping = Mai dormi
+#. the alarm is off, and there is another one on the same day; its time stands below
+Next alarm = Alarma următoare
+The alarm is off = Alarma e oprită
+#: scene
+Timer = Timer
+#. the order of a date beside the battery: W = Monday, short, L = Monday, all of it, D = 1 to 31, S = month, short, M = month in a date, N = month alone, Y = year. Other signs stay as they are
+W, S D = W, D S
+#. the alarm rang, and nobody was there. Its time stands above
+Missed = Ratată
+OK = OK
+#: tune_on
+#. the memory card is too slow for a song: a tune rings instead
+Slow card = Card lent
+
+[bigapp.c]
+#: unknown
+#. an artist, an album or a genre whose name is not known
+Unknown = Necunoscut
+#: still
+The card is full = Cardul e plin
+#. the player is still finding songs
+Still finding songs = Încă se caută piese
+#. all songs are known; their lists are being made, and so much of that is done
+Sorting: _% = Se ordonează: _%
+#. so many songs have been found; there will be more
+Songs so far: _ = Piese până acum: _
+#: ours
+Artists = Artiști
+Albums = Albume
+Genres = Genuri
+Search = Caută
+#. the songs of this artist or genre
+Play all = Redă tot
+#: scene
+#. there are too many artists or albums
+Too many to show = Nu încap toate
+Album by album = Album cu album
+letter by letter = după literă
+
+[bookshelf.c]
+#: large
+#. "3 of 25" files
+_ of _ = _ din _
+#: tell_time
+#. of a book
+_% read = Citit: _%
+#. of a book that was never opened
+New = Nouă
+_ min left = încă _ min
+_ h left = încă _ h
+_ h _ min left = încă _ h _ min
+_ h _ min = _ h _ min
+
+[clipapp.c]
+#: voice_name
+#. of a recording: its voice is not changed. This one and the next nine answer: how does it sound?
+Original = Originală
+#. a lower voice
+Deep = Groasă
+#. a higher voice, like that of a child; neither a loud voice nor the height of something
+High = Subțire
+#. a voice like that of a very large person
+Giant = Uriaș
+Robot = Robot
+#. somebody whispers
+Whisper = Șoaptă
+#. a voice like that of somebody from another planet
+Alien = Marțian
+#. a voice as through an old telephone
+Telephone = Telefon
+Echo = Ecou
+#. a voice as in a church or in a concert hall, not in a corridor
+Hall = Sală mare
+#: no_song
+Can't read it = Nu se poate citi
+#: full
+The player is full = Playerul e plin
+The card is full = Cardul e plin
+#: save_begins
+Too long = Prea lungă
+#: buttons
+#. in the Recorder the button Back ends and saves the recording; with "Change voice" Play saves the new one. These may be two different words
+Save = Salvează
+Stop = Stop
+#. the button Play plays this recording. It stands beside "Delete", and both have 76 pixels together
+Play = Redă
+#: play_key
+Choose a voice first = Alege întâi o voce
+#: key
+Stopped = Oprit
+
+[powermenu.c]
+#: scene_menu
+Power off = Oprește
+Lock buttons = Blochează taste
+#. the player is not switched off
+Stay on = Rămâi pornit
+#. a computer is at the cable: it is not to copy anything
+Just charge = Doar încarcă
+Computer = Computer
+The recording is saved first = Înregistrarea se salvează întâi
+#. of the clock, when the player is switched off now
+The timer stops = Timerul se oprește
+Hold {Play} to switch it on again = Ca să pornească iar, ține apăsat {Play}
+#: scene_goodbye
+Goodbye = La revedere
+#: cable_in
+#. the player, into the computer
+Plug it in = Conectează-l
+Connect the player to the computer = Conectează playerul la computer
+#. the other answer to "Go on"
+Not now = Nu acum
+#: power_leave
+Restarting = Repornire
+Start the installer on the computer. Unplug to go back = Pornește instalarea pe computer. Fără cablu: înapoi
+#: taken
+The computer does the rest = Computerul face restul
+#: power_repair
+One moment = Un moment
+The player checks its storage = Playerul își verifică memoria
+
+[shell/help.c]
+#: __attribute__
+#. below the row that leads to the original system
+To come back here, switch off and on = Înapoi aici: oprește și pornește
+#. below the row USB recovery
+For repairs with a computer = Pentru reparații cu un computer
+Even during a song = Chiar și în timpul unei piese
+When nothing plays = Când nu cântă nimic
+One moment = Un moment
+Hold the button on your headphones until a light blinks = Ține butonul căștilor până clipește o lumină
+Nothing found. Hold the button until a light blinks = Nimic găsit. Ține butonul până clipește o lumină
+No answer. Hold the button until a light blinks = Niciun răspuns. Ține butonul până clipește o lumină
+No answer. Is it switched on? = Niciun răspuns. Sunt pornite?
+Switch it on or bring it nearer = Pornește-le sau adu-le mai aproape
+#. the headphones are not in the list: the button on them
+Not in the list? Hold its button until a light blinks = Nu apar? Ține butonul până clipește o lumină
+Your songs and other files stay = Piesele și fișierele rămân
+To use it later, connect it again = Pentru mai târziu, reconectează-l
+No music yet = Nu e muzică
+No photos yet = Nu sunt poze
+No videos yet = Nu sunt clipuri
+No books yet = Nu sunt cărți
+No songs here = Nu e muzică
+It plays MP3, FLAC, M4A, OGG, WMA, APE and WAV = Redă MP3, FLAC, M4A, OGG, WMA, APE și WAV
+No photos here = Nu sunt poze
+It shows JPEG, PNG, BMP and GIF = Arată JPEG, PNG, BMP și GIF
+No videos here = Nu sunt clipuri
+It shows AMV and AVI = Arată AMV și AVI
+No books here = Nu sunt cărți
+It opens TXT and EPUB = Deschide TXT și EPUB
+#: say_closed
+Nothing can be saved until you switch off and on = Nu se salvează nimic până nu oprești și pornești
+Nothing can be saved until the player is charged = Nu se salvează nimic până nu încarci playerul
+Worn out: everything still plays, but nothing more can be saved = E uzată: totul se aude încă, dar nu mai salvează nimic
+Everything still plays, but nothing is saved until a computer repairs it = Totul se aude încă, dar nu salvează nimic până n-o repară un computer
+#: say_new
+#. the same place, when there is a file with a newer version of the player's system: it can be had behind this row. One line; "there is a new version" is as good
+A new version waits = Ai o versiune nouă

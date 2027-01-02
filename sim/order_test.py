@@ -15,6 +15,7 @@ from pathlib import Path
 from rows import IN_SONG
 
 SIM = Path(__file__).resolve().parent / "sim"
+subprocess.run(["make", "-s", "-C", SIM.parent, "sim"], check=True)
 # the byte in the settings file for (shuffle, repeat); 0 to 3 are what older versions wrote
 BYTE = {(0, "off"): 0, (0, "all"): 1, (0, "one"): 2, (1, "all"): 3, (1, "off"): 4, (1, "one"): 5}
 REPEAT = ["off", "all", "one"]
@@ -120,7 +121,7 @@ def toggled(on):
 
 def chosen():
     """a song picked by hand in the middle of a round starts a new one"""
-    got, _ = run("chosen", card(5, 4), 4, 1, "wait:9500,m,wait:300," + "down,wait:100," * IN_SONG["folder"] + "play,wait:900,expect:screen=1,m,wait:300,play,wait:40000,expect:quiet")
+    got, _ = run("chosen", card(5, 4), 4, 1, "wait:8300,m,wait:300," + "down,wait:100," * IN_SONG["folder"] + "play,wait:900,expect:screen=1,m,wait:300,play,wait:40000,expect:quiet")
     assert len(got) == 3 + 5 and sorted(got[3:]) == [1, 2, 3, 4, 5], got
 
 
@@ -140,8 +141,8 @@ def kept(shuffle, repeat):
     both = [data[a:a + 544] for a in (0, 1024) if data[a:a + 4] == b"C20A"]
     new = max(both, key=lambda b: b[18])
     assert new[9] == BYTE[shuffle, repeat], (new[9], shuffle, repeat)
-    orders = [run(name, None, None, 0, f"wait:{ms}" + ",next,wait:800" * 5, True)[0][:5] for ms in (800, 870, 930)]  # one may come out in order by chance
-    assert all(sorted(o) == [1, 2, 3, 4, 5] for o in orders) and ([2, 3, 4, 5, 1] in orders and not shuffle or orders.count([2, 3, 4, 5, 1]) < 2 and shuffle), orders
+    orders = [run(name, None, None, 0, f"wait:{ms}" + ",next,wait:800" * 5, True)[0][:5] for ms in (800, 870, 930, 1000)]  # it may come out in order by chance, but hardly three times
+    assert all(sorted(o) == [1, 2, 3, 4, 5] for o in orders) and ([2, 3, 4, 5, 1] in orders and not shuffle or orders.count([2, 3, 4, 5, 1]) < 3 and shuffle), orders
 
 
 def cmp_names(x, y):

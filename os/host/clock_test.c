@@ -342,6 +342,19 @@ static void decisions(void)
 	CHECK(speed_for_usb(1), "USB must not wait for a speed that is not coming");
 	speed_for_usb(0);
 	sim_last.how = OFF;
+	for (int cable = 0; cable < 2; cable++) { /* the start hurries. If USB is on by then, a computer is just greeting the player */
+		cpu_speed(MHZ_96);
+		speed_start();
+		CHECK(!speed_for_usb(cable), "not yet");
+		if (cable) {
+			speed_look();
+			CHECK(usb_wants(), "USB is on");
+		}
+		speed_hurry();
+		CHECK(mhz() == 144 && !usb_on == !cable, "that speed at once, and nobody goes away who has it already");
+		usb(0);
+		speed_for_usb(0);
+	}
 	cpu_speed(MHZ_96);
 	speed_start();
 	CHECK(!speed_for_usb(1), "it has to wait for it");

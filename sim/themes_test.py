@@ -5,15 +5,18 @@ their picture, too. themes_test.py: ONLY=words, JOBS=N, SEED=N"""
 import random
 import re
 import struct
+import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(1, str(ROOT / "tools"))
+from PIL import Image  # noqa: E402
 import bootlogo  # noqa: E402
 import kept as keep  # noqa: E402
 from cards import D, SEED, card, every, hard, run, song  # noqa: E402
-from rows import ROW  # noqa: E402
+from rows import ENTRY, ROW  # noqa: E402
+from wakes import chip  # noqa: E402
 
 THEMES = {n: [int("".join(c), 16) for c in re.findall(r"RGB\(0x(\w+), 0x(\w+), 0x(\w+)\)", row)] for n, row in re.findall(r'\{ "(\w+)", (RGB.*?) \}', (ROOT / "os/src/ui.c").read_text())}
 NAMES = list(THEMES)
@@ -95,23 +98,25 @@ FIRST = {  # what the registers hold, and the theme of the startup picture
 
 
 def first(name):
-    """the display shows the startup picture in the chosen colours from the first moment, pixel by pixel the one of the boot area"""
+    """the display shows the startup picture in the chosen colours from the first moment, pixel by pixel the one of the boot area, and then Home in the same ones"""
     img, d = places("first")
     words, theme = FIRST[name]
     (d / "kept").write_bytes(struct.pack("<4I", *words))
-    out, p = show(img, d, "wait:300,shot:{early},wait:1200,shot:{late},wait:200")
-    assert p["early"] == p["late"] == list(struct.unpack(">20480H", bootlogo.picture(theme))), name
+    out, p = show(img, d, "wait:300,shot:{early},wait:1700,shot:{home},wait:200")
+    assert p["early"] == list(struct.unpack(">20480H", bootlogo.picture(theme))), name
+    is_wall(p["home"], palette(theme), f"Home after {name}")
 
 
 def same_files():
     """the system has the boot area's picture, in all colours"""
     pic, art, pal = (bootlogo.startup(), *((ROOT / "os/art" / f).read_bytes() for f in ("boot.art", "boot.pal")))
-    numbers, colours, each = art[8:8 + 20480], art[8 + 20480:] + pal, (len(art) - 8 - 20480 + len(pal)) // 18
+    each = len(pal) // 12  # three themes are in the picture itself, which ends with a full word; six are in the other file
+    numbers, colours = art[8:8 + 20480], art[8 + 20480:][:6 * each] + pal
     for n in range(9):
         ours, theirs = struct.unpack_from(f"<{each}H", colours, 2 * each * n), struct.unpack_from("<256H", pic, 512 + 512 * n)
         assert [ours[i] for i in numbers] == [theirs[i] for i in pic[512 * 10:512 * 50]], n
     assert not any(pic[8:512]) and not any(pic[512 * 50:])
-    assert (ROOT / "os/a02os.bin").read_bytes().count(pal) == 1, "os/a02os.bin has other colours: make -C os"
+    assert (ROOT / "os/parts/light.bin").read_bytes().count(pal) == 1, "the system has other colours: make -C os"
     h = 2166136261
     for w in struct.unpack("<6272I", pic[512:512 * 50]):
         h = (h ^ w) * 16777619 & 0xffffffff
@@ -157,7 +162,7 @@ BETWEEN = {  # while Style shows another colour than the one that was chosen: wh
     "lock": ("power,wait:300,down,wait:100,play,wait:300,down,wait:300,power,wait:300,", BACK * 3),
     "dark": ("wait:34000,expect:dark,voldn,wait:300,expect:light,expect:screen=5,", BACK * 3),
     "volume": ("volup,wait:200,volup,wait:2500,", BACK * 3),
-    "alarm": ("clock:2026-12-29 06:59:58 07:00 6,wait:4000,expect:rings=1,expect:screen=12,ladder:560,wait:2600,ladder:837,wait:3000,expect:rings=0,", "back,wait:900," * 3),
+    "alarm": ("clock:2026-12-29 06:59:58" + chip("2026-12-29 07:00") + ",wait:4000,expect:rings=1,expect:screen=12,ladder:560,wait:2600,ladder:837,wait:3000,expect:rings=0,", "back,wait:900," * 3),
     "headphones": ("btkey:46,wait:300,expect:quiet,expect:screen=5,btkey:44,wait:500,expect:headphones,btdrop,wait:900,expect:quiet,expect:screen=5,wait:6000,expect:bt=5,", BACK * 3),
     "card out and in": ("cardout,wait:3500,expect:screen=5,cardin,wait:3500,expect:screen=5,", BACK * 3),
 }
@@ -197,9 +202,59 @@ def own(name):
     _, p = show("none", d, START + "shot:{home}," + OFF)
     is_wall(p["home"], palette(0), "Home, switched on without the card")
     assert registers(d) == 9, "the choice is forgotten without the card"
+    _, p = show(img, d, START + "shot:{home}," + OFF, NOPART="KEEPS")
+    is_wall(p["home"], palette(0), "Home, if the part that reads the file cannot be read")
+    assert registers(d) == 9, "the choice is forgotten without that part"
     _, p = show(img, d, START + "shot:{home}," + SETTINGS + OPEN + "shot:{list}," + BACK * 2 + OFF)
     is_wall(p["home"], colours(files), "Home, switched on with it")
     is_wall(p["list"], colours(files, 1), "a list")
+
+
+def follows(name):
+    """lines and bars, for which theme.txt has no name, lie between its panel and its accent, and nothing of the default is left in them"""
+    files = {"dark": OWN, "light": LIGHT}[name]
+    img, d = places(f"follows{name}", files)
+    (d / "kept").write_bytes(struct.pack("<4I", *FIRST["the listener's own"][0]))
+    _, p = show(img, d, START + NEXT * 3 + OPEN + NEXT * ENTRY["files"] + "play,wait:1200,expect:text=Files,shot:{files},play,wait:900,next,wait:900,expect:text=Delete,shot:{menu}")
+    own = {k.strip(): int(v, 16) for k, v in re.findall(r"([\w ]+)= #(\w{6})", files["/Style/theme.txt"].decode())}
+    panel, accent, teal = (v >> 19 << 11 | (v >> 10 & 63) << 5 | v >> 3 & 31 for v in (own.get("panel", THEMES["Teal"][1]), own["accent"], THEMES["Teal"][7]))
+    assert p["files"].count(mixed(panel, accent, 3)) > 200, "the rings around what is free have another color"
+    assert p["files"].count(teal) < 9, "the rings have the color of Teal"
+    red, text = (v >> 19 << 11 | (v >> 10 & 63) << 5 | v >> 3 & 31 for v in (THEMES["Teal"][8], own["text"]))
+    assert p["menu"].count(mixed(red, text, 5) if name == "light" else red) > 20, "the sign of Delete has another color"
+
+
+def behind_words(name):
+    """tools/mkstyle.py leaves a picture so much light that the words of Home can be read on it, whether they are light or dark, and whether the colors come along
+    or were there before. With --dim it is as somebody wants it; what the player would cut off or mistake is said"""
+    d, theme = D / f"behind{name}", {"dark": OWN, "light": LIGHT}[name]["/Style/theme.txt"]
+    d.mkdir()
+    own = {k.strip(): v for k, v in re.findall(r"([\w ]+)= (#\w{6})", theme.decode())}
+    night, snow, sun = (Image.new("RGB", (300, 400), c) for c in ("#0c1420", "#f4f8ff", "#0c1420"))
+    sun.paste("#fff6d0", (100, 0, 300, 150))
+    light = lambda c: sum(w * (v / 255 / 12.92 if v < 11 else ((v / 255 + .055) / 1.055) ** 2.4) for w, v in zip((.2126, .7152, .0722), c)) + .05
+    words = light(bytes.fromhex(own["text"][1:]))
+
+    def made(out, *more):
+        r = subprocess.run([sys.executable, str(ROOT / "tools/mkstyle.py"), str(out), *more], capture_output=True, text=True)
+        return r.returncode, r.stderr
+    for what, im in ("night", night), ("snow", snow), ("sun", sun):
+        im.save(d / f"{what}.png")
+        for before in 0, 1:
+            out = d / f"{what}{before}"
+            (out / "Style").mkdir(parents=True)
+            if before:
+                (out / "Style/theme.txt").write_bytes(theme)
+            assert not made(out, "--wallpaper", str(d / f"{what}.png"), *(x for k, v in own.items() if not before for x in ("--color", f"{k}={v}")))[0]
+            b = (out / "Style/wallpaper.bmp").read_bytes()
+            clear = sorted(max(a, words) / min(a, words) for a in (light(b[i + 2:i - 1 if i else None:-1]) for i in range(54, 54 + 3 * 128 * 160, 3)))
+            assert b[:2] == b"BM" and clear[len(clear) // 16] >= 4.5, (what, before, clear[0], clear[len(clear) // 16])
+    assert not made(d / "asked", "--wallpaper", str(d / "snow.png"), "--dim", "0", "--color", "background2=#000000", "--color", "background=#101010", "--title", "Fifteen letters")[0]
+    assert (d / "asked/Style/wallpaper.bmp").read_bytes()[54:57] == bytes.fromhex("fff8f4")
+    assert (d / "asked/Style/theme.txt").read_text() == "title = Fifteen letters\nbackground = #101010\nbackground2 = #000000\n"
+    for wrong, why in (("--title", "Sixteen letters!"), "too long"), (("--dim", "101"), "from 0 to 100"), (("--color", "accent=red"), "bad color"):
+        code, said = made(d / "wrong", *wrong)
+        assert code and why in said and not (d / "wrong").exists(), (wrong, code, said)
 
 
 def damaged_picture():
@@ -218,6 +273,6 @@ def at_random(seed):
     assert re.search(r"done:|POWER OFF|REBOOT|USB", out), out[-300:]
 
 
-tests = [(first, n) for n in FIRST] + [(same_files,)] + [(each, n) for n in range(9)] + [(music, k) for k in ("flac", "mp3")] + [(between, k) for k in BETWEEN] + [(own, k) for k in ("dark", "light")] + [(damaged_picture,)] + [(at_random, n) for n in range(4)]
+tests = [(first, n) for n in FIRST] + [(same_files,)] + [(each, n) for n in range(9)] + [(music, k) for k in ("flac", "mp3")] + [(between, k) for k in BETWEEN] + [(way, k) for way in (own, follows, behind_words) for k in ("dark", "light")] + [(damaged_picture,)] + [(at_random, n) for n in range(4)]
 if __name__ == "__main__":
     every(tests)

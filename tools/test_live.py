@@ -30,6 +30,7 @@ from usbtest import Failed
 
 ROOT = player.ROOT
 flash.eject = lambda: None  # the drives of a player that is connected to this computer are left alone
+ROM_TABLE = [0x2001 + 16 * i for i in range(64)]  # of interrupts
 FAST = 4  # microseconds from one look at the time to the next: the emulator is slower than the player
 
 
@@ -58,7 +59,7 @@ class Chip:
         for at, size, r, w in ((0xC0000000, 0x200000, l.board_read, l.board_write), (0xE000E000, 0x1000, l.board_sys_read, l.board_sys_write)):
             assert core.uc_mmio_map(u._uch, at, size, ctypes.cast(r, p), None, ctypes.cast(w, p), None) == 0
         u.hook_add(UC_HOOK_INTR, self.trap)
-        u.mem_write(0, struct.pack("<64I", *(0x2001 + 16 * i for i in range(64))))
+        u.mem_write(0, struct.pack("<64I", *ROM_TABLE))
         u.mem_write(RECOVERY, struct.pack("<2I", *ROM_WORDS))
         u.mem_write(0x137E00, bytes(0x200))
         self.write, self.end, self.trapped, self.only_mhz = u.mem_write, "recovery", None, None
@@ -112,7 +113,7 @@ class Chip:
         elif self.wd.value & 0x10 and self.us.value - self.fed.value > (5_000_000 if self.wd.value & 0xE == 0xA else 100_000):
             self.end = "a restart"
 
-    # ---- what tools/player.py does over USB while it is in recovery
+    # ---- what the tests look at. The tools have Recovery for that, below
     def peek(self, at, n):
         return bytes(self.u.mem_read(at, n))
 
@@ -129,6 +130,34 @@ class Chip:
         n, astray = ctypes.c_int.in_dll(self.l, "uh_complaints").value, ctypes.c_uint.in_dll(self.l, "uh_astray").value
         return (n and f"{n}: " + (ctypes.c_char * 120).in_dll(self.l, "uh_complaint").value.decode()) or (
             astray and f"{astray} pieces from or to memory that the DMA does not reach")
+
+
+class Recovery(player.Memory):
+    """What the tools have of a player in USB recovery with the maker's loader on it: they write to its memory, and it runs small programs"""
+
+    def __init__(self, chip):
+        self.b = chip
+
+    def write(self, at, data):
+        self.b.write(at, data)
+        self.b.u.ctl_remove_cache(at, at + len(data))  # the emulator does not notice that there is another program now
+
+    def jump(self, entry):
+        self.b.jump(entry)
+
+    def call(self, at):
+        """The program returns where an address and a size lie, and the loader sends that. Of the address it only takes the lower 20 bits, as a real
+        player has shown: for a register it sends what lies in the main memory there, and zeros where there is none"""
+        u = self.b.u
+        u.reg_write(A.UC_ARM_REG_SP, 0x107E80)
+        u.reg_write(A.UC_ARM_REG_LR, RECOVERY | 1)
+        u.emu_start(at | 1, RECOVERY, count=100000)
+        where, n = struct.unpack("<2I", u.mem_read(u.reg_read(A.UC_ARM_REG_R0), 8))
+        where = 0x100000 | where & 0xFFFFF
+        return self.b.peek(where, n) if where + n <= 0x138000 or 0x158000 <= where and where + n <= 0x160000 else bytes(n)
+
+    def close(self):
+        pass
 
 
 class Computer(Model):
@@ -265,7 +294,7 @@ def prepared(chip, computer):
     usb.Usb.__init__ = lambda self: (setattr(self, "l", computer), setattr(self, "h", None))[0]
     opened = flash.opened
     flash.opened = lambda mode: opened(mode) if mode == usb.RUNNING else chip  # in USB recovery the ROM would answer
-    player.kit, player.Memory = lambda: None, lambda _: chip
+    player.kit, player.Memory = lambda: None, lambda _: Recovery(chip)
 
 
 def begun():
@@ -379,6 +408,10 @@ def person(chip, computer, check):
     check("player.py report", "still running" in out, out + e)
     out, e = said(player.main, ["peek", "0x102000", "2"])
     check("player.py peek", out.startswith("00102000: 4e4f4354\n00102004: ") and not e, out + e)
+    out, e = said(player.main, ["peek", "tele"])
+    check("  by name", out == "00102000: 4e4f4354\n" and not e, out + e)
+    out, e = said(player.main, ["peek", "no_such_variable"])
+    check("  which there has to be", not out and "nothing of the name no_such_variable" in e, out + e)
     chip.u.mem_write(lock, b"\1\0\0\0")
     chip.later(1500, chip.button, 600)
     t = computer.now()
@@ -391,6 +424,21 @@ def person(chip, computer, check):
     out, e = said(player.main, ["recover"])
     check("another button says nothing: it goes after four seconds", not e and chip.end == "recovery" and 4 < computer.now() - t < 7, (e, chip.end, computer.now() - t))
     check("  as from its own menu", chip.words(player.RECORD, 2)[1] == 3, chip.words(player.RECORD, 2))
+    table = chip.sys[0xD08 // 4]
+    ours = [(i, hex(v)) for i, v in enumerate(chip.words(table, 64)) if v != ROM_TABLE[i]]
+    check("  the ROM's interrupt table, but for two of ours, lies where a computer cannot write", 0x158000 <= table <= 0x15FF00 and not table & 255 and
+          [i for i, _ in ours] == [15, 28] and all(v[:4] == "0x30" for _, v in ours), (hex(table), ours))
+    out, e = said(player.main, ["report"])
+    check("player.py report from there", "USB recovery chosen" in out and not e, out + e)
+    out, e = said(player.main, ["state"])
+    check("player.py state", "pmukey=0x34c" in out and "nothing to do" in out and not e, out + e)
+    out, e = said(player.main, ["peek", hex(player.RECORD), "2"])
+    check("player.py peek", out == "00137e00: 4e4f4352\n00137e04: 00000003\n" and not e, out + e)
+    out, e = said(player.main, ["peek", "0xc0030000", "7"])
+    check("  a register is not reached from there, and it says so", not out and "Only memory can be reached" in e, out + e)
+    was = bytes(chip.ram[1].raw)
+    out, e = said(player.main, ["poke", "0xc0030008", "0x1"])
+    check("  nor written", not out and "Only memory can be reached" in e and chip.ram[1].raw == was, out + e)
 
 
 def dark(chip, computer, check):

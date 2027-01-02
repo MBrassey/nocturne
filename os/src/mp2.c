@@ -26,8 +26,12 @@ static void afresh(void) { dec->header[1] = 0; }
 
 ONCE static int mp2_open(void)
 {
+	uint8_t h[4];
+	UINT br;
 	between_tags();
 	afresh();
+	if (f_lseek(&song_file, song.start) == FR_OK && f_read(&song_file, h, 4, &br) == FR_OK && hdr_valid(h))
+		song.hz = hdr_sample_rate_hz(h); /* whether it may join the one before is asked before its first frame is decoded */
 	return 1;
 }
 
@@ -94,4 +98,12 @@ static uint32_t mp2_find(uint32_t t)
 	return song.start + at - (at > 0);
 }
 
-const struct codec codec_mp2 = { 2000, mp2_open, mp2_whole, mp2_frame, mp2_find, 0, 0 };
+static int mp2_spare(struct spare *s)
+{
+	s[0] = (struct spare){ (uint8_t *)(mem + 1), CODEC_MEM - sizeof(*mem) };
+	s[1] = (struct spare){ (uint8_t *)codec_more + BANDS, CODEC_MORE - BANDS };
+	s[2] = (struct spare)BEHIND(mp2_end, 13200);
+	return 3;
+}
+
+const struct codec codec_mp2 = { 2000, mp2_open, mp2_whole, mp2_frame, mp2_find, 0, 0, mp2_spare };

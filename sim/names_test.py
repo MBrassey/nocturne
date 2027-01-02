@@ -11,6 +11,7 @@ import id3
 from tagged import FIELDS, ape, flac, id3v1, id3v2, m4a, ogg, wav, wma
 
 HERE = Path(__file__).resolve().parent
+subprocess.run(["make", "-s", "-C", HERE, "names"], check=True)
 SEED = os.environ.get("SEED", "1")
 ENV = {**os.environ, "ASAN_OPTIONS": "detect_leaks=0"}
 ALL = dict(title="Für Elise", artist="Ludwig van Beethoven", band="Berliner Philharmoniker", album="Größte Hits – Vol. 2", genre="Classical", track="3/12", disc="2/2")
@@ -124,26 +125,27 @@ case("empty", b"")
 case("one byte", b"I")
 case("a tag longer than the file", id3v2(ALL, 3)[:60], title=ALL["title"])
 
-with tempfile.TemporaryDirectory() as t:
-    paths = []
-    for i, (what, data, said) in enumerate(cases):
-        paths.append(Path(t) / f"{i:03}")
-        paths[-1].write_bytes(data)
-    out = subprocess.run([HERE / "names", *paths], capture_output=True, text=True, env=ENV)
-    assert not out.returncode, out.stdout + out.stderr
-    bad, most = 0, 0
-    for (what, data, said), line in zip(cases, out.stdout.split("\n")):
-        *found, reads = line.split("\t")
-        most = max(most, int(reads))
-        if tuple(found) != said:
-            bad += 1
-            print(f"FAILED  {what}\n  is     {found}\n  wanted {list(said)}")
-    assert len(out.stdout.split("\n")) == len(cases) + 1
-    if not bad:
-        print(f"ok    names of songs: {len(cases)} files, each found in {most} reads or less")
-    small = [p for p in paths if p.stat().st_size < 80000]
-    p = subprocess.run([HERE / "names", "-" + (sys.argv[1] if len(sys.argv) > 1 else "1000000x"), SEED, *small], capture_output=True, text=True, env=ENV)
-    print(p.stdout.strip() or "FAILED  damaged files")
-    if p.returncode:
-        print(p.stderr[-3000:])
-    sys.exit(bad > 0 or p.returncode != 0)
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as t:
+        paths = []
+        for i, (what, data, said) in enumerate(cases):
+            paths.append(Path(t) / f"{i:03}")
+            paths[-1].write_bytes(data)
+        out = subprocess.run([HERE / "names", *paths], capture_output=True, text=True, env=ENV)
+        assert not out.returncode, out.stdout + out.stderr
+        bad, most = 0, 0
+        for (what, data, said), line in zip(cases, out.stdout.split("\n")):
+            *found, reads = line.split("\t")
+            most = max(most, int(reads))
+            if tuple(found) != said:
+                bad += 1
+                print(f"FAILED  {what}\n  is     {found}\n  wanted {list(said)}")
+        assert len(out.stdout.split("\n")) == len(cases) + 1
+        if not bad:
+            print(f"ok    names of songs: {len(cases)} files, each found in {most} reads or less")
+        small = [p for p in paths if p.stat().st_size < 80000]
+        p = subprocess.run([HERE / "names", "-" + (sys.argv[1] if len(sys.argv) > 1 else "1000000x"), SEED, *small], capture_output=True, text=True, env=ENV)
+        print(p.stdout.strip() or "FAILED  damaged files")
+        if p.returncode:
+            print(p.stderr[-3000:])
+        sys.exit(bad > 0 or p.returncode != 0)

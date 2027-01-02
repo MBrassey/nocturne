@@ -1,82 +1,132 @@
-/* Text in every script. Latin letters are our own; those with accents are put together from the letter and its marks. All others
- * come from UNICODE.FON, the font of the original system, which lies in the firmware image on the player's own storage: 33 bytes
- * for each character up to 0xffff, 16 rows of one byte or, if it is wider than 8 pixels, of two, and then its width. Without it
+/* Text in every script. Latin letters are part of the system; those with accents are put together from the letter and its marks. All
+ * others are read from the firmware image on the player's own storage when they are needed. LETTERS.ART has those of our own for
+ * most scripts (tools/mkassets.py). The rest, above all Chinese and Korean, comes from UNICODE.FON, the font of the original system: 33
+ * bytes for each character up to 0xffff, 16 rows of one byte or, if it is wider than 8 pixels, of two, and then its width. Without it
  * (the system was started over USB) there are boxes instead.
  *
- * Pictures are numbered: up to 0xbf they are those of our own fonts (as far as a font has them, see tools/mkassets.py), all
- * others are characters of the font file. */
+ * Pictures are numbered: up to 0xbf they are those of the fonts in the system (as far as a font has them, see tools/mkassets.py), and from
+ * MORE on those that a font has beside them. All others are characters to be read. */
 #include <string.h>
 #include "gfx.h"
+#include "lang.h"
+#include "load.h"
 #include "ui.h"
-#include "nand.h"
-#include "player.h"
+#include "hw.h"
 #include "ff.h"
 
 #define BAD 0xfffd /* the sign for what cannot be read or shown */
 #define EMOJI 0x1f000 /* from here on */
+#define MORE 0xf800
 
-/* ---------- the font file ---------- */
+/* ---------- the letters that are read ---------- */
 
 #define RECORD 33
-#define FONT_BYTES (0x10000u * RECORD)
-#define NOWHERE 1 /* the image's list of files is there, so no file can be */
-#define SHAPES 54 /* what a list of six Chinese names shows */
+#define LETTER 64 /* bytes of one in our own file: a body and a bold one in turn */
 struct shape {
 	uint16_t c;
-	uint8_t w, first; /* width; the row it begins with, | USED since the last round */
-	uint8_t row[28];  /* of the wide ones only 14 rows: no letter has more */
+	uint8_t bytes, w;   /* of all this, an even number, | USED since the last round; how far it is to the next letter */
+	uint8_t place, box; /* x + 10 | (y + 1) << 4, w | h << 4. Of what is not packed: the first row, and 0 */
+	uint8_t row[];      /* packed; or 16 rows of 8 pixels, or 14 of 16 */
 };
-#define USED 0x80
-static EXTRA struct shape have[SHAPES];
-static EXTRA uint32_t file; /* the first sector of the font file; 0 = not looked for yet */
+#define USED 1
+/* Those read last: from 0 to `hand`, where the next one goes, and from `older` to `end`, which are the next to give way. */
+static EXTRA uint8_t have[54 * 34 + 8] __attribute__((aligned(4))); /* what a list of six Chinese names shows; the unpacker looks ahead */
+static EXTRA uint16_t hand, older, end;
+static EXTRA uint32_t art, unicode; /* where the files begin; 0 = there is none */
 
-/* two sectors of the image, as a record may lie across their border */
-static int fetch(uint32_t sector, void *b)
+AT_START void glyphs_start(void)
 {
-	int ok = !nand_system(sector, 2, b);
-	player_fill();
-	return ok;
+	static const char letters[] START_TABLE = "NOCLETTRART", others[] START_TABLE = "UNICODE FON";
+	art = image_file(letters, 0);
+	unicode = image_file(others, 0x10000 * RECORD); /* there is another, larger one */
 }
 
-static void find_file(uint32_t *b)
+static EXTRA const struct font *f; /* what is drawn with, where, and how */
+static EXTRA int top;
+static EXTRA uint16_t color;
+static EXTRA const char *after; /* the last letter drawn, with its marks */
+
+/* which of the font's own pictures it is, or BAD */
+static uint32_t own(uint32_t c) { return c - ' ' < f->n ? c - ' ' : c - MORE < f->extra ? c - MORE + f->n : BAD; }
+
+/* the same one, if it is in memory, or 0 */
+static const struct glyph *kept(uint32_t c)
 {
-	for (uint32_t n = 1; n < 16; n += 2) {
-		if (!fetch(n, b))
-			return;
-		for (int i = 0; i < 256; i += 8)
-			if (b[i] == ('U' | 'N' << 8 | 'I' << 16 | 'C' << 24) && b[i + 5] == FONT_BYTES) { /* there is another, larger one */
-				file = b[i + 4];
-				return;
-			}
-	}
-	file = NOWHERE;
+	uint32_t n = own(c);
+	return f->gl && n < BAD && f->gl[n].off != GLYPH_READ ? &f->gl[n] : 0;
+}
+
+/* Which letter of our own file it is; what we have none for is above them all. First there are a body and a bold one in turn for all scripts.
+ * Then come those of the typefaces for reading: of each its own pictures, and then Greek and Cyrillic ones. */
+static uint32_t ours(uint32_t c)
+{
+	uint32_t n = 0;
+	if (own(c) < BAD)
+		return f->set - f->n - f->extra + own(c);
+	for (int i = 0; i < SCRIPTS; n += scripts[i++][1])
+		if (c - scripts[i][0] < scripts[i][1]) {
+			n += c - scripts[i][0];
+			return f->set && n < ART_SET ? f->set + n : 2 * n + f->bold;
+		}
+	return BAD;
 }
 
 static const struct shape *shape(uint32_t c)
 {
 	static const uint8_t box[RECORD] = { [4] = 0x7e, 0x42, 0x42, 0x42, 0x42, 0x42, 0x42, 0x42, 0x7e, [32] = 8 };
-	static EXTRA unsigned hand;
+	union { struct shape s; uint8_t b[LETTER + 2]; } new;
+	uint32_t n = ours(c), key = n < BAD ? 0xe000 + n : c;
 	struct shape *s;
-	const uint8_t *r = box;
-	uint32_t b[256], at = c * RECORD;
-	for (s = have; s < have + SHAPES; s++)
-		if (s->c == c) {
-			s->first |= USED;
+	for (uint32_t at = 0;; at += s->bytes & ~USED) {
+		if (at == hand)
+			at = older;
+		if (at >= end)
+			break;
+		s = (struct shape *)&have[at];
+		if (s->c == key) {
+			s->bytes |= USED;
 			return s;
 		}
-	if (!file)
-		find_file(b);
-	if (file > NOWHERE && c != BAD && fetch(file + at / 512, b))
-		r = (uint8_t *)b + at % 512;
-	do { /* takes the place of one that has not been used for a round */
-		s = &have[hand++ % SHAPES];
-		s->first ^= USED;
-	} while (!(s->first & USED));
+	}
+	new.s.bytes = 0;
+	if (n < BAD && art && !image_read(art + n * LETTER, new.b + 2, LETTER))
+		new.s.bytes = 0;
+	if (!new.s.bytes) {
+		uint8_t r[RECORD];
+		if (!unicode || c == BAD || !image_read(unicode + c * RECORD, r, RECORD)) {
+			memcpy(r, box, RECORD);
+#ifdef SIM
+			void sim_box(uint32_t c);
+			sim_box(c);
+#endif
+		}
+		int w = r[32] & 31, first = w <= 8 ? 0 : r[30] | r[31] ? 2 : 1; /* no letter has more than 14 rows */
+		new.s.bytes = w <= 8 ? 22 : 34;
+		new.s.w = (uint8_t)w;
+		new.s.place = (uint8_t)first;
+		new.s.box = 0;
+		memcpy(new.s.row, r + 2 * first, w <= 8 ? 16 : 28);
+	}
 	/* one that cannot be read keeps its box until it goes: so a storage that fails is not asked again and again */
-	s->c = (uint16_t)c;
-	s->w = r[32] & 31;
-	s->first = s->w <= 8 ? 0 : r[30] | r[31] ? 2 : 1;
-	memcpy(s->row, r + 2 * s->first, sizeof(s->row));
+	new.s.c = (uint16_t)key;
+	while (hand + new.s.bytes > (older < end ? older : (int)sizeof(have) - 8)) {
+		if (older == end) { /* the next round */
+			end = hand;
+			older = hand = 0;
+		}
+		s = (struct shape *)&have[older];
+		int bytes = s->bytes & ~USED;
+		older += bytes;
+		if (s->bytes & USED) { /* it stays, and moves up to the others */
+			s->bytes ^= USED;
+			memmove(&have[hand], s, (size_t)bytes);
+			hand += bytes;
+		}
+	}
+	s = memcpy(&have[hand], &new, new.s.bytes);
+	hand += new.s.bytes;
+	if (older < hand)
+		older = end = hand;
 	return s;
 }
 
@@ -124,14 +174,17 @@ static uint32_t simple(uint32_t c)
 	int i = 0;
 	if (c - ' ' < 95 || !c)
 		return c;
-	while (c < same[i].from)
+	for (; i < f->extra; i++)
+		if (c == f->more[i])
+			return MORE + (uint32_t)i;
+	for (i = 0; c < same[i].from; )
 		i++;
 	uint32_t d = c - same[i].from;
 	if (d < same[i].n)
 		return same[i].as + (same[i].as > 0x80 ? d : 0);
 	if (c - 0x300 < 112 || c >= 0xe0000)
 		return 0;
-	return c - 0xff01 < 94 ? c - 0xfee0 : c >= EMOJI ? 0x2605 : c > 0xffff ? BAD : c; /* a star */
+	return c - 0xff01 < 94 ? c - 0xfee0 : c >= EMOJI ? 0x2605 : c > 0xffff || (c - 0xe000 < 0x1900 && c - A_BUTTON >= BUTTONS) ? BAD : c; /* a star */
 }
 
 /* An Arabic letter looks different at the end, the beginning and in the middle of a word. Returns the first of its looks * 8 + how
@@ -201,6 +254,15 @@ uint32_t g_plain(uint32_t c)
 	return e ? bare(big, e) : big;
 }
 
+uint32_t g_letter(const char **s)
+{
+	uint32_t c = (uint8_t)**s;
+	if (c - 1 >= 0x7f)
+		return g_plain(g_next(s));
+	++*s; /* most letters by far, and names are compared by the thousand */
+	return c - ((c - 'a' < 26) << 5);
+}
+
 static void letter(struct letter *l)
 {
 	const char *t;
@@ -255,28 +317,35 @@ static void letter(struct letter *l)
 
 /* ---------- drawing ---------- */
 
-static EXTRA const struct font *f; /* what is drawn with, where, and how */
-static EXTRA int top;
-static EXTRA uint16_t color;
-static EXTRA const char *after; /* the last letter drawn, with its marks */
+#define BASE 12 /* rows of a line above the one that the letters stand on, in the body font; in the bold one it is one more */
 
-/* Chinese, Japanese and Korean letters are all 14 wide: that is known without reading them. */
-#define SQUARE 14
-static int is_square(uint32_t c) { return c - 0x3041 < 0xd7a4 - 0x3041; }
+/* Chinese and Korean letters are all 14 wide, Japanese ones 12: that is known without reading them. */
+static int square(uint32_t c) { return c - 0x3041 >= 0xd7a4 - 0x3041 ? 0 : c < 0x3100 ? 12 : 14; }
 
 static int wide(uint32_t c)
 {
-	return !c ? 0 : c - 32 < f->n ? f->gl[c - 32].adv : c - A_BUTTON < BUTTONS ? 17 : (is_square(c) ? SQUARE : shape(c)->w) + f->height - 16;
+	const struct glyph *g = kept(c);
+	int w = square(c);
+	if (!c || g)
+		return c ? g->adv + f->plus : 0;
+	if (c - A_BUTTON < BUTTONS)
+		return 17;
+	if (!w) {
+		const struct shape *s = shape(c);
+		w = s->w;
+		if (s->box)
+			return w;
+	}
+	return w + f->bold;
 }
 
 /* one of a letter's pictures, `up` rows higher; returns the first row of it */
 static int picture(uint32_t c, int x, int up)
 {
-	int bold = f->height - 16, y = top - up;
-	if (c - 32 < f->n) {
-		const struct glyph *g = &f->gl[c - 32];
-		struct icon i = { (uint16_t)(f->base + g->off), g->w, g->h };
-		g_icon(&i, x + g->xo, y + g->yo, color);
+	const struct glyph *g = kept(c);
+	int y = top - up;
+	if (g) {
+		g_glyph(f, g, x, y, color);
 		return g->yo;
 	}
 	if (c - A_BUTTON < BUTTONS) {
@@ -284,10 +353,19 @@ static int picture(uint32_t c, int x, int up)
 		return ui_button(x, y - 1, sign[c - A_BUTTON], 0);
 	}
 	const struct shape *s = shape(c);
-	int first = s->first & 3;
-	if (is_square(c))
-		x += (SQUARE - s->w) / 2;
-	return first + g_shape(s->row, s->w > 8, x, y + first + bold - 1, bold, color); /* on the same base line */
+	int first = s->place, plus = 0;
+	if (s->c - (0xe000u + ART_SETS) < ART_READING) /* of this typeface */
+		plus = f->plus;
+	else
+		y += f->base - BASE - f->bold; /* on the same base line */
+	if (s->box) {
+		first = (first >> 4) - 1;
+		g_packed(s->row, x + (s->place & 15) - 10, y + first, (s->box & 15) + plus, (s->box >> 4) + plus, color);
+		return first;
+	}
+	if (square(c))
+		x += (square(c) - s->w) / 2;
+	return first + g_shape(s->row, s->w > 8, x, y + first + f->bold - 1, f->bold, color);
 }
 
 /* Draws the letters from s to end, to the right from x on or (go < 0) to the left; or (0) only measures them. Returns their width. */
@@ -396,8 +474,8 @@ int g_part(const struct font *font, const char *s, const char *end)
 int g_width(const struct font *font, const char *s)
 {
 	static EXTRA struct { uint32_t text[16]; uint16_t width[16], next; } known;
-	const char *end = s;
-	uint32_t h = font->height << 8; /* where no letter can make up for it */
+	const char *end = s = tr(s);
+	uint32_t h = (uint32_t)(font->set + font->height) << 8; /* where no letter can make up for it */
 	while (*end)
 		h = (h ^ (uint8_t)*end++) * 0x01000193;
 	for (int i = 0; i < 16; i++)
@@ -413,6 +491,7 @@ int g_text(const struct font *font, int x, int y, const char *s, uint16_t c)
 	int way = 1, end = x;
 	if (!g_hit(y - 3, font->height + 6))
 		return x;
+	s = tr(s);
 	if (g_leftward(s)) {
 		way = -1;
 		x = end += g_width(font, s);

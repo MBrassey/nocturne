@@ -5,6 +5,7 @@
 #include <string.h>
 #include "codec.h"
 #include "bits.h"
+#include "halve.h"
 #include "player.h"
 #include "audio.h"
 
@@ -23,6 +24,7 @@ struct flac {
 	uint32_t bit;             /* bits of song_in from song.at on that are used up, 0 to 7 between two calls */
 	uint32_t size, mode, ch, done; /* the block: samples (0 = none open), how the channels are combined, the one it is at, samples of that used up */
 	uint32_t part, left;      /* samples in a group with a parameter of its own, and until the next group */
+	uint32_t sought, place;   /* the second that flac_find() was asked for last, and where that is; 0 = nowhere yet */
 	int open, had, taken, order, shift, wasted, param, plain; /* the channel; plain = `param` bits for each number, not Rice's code */
 };
 static struct flac *const f = (struct flac *)codec_mem;
@@ -56,7 +58,7 @@ static int head(const uint8_t *p, struct head *h)
 	h->mode = p[3] >> 4;
 	if (p[0] != 0xff || (p[1] & 0xfe) != 0xf8 || p[3] & 1 || !size || hz == 15 || h->mode > 10 || ones == 1 || ones > 7)
 		return 0;
-	if ((h->mode < 8 ? h->mode + 1 : 2) != song.channels || (b && b != f->bps) || (hz && hz < 12 && rate[hz] * 25u != song.hz))
+	if ((h->mode < 8 ? h->mode + 1 : 2) != song.channels || (b && b != f->bps) || (hz && hz < 12 && rate[hz] * 25u != FILE_HZ))
 		return 0;
 	for (v &= 0x7fu >> ones; ones > 1; ones--, n++) {
 		if ((p[n] & 0xc0) != 0x80)
@@ -102,7 +104,7 @@ static int block_open(void)
 	f->ch = f->done = 0;
 	f->open = 0;
 	song.base = 0;
-	song.played = h.at - f->made; /* the time is always exact */
+	song.played = (h.at >> song.halved) - f->made; /* the time is always exact */
 	return 1;
 }
 
@@ -172,81 +174,96 @@ static int channel_open(void)
 	return 0;
 }
 
-/* Makes the channel's next samples, up to STEP: how many. 0 = nothing without more of the file, -1 = damaged */
-static int unpack(void)
+/* What the samples of the past let expect, each with its weight */
+static inline int64_t expected(const int32_t *weight, const int32_t *past, int n)
+{
+	int64_t sum = 0;
+	for (; n >= 4; n -= 4, weight += 4, past += 4) {
+		sum += (int64_t)weight[0] * past[0];
+		sum += (int64_t)weight[1] * past[1];
+		sum += (int64_t)weight[2] * past[2];
+		sum += (int64_t)weight[3] * past[3];
+	}
+	for (; n; n--)
+		sum += (int64_t)*weight++ * *past++;
+	return sum;
+}
+
+/* Makes up to n samples of one group at x, with their past before them: how many are there. f->bit goes on behind the last one. *damaged: what comes next makes
+ * no sense. Not inlined, so this loop has all registers for itself: 5 % less work for the whole decoder */
+__attribute__((noinline)) static uint32_t samples(int32_t *x, uint32_t n, uint32_t end, int *damaged)
 {
 	const uint8_t *in = song_in + song.at;
 	const int32_t *coef = f->coef;
-	uint32_t end = song.fill * 8, want = f->size - f->done, n = 0, at = f->bit;
 	int order = f->order, shift = f->shift, top = (int)f->bps - f->wasted; /* the sign, with the one bit more of a difference */
+	int k = f->param, plain = f->plain;
+	uint32_t at = f->bit, i = 0;
+	int bad = 0;
+	for (; i < n; i++) {
+		uint32_t p = at, w, q = 0;
+		int32_t v;
+		if (plain) {
+			v = extend(take(in, &p, k), k);
+		} else { /* Rice: as many zeros as the number's upper part says, a 1, and its lower k bits */
+			while (!(w = peek(in, p)) && p < end) {
+				q += 32 - (p & 7);
+				p += 32 - (p & 7);
+			}
+			bad = q > LONGEST;
+			if (!w || bad)
+				break;
+			int zeros = __builtin_clz(w);
+			p += (uint32_t)zeros + 1;
+			q = (q + (uint32_t)zeros) << k;
+			if (zeros + k < 25) { /* all of it is in this word */
+				q |= w << zeros << 1 >> 1 >> (31 - k);
+				p += (uint32_t)k;
+			} else {
+				q |= take(in, &p, k);
+			}
+			v = (int32_t)(q >> 1) ^ -(int32_t)(q & 1);
+		}
+		if (p > end) /* what was read behind it does not matter */
+			break;
+		v = (int32_t)((uint32_t)v + (uint32_t)(expected(coef, x - order, order) >> shift));
+		bad = v >> top != v >> 31; /* louder than loud: rather nothing than noise */
+		if (bad)
+			break;
+		*x++ = v;
+		at = p;
+	}
+	f->bit = at;
+	*damaged = bad;
+	return i;
+}
+
+/* Makes the channel's next samples, up to STEP: how many. 0 = nothing without more of the file, -1 = damaged */
+static int unpack(void)
+{
+	uint32_t end = song.fill * 8, want = f->size - f->done, n = 0;
 	int bad = 0;
 	memmove(f->x, f->x + f->had, PAST * sizeof(f->x[0]));
 	f->had = f->taken = 0;
 	if (want > STEP)
 		want = STEP;
-	while (n < want && !bad) {
+	while (n < want) {
 		if (!f->left) {
-			f->bit = at;
+			uint32_t from = f->bit;
 			group();
-			if (f->bit > end)
+			if (f->bit > end) { /* again, when there is more of the file */
+				f->bit = from;
 				break;
-			at = f->bit;
+			}
 			f->left = f->part;
 		}
-		int32_t *x = f->x + PAST + n;
-		int k = f->param, plain = f->plain;
-		uint32_t m = want - n < f->left ? want - n : f->left, i = 0;
-		for (; i < m; i++) {
-			uint32_t p = at, w, q = 0;
-			int32_t v;
-			if (plain) {
-				v = extend(take(in, &p, k), k);
-			} else { /* Rice: as many zeros as the number's upper part says, a 1, and its lower k bits */
-				while (!(w = peek(in, p)) && p < end) {
-					q += 32 - (p & 7);
-					p += 32 - (p & 7);
-				}
-				bad = q > LONGEST;
-				if (!w || bad)
-					break;
-				int zeros = __builtin_clz(w);
-				p += (uint32_t)zeros + 1;
-				q = (q + (uint32_t)zeros) << k;
-				if (zeros + k < 25) { /* all of it is in this word */
-					q |= w << zeros << 1 >> 1 >> (31 - k);
-					p += (uint32_t)k;
-				} else {
-					q |= take(in, &p, k);
-				}
-				v = (int32_t)(q >> 1) ^ -(int32_t)(q & 1);
-			}
-			if (p > end) /* what was read behind it does not matter */
-				break;
-			int64_t sum = 0;
-			const int32_t *c = coef, *past = x - order;
-			int j = order;
-			for (; j >= 4; j -= 4, c += 4, past += 4) {
-				sum += (int64_t)c[0] * past[0];
-				sum += (int64_t)c[1] * past[1];
-				sum += (int64_t)c[2] * past[2];
-				sum += (int64_t)c[3] * past[3];
-			}
-			for (; j; j--)
-				sum += (int64_t)*c++ * *past++;
-			v = (int32_t)((uint32_t)v + (uint32_t)(sum >> shift));
-			bad = v >> top != v >> 31; /* louder than loud: rather nothing than noise */
-			if (bad)
-				break;
-			*x++ = v;
-			at = p;
-		}
+		uint32_t m = want - n < f->left ? want - n : f->left, i = samples(f->x + PAST + n, m, end, &bad);
 		n += i;
 		f->left -= i;
 		if (i < m)
 			break;
 	}
-	song_used(at >> 3);
-	f->bit = at & 7;
+	song_used(f->bit >> 3);
+	f->bit &= 7;
 	f->had = (int)n;
 	return bad && !n ? -1 : f->had;
 }
@@ -331,7 +348,7 @@ static int flac_frame(int16_t *to)
 			if (last)
 				f->size = 0;
 		}
-		if (last && (f->made += n) == PIECE) {
+		if (last && (f->made += halve(to + f->made * song.channels, n)) == PIECE) {
 			f->made = 0;
 			return PIECE;
 		}
@@ -427,6 +444,7 @@ ONCE static int flac_open(void)
 	}
 	if (!f->max || f->max > BLOCK || song.channels > 2 || f->bps < 4 || f->bps > 24 || !audio_divider(song.hz))
 		return 0;
+	halve_open();
 	song.start = at;
 	if (!f->total) { /* it was not known yet when the file was begun: from the last block, then */
 		struct head b;
@@ -437,8 +455,8 @@ ONCE static int flac_open(void)
 		f->total = b.at + b.size;
 	}
 	song.exact = 1;
-	player_total_secs = f->total / song.hz;
-	song.kbps = (uint32_t)((uint64_t)(song.end - song.start) * song.hz / f->total / 125);
+	player_total_secs = f->total / FILE_HZ;
+	song.kbps = (uint32_t)((uint64_t)(song.end - song.start) * FILE_HZ / f->total / 125);
 	return 1;
 }
 
@@ -447,10 +465,13 @@ ONCE static int flac_open(void)
 ONCE static uint32_t flac_find(uint32_t t)
 {
 	struct head h;
-	uint32_t lo = song.start, hi = song.end, from = 0, want = t * song.hz, to = f->total, at;
+	uint32_t lo = song.start, hi = song.end, from = 0, want = t * FILE_HZ, to = f->total, at;
 	f->size = f->made = f->bit = 0;
+	halve_afresh();
 	f->open = f->had = f->taken = 0;
-	for (int i = 1; i < 40 && hi - lo > 3 * INBUF && want - from >= song.hz / 4 && to > want; i++) {
+	if (f->place && f->sought == t) /* a part that repeats: there is no time to look for it each time */
+		return f->place;
+	for (int i = 1; i < 40 && hi - lo > 3 * INBUF && want - from >= FILE_HZ / 4 && to > want; i++) {
 		at = lo + (i & 1 ? (uint32_t)((uint64_t)(hi - lo) * (want - from) / (to - from)) : (hi - lo) / 2);
 		uint32_t guess = at = at > lo + INBUF ? at - INBUF : lo + 1; /* rather a little too early */
 		if (!block_from(&at, hi, from, to, &h, 0)) {
@@ -466,7 +487,20 @@ ONCE static uint32_t flac_find(uint32_t t)
 	at = lo + 1;
 	if (hi - lo <= 3 * INBUF && block_from(&at, song.end, from, want + 1, &h, 1)) /* close: one after the other */
 		lo = at;
+	if (!f_error(&song_file)) {
+		f->sought = t;
+		f->place = lo;
+	}
 	return lo;
 }
 
-const struct codec codec_flac = { 700, flac_open, flac_whole, flac_frame, flac_find, 1, 0 };
+static int flac_spare(struct spare *s)
+{
+	uint32_t used = (f->max + 1) & ~1u; /* no block of this song is longer */
+	s[0] = (struct spare){ (uint8_t *)(f->first + used), (BLOCK - used) * 2 };
+	s[1] = (struct spare){ (uint8_t *)codec_more, CODEC_MORE };
+	s[2] = (struct spare)BEHIND(flac_end, 7300);
+	return 3;
+}
+
+const struct codec codec_flac = { 700, flac_open, flac_whole, flac_frame, flac_find, 1, 0, flac_spare };
